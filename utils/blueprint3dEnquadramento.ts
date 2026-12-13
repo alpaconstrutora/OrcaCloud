@@ -168,6 +168,34 @@ export function enquadramentoDoModelo(
     topo = Math.max(topo, (cotaDo(e.levelId) + baseDaEscadaMm(model, e) + medirEscada(model, e).desnivelMm) * S);
   }
 
+  // COMPONENTE, GUARDA-CORPO E MURO (12/12/2026): um desenho só com um deles — as prévias 3D do editor de
+  // modelos — caía na cena vazia e a peça virava um risco no meio da grade. O componente entra pelo círculo
+  // da pegada (cobre qualquer giro); guarda-corpo e muro pela polilinha, até o topo.
+  for (const c of model.componentes ?? []) {
+    const r = Math.hypot(c.larguraMm, c.profundidadeMm) / 2;
+    xs.push((c.at.x - r) * S, (c.at.x + r) * S);
+    zs.push((c.at.y - r) * S, (c.at.y + r) * S);
+    topo = Math.max(topo, (cotaDo(c.levelId) + (c.cotaMm ?? 0) + c.alturaMm) * S);
+  }
+
+  for (const g of model.guardaCorpos ?? []) {
+    for (const p of g.pontos) {
+      xs.push(p.x * S);
+      zs.push(p.y * S);
+    }
+    topo = Math.max(topo, (cotaDo(g.levelId) + g.alturaMm) * S);
+  }
+
+  for (const m of model.muros ?? []) {
+    for (const p of m.pontos) {
+      xs.push(p.x * S);
+      zs.push(p.y * S);
+    }
+    const base = m.cotasDaBaseMm?.length ? Math.max(...m.cotasDaBaseMm) : cotaDo(m.levelId);
+    topo = Math.max(topo, (base + m.alturaMm) * S);
+    fundo = Math.min(fundo, (m.cotasDaBaseMm?.length ? Math.min(...m.cotasDaBaseMm) : 0) * S);
+  }
+
   if (mostrarTerreno) {
     const t = medirTerreno(model.boundaries);
     for (const p of t?.anel ?? []) {

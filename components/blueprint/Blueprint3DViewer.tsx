@@ -2096,7 +2096,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
   const caixasDeComponentes = useMemo(() => {
     const out: { id: string; geom: THREE.BufferGeometry; pos: [number, number, number]; rot: number; cor: string; sugerido: boolean; modelo: ReturnType<typeof modeloDoTipo>; m: { larguraM: number; alturaM: number; profundidadeM: number } }[] = [];
     for (const c of model.componentes ?? []) {
-      if (!levelIds || !levelIds.includes(c.levelId)) continue;
+      if (!idsVisiveis.has(c.levelId)) continue;
       if (ocultos?.has(c.id)) continue;
       // FAMÍLIAS ANINHADAS (P2.18): o conjunto é agrupamento; as caixas são as dos filhos.
       if (ehConjunto(c.tipoId)) continue;
@@ -2124,7 +2124,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
     for (const g of model.guardaCorpos ?? []) {
       // Com peças (ao menos uma com tamanho), quem desenha é `pecasDeGuardaCorpo`.
       if (desenhaPorPecas(g)) continue;
-      if (!levelIds || !levelIds.includes(g.levelId)) continue;
+      if (!idsVisiveis.has(g.levelId)) continue;
       if (ocultos?.has(g.id)) continue;
       const nivel = model.levels.find((l) => l.id === g.levelId);
       if (!nivel) continue;
@@ -2145,7 +2145,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
     const out: { id: string; chave: string; geom: THREE.BufferGeometry; cor: string; opacidade: number }[] = [];
     for (const g of model.guardaCorpos ?? []) {
       if (!g.pecas || !desenhaPorPecas(g)) continue;
-      if (!levelIds || !levelIds.includes(g.levelId)) continue;
+      if (!idsVisiveis.has(g.levelId)) continue;
       if (ocultos?.has(g.id)) continue;
       const nivel = model.levels.find((l) => l.id === g.levelId);
       if (!nivel) continue;
@@ -2174,7 +2174,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
   const paineisDeMuro = useMemo(() => {
     const out: { id: string; chave: string; geom: THREE.BufferGeometry; pos: [number, number, number]; rot: number; parte: 'ALVENARIA' | 'GRADE' }[] = [];
     for (const m of model.muros ?? []) {
-      if (!levelIds || !levelIds.includes(m.levelId)) continue;
+      if (!idsVisiveis.has(m.levelId)) continue;
       if (ocultos?.has(m.id)) continue;
       for (const p of paineisDoMuro(trechosDoMuro(model, m), m)) {
         out.push({ id: m.id, chave: `${m.id}-${p.trecho}-${p.parte}`, geom: new THREE.BoxGeometry(p.comprimentoM, p.alturaM, p.espessuraM), pos: p.pos, rot: p.rot, parte: p.parte });
@@ -2194,7 +2194,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
     for (const o of model.openings) {
       if (!o.configuracao || ocultos?.has(o.id) || ocultos?.has(o.wallId)) continue;
       const w = model.walls.find((x) => x.id === o.wallId);
-      if (!w || !levelIds || !levelIds.includes(w.levelId)) continue;
+      if (!w || !idsVisiveis.has(w.levelId)) continue;
       const nivel = model.levels.find((l) => l.id === w.levelId);
       if (!nivel) continue;
       pecas3dDasFolhas(o, w).forEach((p, k) => {

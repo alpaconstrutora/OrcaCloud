@@ -184,6 +184,8 @@ export interface PropriedadesDeGuardaCorpo {
    * contagem de usos do modelo.
    */
   pecas?: PecaDoGuardaCorpo[];
+  /** VARIAÇÕES (12/12/2026, editor comum): os modelos de mesma família e mesmo `grupo` são as variações de um modelo. */
+  grupo?: string;
 }
 export interface PropriedadesDeMuro {
   familia: 'MURO';
@@ -192,12 +194,16 @@ export interface PropriedadesDeMuro {
   espessuraMm: number;
   /** Só na mureta com grade. */
   alturaDaMuretaMm?: number;
+  /** VARIAÇÕES (12/12/2026, editor comum): os modelos de mesma família e mesmo `grupo` são as variações de um modelo. */
+  grupo?: string;
 }
 export interface PropriedadesDeVaga {
   familia: 'VAGA';
   tipo: TipoDeVaga;
   larguraMm: number;
   comprimentoMm: number;
+  /** VARIAÇÕES (12/12/2026, editor comum): os modelos de mesma família e mesmo `grupo` são as variações de um modelo. */
+  grupo?: string;
 }
 export type PropriedadesDoTipo =
   | PropriedadesDeEstrutura

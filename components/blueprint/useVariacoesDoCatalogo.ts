@@ -5,18 +5,21 @@
  * grupo), as linhas com as medidas como texto (o campo aceita digitação no meio), o nome automático que segue o modelo
  * e a largura ("Vaso R · 45"), e a gravação (criar / atualizar com o antes / excluir). A regra dos nomes é a da
  * esquadria (3b). Modelo antigo sem `grupo`: o grupo nasce com o nome dele e ele é a 1ª variação.
+ *
+ * Guarda-corpo, muro e vaga (12/12/2026): o mesmo hook. O nome automático e o "Adicionar variação" seguem a medida
+ * PRINCIPAL da família (`medidaPrincipal`: altura no guarda-corpo e no muro; largura nos outros).
  */
 import { useState } from 'react';
 import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
 import type { PropriedadesDoTipo } from '../../utils/blueprintTipos';
 import type { GravacaoDoCatalogo } from '../../utils/blueprintGravarModeloDoCatalogo';
 import {
-  nomeDaVariacao,
+  medidaPrincipal,
+  nomeAutomaticoDaVariacao,
   propriedadesDasVariacoes,
   validarGrupoDoCatalogo,
   variacoesDoGrupoDoCatalogo,
-  type ComumDaEscada,
-  type ComumDoComponente,
+  type ComumDoCatalogo,
   type FamiliaComVariacoes,
   type VariacaoDoCatalogo,
 } from '../../utils/blueprintVariacoesDoCatalogo';
@@ -24,9 +27,9 @@ import {
 export interface LinhaEditavel {
   id: string | null;
   nome: string;
-  /** largura, profundidade, altura — como texto. */
+  /** As medidas da família (largura, profundidade, altura, espessura, comprimento) — como texto. */
   valores: Record<string, string>;
-  /** O nome sai do modelo e da largura até a pessoa digitar o dela. */
+  /** O nome sai do modelo e da medida principal até a pessoa digitar o dela. */
   nomeAutomatico: boolean;
   /** O que vem depois de "<modelo> · "; null = o nome não segue o modelo. */
   sufixo: string | null;
@@ -38,15 +41,17 @@ const sufixoDe = (nome: string, grupo: string) => {
 };
 export const numero = (t: string | undefined) => (t == null || t.trim() === '' ? NaN : Number(t.replace(',', '.')));
 
-const paraVariacao = (l: LinhaEditavel): VariacaoDoCatalogo => ({
-  id: l.id,
-  nome: l.nome,
-  larguraMm: Math.round(numero(l.valores.largura)),
-  ...('profundidade' in l.valores ? { profundidadeMm: Math.round(numero(l.valores.profundidade)) } : {}),
-  ...('altura' in l.valores ? { alturaMm: Math.round(numero(l.valores.altura)) } : {}),
-});
+/** Cada medida da linha vira o campo em mm; só as que a família mede (as chaves presentes em `valores`). */
+const MEDIDAS = { largura: 'larguraMm', profundidade: 'profundidadeMm', altura: 'alturaMm', espessura: 'espessuraMm', comprimento: 'comprimentoMm' } as const;
+const paraVariacao = (l: LinhaEditavel): VariacaoDoCatalogo => {
+  const v: VariacaoDoCatalogo = { id: l.id, nome: l.nome };
+  for (const [chave, campo] of Object.entries(MEDIDAS) as [keyof typeof MEDIDAS, (typeof MEDIDAS)[keyof typeof MEDIDAS]][]) {
+    if (chave in l.valores) v[campo] = Math.round(numero(l.valores[chave]));
+  }
+  return v;
+};
 
-interface Opcoes<C extends ComumDoComponente | ComumDaEscada> {
+interface Opcoes<C extends ComumDoCatalogo> {
   familia: FamiliaComVariacoes;
   tipos: readonly TipoDoCatalogo[];
   inicial: TipoDoCatalogo | null;
@@ -55,11 +60,12 @@ interface Opcoes<C extends ComumDoComponente | ComumDaEscada> {
   valoresDe: (t: TipoDoCatalogo) => Record<string, string>;
   /** As medidas da 1ª linha de um modelo novo. */
   valoresNovos: Record<string, string>;
-  /** Quanto a variação nova cresce em largura sobre a maior (mm). */
+  /** Quanto a variação nova cresce na medida principal sobre a maior (mm). */
   passoMm: number;
 }
 
-export function useVariacoesDoCatalogo<C extends ComumDoComponente | ComumDaEscada>(o: Opcoes<C>) {
+export function useVariacoesDoCatalogo<C extends ComumDoCatalogo>(o: Opcoes<C>) {
+  const principal = medidaPrincipal(o.familia);
   // Topo em "Todas" (pequenos adiados da 3c): o grupo e a unicidade do nome são da organização do modelo que se edita.
   // Modelo novo ainda não tem organização (ela é escolhida ao gravar): confere em todas — o lado seguro.
   const orgDoModelo = o.inicial?.organizationId ?? null;
@@ -88,8 +94,8 @@ export function useVariacoesDoCatalogo<C extends ComumDoComponente | ComumDaEsca
   const atual = linhas[Math.min(selecionada, linhas.length - 1)];
 
   const renomear = (l: LinhaEditavel, g: string): LinhaEditavel => {
-    const largura = numero(l.valores.largura);
-    if (l.nomeAutomatico && g.trim() && Number.isFinite(largura)) return { ...l, nome: nomeDaVariacao(g, largura) };
+    const automatico = l.nomeAutomatico ? nomeAutomaticoDaVariacao(o.familia, g, l.valores) : null;
+    if (automatico) return { ...l, nome: automatico };
     if (l.sufixo != null) return { ...l, nome: g.trim() ? `${g.trim()} · ${l.sufixo}` : l.sufixo };
     return l;
   };
@@ -109,9 +115,9 @@ export function useVariacoesDoCatalogo<C extends ComumDoComponente | ComumDaEsca
   const medidasEmTodas = (valores: Record<string, string>) => setLinhas((ls) => ls.map((l) => renomear({ ...l, valores: { ...valores } }, grupo)));
 
   function adicionar() {
-    const larguras = variacoes.map((v) => v.larguraMm).filter(Number.isFinite);
-    const largura = (larguras.length ? Math.max(...larguras) : 0) + o.passoMm;
-    setLinhas((ls) => [...ls, renomear({ id: null, nome: '', valores: { ...(atual?.valores ?? o.valoresNovos), largura: String(largura) }, nomeAutomatico: true, sufixo: null }, grupo)]);
+    const medidas = variacoes.map((v) => (principal === 'altura' ? v.alturaMm : v.larguraMm)).filter((mm): mm is number => mm !== undefined && Number.isFinite(mm));
+    const nova = (medidas.length ? Math.max(...medidas) : 0) + o.passoMm;
+    setLinhas((ls) => [...ls, renomear({ id: null, nome: '', valores: { ...(atual?.valores ?? o.valoresNovos), [principal]: String(nova) }, nomeAutomatico: true, sufixo: null }, grupo)]);
     setSelecionada(linhas.length);
   }
   function remover(i: number) {

@@ -13,6 +13,7 @@
 // DR-01 e nenhum dado é migrado — ver PRD §24.5.
 
 import { supabase } from '../lib/supabase';
+import { projectService } from './projectService';
 import {
   POLITICA_PADRAO,
   type BlueprintModel,
@@ -622,19 +623,26 @@ export async function vincularEmpreendimento(studyId: string, empreendimentoId: 
   });
 }
 
-/** Obras da organização, para o seletor de vínculo. Só id e nome. */
-export async function listObrasDaOrganizacao(
+/**
+ * Orçamentos da organização, para o seletor de destino da Planta. Só id e nome.
+ *
+ * Só ORCAMENTO e sem projeto de sistema (REGRAS #2 e #3): até 13/12/2026 esta
+ * lista era `listObrasDaOrganizacao` e trazia TODOS os `projects` da org — obra,
+ * orçamento, diário e "Gestão Comercial" misturados —, e a planta acabava
+ * apontando para a OBRA, não para o orçamento que Engenharia › Orçamentos abre.
+ * O corte é o do `listProjects`, a origem única dos dois filtros.
+ */
+export async function listOrcamentosDaOrganizacao(
   organizationId: string,
 ): Promise<{ id: string; name: string }[]> {
-  const { data, error } = await supabase
-    .from('projects')
-    .select('id, name')
-    .eq('organization_id', organizationId)
-    .order('name', { ascending: true })
-    .limit(500);
-
-  if (error) fail('listObrasDaOrganizacao', error);
-  return (data ?? []) as { id: string; name: string }[];
+  const projetos = await projectService.listProjects({
+    organizationId,
+    classifications: ['ORCAMENTO'],
+    lean: true,
+  });
+  return projetos
+    .map((p: { id: string; name: string }) => ({ id: p.id, name: p.name }))
+    .sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
 }
 
 /**

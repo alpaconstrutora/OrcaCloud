@@ -99,7 +99,7 @@ vi.mock('../../services/blueprintService', () => ({
   listSnapshots: vi.fn(async () => []),
   getQuantitySnapshot: vi.fn(async () => null),
   computeAndStoreQuantities: vi.fn(async () => null),
-  listObrasDaOrganizacao: vi.fn(async () => [{ id: 'prj_1', name: 'Residencial Alfa' }]),
+  listOrcamentosDaOrganizacao: vi.fn(async () => [{ id: 'prj_1', name: 'Residencial Alfa' }]),
   setStudyProject: vi.fn(async () => ({})),
   // A ponte 4D lê o cronograma da OBRA vinculada; sem obra não é chamada.
   tarefasDoCronograma: vi.fn(async () => []),
@@ -356,6 +356,7 @@ vi.mock('../../services/blueprintBudgetService', () => ({
   saveMapping: vi.fn(async () => ({})),
   deleteMapping: vi.fn(async () => {}),
   preverLancamentos: vi.fn(async () => null),
+  referenciaDoOrcamento: vi.fn(async () => ({})),
   aplicarNoProjeto: vi.fn(async () => ({ removidas: 0, adicionadas: 0, total: 0 })),
 }));
 
@@ -3910,7 +3911,7 @@ describe('BlueprintEditor · caminho para o orçamento (RF-122)', () => {
     await abrirRelatorio(/^orçamento$/i);
 
     // A tela não só avisa: oferece onde vincular. Aviso sem ação é beco sem saída.
-    expect(await screen.findByLabelText(/obra a vincular/i)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/orçamento a vincular/i)).toBeInTheDocument();
   });
 });
 

@@ -8,7 +8,7 @@ import {
   salvarMedicao,
   type MedicaoRow,
 } from '../services/blueprintMedicaoService';
-import { resolverItens } from '../services/blueprintBudgetService';
+import { referenciaDoOrcamento, resolverItens } from '../services/blueprintBudgetService';
 import { aplicarNoProjeto } from '../services/blueprintBudgetService';
 import {
   formaValida,
@@ -260,7 +260,8 @@ export function useBlueprintMedicoes(
       setAviso(null);
       try {
         const codigos = formas.map((f) => f.itemCode).filter((c): c is string => !!c);
-        const itens = await resolverItens(codigos);
+        // O preço do orçamento de destino (UF, encargos, competência), como no derivado.
+        const itens = await resolverItens(codigos, null, await referenciaDoOrcamento(projectId));
 
         const { entries, semCatalogo } = lancamentosDeMedicao(formas, itens, {
           studyId,
@@ -280,7 +281,7 @@ export function useBlueprintMedicoes(
           snapshotId: '',
           snapshotHash: underlaySha256 ?? '',
           revision: 0,
-        });
+        }, 'MEDIDO');
 
         setAviso(
           `${r.adicionadas} linha(s) no orçamento` +

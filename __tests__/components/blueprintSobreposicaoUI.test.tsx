@@ -62,7 +62,7 @@ vi.mock('../../services/blueprintService', () => ({
   listSnapshots: vi.fn(async () => []),
   getQuantitySnapshot: vi.fn(async () => null),
   computeAndStoreQuantities: vi.fn(async () => null),
-  listObrasDaOrganizacao: vi.fn(async () => [{ id: 'prj_1', name: 'Residencial Alfa' }]),
+  listOrcamentosDaOrganizacao: vi.fn(async () => [{ id: 'prj_1', name: 'Residencial Alfa' }]),
   setStudyProject: vi.fn(async () => ({})),
 }));
 
@@ -104,6 +104,7 @@ vi.mock('../../services/blueprintBudgetService', () => ({
   saveMapping: vi.fn(async () => ({})),
   deleteMapping: vi.fn(async () => {}),
   preverLancamentos: vi.fn(async () => null),
+  referenciaDoOrcamento: vi.fn(async () => ({})),
   aplicarNoProjeto: vi.fn(async () => ({ removidas: 0, adicionadas: 0, total: 0 })),
 }));
 

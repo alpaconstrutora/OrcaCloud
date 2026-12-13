@@ -584,12 +584,12 @@ describe.skipIf(!ENABLED)('E0 · integração com o Supabase real', () => {
     const n = previa.entries.length;
     expect(n, 'sem linha nenhuma o caso não mede nada').toBeGreaterThan(0);
 
-    const primeira = await aplicarNoProjeto(projetoDescartavelId, previa.entries, previa.contexto);
+    const primeira = await aplicarNoProjeto(projetoDescartavelId, previa.entries, previa.contexto, 'DERIVADO');
     expect(primeira.adicionadas).toBe(n);
     expect(primeira.removidas, 'na primeira vez não há o que substituir').toBe(0);
     expect(primeira.total, 'a linha manual continua lá').toBe(n + 1);
 
-    const segunda = await aplicarNoProjeto(projetoDescartavelId, previa.entries, previa.contexto);
+    const segunda = await aplicarNoProjeto(projetoDescartavelId, previa.entries, previa.contexto, 'DERIVADO');
     expect(segunda.removidas, 'a segunda passada substitui a primeira').toBe(n);
     expect(segunda.total, 'o orçamento não pode ter crescido').toBe(n + 1);
 
@@ -625,7 +625,7 @@ describe.skipIf(!ENABLED)('E0 · integração com o Supabase real', () => {
     expect(await orcamentoFechado(projetoDescartavelId)).toBe(true);
 
     await expect(
-      aplicarNoProjeto(projetoDescartavelId, previa.entries, previa.contexto),
+      aplicarNoProjeto(projetoDescartavelId, previa.entries, previa.contexto, 'DERIVADO'),
     ).rejects.toThrow(/fechado/i);
 
     const depois = await orcamentoDaObra(projetoDescartavelId);
@@ -640,7 +640,7 @@ describe.skipIf(!ENABLED)('E0 · integração com o Supabase real', () => {
       .eq('id', projetoDescartavelId);
 
     expect(await orcamentoFechado(projetoDescartavelId)).toBe(false);
-    const r = await aplicarNoProjeto(projetoDescartavelId, previa.entries, previa.contexto);
+    const r = await aplicarNoProjeto(projetoDescartavelId, previa.entries, previa.contexto, 'DERIVADO');
     expect(r.adicionadas).toBe(previa.entries.length);
   }, 60000);
 
@@ -827,7 +827,7 @@ describe.skipIf(!ENABLED)('E0 · integração com o Supabase real', () => {
 
     // Aplicar na obra DESCARTÁVEL (reaberta pelo caso anterior): as linhas gravadas, com a quantidade.
     expect(await orcamentoFechado(projetoDescartavelId)).toBe(false);
-    const r = await aplicarNoProjeto(projetoDescartavelId, previa.entries, previa.contexto);
+    const r = await aplicarNoProjeto(projetoDescartavelId, previa.entries, previa.contexto, 'DERIVADO');
     expect(r.total, 'as linhas da revisão nova + a linha manual').toBe(previa.entries.length + 1);
     const gravado = (await orcamentoDaObra(projetoDescartavelId)) as { id: string; quantity: number }[];
     for (const e of daComposicao) expect(gravado.find((b) => b.id === e.id)?.quantity, e.id).toBe(e.quantity);

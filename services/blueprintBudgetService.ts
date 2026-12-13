@@ -19,10 +19,11 @@ import { cotaDeEquilibrio, terraplenagemComTalude } from '../utils/blueprintTopo
 import { medirTerreno } from '../utils/blueprintTerreno';
 import type { BlueprintModel } from '../utils/blueprintKernel';
 import type { TerraplenagemDoOrcamento } from '../utils/blueprintBudget';
+import { espelharNaVersaoAtiva } from '../utils/orcamentoVersaoAtiva';
 import { supabase } from '../lib/supabase';
 import { equivalenciaUnidadesService } from './equivalenciaUnidadesService';
 import type { EquivalenciasPorItem } from '../utils/equivalenciaUnidades';
-import { sinapiService } from './sinapiService';
+import { sinapiService, resolveReferenceDate } from './sinapiService';
 import { getSnapshot, getStudy, recordAudit } from './blueprintService';
 import { blueprintArmaduraService } from './blueprintArmaduraService';
 import { HIPOTESES_ARMADURA_PADRAO, armaduraDoModelo, hipotesesDeArmaduraDaColuna } from '../utils/blueprintArmadura';
@@ -42,6 +43,7 @@ import {
   codigosDosComponentes,
   prefixoDoEstudo,
   aplicarNoOrcamento,
+  type EscopoDaPlanta,
   codigosDoQuantitativo,
   type ComposicaoDePeca,
   type ContextoGeracao,
@@ -119,6 +121,39 @@ export async function deleteMapping(id: string): Promise<void> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
+ * De onde sai o preço oficial: UF, encargos (desonerado ou não) e competência.
+ *
+ * Vazio = o padrão do `sinapiService` (competência mais recente, preço padrão).
+ * Quando há orçamento de destino, use `referenciaDoOrcamento`: até 13/12/2026 a
+ * Planta orçava sempre com o padrão, e a linha chegava ao orçamento com um preço
+ * diferente do que o BudgetEditor mostra para a UF e a competência dele.
+ */
+export interface ReferenciaDePreco {
+  state?: string;
+  chargeType?: string;
+  referenceDate?: string;
+}
+
+/** A referência de preço que o orçamento usa — a mesma que o BudgetEditor passa ao catálogo. */
+export async function referenciaDoOrcamento(projectId: string): Promise<ReferenciaDePreco> {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('settings')
+    .eq('id', projectId)
+    .single();
+  if (error) fail('referenciaDoOrcamento', error);
+  const settings = (data?.settings ?? {}) as Partial<ProjectSettings>;
+  // `referenceMonth` guarda o reference_date ou o rótulo legado 'MM/AAAA'; o
+  // catálogo filtra pelo reference_date canônico (mesma conversão do editor).
+  const referencias = await sinapiService.getReferences();
+  return {
+    state: settings.location || undefined,
+    chargeType: settings.socialChargesMode || undefined,
+    referenceDate: resolveReferenceDate(settings.referenceMonth, referencias),
+  };
+}
+
+/**
  * Resolve os códigos no catálogo — SINAPI e base própria, nessa ordem de busca
  * mas com a base própria VENCENDO.
  *
@@ -130,13 +165,17 @@ export async function deleteMapping(id: string): Promise<void> {
  * Código que não existe em lugar nenhum volta ausente do mapa — e vira
  * divergência explícita na geração, nunca linha silenciosa.
  */
-export async function resolverItens(codes: string[], organizationId: string | null = null): Promise<Map<string, SinapiItem>> {
+export async function resolverItens(
+  codes: string[],
+  organizationId: string | null = null,
+  ref: ReferenciaDePreco = {},
+): Promise<Map<string, SinapiItem>> {
   const unicos = [...new Set(codes.map((c) => c.trim()).filter(Boolean))];
   if (unicos.length === 0) return new Map();
 
   const mapa = new Map<string, SinapiItem>();
 
-  const oficiais = await sinapiService.getItemsByCodes(unicos);
+  const oficiais = await sinapiService.getItemsByCodes(unicos, ref.state, ref.chargeType, ref.referenceDate);
   for (const it of oficiais) mapa.set(it.code, it);
 
   // Base própria por último: sobrepõe o oficial, e cobre o código que só existe
@@ -243,6 +282,8 @@ async function terraplenagemDoSnapshot(snapshotId: string, studyId: string, mode
 export async function preverLancamentos(
   snapshotId: string,
   policy: QuantityPolicy = POLITICA_PADRAO,
+  /** A do orçamento de destino (`referenciaDoOrcamento`); sem destino, o padrão do catálogo. */
+  ref: ReferenciaDePreco = {},
 ): Promise<PreviaOrcamento> {
   const snapshot = await getSnapshot(snapshotId);
   if (!snapshot) throw new Error(`blueprintBudget: snapshot ${snapshotId} não encontrado`);
@@ -279,7 +320,7 @@ export async function preverLancamentos(
     ...codigosDosComponentes(model),
     // Frente 3c, entrega 2: o material do degrau e do espelho de cada escada.
     ...codigosDasPartesDaEscada(model),
-  ], snapshot.organization_id);
+  ], snapshot.organization_id, ref);
 
   // Equivalência de unidades (21/11/2026): medida numa grandeza, item cotado noutra, converte pelo
   // cadastro global. Falha de leitura = sem conversão (a trava recusa como sempre).
@@ -424,6 +465,7 @@ export async function aplicarNoProjeto(
   projectId: string,
   novas: BudgetEntry[],
   ctx: ContextoGeracao,
+  escopo: EscopoDaPlanta,
 ): Promise<{ removidas: number; adicionadas: number; total: number }> {
   const { data, error } = await supabase
     .from('projects')
@@ -450,7 +492,7 @@ export async function aplicarNoProjeto(
   if (settingsDoDestino.budgetStatus === 'Fechado') throw new OrcamentoFechadoError(projectId);
 
   const atual = (data?.budget ?? []) as BudgetEntry[];
-  const { budget: aplicado, removidas, adicionadas } = aplicarNoOrcamento(atual, novas, ctx.studyId);
+  const { budget: aplicado, removidas, adicionadas } = aplicarNoOrcamento(atual, novas, ctx.studyId, escopo);
 
   // As linhas geradas aqui trazem `group`/`phase` do mapeamento e nenhuma subetapa —
   // caminhos que não existem na EAP do projeto. Sem registrá-los, o Orçamento Analítico
@@ -460,7 +502,9 @@ export async function aplicarNoProjeto(
 
   const { error: erroGravar } = await supabase
     .from('projects')
-    .update({ budget, settings: { ...settingsDoDestino, wbs } })
+    // A versão ativa acompanha o orçamento vivo, como no salvamento do editor —
+    // senão "Carregar versão" desfaria estas linhas em silêncio.
+    .update({ budget, settings: espelharNaVersaoAtiva({ ...settingsDoDestino, wbs }, budget) })
     .eq('id', projectId);
 
   if (erroGravar) fail('aplicarNoProjeto/gravacao', erroGravar);
@@ -476,6 +520,7 @@ export async function aplicarNoProjeto(
       revision: ctx.revision,
       removidas,
       adicionadas,
+      escopo,
     },
   });
 

@@ -13,7 +13,12 @@ import {
   montarPrediosDoMapa,
   prediosDaCamadaOverture,
   prediosDoMapaDaColuna,
+  prediosDoMapaNoDesenho,
+  prediosNoRaio,
+  prismasDosPrediosDoMapa,
+  centroDoAnel,
   type PredioDoMapa,
+  type PrediosDoMapa,
 } from '../utils/blueprintPrediosDoMapa';
 import { geoDoLadrilho } from '../utils/blueprintMaqueteOsm';
 import type { CamadaMvt, FeicaoMvt } from '../utils/geo/mvt';
@@ -139,5 +144,60 @@ describe('ler do banco', () => {
     const lido = prediosDoMapaDaColuna(g)!;
     expect(lido.predios.map((p) => p.id)).toEqual(['a', 'b']);
     expect(lido.predios[1].origemDaAltura).toBe('ESTIMADA');
+  });
+});
+
+describe('no desenho do estudo (fase 2)', () => {
+  const GEO = { latitude: GARDEN.lat, longitude: GARDEN.lon };
+  /** `m` metros a leste e `n` metros ao norte do ponto da georreferência. */
+  const ponto = (m: number, n: number) => ({ lat: GARDEN.lat + n / 110_574, lon: GARDEN.lon + m / (111_320 * Math.cos((GARDEN.lat * Math.PI) / 180)) });
+  const lista = (predios: PredioDoMapa[]): PrediosDoMapa =>
+    montarPrediosDoMapa({ release: 'r', buscadoEm: '2026-12-13T00:00:00Z', centro: GARDEN, raioM: 250, predios });
+  const LOTE = [{ x: -5_000, y: -5_000 }, { x: 25_000, y: -5_000 }, { x: 25_000, y: 25_000 }, { x: -5_000, y: 25_000 }];
+
+  it('converte pela georreferência (mm), tira o prédio de DENTRO do lote e escreve o rótulo com a origem da altura', () => {
+    const d = lista([
+      predio('dentro', quadrado(ponto(0, 0), 10)),
+      predio('vizinho', quadrado(ponto(40, 0), 10), { nome: 'Matriz', alturaM: 16, origemDaAltura: 'MAPA' }),
+      predio('estimado', quadrado(ponto(0, 40), 10)),
+    ]);
+    const r = prediosDoMapaNoDesenho(d, GEO, LOTE);
+    expect(r.map((p) => p.id)).toEqual(['vizinho', 'estimado']);
+    expect(r[0].rotulo).toBe('Matriz · 16 m');
+    expect(r[1].rotulo).toBe('Prédio do mapa · 6 m (estimada)');
+    const c = centroDoAnel(r[0].anel);
+    expect(c.x).toBeCloseTo(45_000, -2);
+    expect(c.y).toBeCloseTo(5_000, -2);
+    // Sem lote, nenhum sai.
+    expect(prediosDoMapaNoDesenho(d, GEO)).toHaveLength(3);
+  });
+
+  it('o prédio cortado na divisa de dois ladrilhos (2 peças, mesmo id): uma chave por peça, o id do prédio nas duas', () => {
+    const d = lista([predio('w1', quadrado(ponto(40, 0), 10)), predio('w1', quadrado(ponto(50, 0), 10)), predio('w2', quadrado(ponto(0, 40), 10))]);
+    const r = prediosDoMapaNoDesenho(d, GEO);
+    expect(r.map((p) => [p.id, p.chave])).toEqual([['w1', 'w1'], ['w1', 'w1~2'], ['w2', 'w2']]);
+    expect(new Set(prismasDosPrediosDoMapa(r).map((p) => p.id)).size).toBe(3);
+  });
+
+  it('o norte girado da georreferência gira os prédios junto', () => {
+    const d = lista([predio('a', quadrado(ponto(40, 0), 10))]);
+    const [p] = prediosDoMapaNoDesenho(d, { ...GEO, rotacaoNorteDeg: 90 });
+    const c = centroDoAnel(p.anel);
+    // Desenho girado 90° anti-horário: o leste do mundo cai no −Y do desenho.
+    expect(c.x).toBeCloseTo(5_000, -2);
+    expect(c.y).toBeCloseTo(-45_000, -2);
+  });
+
+  it('prediosNoRaio: pelo centro do prédio, em metros, a partir do centro dado (mm)', () => {
+    const d = lista([predio('perto', quadrado(ponto(50, 0), 10)), predio('longe', quadrado(ponto(150, 0), 10))]);
+    const noDesenho = prediosDoMapaNoDesenho(d, GEO);
+    expect(prediosNoRaio(noDesenho, { x: 0, y: 0 }, 60).map((p) => p.id)).toEqual(['perto']);
+    expect(prediosNoRaio(noDesenho, { x: 0, y: 0 }, 200).map((p) => p.id)).toEqual(['perto', 'longe']);
+    expect(prediosNoRaio(noDesenho, { x: 150_000, y: 0 }, 60).map((p) => p.id)).toEqual(['longe']);
+  });
+
+  it('prismasDosPrediosDoMapa: id com prefixo, anel ao mm e altura em mm', () => {
+    const [p] = prismasDosPrediosDoMapa([{ id: 'x', chave: 'x', rotulo: 'r', anel: [{ x: 0.4, y: 0.6 }, { x: 10.2, y: 0 }, { x: 10, y: 9.7 }], alturaM: 6.25, origemDaAltura: 'ESTIMADA' }]);
+    expect(p).toEqual({ id: 'mapa:x', rotulo: 'r', anel: [{ x: 0, y: 1 }, { x: 10, y: 0 }, { x: 10, y: 10 }], alturaMm: 6250 });
   });
 });

@@ -728,9 +728,9 @@ import type { PranchaExport } from '../../services/blueprintExportService';
 import { useBlueprintMedicoes } from '../../hooks/useBlueprintMedicoes';
 import { useBlueprintZonaUrbanistica } from '../../hooks/useBlueprintZonaUrbanistica';
 import { useBlueprintTopografia } from '../../hooks/useBlueprintTopografia';
-import { usePrediosDaMaquete } from '../../hooks/usePrediosDaMaquete';
 import { useCoberturaDaMaquete } from '../../hooks/useCoberturaDaMaquete';
-import { ATRIBUICAO_OSM, caixaGeoDaGrade, prediosNoDesenho } from '../../utils/blueprintMaqueteOsm';
+import { caixaGeoDaGrade, prediosNoDesenho } from '../../utils/blueprintMaqueteOsm';
+import { centroDoAnel, prediosDoMapaNoDesenho, prediosNoRaio, prismasDosPrediosDoMapa, RAIO_NO_ESPELHO_M, RAIO_NO_SOL_DA_PLANTA_M } from '../../utils/blueprintPrediosDoMapa';
 import { arvoresDaCobertura } from '../../utils/blueprintMaqueteArvores';
 import { entornoAVista } from '../../utils/blueprintMaqueteEntorno';
 import { anelValido } from '../../utils/blueprintPlato3d';
@@ -5460,23 +5460,48 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           },
     };
   }, [empreendimentoDoTerreno, empreendimentoVinculado, medidasDaPlanta, terreno, avisoFichaAutomatica, avisoEscrituraAutomatica, dadosDaFicha.lote, editor.model.boundaries]);
-  const prismasDoEntornoDoEstudo = useMemo(() => {
+  /**
+   * OS PRÉDIOS DO MAPA NO SOL E NO ESPELHO (13/12/2026, fase 2 de docs/planos/2026-12-13-vizinhos-do-mapa-overture.md):
+   * a lista gravada por "Buscar prédios do mapa", no desenho pela georreferência de agora, sem os que estão DENTRO do
+   * lote (o que existe hoje no terreno, que o projeto substitui). Entram no sol da Planta os de até 60 m do lote (o
+   * quarteirão, que faz sombra), e no Espelho os de até 200 m. A Maquete desenha todos.
+   */
+  const anelDoLote = useMemo(() => medirTerreno(divisasDoLote(editor.model.boundaries))?.anel ?? null, [editor.model.boundaries]);
+  const prediosDoMapaNoDesenhoDoEstudo = useMemo(() => {
+    const g = editor.model.georreferencia;
+    const d = entornoDoEstudo.prediosDoMapa;
+    return g && d ? prediosDoMapaNoDesenho(d, g, anelDoLote) : [];
+  }, [editor.model.georreferencia, entornoDoEstudo.prediosDoMapa, anelDoLote]);
+  /** O centro do lote (sem lote, a origem do desenho = o ponto da georreferência): de onde se mede o raio. */
+  const centroDoLote = useMemo(() => (anelDoLote && anelDoLote.length >= 3 ? centroDoAnel(anelDoLote) : { x: 0, y: 0 }), [anelDoLote]);
+  const prismasDoMapaNoSol = useMemo(
+    () => prismasDosPrediosDoMapa(prediosNoRaio(prediosDoMapaNoDesenhoDoEstudo, centroDoLote, RAIO_NO_SOL_DA_PLANTA_M)),
+    [prediosDoMapaNoDesenhoDoEstudo, centroDoLote],
+  );
+  /** Os vizinhos declarados por divisa (os do pavimento à vista). */
+  const prismasDoEntornoPorDivisa = useMemo(() => {
     return prismasDoEntorno(entornoDoEstudo.vizinhos, limitesDoNivel, terreno?.anel ?? null);
   }, [limitesDoNivel, terreno, entornoDoEstudo.vizinhos]);
+  /** O entorno do sol da Planta: os declarados por divisa + os prédios do mapa do quarteirão. */
+  const prismasDoEntornoDoEstudo = useMemo(() => [...prismasDoEntornoPorDivisa, ...prismasDoMapaNoSol], [prismasDoEntornoPorDivisa, prismasDoMapaNoSol]);
+  /** Os declarados por divisa nas divisas do LOTE (de qualquer pavimento — o bloco e o Espelho não moram num só). */
+  const prismasDoEntornoDoLote = useMemo(
+    () => prismasDoEntorno(entornoDoEstudo.vizinhos, divisasDoLote(editor.model.boundaries), anelDoLote),
+    [entornoDoEstudo.vizinhos, editor.model.boundaries, anelDoLote],
+  );
   /**
    * O SOL DA MASSA (M5b): latitude e norte do estudo, os vizinhos posicionados
    * nas divisas do LOTE (de qualquer pavimento — o bloco não mora num só) e o
    * mínimo da zona (2 h quando ela não diz).
    */
   const solDaMassa = useMemo<Omit<OpcoesDaInsolacaoDaMassa, 'amostragem'>>(() => {
-    const divisas = divisasDoLote(editor.model.boundaries);
     return {
       latitudeGraus: latitudeDoEstudo ?? hipotesesDeInsolacao.latitudeManual,
       rotacaoNorteDeg: norteDoDesenho,
-      entorno: prismasDoEntorno(entornoDoEstudo.vizinhos, divisas, medirTerreno(divisas)?.anel ?? null),
+      entorno: [...prismasDoEntornoDoLote, ...prismasDoMapaNoSol],
       minimaH: zona.insolacaoMinimaH ?? 2,
     };
-  }, [editor.model.boundaries, latitudeDoEstudo, hipotesesDeInsolacao.latitudeManual, norteDoDesenho, entornoDoEstudo.vizinhos, zona.insolacaoMinimaH]);
+  }, [latitudeDoEstudo, hipotesesDeInsolacao.latitudeManual, norteDoDesenho, prismasDoEntornoDoLote, prismasDoMapaNoSol, zona.insolacaoMinimaH]);
   const insolacaoDoNivel = useMemo(() => {
     if (!grafoDoNivel) return [];
     const piso = editor.model.levels.find((l) => l.id === levelId)?.elevationMm ?? 0;
@@ -5604,7 +5629,6 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maqueteAtiva, chaveDaTopografia, editor.model.georreferencia]);
   const coberturaCabe = !!caixaDaMaquete && areaDaCaixaKm2(caixaDaMaquete) <= AREA_MAXIMA_KM2;
-  const prediosOsm = usePrediosDaMaquete(caixaDaMaquete);
   const coberturaDoSolo = useCoberturaDaMaquete(coberturaCabe ? caixaDaMaquete : null);
   const construidoDoEstudo = useMemo(() => {
     const folga = 1000;
@@ -5624,7 +5648,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const g = editor.model.georreferencia;
     if (!maqueteAtiva || !v || !g) return null;
     const cotaEm = amostradorDaMalha(v.grade);
-    const predios = prediosOsm.estado === 'pronto' ? prediosNoDesenho(prediosOsm.predios, g, cotaEm, construidoDoEstudo) : [];
+    // Os prédios do mapa GRAVADOS no estudo (13/12/2026): a Maquete não busca mais o OpenStreetMap ao vivo.
+    const predios = prediosNoDesenho(
+      prediosDoMapaNoDesenhoDoEstudo.map((p) => ({ id: p.chave, anel: p.anel, alturaM: p.alturaM, inicioM: 0 })),
+      cotaEm,
+      construidoDoEstudo,
+    );
     const arvores =
       coberturaDoSolo.estado === 'pronto'
         ? arvoresDaCobertura(coberturaDoSolo.grade, g, cotaEm, { predios: predios.map((p) => p.anel), construido: construidoDoEstudo })
@@ -5636,7 +5665,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       chave: `${chaveDaTopografia}|${cotaZeroDoTerrenoM}|${predios.length}|${arvores.length}|${construidoDoEstudo.length}`,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maqueteAtiva, chaveDaTopografia, editor.model.georreferencia, prediosOsm, coberturaDoSolo, construidoDoEstudo, cotaZeroDoTerrenoM]);
+  }, [maqueteAtiva, chaveDaTopografia, editor.model.georreferencia, prediosDoMapaNoDesenhoDoEstudo, coberturaDoSolo, construidoDoEstudo, cotaZeroDoTerrenoM]);
   // O que vai para o 3D: a parte oculta em Camadas › Terreno sai (o cálculo acima não muda).
   const entornoDaMaquete = useMemo(
     () => entornoAVista(entornoCalculado, { arvores: mostrarArvores3d, predios: mostrarPrediosDoEntorno3d }),
@@ -5650,9 +5679,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const notas: string[] = [];
     // Parte oculta em Camadas › Terreno não leva nota nem crédito (não está na tela).
     if (mostrarPrediosDoEntorno3d) {
-      if (prediosOsm.estado === 'carregando') notas.push('Buscando os prédios do OpenStreetMap…');
-      else if (prediosOsm.estado === 'erro') notas.push(`Prédios não vieram: ${prediosOsm.motivo}.`);
-      else if (prediosOsm.estado === 'pronto') notas.push((entornoCalculado?.predios.length ?? 0) > 0 ? `Prédios ${ATRIBUICAO_OSM}` : 'Nenhum prédio do OpenStreetMap nesta área.');
+      const d = entornoDoEstudo.prediosDoMapa;
+      if (!d) notas.push('Sem prédios do entorno: busque os prédios do mapa em Conferência › Insolação (Entorno).');
+      else notas.push((entornoCalculado?.predios.length ?? 0) > 0 ? `Prédios do mapa: ${d.atribuicao}` : 'Nenhum prédio do mapa sobre o relevo desta área.');
     }
     if (mostrarArvores3d) {
       if (!coberturaCabe) notas.push(`Sem árvores: o terreno passa de ${AREA_MAXIMA_KM2} km².`);
@@ -5662,7 +5691,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     }
     return notas;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maqueteAtiva, chaveDaTopografia, editor.model.georreferencia, prediosOsm, coberturaDoSolo, coberturaCabe, entornoCalculado, mostrarArvores3d, mostrarPrediosDoEntorno3d]);
+  }, [maqueteAtiva, chaveDaTopografia, editor.model.georreferencia, entornoDoEstudo.prediosDoMapa, coberturaDoSolo, coberturaCabe, entornoCalculado, mostrarArvores3d, mostrarPrediosDoEntorno3d]);
 
   /**
    * O chão sob a pessoa no modo de percorrer, em metros de mundo: o 3D usa
@@ -10325,10 +10354,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * (o mesmo encadeamento do decorado) a latitude, o norte e os vizinhos já em prismas — os mesmos do sol da massa.
    * Sem norte ou sem latitude de verdade não envia: a suposição da Planta não vale para quem compra.
    */
-  const entornoParaOEspelho = useMemo(
-    () => (latitudeDoEstudo != null && norteDoDesenho != null ? entornoParaGravar({ latitude: latitudeDoEstudo, norteDeg: norteDoDesenho, prismas: solDaMassa.entorno ?? [] }) : null),
-    [latitudeDoEstudo, norteDoDesenho, solDaMassa.entorno],
-  );
+  const entornoParaOEspelho = useMemo(() => {
+    if (latitudeDoEstudo == null || norteDoDesenho == null) return null;
+    // Os declarados por divisa + os prédios do mapa até 200 m (fase 2 dos vizinhos do mapa), com os créditos do mapa.
+    const doMapa = prismasDosPrediosDoMapa(prediosNoRaio(prediosDoMapaNoDesenhoDoEstudo, centroDoLote, RAIO_NO_ESPELHO_M));
+    return entornoParaGravar({
+      latitude: latitudeDoEstudo,
+      norteDeg: norteDoDesenho,
+      prismas: [...prismasDoEntornoDoLote, ...doMapa],
+      atribuicao: doMapa.length > 0 ? entornoDoEstudo.prediosDoMapa?.atribuicao : null,
+    });
+  }, [latitudeDoEstudo, norteDoDesenho, prismasDoEntornoDoLote, prediosDoMapaNoDesenhoDoEstudo, centroDoLote, entornoDoEstudo.prediosDoMapa]);
   const [entornoNoBanco, setEntornoNoBanco] = useState<{ empreendimentoId: string; gravado: EntornoGravado | null } | null>(null);
   const empreendimentoDoEntornoId = tarefaAberta === 'insolacao' ? empreendimentoDoDecorado?.id ?? null : null;
   useEffect(() => {
@@ -12416,7 +12452,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       desabilitado: motivoSemEntorno !== null,
       ajuda:
         motivoSemEntorno ??
-        'Os prédios vizinhos da Maquete, do OpenStreetMap, com a altura que o mapa informa. Oculte para ver só o terreno e o estudo; o resto da Maquete fica.',
+        'Os prédios do mapa gravados no estudo (Conferência › Insolação › Prédios do mapa: Overture Maps, com a altura do mapa ou estimada). Oculte para ver só o terreno e o estudo; o resto da Maquete fica.',
     },
   ];
   /**
@@ -13794,7 +13830,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       unidadeDaMassa={unidadeDoBlocoSel}
       onPisoDaMassa={(blocoId, indice, unidade) => setPisoDaMassa({ blocoId, indice, unidade: unidade ?? null })}
       sol={solNo3d}
-      entorno={hipotesesDeInsolacao.solNo3d ? prismasDoEntornoDoEstudo : undefined}
+      // Com a Maquete, os prédios do mapa são dela (aparecem e somem pela camada dela): aqui só os declarados por divisa.
+      entorno={hipotesesDeInsolacao.solNo3d ? (maqueteAtiva ? prismasDoEntornoPorDivisa : prismasDoEntornoDoEstudo) : undefined}
       relevo={mostrarTerreno3d && terrenoAVista ? (superficieDeProjeto3d?.malha ?? relevo3d) : null}
       relevoChave={`${chaveDaTopografia}:${cotaZeroDoTerrenoM}|${superficieDeProjeto3d?.chave ?? 'natural'}`}
       saldoDoPlato={mostrarTerreno3d && terrenoAVista ? saldoDoPlato3d : null}
@@ -14465,7 +14502,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             produto={distribuicaoDoProduto}
             financeiro={financeiroDoEstudo}
             insolacao={insolacaoDoEstudoDeMassa}
-            origemDoSol={`${latitudeDoEstudo != null ? `latitude da georreferência (${latitudeDoEstudo.toFixed(2).replace('.', ',')}°)` : `latitude SUPOSTA (${hipotesesDeInsolacao.latitudeManual.toFixed(2).replace('.', ',')}°) — georreferencie o estudo`} · ${norteDoDesenho == null ? 'norte = +Y do desenho' : `norte girado ${norteDoDesenho}°`} · ${entornoDoEstudo.vizinhos.length} vizinho(s) declarado(s)`}
+            origemDoSol={`${latitudeDoEstudo != null ? `latitude da georreferência (${latitudeDoEstudo.toFixed(2).replace('.', ',')}°)` : `latitude SUPOSTA (${hipotesesDeInsolacao.latitudeManual.toFixed(2).replace('.', ',')}°) — georreferencie o estudo`} · ${norteDoDesenho == null ? 'norte = +Y do desenho' : `norte girado ${norteDoDesenho}°`} · ${entornoDoEstudo.vizinhos.length} vizinho(s) declarado(s)${prismasDoMapaNoSol.length > 0 ? ` + ${prismasDoMapaNoSol.length} prédio(s) do mapa até ${RAIO_NO_SOL_DA_PLANTA_M} m` : ''}`}
             onAbrirEntorno={() => {
               setTelaAberta(null);
               setTarefa('insolacao');

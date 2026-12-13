@@ -443,6 +443,12 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena: cenaRecebida, dados,
                             </Suspense>
                         </SeODesenhoFalhar>
                         <p aria-hidden="true" className={`pointer-events-none absolute bottom-2 left-3 text-xs ${presetDeLuz.textoSobreOCeu === 'claro' ? 'text-slate-200' : 'text-gray-500'}`}>Arraste para girar · role ou pince para aproximar · toque numa unidade</p>
+                        {/* Vizinhos vindos de um mapa (Overture/OSM, 13/12/2026): a licença pede os créditos enquanto estão à vista. */}
+                        {desenharVizinhos && cena.entorno?.atribuicao && (
+                            <p className={`pointer-events-none absolute right-3 top-2 max-w-[70%] text-right text-[11px] ${presetDeLuz.textoSobreOCeu === 'claro' ? 'text-slate-200' : 'text-gray-600'}`} data-testid="atribuicao-dos-vizinhos">
+                                Vizinhos: {cena.entorno.atribuicao}
+                            </p>
+                        )}
                     </div>
                 ) : (
                     <p role="status" className="rounded-[10px] border border-gray-100 bg-gray-50 p-4 text-sm text-gray-700">

@@ -103,7 +103,26 @@ longe e de perto.
   Overture 2026-11-18.0, 5.850 prédios nos 2 ladrilhos, **497 em 250 m**, todos com altura ESTIMADA, 145 KB gravados,
   ~2 s. ⚠️ A migration tem de estar aplicada ANTES do merge: sem a coluna, o `select` do entorno falha e a gaveta cai
   no modo "só nesta sessão" também para os vizinhos por divisa.
-- [ ] Fase 2
+- [x] Fase 2 — 4 de 4 (13/12). Sem migration (o `atribuicao` é campo novo do jsonb `espelho_entorno`, que o CHECK e
+  as RPCs repassam como vêm).
+  - Maquete: desenha a lista GRAVADA (`prediosDoMapaNoDesenho`, pela georreferência de agora); saiu
+    `hooks/usePrediosDaMaquete.ts` (OpenFreeMap ao vivo). Sem lista, a nota manda buscar em Conferência › Insolação.
+    Harness `docs/spikes/terreno-grande-3d` (`?osm=1&estilo=MAQUETE&lat=-22.6134814&lon=-46.0578915`): 362 prédios do
+    Overture sobre o relevo, 0 erro.
+  - Sol da Planta (gaveta, Estudo de massa e 3D): vizinhos por divisa + prédios do mapa com o centro a até 60 m do
+    centro do lote; o prédio com o centro DENTRO do lote sai (é o que o projeto substitui). Com a Maquete ligada, o 3D
+    deixa os prédios do mapa para ela (sem prisma duplicado).
+  - Espelho: "Enviar entorno" leva os declarados + os do mapa até 200 m, com `atribuicao`; o Espelho escreve
+    "Vizinhos: © Overture Maps Foundation · © colaboradores do OpenStreetMap" quando os vizinhos estão à vista.
+  - Medido (rede, `OVERTURE_REDE=1 npx vitest run prediosDoMapaOvertureRede`): no Garden, **314 prédios em 200 m =
+    56 KB** no `espelho_entorno`. Celular (Pixel 7 emulado, CPU 4× mais lenta, harness do Espelho com `?entorno=`):
+    girando, **31 quadros/s com os 314 × 35 com 2 vizinhos**; 0 erro.
+  - Achado e corrigido: o prédio cortado na divisa de dois ladrilhos vem em 2 PEÇAS com o MESMO id (fase 1) → chaves
+    repetidas no React. O desenho ganhou `chave` única por peça; o `id` continua o do prédio (a altura à mão da fase 3
+    vale para as duas peças).
+  - Conferência no app (`c:/tmp/pwtest/conferencia-vizinhos-do-mapa-f2.cjs`, conta de conferência, planta "ZZ TESTE"
+    arquivada): lote 20 × 40 m no ponto do Garden, 519 prédios gravados em ~3 s, linha de uso na gaveta, 3D com os
+    prédios do mapa em volta do lote, 0 erro no console.
 - [ ] Fase 3
 - [ ] Fase 4
 

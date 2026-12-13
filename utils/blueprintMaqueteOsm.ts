@@ -1,27 +1,20 @@
 /**
- * OS PRÉDIOS DO ENTORNO NA MAQUETE (25/11/2026, o reel da Hektar; decisão do usuário: prédios do
- * OpenStreetMap). Puro: a caixa do terreno → os ladrilhos vetoriais que a cobrem → prismas no espaço
- * do DESENHO (mm), já com a base no relevo.
+ * OS PRÉDIOS DO ENTORNO NA MAQUETE — a geometria dos ladrilhos e o pouso no relevo. Puro.
  *
- * ─── POR QUE LADRILHO VETORIAL, E NÃO O OVERPASS ────────────────────────────
+ * Histórico: 25/11/2026 (o reel da Hektar) a Maquete buscava AO VIVO os prédios do OpenStreetMap nos ladrilhos do
+ * OpenFreeMap (o Overpass era instável: 502 "at capacity", 40 s, 504). 13/12/2026 (decisão do usuário, fase 2 de
+ * docs/planos/2026-12-13-vizinhos-do-mapa-overture.md): a Maquete usa SÓ a lista gravada no estudo por "Buscar
+ * prédios do mapa" (Overture Maps, que já traz os prédios do OSM e os do Google/Microsoft — em Cambuí o OSM tinha 8
+ * prédios em 1 km). A busca mora em `services/prediosDoMapaService.ts`; o formato, em `utils/blueprintPrediosDoMapa.ts`.
  *
- * A 1ª versão consultava o Overpass. Medido em 25/11/2026: o servidor principal respondeu "at
- * capacity" (502) e, noutra hora, levou 40 s; dos espelhos, um deu 504 e dois estouraram 60 s. Os
- * MESMOS dados do OSM vêm do OpenFreeMap (esquema OpenMapTiles) em ladrilhos por CDN: CORS `*`,
- * ~80 ms por ladrilho, e a camada `building` já traz `render_height` (altura do OSM, ou andares, ou
- * 5 m). No zoom 14 o OpenMapTiles JUNTA os prédios de mesma altura numa feição com vários anéis —
- * cada anel externo é um prédio (170 prédios em 14 feições no centro de Campinas).
- *
- * Licença: ODbL. A atribuição aparece no 3D enquanto os prédios estão à vista.
+ * Aqui ficam: a caixa da grade do relevo, os ladrilhos XYZ que cobrem uma caixa, o ladrilho ↔ lat/lon, o recorte do
+ * anel no ladrilho (usados pela leitura do Overture) e `prediosNoDesenho` (os prédios já no desenho → apoiados no
+ * relevo, sem o que o estudo construiu por cima).
  */
 
 import type { Georreferencia, Point } from './blueprintKernel';
-import { geoParaLocal, localParaGeo, type GradeDeElevacao, type LatLon } from './blueprintTopografia';
-import type { CamadaMvt } from './geo/mvt';
+import { localParaGeo, type GradeDeElevacao, type LatLon } from './blueprintTopografia';
 
-/** O TileJSON do OpenFreeMap: dá o molde da URL dos ladrilhos (a versão muda a cada semana). */
-export const URL_OPENFREEMAP = 'https://tiles.openfreemap.org/planet';
-export const ATRIBUICAO_OSM = '© OpenMapTiles © colaboradores do OpenStreetMap (OpenFreeMap)';
 /** O zoom em que a camada `building` existe (13–14); no 14 vem com o contorno de cada prédio. */
 export const ZOOM_DOS_PREDIOS = 14;
 /** Teto de ladrilhos por terreno: 4 × 4 no zoom 14 ≈ 10 km de lado — mais que isso não é maquete de lote. */
@@ -131,34 +124,18 @@ export function areaNoLadrilho(anel: readonly { x: number; y: number }[]): numbe
   return s / 2;
 }
 
-/** Um prédio no mundo, antes de ir ao desenho. */
-export interface PredioGeo {
-  anel: LatLon[];
-  /** Altura do topo acima do chão (m) — `render_height`. */
+// ── No desenho ──────────────────────────────────────────────────────────────
+
+/** Um prédio já no desenho (mm), antes de pousar no relevo. */
+export interface PredioNoDesenho {
+  id: string;
+  /** Contorno no desenho (mm), sem repetir o primeiro ponto no fim. */
+  anel: Point[];
+  /** Altura do topo acima do chão (m). */
   alturaM: number;
-  /** Onde o volume começa acima do chão (m) — `render_min_height` (parte de prédio elevada). */
+  /** Onde o volume começa acima do chão (m); 0 = do chão. */
   inicioM: number;
 }
-
-/** A camada `building` de um ladrilho → prédios (um por anel externo, recortado no ladrilho). */
-export function prediosDoLadrilho(camada: CamadaMvt, t: Ladrilho): PredioGeo[] {
-  const out: PredioGeo[] = [];
-  for (const f of camada.feicoes) {
-    if (f.tipo !== 3 || f.propriedades.hide_3d === true) continue;
-    const altura = typeof f.propriedades.render_height === 'number' ? f.propriedades.render_height : 5;
-    const inicio = typeof f.propriedades.render_min_height === 'number' ? f.propriedades.render_min_height : 0;
-    if (!(altura > inicio)) continue;
-    for (const anel of f.geometria) {
-      if (areaNoLadrilho(anel) <= 0) continue; // furo (pátio interno): a maquete não o abre
-      const recortado = recortarNoLadrilho(anel, camada.extent);
-      if (recortado.length < 3 || Math.abs(areaNoLadrilho(recortado)) < 1) continue;
-      out.push({ anel: recortado.map((p) => geoDoLadrilho(t, p.x, p.y, camada.extent)), alturaM: altura, inicioM: inicio });
-    }
-  }
-  return out;
-}
-
-// ── No desenho ──────────────────────────────────────────────────────────────
 
 export interface PredioDaMaquete {
   id: string;
@@ -194,7 +171,7 @@ export function caixaDoAnel(anel: readonly Point[]): Caixa {
 const cruzam = (a: Caixa, b: Caixa) => a.minX <= b.maxX && b.minX <= a.maxX && a.minY <= b.maxY && b.minY <= a.maxY;
 
 /**
- * Os prédios → o desenho.
+ * Os prédios (já no desenho) → apoiados no relevo.
  *
  * - `cotaEm(p)`: a cota do relevo (m) num ponto do desenho, `null` fora da malha. Prédio com
  *   QUALQUER vértice fora da malha fica de fora — meio prédio pendurado na borda do bloco não é
@@ -202,15 +179,10 @@ const cruzam = (a: Caixa, b: Caixa) => a.minX <= b.maxX && b.minX <= a.maxX && a
  * - `construido`: as caixas (mm) do que o próprio estudo já desenhou (paredes, massa), com folga.
  *   O prédio que cruza uma delas sai: ali o projeto substitui o que existe.
  */
-export function prediosNoDesenho(
-  predios: readonly PredioGeo[],
-  geo: Georreferencia,
-  cotaEm: (p: Point) => number | null,
-  construido: readonly Caixa[] = [],
-): PredioDaMaquete[] {
+export function prediosNoDesenho(predios: readonly PredioNoDesenho[], cotaEm: (p: Point) => number | null, construido: readonly Caixa[] = []): PredioDaMaquete[] {
   const saida: PredioDaMaquete[] = [];
-  predios.forEach((pg, i) => {
-    const anel = pg.anel.map((c) => geoParaLocal(c, geo));
+  predios.forEach((pg) => {
+    const anel = pg.anel;
     if (anel.length < 3) return;
     if (construido.some((c) => cruzam(caixaDoAnel(anel), c))) return;
     let chao = Infinity;
@@ -220,7 +192,7 @@ export function prediosNoDesenho(
       if (c < chao) chao = c;
     }
     if (!Number.isFinite(chao)) return;
-    saida.push({ id: `osm-${i}`, anel, baseM: chao + pg.inicioM, alturaM: pg.alturaM - pg.inicioM });
+    saida.push({ id: pg.id, anel, baseM: chao + pg.inicioM, alturaM: pg.alturaM - pg.inicioM });
   });
   return saida;
 }

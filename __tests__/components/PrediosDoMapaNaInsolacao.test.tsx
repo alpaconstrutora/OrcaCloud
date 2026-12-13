@@ -52,6 +52,7 @@ describe('Prédios do mapa na Insolação', () => {
     expect(bloco).toContain('Nenhum prédio do mapa neste estudo');
     expect(bloco).toContain('raio de 250 m');
     expect(bloco).toContain('6 m; 3,5 m abaixo de 70 m²; 8,5 m acima de 350 m²');
+    expect(screen.queryByTestId('predios-do-mapa-uso')).toBeNull();
     expect(screen.getByTestId('buscar-predios-do-mapa').textContent).toBe('Buscar prédios do mapa');
   });
 
@@ -60,6 +61,9 @@ describe('Prédios do mapa na Insolação', () => {
     const resumo = screen.getByTestId('predios-do-mapa-resumo').textContent ?? '';
     expect(resumo).toContain('3 prédio(s) num raio de 250 m: 1 com a altura do mapa, 0 pelos andares, 2 com a altura estimada');
     expect(resumo).toContain('Overture 2026-11-18.0, buscados em 13/12/2026');
+    expect(screen.getByTestId('predios-do-mapa-uso').textContent).toBe(
+      'Usados na Maquete (todos), no sol desta gaveta (até 60 m do lote) e no Espelho 3D (até 200 m, ao enviar o entorno). O prédio de dentro do lote fica de fora.',
+    );
     expect(screen.getByTestId('predios-do-mapa').textContent).toContain('© Overture Maps Foundation');
     expect(screen.getByTestId('buscar-predios-do-mapa').textContent).toBe('Buscar de novo');
   });

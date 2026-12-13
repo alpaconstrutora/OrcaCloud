@@ -474,7 +474,7 @@ export default function TelaEstudoDeMassa({ medida: r, hipoteses: h, onHipoteses
               )}
               <p className="text-xs text-gray-500">
                 Sol nas fachadas: média pela área de fachada. Lote livre: a parte fora das projeções com {n1(sol.minimaH)} h ou mais. Vizinho: o térreo a 1 m da divisa, com a massa menos sem ela. Orientação: a fachada maior (no empate, a de mais sol).{' '}
-                Sombra do entorno declarado, dos outros blocos e do próprio bloco (a asa do L sombreia a outra); garagem e subsolo não têm fachada útil. Fachada: 3 pontos ao longo × 1º, meio e topo dos pavimentos, a 1,20 m do piso.
+                Sombra do entorno declarado, dos prédios do mapa (até 60 m do lote), dos outros blocos e do próprio bloco (a asa do L sombreia a outra); garagem e subsolo não têm fachada útil. Fachada: 3 pontos ao longo × 1º, meio e topo dos pavimentos, a 1,20 m do piso.
                 {origemDoSol ? ` Sol: ${origemDoSol}.` : ''}
               </p>
             </section>

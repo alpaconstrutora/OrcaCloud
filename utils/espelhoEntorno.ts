@@ -29,6 +29,12 @@ export interface EntornoDoEspelho {
   /** O norte do desenho (graus), o mesmo da georreferência do estudo. */
   norteDeg: number;
   vizinhos: VizinhoNoEspelho[];
+  /**
+   * Créditos dos vizinhos que vieram de um mapa (Overture/OpenStreetMap, 13/12/2026 — fase 2 de
+   * docs/planos/2026-12-13-vizinhos-do-mapa-overture.md): o Espelho mostra enquanto os vizinhos estão à vista (a
+   * licença ODbL pede). Ausente = só vizinhos declarados à mão.
+   */
+  atribuicao?: string;
 }
 
 const ehPonto = (p: unknown): p is Point =>
@@ -37,8 +43,9 @@ const ehPonto = (p: unknown): p is Point =>
 const latitudeValida = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= -90 && v <= 90;
 
 /** Da Planta para o banco: arredonda ao mm (o banco não precisa de mais, e `mesmoEntorno` compara o que foi gravado). */
-export function entornoParaGravar(e: { latitude: number; norteDeg: number; prismas: readonly { rotulo: string; anel: readonly Point[]; alturaMm: number }[] }): EntornoDoEspelho {
+export function entornoParaGravar(e: { latitude: number; norteDeg: number; prismas: readonly { rotulo: string; anel: readonly Point[]; alturaMm: number }[]; atribuicao?: string | null }): EntornoDoEspelho {
   return {
+    ...(e.atribuicao ? { atribuicao: e.atribuicao } : {}),
     versao: 1,
     latitude: Math.round(e.latitude * 1e6) / 1e6,
     norteDeg: Math.round(e.norteDeg * 100) / 100,
@@ -62,7 +69,7 @@ export function entornoDaColuna(raw: unknown): EntornoDoEspelho | null {
     const rotulo = (v as VizinhoNoEspelho).rotulo;
     vizinhos.push({ rotulo: typeof rotulo === 'string' ? rotulo : 'Vizinho', anel: anel.map((p) => ({ x: p.x, y: p.y })), alturaMm: altura });
   }
-  return { versao: 1, latitude: r.latitude, norteDeg: norte, vizinhos };
+  return { versao: 1, latitude: r.latitude, norteDeg: norte, vizinhos, ...(typeof r.atribuicao === 'string' && r.atribuicao ? { atribuicao: r.atribuicao } : {}) };
 }
 
 /** O desenho mudou desde o último envio? (o botão da Planta só liga quando mudou.) */

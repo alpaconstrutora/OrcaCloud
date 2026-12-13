@@ -10,12 +10,16 @@
  *   ?investidor=1&obra=<url> troca os dados de mentira por uma obra real gravada em JSON (nunca no git).
  * E4 (04/12/2026): a cena principal tem o entorno de Campinas (latitude −22,9°, norte = +Y) com 2 vizinhos da Torre A,
  * para "Sol do lugar" e "Vizinhos"; ?torres=1 (só esquemática) mostra os botões desligados com o motivo.
+ * Vizinhos do mapa (13/12/2026, fase 2 de docs/planos/2026-12-13-vizinhos-do-mapa-overture.md): ?entorno=<url> troca
+ * os 2 vizinhos por um entorno gravado em JSON (ex.: o do teste `prediosDoMapaOvertureRede` com SAIDA_ENTORNO — nunca no
+ * git), para ver os créditos e medir o desempenho com centenas de prédios.
  */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import Espelho3D from '../../../components/espelho3d/Espelho3D';
 import type { DadosDaUnidade } from '../../../components/espelho3d/FichaDaUnidade';
 import { montarCenaDoEspelho, type TorreDoEspelho } from '../../../utils/espelhoDeVendas3d';
+import { entornoDaColuna } from '../../../utils/espelhoEntorno';
 import { EstoqueEm3D, SeletorDaVisaoDoEstoque, type EstoqueEm3DState } from '../../../components/broker/EstoqueEm3D';
 import { montarEspelhoDoEstoque, type ImovelDoEstoque } from '../../../utils/espelhoDoEstoque';
 import PortalEspelho from '../../../components/investor/portal/PortalEspelho';
@@ -106,7 +110,8 @@ const MAPA_DO_LAZER = {
     { x: 0.5, y: 0.5, nome: 'Salão de festas', descricao: null, area: null, foto_url: null },
   ],
 };
-const cena = montarCenaDoEspelho({ torres, distancias: [{ torre_a: 'A', torre_b: 'B', distancia_m: 18 }], entorno: ENTORNO, mapaDoLazer: MAPA_DO_LAZER });
+const entornoDeFora = q.get('entorno') ? entornoDaColuna(await (await fetch(q.get('entorno')!)).json()) : null;
+const cena = montarCenaDoEspelho({ torres, distancias: [{ torre_a: 'A', torre_b: 'B', distancia_m: 18 }], entorno: entornoDeFora ?? ENTORNO, mapaDoLazer: MAPA_DO_LAZER });
 
 function Harness() {
   return (

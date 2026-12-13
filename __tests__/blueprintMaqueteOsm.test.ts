@@ -1,7 +1,8 @@
 /**
- * Os prédios do OpenStreetMap na Maquete (25/11/2026), pelos ladrilhos vetoriais do OpenFreeMap: a
- * caixa do terreno, os ladrilhos que a cobrem, o recorte na borda do ladrilho e os prismas no
- * desenho com a base no relevo.
+ * A geometria dos prédios da Maquete: a caixa do terreno, os ladrilhos que a cobrem, o recorte na borda do ladrilho
+ * (usados pela leitura do Overture desde 13/12/2026) e os prédios no desenho com a base no relevo. A leitura da camada
+ * `building` do OpenFreeMap saiu com a busca ao vivo (fase 2 de docs/planos/2026-12-13-vizinhos-do-mapa-overture.md);
+ * a do Overture é testada em blueprintPrediosDoMapa.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,13 +11,10 @@ import {
   geoDoLadrilho,
   ladrilhosDaCaixa,
   MAX_LADRILHOS,
-  prediosDoLadrilho,
   prediosNoDesenho,
   recortarNoLadrilho,
-  type PredioGeo,
+  type PredioNoDesenho,
 } from '../utils/blueprintMaqueteOsm';
-import type { CamadaMvt } from '../utils/geo/mvt';
-import { localParaGeo } from '../utils/blueprintTopografia';
 
 const GEO = { latitude: -22.9, longitude: -47.06 };
 
@@ -73,62 +71,36 @@ describe('recorte e anéis', () => {
   });
 });
 
-describe('prediosDoLadrilho', () => {
-  const t = { z: 14, x: 6050, y: 9262 };
-  const quadrado = (x: number, y: number, l: number, horario = true) =>
-    horario
-      ? [{ x, y }, { x: x + l, y }, { x: x + l, y: y + l }, { x, y: y + l }, { x, y }]
-      : [{ x, y }, { x, y: y + l }, { x: x + l, y: y + l }, { x: x + l, y }, { x, y }];
-
-  it('cada anel EXTERNO da feição juntada vira um prédio com a altura dela; furo e hide_3d ficam de fora', () => {
-    const camada: CamadaMvt = {
-      nome: 'building',
-      extent: 4096,
-      feicoes: [
-        { id: null, tipo: 3, propriedades: { render_height: 5, render_min_height: 0 }, geometria: [quadrado(100, 100, 50), quadrado(300, 300, 40), quadrado(110, 110, 10, false)] },
-        { id: null, tipo: 3, propriedades: { render_height: 60, render_min_height: 3 }, geometria: [quadrado(1000, 1000, 80)] },
-        { id: null, tipo: 3, propriedades: { render_height: 30, hide_3d: true }, geometria: [quadrado(2000, 2000, 80)] },
-        { id: null, tipo: 2, propriedades: {}, geometria: [[{ x: 0, y: 0 }, { x: 10, y: 10 }]] },
-      ],
-    };
-    const ps = prediosDoLadrilho(camada, t);
-    expect(ps.map((p) => p.alturaM)).toEqual([5, 5, 60]);
-    expect(ps[2].inicioM).toBe(3);
-    // O 1º anel, em lat/lon, cai dentro do ladrilho.
-    const no = geoDoLadrilho(t, 0, 0, 4096);
-    const se = geoDoLadrilho(t, 4096, 4096, 4096);
-    expect(ps[0].anel.every((c) => c.lon >= no.lon && c.lon <= se.lon && c.lat <= no.lat && c.lat >= se.lat)).toBe(true);
-  });
-});
-
 describe('prediosNoDesenho', () => {
   // Relevo: plano inclinado 100 + x/10 m (x em m), definido só em |x|, |y| ≤ 50 m.
   const cotaEm = (p: { x: number; y: number }) => (Math.abs(p.x) <= 50_000 && Math.abs(p.y) <= 50_000 ? 100 + p.x / 10_000 : null);
-  const predio = (x: number, y: number, lado: number, alturaM = 9, inicioM = 0): PredioGeo => ({
-    anel: [{ x, y }, { x: x + lado, y }, { x: x + lado, y: y + lado }, { x, y: y + lado }].map((p) => localParaGeo(p, GEO)),
+  const predio = (x: number, y: number, lado: number, alturaM = 9, inicioM = 0): PredioNoDesenho => ({
+    id: `p${x},${y}`,
+    anel: [{ x, y }, { x: x + lado, y }, { x: x + lado, y: y + lado }, { x, y: y + lado }],
     alturaM,
     inicioM,
   });
 
-  it('o contorno volta ao desenho, com a base na MENOR cota sob ele (+ o início do volume)', () => {
-    const [p] = prediosNoDesenho([predio(10_000, 0, 10_000)], GEO, cotaEm);
+  it('o contorno e o id ficam; a base na MENOR cota sob ele (+ o início do volume)', () => {
+    const [p] = prediosNoDesenho([predio(10_000, 0, 10_000)], cotaEm);
+    expect(p.id).toBe('p10000,0');
     expect(p.anel).toHaveLength(4);
     expect(p.anel[0].x).toBeCloseTo(10_000, 0);
     // x vai de 10 a 20 m → cotas 101 a 102; a base fica na de baixo.
     expect(p.baseM).toBeCloseTo(101, 3);
     expect(p.alturaM).toBe(9);
-    const [elevado] = prediosNoDesenho([predio(10_000, 0, 10_000, 9, 3)], GEO, cotaEm);
+    const [elevado] = prediosNoDesenho([predio(10_000, 0, 10_000, 9, 3)], cotaEm);
     expect(elevado.baseM).toBeCloseTo(104, 3);
     expect(elevado.alturaM).toBe(6);
   });
 
   it('vértice fora do relevo: fora (não pendura na borda do bloco)', () => {
-    expect(prediosNoDesenho([predio(45_000, 0, 10_000)], GEO, cotaEm)).toEqual([]);
+    expect(prediosNoDesenho([predio(45_000, 0, 10_000)], cotaEm)).toEqual([]);
   });
 
   it('cruza o que o estudo desenhou: sai — ali o projeto substitui o existente', () => {
     const construido = [{ minX: -1_000, minY: -1_000, maxX: 2_000, maxY: 2_000 }];
-    const ps = prediosNoDesenho([predio(0, 0, 5_000), predio(20_000, 20_000, 5_000)], GEO, cotaEm, construido);
+    const ps = prediosNoDesenho([predio(0, 0, 5_000), predio(20_000, 20_000, 5_000)], cotaEm, construido);
     expect(ps).toHaveLength(1);
     expect(ps[0].anel[0].x).toBeCloseTo(20_000, 0);
   });

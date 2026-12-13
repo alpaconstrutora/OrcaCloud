@@ -97,8 +97,23 @@ export function motivoSemSol(cena: CenaDoEspelho): string | null {
 const frase = (p: PrismaDoEspelho, paleta: PaletaDoEspelho) =>
     `Unidade ${p.rotulo}, ${p.torre}, ${p.nomeDoAndar}${p.status ? `, ${paleta[p.status].rotulo}` : ''}`;
 
-export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALETA_PADRAO_DO_ESPELHO, mostrarPreco, textoSemPreco, acoesDaFicha, onSelecionar, moldura = true }) => {
+const FORMAS_DO_PREDIO = [
+    { chave: 'PLANTA', rotulo: 'Planta', titulo: 'Cada unidade no formato real, como desenhada na Planta' },
+    { chave: 'SIMPLIFICADA', rotulo: 'Simplificada', titulo: 'O contorno da torre dividido entre as unidades de cada andar' },
+] as const;
+type FormaDoPredio = (typeof FORMAS_DO_PREDIO)[number]['chave'];
+
+export const Espelho3D: React.FC<Espelho3DProps> = ({ cena: cenaRecebida, dados, paleta = PALETA_PADRAO_DO_ESPELHO, mostrarPreco, textoSemPreco, acoesDaFicha, onSelecionar, moldura = true }) => {
     const card = moldura ? 'bg-white rounded-[10px] border border-gray-100 shadow-sm p-4' : '';
+    // A forma do prédio (P3): a da Planta quando enviada (cada unidade no formato real), ou a simplificada. Tudo o mais
+    // (legenda, lista, ficha, planta do andar) lê a cena escolhida — as unidades são as mesmas nas duas.
+    const semForma = cenaRecebida.motivoSemFormaDaPlanta;
+    const [formaEscolhida, setForma] = React.useState<FormaDoPredio>('PLANTA');
+    const forma: FormaDoPredio = semForma ? 'SIMPLIFICADA' : formaEscolhida;
+    const cena = React.useMemo(
+        () => (forma === 'SIMPLIFICADA' && cenaRecebida.prismasSimplificados !== cenaRecebida.prismas ? { ...cenaRecebida, prismas: cenaRecebida.prismasSimplificados } : cenaRecebida),
+        [cenaRecebida, forma],
+    );
     const [destaque, setDestaque] = React.useState<SaleUnitStatus | null>(null);
     const [selecionada, setSelecionada] = React.useState<string | null>(null);
     // A luz do dia (F7): só muda o desenho — céu, sol e, à noite, as unidades acesas. O status segue na cor da legenda.
@@ -271,6 +286,34 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
                     </button>
                 </span>
                 {!cena.mapaDoLazer && <span className="text-xs text-gray-500" data-testid="motivo-sem-lazer">{MOTIVO_SEM_LAZER}</span>}
+                {desenha3d && (
+                    <>
+                        <div role="radiogroup" aria-label="Forma do prédio" className="inline-flex items-center rounded-[6px] border border-gray-200 bg-white p-0.5">
+                            <span aria-hidden="true" className="pl-1.5 pr-1 text-xs text-gray-500">Forma</span>
+                            {FORMAS_DO_PREDIO.map((f) => {
+                                const on = forma === f.chave;
+                                const desligada = f.chave === 'PLANTA' && !!semForma;
+                                return (
+                                    <button
+                                        key={f.chave}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={on}
+                                        disabled={desligada}
+                                        title={desligada ? semForma! : f.titulo}
+                                        onClick={() => setForma(f.chave)}
+                                        className={`h-7 px-2.5 rounded-[4px] text-[13px] font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-40 disabled:cursor-not-allowed ${
+                                            on ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100'
+                                        }`}
+                                    >
+                                        {f.rotulo}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {semForma && <span className="text-xs text-gray-500" data-testid="motivo-sem-forma">{semForma}</span>}
+                    </>
+                )}
                 {desenha3d && (
                     <div className="contents" data-testid="controles-do-sol">
                         <button

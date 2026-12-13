@@ -63,8 +63,11 @@ export interface PavimentoParaGravar {
     elevacaoMm: number;
     alturaMm: number;
     imagens: Record<EstiloDaPlanta, Blob>;
-    unidades: { unit_id: string; andar: number; poligonos: [number, number][][] }[];
+    /** `anelMm` (P3): o contorno da unidade em mm do desenho, para o prédio exato no 3D. */
+    unidades: { unit_id: string; andar: number; poligonos: [number, number][][]; anelMm?: [number, number][] }[];
     comuns: { nome: string; poligono: [number, number][] }[];
+    /** P3: o resto do andar em mm do desenho (neutro no 3D). */
+    comunsMm: [number, number][][];
 }
 
 const ESTILOS_DO_PAVIMENTO: readonly [EstiloDaPlanta, 'humanizada' | 'tecnica' | 'cotas'][] = [['HUMANIZADA', 'humanizada'], ['TECNICA', 'tecnica'], ['COM_MEDIDAS', 'cotas']];
@@ -299,7 +302,7 @@ export const espelhoDeVendasService = {
                     subidos.push(path);
                     imagens[chave] = storageService.getPublicUrl(BUCKET, path);
                 }
-                pavimentos.push({ andares: p.andares, nome: p.nome, elevacaoMm: p.elevacaoMm, alturaMm: p.alturaMm, imagens, unidades: p.unidades, comuns: p.comuns });
+                pavimentos.push({ andares: p.andares, nome: p.nome, elevacaoMm: p.elevacaoMm, alturaMm: p.alturaMm, imagens, unidades: p.unidades, comuns: p.comuns, comunsMm: p.comunsMm });
             }
         } catch (err) {
             if (subidos.length > 0) await storageService.remove(BUCKET, subidos).catch(() => undefined);

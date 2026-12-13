@@ -7,16 +7,17 @@
 import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { montarCenaDoEspelho, type TorreDoEspelho } from '../../utils/espelhoDeVendas3d';
+import { MOTIVO_FORMA_SEM_PLANTA, montarCenaDoEspelho, type TorreDoEspelho } from '../../utils/espelhoDeVendas3d';
+import { plantaDoPredioDaColuna } from '../../utils/espelhoPlantaDoAndar';
 import type { DadosDaUnidade } from '../../components/espelho3d/FichaDaUnidade';
 
 const webgl = vi.hoisted(() => ({ disponivel: true, cenaQuebra: false }));
 vi.mock('../../components/espelho3d/webglDisponivel', () => ({ webglDisponivel: () => webgl.disponivel, reduzMovimento: () => true }));
 vi.mock('../../components/espelho3d/Espelho3DCena', () => ({
-    default: (p: { destaque: string | null; selecionada: string | null; onSelecionar: (id: string | null) => void; luz?: { chave: string; janelas: { fracao: number } }; sol?: number[] | null; vizinhos?: unknown[] | null }) => {
+    default: (p: { cena?: { prismas: { unitId: string | null; anel: { x: number }[] }[] }; destaque: string | null; selecionada: string | null; onSelecionar: (id: string | null) => void; luz?: { chave: string; janelas: { fracao: number } }; sol?: number[] | null; vizinhos?: unknown[] | null }) => {
         if (webgl.cenaQuebra) throw new Error('contexto WebGL perdido');
         return (
-            <button type="button" data-testid="cena" data-destaque={p.destaque ?? ''} data-selecionada={p.selecionada ?? ''} data-luz={p.luz?.chave ?? ''} data-janelas={p.luz?.janelas.fracao ?? ''} data-sol={p.sol ? 'sim' : ''} data-vizinhos={p.vizinhos?.length ?? 0} onClick={() => p.onSelecionar('A-1-2')}>
+            <button type="button" data-testid="cena" data-destaque={p.destaque ?? ''} data-selecionada={p.selecionada ?? ''} data-luz={p.luz?.chave ?? ''} data-janelas={p.luz?.janelas.fracao ?? ''} data-sol={p.sol ? 'sim' : ''} data-vizinhos={p.vizinhos?.length ?? 0} data-x-max-a11={Math.max(...(p.cena?.prismas.find((x) => x.unitId === 'A-1-1')?.anel.map((q) => q.x) ?? [0]))} onClick={() => p.onSelecionar('A-1-2')}>
                 desenho
             </button>
         );
@@ -467,5 +468,53 @@ describe('Espelho3D — mapa do lazer (E5)', () => {
         expect(screen.queryByTestId('controles-do-sol')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: /Lazer 2/ }));
         expect(screen.getByTestId('mapa-do-lazer-no-espelho')).toBeTruthy();
+    });
+});
+
+// P3 (13/12/2026): o prédio exato — a forma da Planta ou a simplificada.
+describe('Espelho3D — forma do prédio (P3)', () => {
+    const forma = () => screen.getByRole('radiogroup', { name: 'Forma do prédio' });
+    const ret = (x0: number, x1: number) => [[x0, 0], [x1, 0], [x1, 8000], [x0, 8000]];
+    /** O andar 1 da Torre A com a forma da Planta: a 101 estreita (3 m) e a 102 larga (7 m) — a simplificada divide ao meio. */
+    const COM_PLANTA: TorreDoEspelho = {
+        ...TORRE,
+        contorno: { anel: [{ x: 0, y: 0 }, { x: 10000, y: 0 }, { x: 10000, y: 8000 }, { x: 0, y: 8000 }], frenteParaFora: { x: 0, y: -1 }, rotacaoNorteDeg: 0 },
+        planta: plantaDoPredioDaColuna({
+            versao: 1,
+            pavimentos: [{
+                andares: [1], nome: '1º', imagens: { humanizada: 'https://x/h.png' }, comuns: [],
+                unidades: [
+                    { unit_id: 'A-1-1', andar: 1, poligonos: [[[0, 0], [0.3, 0], [0.3, 1]]], anelMm: ret(0, 3000) },
+                    { unit_id: 'A-1-2', andar: 1, poligonos: [[[0.3, 0], [1, 0], [1, 1]]], anelMm: ret(3000, 10000) },
+                ],
+            }],
+        }),
+    };
+
+    it('sem a planta do prédio: "Planta" desligada com o motivo escrito, e fica a simplificada', () => {
+        montar();
+        const planta = within(forma()).getByRole('radio', { name: 'Planta' }) as HTMLButtonElement;
+        expect(planta.disabled).toBe(true);
+        expect(planta.title).toBe(MOTIVO_FORMA_SEM_PLANTA);
+        expect(within(forma()).getByRole('radio', { name: 'Simplificada' }).getAttribute('aria-checked')).toBe('true');
+        expect(screen.getByTestId('motivo-sem-forma').textContent).toBe(MOTIVO_FORMA_SEM_PLANTA);
+    });
+
+    it('com a planta: começa na forma da Planta; "Simplificada" volta às fatias, e a legenda não muda', async () => {
+        montar({ cena: montarCenaDoEspelho({ torres: [COM_PLANTA] }) });
+        expect(within(forma()).getByRole('radio', { name: 'Planta' }).getAttribute('aria-checked')).toBe('true');
+        expect(screen.queryByTestId('motivo-sem-forma')).toBeNull();
+        expect((await screen.findByTestId('cena')).getAttribute('data-x-max-a11')).toBe('3000');
+        fireEvent.click(within(forma()).getByRole('radio', { name: 'Simplificada' }));
+        expect(screen.getByTestId('cena').getAttribute('data-x-max-a11')).not.toBe('3000');
+        expect(screen.getByRole('radio', { name: /Disponíveis 3/ })).toBeTruthy();
+        fireEvent.click(within(forma()).getByRole('radio', { name: 'Planta' }));
+        expect(screen.getByTestId('cena').getAttribute('data-x-max-a11')).toBe('3000');
+    });
+
+    it('sem WebGL não há desenho: o seletor de forma não aparece', () => {
+        webgl.disponivel = false;
+        montar({ cena: montarCenaDoEspelho({ torres: [COM_PLANTA] }) });
+        expect(screen.queryByRole('radiogroup', { name: 'Forma do prédio' })).toBeNull();
     });
 });

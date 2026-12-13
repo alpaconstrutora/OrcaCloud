@@ -24,7 +24,7 @@ import { saleUnitClassifier, type SaleUnitStatus } from '../lib/salesAnalysis';
 import type { EmpreendimentoFloor } from '../types/empreendimento';
 import type { EntornoDoEspelho } from './espelhoEntorno';
 import type { MapaDoLazer } from './espelhoMapaDoLazer';
-import type { PlantaDoPredio } from './espelhoPlantaDoAndar';
+import { temFormaExata, type PlantaDoPredio } from './espelhoPlantaDoAndar';
 
 /** O contorno da torre como a Planta o desenhou: o anel do Bloco (mm), a frente do lote e o norte do desenho. */
 export interface ContornoDaTorre {
@@ -100,7 +100,15 @@ export interface TorreNaCena {
 export type EntornoNaCena = EntornoDoEspelho & { frenteParaFora: Point | null };
 
 export interface CenaDoEspelho {
+  /**
+   * Os prismas na forma da PLANTA quando alguma torre a tem (P3: cada unidade ligada no formato real, no andar real);
+   * senão, os mesmos de `prismasSimplificados`.
+   */
   prismas: PrismaDoEspelho[];
+  /** A forma simplificada (o contorno fatiado por unidade): o botão "Forma: Simplificada" mostra estes. */
+  prismasSimplificados: PrismaDoEspelho[];
+  /** Por que o botão "Forma: Planta" fica desligado (null = há a forma da Planta em alguma torre). */
+  motivoSemFormaDaPlanta: string | null;
   torres: TorreNaCena[];
   caixa: CaixaNoChao & { baseMm: number; topoMm: number };
   avisos: string[];
@@ -218,6 +226,57 @@ function prismasDoPiso(m: TorreMontada, piso: PisoDaTorre, anel: Point[], status
   });
 }
 
+export const MOTIVO_FORMA_SEM_PLANTA = 'A Planta deste prédio ainda não foi enviada ao Espelho.';
+export const MOTIVO_FORMA_PLANTA_ANTIGA =
+  'A planta deste prédio foi enviada antes da forma exata: reenvie em "Enviar prédio ao Espelho", na Planta Inteligente.';
+export const MOTIVO_FORMA_SEM_CONTORNO = 'A forma exata precisa do contorno da torre, que ainda não foi enviado pela Planta Inteligente.';
+
+/**
+ * P3 — os prismas de um piso na forma da PLANTA: cada unidade visível no contorno dela (mm do desenho, o referencial
+ * do contorno da torre), as ocultas neutras no lugar delas, e o resto do andar neutro. O pavimento e a altura são os
+ * do Empreendimento, como na forma simplificada (o sol e as vistas não mudam). null = o andar não fecha (sem planta,
+ * ou alguma unidade sem a forma): quem chama usa o simplificado — o andar inteiro, para nada se sobrepor.
+ */
+function prismasExatosDoPiso(m: TorreMontada, piso: PisoDaTorre, statusDe: (u: UnidadeDoPiso) => SaleUnitStatus, ocultas: ReadonlySet<string> | undefined, avisos: Set<string>): PrismaDoEspelho[] | null {
+  const pav = m.t.planta?.pavimentos.find((p) => p.andares.includes(piso.numero));
+  if (!pav || piso.unidades.length === 0) return null;
+  const anelDe = new Map(pav.unidades.filter((u) => u.andar === piso.numero && u.anelMm).map((u) => [u.unitId, u.anelMm!]));
+  const visiveis = piso.unidades.filter((u) => u.id && !ocultas?.has(u.id));
+  const escondidas = piso.unidades.length - visiveis.length;
+  const ocultasDoAndar = (pav.ocultasMm ?? []).filter((o) => o.andar === piso.numero);
+  const semForma = visiveis.filter((u) => !anelDe.has(u.id!)).length + Math.max(0, escondidas - ocultasDoAndar.length);
+  if (semForma > 0) {
+    avisos.add(`Torre "${m.nome}": o ${piso.nome} aparece simplificado — ${semForma === 1 ? '1 unidade está' : `${semForma} unidades estão`} sem a forma enviada pela Planta.`);
+    return null;
+  }
+  const comum = {
+    torreId: m.t.id,
+    torre: m.nome,
+    andar: piso.numero,
+    nomeDoAndar: piso.nome,
+    baseMm: piso.elevacaoMm,
+    topoMm: piso.elevacaoMm + (piso.alturaMm ?? PE_DIREITO_DO_CALCULO_MM),
+    abaixoDoSolo: piso.numero < 0,
+  };
+  const neutro = (anel: readonly { x: number; y: number }[], chave: string): PrismaDoEspelho => ({ ...comum, chave, unitId: null, rotulo: null, anel: anel.map((p) => ({ x: p.x, y: p.y })), status: null });
+  return [
+    ...visiveis.map((u): PrismaDoEspelho => {
+      const d = u.desnivelMm ?? 0;
+      return { ...comum, baseMm: comum.baseMm + d, topoMm: comum.topoMm + d, chave: `${m.t.id}:${piso.numero}:${u.id}`, unitId: u.id!, rotulo: u.nome, anel: anelDe.get(u.id!)!.map((p) => ({ x: p.x, y: p.y })), status: statusDe(u) };
+    }),
+    ...ocultasDoAndar.map((o, k) => neutro(o.anel, `${m.t.id}:${piso.numero}:oculta${k}`)),
+    ...(pav.comunsMm ?? []).map((anel, k) => neutro(anel, `${m.t.id}:${piso.numero}:comum${k}`)),
+  ];
+}
+
+/** Por que não há a forma da Planta na cena (null = alguma torre a tem). */
+function motivoSemFormaDaPlanta(montadas: readonly TorreMontada[]): string | null {
+  if (montadas.some((m) => m.origem === 'PLANTA' && temFormaExata(m.t.planta))) return null;
+  if (montadas.some((m) => temFormaExata(m.t.planta))) return MOTIVO_FORMA_SEM_CONTORNO;
+  if (montadas.some((m) => m.t.planta)) return MOTIVO_FORMA_PLANTA_ANTIGA;
+  return MOTIVO_FORMA_SEM_PLANTA;
+}
+
 /**
  * A cena do espelho: as torres que são edifício (quadra de loteamento fica fora), na ordem da aba Torres e Unidades,
  * cada piso em prismas. Torre sem pavimento nem unidade não entra — o aviso diz por quê.
@@ -256,6 +315,7 @@ export function montarCenaDoEspelho(entrada: EntradaDaCena): CenaDoEspelho {
   const daPlanta = montadas.filter((m) => m.origem === 'PLANTA');
   const grupo = daPlanta.length > 0 ? caixaDe(daPlanta.flatMap((m) => m.anel)) : null;
   const prismas: PrismaDoEspelho[] = [];
+  const prismasSimplificados: PrismaDoEspelho[] = [];
   const naCena: TorreNaCena[] = [];
   let cursor = grupo ? grupo.maxX : 0;
   let anterior: TorreMontada | null = null;
@@ -273,8 +333,16 @@ export function montarCenaDoEspelho(entrada: EntradaDaCena): CenaDoEspelho {
       cursor += c.maxX - c.minX;
       anterior = m;
     }
-    const daTorre = m.pisos.flatMap((piso) => prismasDoPiso(m, piso, anel, statusDe, entrada.unidadesOcultas, avisos));
+    const exata = m.origem === 'PLANTA' && temFormaExata(m.t.planta);
+    const simplificada: PrismaDoEspelho[] = [];
+    const daTorre: PrismaDoEspelho[] = [];
+    for (const piso of m.pisos) {
+      const s = prismasDoPiso(m, piso, anel, statusDe, entrada.unidadesOcultas, avisos);
+      simplificada.push(...s);
+      daTorre.push(...((exata ? prismasExatosDoPiso(m, piso, statusDe, entrada.unidadesOcultas, avisos) : null) ?? s));
+    }
     prismas.push(...daTorre);
+    prismasSimplificados.push(...simplificada);
     naCena.push({
       torreId: m.t.id,
       nome: m.nome,
@@ -301,7 +369,16 @@ export function montarCenaDoEspelho(entrada: EntradaDaCena): CenaDoEspelho {
         };
   const primeiraDaPlanta = daPlanta[0];
   const entorno: EntornoNaCena | null = entrada.entorno && primeiraDaPlanta ? { ...entrada.entorno, frenteParaFora: primeiraDaPlanta.ref.frenteParaFora ?? null } : null;
-  return { prismas, torres: naCena, caixa, avisos: [...avisos], entorno, mapaDoLazer: entrada.mapaDoLazer ?? null };
+  return {
+    prismas,
+    prismasSimplificados,
+    motivoSemFormaDaPlanta: motivoSemFormaDaPlanta(montadas),
+    torres: naCena,
+    caixa,
+    avisos: [...avisos],
+    entorno,
+    mapaDoLazer: entrada.mapaDoLazer ?? null,
+  };
 }
 
 /** Quantas unidades em cada status — os números da legenda. Piso sem unidade não conta. */

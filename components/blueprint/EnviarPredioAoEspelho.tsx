@@ -36,6 +36,7 @@ interface PavimentoPronto {
   imagens: Imagens;
   unidades: PavimentoDesenhado['unidades'];
   comuns: PavimentoDesenhado['comuns'];
+  comunsMm: PavimentoDesenhado['comunsMm'];
 }
 
 export interface Props {
@@ -114,7 +115,7 @@ export const EnviarPredioAoEspelho: React.FC<Props> = ({ model, plano, empreendi
             urls.push(url);
             imagens[e] = { blob, url };
           }
-          setProntos((m) => new Map(m).set(chaveDe(ti, pi), { imagens, unidades: d.unidades, comuns: d.comuns }));
+          setProntos((m) => new Map(m).set(chaveDe(ti, pi), { imagens, unidades: d.unidades, comuns: d.comuns, comunsMm: d.comunsMm }));
         }
       }
     })()
@@ -147,7 +148,7 @@ export const EnviarPredioAoEspelho: React.FC<Props> = ({ model, plano, empreendi
           const p = prontos.get(chaveDe(ti, pi));
           if (!p) return [];
           const imagens = Object.fromEntries(ESTILOS_DA_PLANTA.map((e) => [e, p.imagens[e].blob])) as Record<EstiloDaPlanta, Blob>;
-          return [{ andares: pav.andares, nome: pav.nome, elevacaoMm: pav.elevacaoMm, alturaMm: pav.alturaMm, imagens, unidades: p.unidades, comuns: p.comuns }];
+          return [{ andares: pav.andares, nome: pav.nome, elevacaoMm: pav.elevacaoMm, alturaMm: pav.alturaMm, imagens, unidades: p.unidades, comuns: p.comuns, comunsMm: p.comunsMm }];
         });
         if (pavimentos.length === 0) continue;
         await espelhoDeVendasService.gravarPlantaDoPredio({

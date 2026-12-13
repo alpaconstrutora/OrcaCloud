@@ -24,12 +24,20 @@ export interface ImagensDoPavimento {
 /** Um anel em fração (0–1) da imagem: [[x, y], …]. */
 export type AnelNaImagem = [number, number][];
 
+/** Um ponto em mm do desenho da Planta — o referencial do contorno da torre. */
+export interface PontoMm {
+  x: number;
+  y: number;
+}
+
 export interface UnidadeNaPlantaDoAndar {
   /** O id da unidade no DESENHO de quem lê (o do Empreendimento, ou o traduzido por quem chama). */
   unitId: string;
   andar: number;
   /** Os cômodos da unidade — pintados juntos pela situação dela. */
   poligonos: AnelNaImagem[];
+  /** P3: o contorno da unidade em mm do desenho (o prédio exato no 3D). Ausente no envio de antes da P3. */
+  anelMm?: PontoMm[];
 }
 
 export interface ComumNaPlanta {
@@ -45,6 +53,13 @@ export interface PavimentoDaPlanta {
   imagens: ImagensDoPavimento;
   unidades: UnidadeNaPlantaDoAndar[];
   comuns: ComumNaPlanta[];
+  /** P3: o resto do andar em mm do desenho — neutro no 3D. */
+  comunsMm?: PontoMm[][];
+  /**
+   * P3: a forma das unidades que não se mostram a quem lê (sem tradução de id). Saem da planta do andar, mas guardam
+   * o lugar delas no 3D, neutras — como a fatia da unidade oculta na forma simplificada.
+   */
+  ocultasMm?: { andar: number; anel: PontoMm[] }[];
 }
 
 export interface PlantaDoPredio {
@@ -68,6 +83,19 @@ function anelDaColuna(v: unknown): AnelNaImagem | null {
   return out;
 }
 
+/** Um anel em mm (3+ pontos, todos números), ou null. */
+function anelMmDaColuna(v: unknown): PontoMm[] | null {
+  if (!Array.isArray(v) || v.length < 3) return null;
+  const out: PontoMm[] = [];
+  for (const p of v) {
+    const x = Array.isArray(p) && p.length === 2 ? numero(p[0]) : null;
+    const y = Array.isArray(p) && p.length === 2 ? numero(p[1]) : null;
+    if (x === null || y === null) return null;
+    out.push({ x, y });
+  }
+  return out;
+}
+
 /**
  * A planta do prédio como veio do banco (a coluna crua, ou o que a RPC devolve). `idDaUnidade` traduz o id da unidade
  * do Empreendimento para o do desenho de quem lê (no Estoque, o imóvel); devolver null = a unidade não se mostra a quem
@@ -85,6 +113,7 @@ export function plantaDoPredioDaColuna(v: unknown, idDaUnidade: (unitId: string)
     const andares = [...new Set(p.andares.map(inteiro).filter((a): a is number => a !== null))].sort((a, b) => a - b);
     if (andares.length === 0) continue;
     const unidades: UnidadeNaPlantaDoAndar[] = [];
+    const ocultasMm: { andar: number; anel: PontoMm[] }[] = [];
     for (const u of Array.isArray(p.unidades) ? p.unidades : []) {
       const o = objeto(u);
       const id = texto(o?.unit_id);
@@ -93,8 +122,11 @@ export function plantaDoPredioDaColuna(v: unknown, idDaUnidade: (unitId: string)
       const aneis = o.poligonos.map(anelDaColuna);
       if (aneis.length === 0 || aneis.some((a) => !a)) continue;
       const unitId = idDaUnidade(id);
-      if (unitId) unidades.push({ unitId, andar, poligonos: aneis as AnelNaImagem[] });
+      const anelMm = anelMmDaColuna(o.anelMm);
+      if (unitId) unidades.push({ unitId, andar, poligonos: aneis as AnelNaImagem[], ...(anelMm ? { anelMm } : {}) });
+      else if (anelMm) ocultasMm.push({ andar, anel: anelMm });
     }
+    const comunsMm = (Array.isArray(p.comunsMm) ? p.comunsMm : []).map(anelMmDaColuna).filter((a): a is PontoMm[] => !!a);
     const comuns: ComumNaPlanta[] = [];
     for (const c of Array.isArray(p.comuns) ? p.comuns : []) {
       const o = objeto(c);
@@ -114,9 +146,16 @@ export function plantaDoPredioDaColuna(v: unknown, idDaUnidade: (unitId: string)
       },
       unidades,
       comuns,
+      ...(comunsMm.length ? { comunsMm } : {}),
+      ...(ocultasMm.length ? { ocultasMm } : {}),
     });
   }
   return pavimentos.length > 0 ? { pavimentos } : null;
+}
+
+/** A planta traz a forma exata do prédio (P3)? O envio de antes da P3 só tem as imagens e os polígonos em fração. */
+export function temFormaExata(planta: PlantaDoPredio | null | undefined): boolean {
+  return !!planta?.pavimentos.some((p) => p.unidades.some((u) => u.anelMm) || (p.ocultasMm?.length ?? 0) > 0);
 }
 
 /** A planta de um andar: o pavimento que o cobre e só as unidades DAQUELE andar. Sem planta, ou andar fora = null. */

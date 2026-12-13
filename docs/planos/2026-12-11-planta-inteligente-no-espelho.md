@@ -220,7 +220,7 @@ Garden, por ordem:
   - **Banco:** migration `aplicar_20271212200000_planta_humanizada_externa.sql` (ensaiada e aplicada com autorização em
     12/12): `humanizada_externa`, `pinos_humanizada`, `humanizada_alinhamento` com CHECKs (só na origem PLANTA); as
     duas funções do Espelho entregam os dois primeiros (o alinhamento fica só no cadastro). ACL igual à de antes.
-- [ ] **P2 (12/12/2026) — planta do andar: código pronto (#1046, rascunho); a migration foi ENSAIADA e NÃO aplicada.**
+- [x] **P2 (12/12/2026) — planta do andar: no ar (#1046, merge 3a1411a em 13/12/2026).** A migration foi ensaiada e aplicada com autorização em 12/12, e depois RENOMEADA para `aplicar_20271212600000_…` (o prefixo colidia com a do Market; não rodar de novo).
   Pedido do usuário (12/12/2026), à pergunta "A P2 precisa de uma alteração nova no banco, que só aplico com a sua
   autorização": *"autorizado"*. Quem aplica é o agente que coordena, depois de ler.
   - **Banco:** `aplicar_20271212600000_planta_do_andar_no_espelho.sql` — `empreendimento_towers.espelho_planta jsonb` e
@@ -260,7 +260,46 @@ Garden, por ordem:
     `plantaDoAndarNoEspelhoMigration.test.ts`, `components/PlantaDoAndar.test.tsx`,
     `components/EnviarPredioAoEspelho.test.tsx` (sintéticos). O harness `passeio.mjs` não foi rodado. Roteiro de
     conferência no app, para depois da migration: `c:/tmp/pwtest/conferencia-espelho-p2.cjs`.
-- [ ] P3 · [ ] caso real
+- [ ] **P3 (13/12/2026) — prédio exato no 3D: código pronto (PR desta frente); faltam o celular com 16 pavimentos e o
+  caso real.** Pedido do usuário (13/12/2026): *"Inicie p3"*; depois, *"Fica com p3"*.
+  - **Dados (sem migration):** o envio do prédio (P2) leva, por unidade, `anelMm` — o contorno em mm do desenho, a
+    UNIÃO dos cômodos dela (`contornosDaUniao`, `utils/espelhoContornoDaUnidade.ts`) — e, por pavimento, `comunsMm`: o
+    resto do andar (tudo o que não é das unidades enviadas, com nome ou sem), unido, neutro no 3D. Os cômodos da Planta
+    saem do arranjo dos EIXOS das paredes, então os de uma unidade se encostam sem fresta; a união tira os lados comuns
+    (partidos antes nos vértices do outro lado, o "T") e emenda o resto, ao milímetro inteiro.
+  - **Leitura:** `plantaDoPredioDaColuna` lê `anelMm` e `comunsMm` (o torto sai sem derrubar a planta do andar); a
+    unidade que não se mostra a quem lê sai da planta do andar, mas a forma dela fica em `ocultasMm`, para guardar o
+    lugar no 3D, neutra. `temFormaExata` diz se o envio é da P3.
+  - **Cena:** `montarCenaDoEspelho` devolve `prismas` (na forma da Planta quando alguma torre a tem) e
+    `prismasSimplificados` (a de sempre), e `motivoSemFormaDaPlanta`. Por andar: com o pavimento enviado e TODAS as
+    unidades visíveis com forma, cada unidade vira um prisma no contorno dela, as ocultas e o resto do andar neutros; o
+    pavimento e a altura continuam os do Empreendimento (sol e vistas não mudam).
+  - **Espelho:** `Espelho3D` ganhou "Forma: Planta | Simplificada" na linha do Lazer e do Sol (só com o desenho 3D).
+    Sem a forma, "Planta" fica desligada com o motivo escrito: nunca enviada / enviada antes da P3 (reenviar) / torre sem
+    contorno.
+  - **Decisão minha:** a cena traz as DUAS formas (no lugar de `montarCenaDoEspelho({forma})` do plano): o botão troca
+    sem os três portais remontarem a cena; as unidades são as mesmas nas duas, então legenda, lista, ficha e planta do
+    andar não mudam.
+  - **Decisão minha:** um prisma por unidade (o contorno unido), não um por cômodo — a lista, as contagens e a seleção
+    contam uma vez cada unidade.
+  - **Decisão minha (a "decidir na P0"):** o andar com alguma unidade visível sem forma (sem ligação, ou duplex) cai
+    INTEIRO no simplificado, com o aviso "o Pavimento N aparece simplificado — K unidades sem a forma" — misturar fatias
+    e contornos sobreporia.
+  - **Decisão minha:** a fachada fica no EIXO da parede (o arranjo da Planta): meia parede menor que o contorno do
+    bloco, uns 10 cm — invisível na escala do prédio.
+  - **Decisão minha:** a forma exata só vale para a torre com contorno da Planta (a esquemática não está nas
+    coordenadas do desenho).
+  - **Decisão minha:** a assinatura do envio passou à v2: os prédios enviados antes aparecem "desatualizada" na Planta,
+    para o reenvio trazer a forma.
+  - **Decisão minha:** o Espelho abre na forma da Planta quando ela existe.
+  - **Testes:** `espelhoContornoDaUnidade.test.ts` (união: lado comum, T, L, sentido, pedaços, pátio, 1 mm),
+    `espelhoPredioExato.test.ts` (envio, leitura, cena), `components/Espelho3D.test.tsx` (o botão). Conferência no app
+    (`c:/tmp/pwtest/conferencia-espelho-p3.cjs`, 13/12): 26 ok — envio com a 101 de dois cômodos num contorno só e o
+    hall neutro; o Espelho de verdade abrindo na forma da Planta, trocando para a simplificada, a 101 escolhida pela
+    lista; o 2º andar (a 202 sem ligação) simplificado com o aviso.
+  - **Falta:** medir no CELULAR com 16 pavimentos (não medido; a forma da Planta soma ao andar só os contornos
+    neutros do resto do andar); o harness `passeio.mjs` não foi rodado.
+- [ ] caso real
 
 ### Decisões tomadas na P0 (para o usuário corrigir se discordar)
 

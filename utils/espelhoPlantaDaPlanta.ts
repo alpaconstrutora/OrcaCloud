@@ -33,6 +33,7 @@ import { ROTULO_DO_USO_DO_APP, type RotuloDoUsoNoDesenho } from './blueprintUsos
 import type { UsoDoAmbiente } from './blueprintKernel/model';
 
 import { ESTILOS_DA_PLANTA, ROTULO_DO_ESTILO, type EstiloDaPlanta, type PinoDoComodo } from './espelhoPlantaDaTipologia';
+import { contornosDaUniao } from './espelhoContornoDaUnidade';
 
 // Os tipos moram no módulo LEVE (os portais o carregam sem o desenho da Planta).
 export { ESTILOS_DA_PLANTA, ROTULO_DO_ESTILO };
@@ -800,7 +801,7 @@ export function planoDoPredioNoEspelho(
     pavimentos.sort((a, b) => a.andares[0] - b.andares[0] || a.elevacaoMm - b.elevacaoMm);
     const assinatura = fnv1a(
       JSON.stringify({
-        v: 1,
+        v: 2, // P3 (13/12/2026): o envio passou a levar a forma exata — os de antes aparecem desatualizados.
         pavimentos: pavimentos.map((p) => ({
           desenho: assinaturaDoDesenhoDoPavimento(model, p.levelId, p.recorte, entrada.rotuloDoUso),
           andares: p.andares,
@@ -867,10 +868,15 @@ function recortarModelo(m: BlueprintModel, r: Retangulo): BlueprintModel {
 
 export interface PavimentoDesenhado {
   desenhos: Record<EstiloDaPlanta, DesenhoDaPlanta>;
-  /** Como vai à coluna: os cômodos de cada unidade em fração da imagem ([x, y], 4 casas). */
-  unidades: { unit_id: string; andar: number; poligonos: [number, number][][] }[];
+  /**
+   * Como vai à coluna: os cômodos de cada unidade em fração da imagem ([x, y], 4 casas) e, para o prédio exato no 3D
+   * (P3), o contorno da unidade em mm do desenho — a união dos cômodos; ausente quando a união não fecha num anel só.
+   */
+  unidades: { unit_id: string; andar: number; poligonos: [number, number][][]; anelMm?: [number, number][] }[];
   /** Os cômodos com nome e sem unidade (hall, lazer), em fração. */
   comuns: { nome: string; poligono: [number, number][] }[];
+  /** P3: o resto do andar (tudo o que não é das unidades enviadas), em mm do desenho — sai neutro no 3D. */
+  comunsMm: [number, number][][];
 }
 
 /**
@@ -889,9 +895,22 @@ export function desenharPavimentoNoEspelho(model: BlueprintModel, pav: Pavimento
       return [f.x, f.y];
     });
   const daUnidade = new Set((model.unidades ?? []).flatMap((u) => u.etiquetaUids));
+  // P3: em mm inteiros, nas coordenadas do desenho — as mesmas do contorno da torre (`contorno_na_planta`).
+  const emMm = (anel: readonly Ponto2[]): [number, number][] => anel.map((p) => [p.x, p.y]);
+  const chaveDoAnel = (anel: readonly Point[]) => anel.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(';');
+  const dasEnviadas = new Set(pav.unidades.flatMap((u) => u.aneis.map(chaveDoAnel)));
   return {
     desenhos,
-    unidades: pav.unidades.map((u) => ({ unit_id: u.unitId, andar: u.andar, poligonos: u.aneis.filter((a) => a.length >= 3).map(naImagem) })),
+    unidades: pav.unidades.map((u) => {
+      const contorno = contornosDaUniao(u.aneis);
+      return {
+        unit_id: u.unitId,
+        andar: u.andar,
+        poligonos: u.aneis.filter((a) => a.length >= 3).map(naImagem),
+        ...(contorno.length === 1 ? { anelMm: emMm(contorno[0]) } : {}),
+      };
+    }),
+    comunsMm: contornosDaUniao(modelo.spaces.filter((s) => s.ring.length >= 3 && !dasEnviadas.has(chaveDoAnel(s.ring))).map((s) => s.ring)).map(emMm),
     comuns: modelo.spaces
       .filter((s) => s.ring.length >= 3 && (s.name ?? '').trim() && !(s.labelUid && daUnidade.has(s.labelUid)))
       .map((s) => ({ nome: (s.name ?? '').trim(), poligono: naImagem(s.ring) })),

@@ -362,6 +362,7 @@ vi.mock('../../services/blueprintBudgetService', () => ({
   deleteMapping: vi.fn(async () => {}),
   preverLancamentos: vi.fn(async () => null),
   referenciaDoOrcamento: vi.fn(async () => ({})),
+  linhasQueSaemComVinculo: vi.fn(async () => []),
   aplicarNoProjeto: vi.fn(async () => ({ removidas: 0, adicionadas: 0, total: 0 })),
 }));
 

@@ -45,6 +45,7 @@ const listOrcamentosDaOrganizacao = vi.fn();
 const referenciaDoOrcamento = vi.fn(async () => ({ state: 'MG', chargeType: 'DESONERADO', referenceDate: '2026-10-01' }));
 const setStudyProject = vi.fn();
 const orcamentoFechado = vi.fn();
+const linhasQueSaemComVinculo = vi.fn();
 
 vi.mock('../../services/blueprintBudgetService', () => ({
   listMappings: (...a: unknown[]) => listMappings(...a),
@@ -54,6 +55,7 @@ vi.mock('../../services/blueprintBudgetService', () => ({
   aplicarNoProjeto: (...a: unknown[]) => aplicarNoProjeto(...a),
   orcamentoFechado: (...a: unknown[]) => orcamentoFechado(...a),
   referenciaDoOrcamento: (...a: unknown[]) => referenciaDoOrcamento(...a),
+  linhasQueSaemComVinculo: (...a: unknown[]) => linhasQueSaemComVinculo(...a),
 }));
 
 // Destino (F1, 13/12/2026): planta → Empreendimento → obra → orçamento. Por
@@ -127,13 +129,19 @@ beforeEach(() => {
   setStudyProject.mockResolvedValue({ ...study, project_id: 'prj_1' });
   orcamentoFechado.mockResolvedValue(false);
   carregarDestinoDaPlanta.mockImplementation(destinoPadrao);
+  linhasQueSaemComVinculo.mockResolvedValue([]);
 });
 
 async function montar(over: Partial<BlueprintStudy> = {}) {
   const { default: PainelOrcamento } = await import(
     '../../components/blueprint/PainelOrcamento'
   );
-  render(<PainelOrcamento study={{ ...study, ...over }} revisao={1} dirty={false} />);
+  const { ConfirmProvider } = await import('../../components/ui/confirm');
+  render(
+    <ConfirmProvider>
+      <PainelOrcamento study={{ ...study, ...over }} revisao={1} dirty={false} />
+    </ConfirmProvider>,
+  );
   await waitFor(() => expect(listMappings).toHaveBeenCalled());
 }
 
@@ -234,7 +242,10 @@ describe('PainelOrcamento · o que o painel oferece', () => {
 
     await montar({ project_id: 'prj_1' });
     await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-    await userEvent.click(await screen.findByRole('button', { name: /aplicar no orçamento/i }));
+    const aplicar = await screen.findByRole('button', { name: /aplicar no orçamento/i });
+    // Liga depois de conferir o que sai com vínculo (F2).
+    await waitFor(() => expect(aplicar).toBeEnabled());
+    await userEvent.click(aplicar);
 
     await waitFor(() => expect(aplicarNoProjeto).toHaveBeenCalledWith('prj_1', expect.any(Array), CONTEXTO, 'DERIVADO'));
     // Substituir 3 linhas é informação que o usuário precisa VER, não deduzir.
@@ -372,7 +383,12 @@ describe('PainelOrcamento · vincular a obra', () => {
     const { default: PainelOrcamento } = await import(
       '../../components/blueprint/PainelOrcamento'
     );
-    render(<PainelOrcamento study={study} revisao={0} dirty />);
+    const { ConfirmProvider } = await import('../../components/ui/confirm');
+    render(
+      <ConfirmProvider>
+        <PainelOrcamento study={study} revisao={0} dirty />
+      </ConfirmProvider>,
+    );
 
     expect(await screen.findByText(/Nenhuma versão publicada ainda/i)).toBeInTheDocument();
     expect(screen.queryByText(/usa a versão 0/i)).not.toBeInTheDocument();
@@ -729,5 +745,81 @@ describe('PainelOrcamento · destino pelo Empreendimento (F1)', () => {
     expect(await screen.findByRole('option', { name: 'Executivo' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Residencial Alfa' })).not.toBeInTheDocument();
     expect(listOrcamentosDaOrganizacao).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * O QUE O ENVIO TIRA E JÁ TINHA COISA PENDURADA (F2, 13/12/2026).
+ *
+ * Reenviar a planta substitui as linhas que ela gerou antes. A que volta com o mesmo id não perde nada;
+ * a que SOME deixa o item de contrato, a compra ou o cronograma apontando para nada. A tela tem de dizer
+ * isso antes do clique — e o clique tem de pedir confirmação.
+ */
+describe('PainelOrcamento · linhas que saem com vínculo', () => {
+  const PREVIA = {
+    entries: [{ id: 'bp:std_1:map_1:total', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 1, phase: '', group: 'G' }],
+    divergencias: [], contexto: CONTEXTO, totalEstimado: 50, cobertura: COBERTURA,
+  };
+  const SAEM = [
+    { id: 'bp:std_1:map_9:total', descricao: 'Alvenaria antiga', vinculos: ['contrato', 'cronograma'] },
+    { id: 'bp:std_1:map_8:total', descricao: 'Forro de gesso', vinculos: ['compras'] },
+  ];
+
+  async function comPrevia() {
+    preverLancamentos.mockResolvedValue(PREVIA);
+    await montar({ project_id: 'prj_1' });
+    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
+    return screen.findByRole('button', { name: /aplicar no orçamento/i });
+  }
+
+  it('confere o destino com as linhas da prévia, no escopo do derivado', async () => {
+    await comPrevia();
+    await waitFor(() => expect(linhasQueSaemComVinculo).toHaveBeenCalledWith('prj_1', PREVIA.entries, 'std_1', 'DERIVADO'));
+  });
+
+  it('lista o que sai com vínculo ANTES do clique, e o clique pede confirmação', async () => {
+    linhasQueSaemComVinculo.mockResolvedValue(SAEM);
+    const aplicar = await comPrevia();
+
+    const bloco = await screen.findByTestId('saem-com-vinculo');
+    expect(within(bloco).getByText(/2 linha\(s\) saem do orçamento com vínculo: 1 em contrato, 1 no plano de compras, 1 no cronograma/)).toBeInTheDocument();
+    expect(within(bloco).getByText(/Alvenaria antiga · contrato, cronograma/)).toBeInTheDocument();
+
+    await waitFor(() => expect(aplicar).toBeEnabled());
+    await userEvent.click(aplicar);
+    const dialogo = await screen.findByRole('dialog');
+    // Cancelar: nada é gravado.
+    await userEvent.click(within(dialogo).getByRole('button', { name: /cancelar/i }));
+    expect(aplicarNoProjeto).not.toHaveBeenCalled();
+
+    await userEvent.click(aplicar);
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /aplicar no orçamento/i }));
+    await waitFor(() => expect(aplicarNoProjeto).toHaveBeenCalledTimes(1));
+  });
+
+  it('sem nada pendurado, aplica direto — sem pergunta à toa', async () => {
+    const aplicar = await comPrevia();
+    await waitFor(() => expect(aplicar).toBeEnabled());
+    await userEvent.click(aplicar);
+    await waitFor(() => expect(aplicarNoProjeto).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('saem-com-vinculo')).not.toBeInTheDocument();
+  });
+
+  it('se a conferência CAIR, não afirma "nada pendurado": avisa e pede confirmação', async () => {
+    linhasQueSaemComVinculo.mockRejectedValue(new Error('rede'));
+    const aplicar = await comPrevia();
+    expect(await screen.findByText(/Não deu para conferir o que sai do orçamento/i)).toBeInTheDocument();
+    await waitFor(() => expect(aplicar).toBeEnabled());
+    await userEvent.click(aplicar);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(aplicarNoProjeto).not.toHaveBeenCalled();
+  });
+
+  it('enquanto confere, Aplicar fica desligado e diz por quê', async () => {
+    linhasQueSaemComVinculo.mockReturnValue(new Promise(() => {}));
+    const aplicar = await comPrevia();
+    expect(aplicar).toBeDisabled();
+    expect(aplicar.parentElement).toHaveAttribute('title', expect.stringMatching(/conferindo o que sai/i));
   });
 });

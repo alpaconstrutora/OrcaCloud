@@ -2754,3 +2754,20 @@ export function aplicarNoOrcamento(
     adicionadas: novas.length,
   };
 }
+
+/**
+ * As linhas que um envio TIRA do orçamento: as do escopo que não voltam com o mesmo id.
+ *
+ * `removidas` de `aplicarNoOrcamento` conta também as que voltam (substituídas pelo mesmo id), e
+ * essas não perdem nada: o contrato, a compra e o cronograma se penduram no id. Só a linha que SOME
+ * deixa vínculo órfão — é ela que a tela tem de mostrar antes de aplicar.
+ */
+export function linhasQueSaem(
+  orcamentoAtual: BudgetEntry[],
+  novas: BudgetEntry[],
+  studyId: string,
+  escopo: EscopoDaPlanta,
+): BudgetEntry[] {
+  const voltam = new Set(novas.map((e) => String(e.id)));
+  return orcamentoAtual.filter((e) => linhaDoEscopo(String(e.id), studyId, escopo) && !voltam.has(String(e.id)));
+}

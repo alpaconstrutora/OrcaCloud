@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { blueprintEntornoService } from '../services/blueprintEntornoService';
 import { buscarPrediosDoOverture } from '../services/prediosDoMapaService';
 import { vizinhosDaColuna, type VizinhoDoEntorno } from '../utils/blueprintInsolacao';
-import { montarPrediosDoMapa, prediosDoMapaDaColuna, RAIO_DOS_PREDIOS_M, type PrediosDoMapa } from '../utils/blueprintPrediosDoMapa';
+import { corrigirAlturaDoPredio, montarPrediosDoMapa, prediosDoMapaDaColuna, RAIO_DOS_PREDIOS_M, type PrediosDoMapa } from '../utils/blueprintPrediosDoMapa';
 import type { LatLon } from '../utils/blueprintTopografia';
 
 /**
@@ -26,6 +26,8 @@ export interface EntornoDoEstudo {
   prediosDoMapa: PrediosDoMapa | null;
   /** Busca no Overture os prédios em volta de `centro`, GRAVA no estudo e devolve o que ficou gravado. */
   buscarPrediosDoMapa: (centro: LatLon) => Promise<PrediosDoMapa>;
+  /** Fase 3: a altura de UM prédio do mapa à mão (`null` = volta à do mapa); grava e devolve o que o banco guardou. */
+  corrigirAlturaDoPredio: (id: string, alturaM: number | null) => Promise<PrediosDoMapa>;
 }
 
 export function useBlueprintEntorno(studyId: string, organizationId: string): EntornoDoEstudo {
@@ -107,5 +109,21 @@ export function useBlueprintEntorno(studyId: string, organizationId: string): En
     [studyId, organizationId, persistenciaIndisponivel],
   );
 
-  return { vizinhos, setVizinhos, carregando, gravadoNoEstudo, persistenciaIndisponivel, erroDeGravacao, prediosDoMapa, buscarPrediosDoMapa };
+  const corrigirAltura = useCallback(
+    async (id: string, alturaM: number | null) => {
+      if (persistenciaIndisponivel) throw new Error('a tabela do entorno não está disponível: a altura não teria onde ser gravada');
+      const atuais = prediosGravados.current;
+      if (!atuais) throw new Error('não há prédios do mapa gravados neste estudo');
+      const row = await blueprintEntornoService.savePrediosDoMapa(studyId, organizationId, corrigirAlturaDoPredio(atuais, id, alturaM));
+      const lido = prediosDoMapaDaColuna(row.predios_do_mapa);
+      if (!lido) throw new Error('o banco não devolveu os prédios gravados');
+      prediosGravados.current = lido;
+      setPrediosDoMapa(lido);
+      setGravado(true);
+      return lido;
+    },
+    [studyId, organizationId, persistenciaIndisponivel],
+  );
+
+  return { vizinhos, setVizinhos, carregando, gravadoNoEstudo, persistenciaIndisponivel, erroDeGravacao, prediosDoMapa, buscarPrediosDoMapa, corrigirAlturaDoPredio: corrigirAltura };
 }

@@ -243,6 +243,14 @@ interface Props {
   } | null;
   /** Créditos das fontes e avisos (por que algo não veio), no canto do 3D da Maquete. */
   notasDaMaquete?: string[];
+  /**
+   * PRÉDIOS DO MAPA CLICÁVEIS (13/12/2026, fase 3 de docs/planos/2026-12-13-vizinhos-do-mapa-overture.md): o clique
+   * num prédio do mapa — o da Maquete, ou o prisma `mapa:<chave>` do entorno do sol — devolve a CHAVE da peça. Sem
+   * isto (ou desenhando o platô), o prédio da Maquete não recebe o mouse, que vai ao relevo.
+   */
+  onPredioDoMapa?: ((chave: string) => void) | null;
+  /** As chaves das peças do prédio do mapa em foco (o cartão aberto): pintadas de âmbar. */
+  prediosDoMapaEmFoco?: ReadonlySet<string> | null;
   extrasChave?: string;
   /**
    * Ids de peça escondidos pela lista de Componentes (pedido de 01/09/2026).
@@ -1494,7 +1502,7 @@ function ArvoresDaMaquete({ arvores }: { arvores: { x: number; y: number; baseY:
   );
 }
 
-function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRede = true, mostrarTerreno, envelope, massa, rotulosDaMassa: mostrarRotulosDaMassa, pisoDaMassa, unidadeDaMassa, onPisoDaMassa, entorno, relevo, relevoChave, extrasDoRelevo, extrasChave, mapaNoRelevo, entornoDaMaquete, ocultos, coresPorUid, selecionados, onSelecionar, onAgarrar, armadura, estilo = 'SOMBREADO', sobreOPlato, materiaisPorCodigo }: Props) {
+function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRede = true, mostrarTerreno, envelope, massa, rotulosDaMassa: mostrarRotulosDaMassa, pisoDaMassa, unidadeDaMassa, onPisoDaMassa, entorno, relevo, relevoChave, extrasDoRelevo, extrasChave, mapaNoRelevo, entornoDaMaquete, ocultos, coresPorUid, selecionados, onSelecionar, onAgarrar, armadura, estilo = 'SOMBREADO', sobreOPlato, materiaisPorCodigo, onPredioDoMapa, prediosDoMapaEmFoco, desenharPlato3d }: Props) {
   const niveis = model.levels.filter((l) => !levelIds || levelIds.includes(l.id));
   const idsVisiveis = new Set(niveis.map((l) => l.id));
   // CONCEPÇÃO (29/10/2026): as peças do modelo saem brancas com aresta, como na Linha oculta; a massa ganha o tom e o
@@ -1511,6 +1519,23 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
   const escondida = (id: string) => !!ocultos?.has(id);
 
   const cliqueDe = usarCliqueDePeca(onSelecionar, selecionados, onAgarrar);
+  /** Fase 3: o clique (não o arrasto de girar) num prédio do mapa, só se ele é o primeiro debaixo do ponteiro. */
+  const inicioNoPredio = useRef<{ x: number; y: number } | null>(null);
+  const cliqueDoPredio = (chave: string) =>
+    onPredioDoMapa && !desenharPlato3d
+      ? {
+          onPointerDown: (e: { clientX: number; clientY: number }) => {
+            inicioNoPredio.current = { x: e.clientX, y: e.clientY };
+          },
+          onPointerUp: (e: { clientX: number; clientY: number; object: THREE.Object3D; intersections: { object: THREE.Object3D }[]; stopPropagation: () => void }) => {
+            const i = inicioNoPredio.current;
+            inicioNoPredio.current = null;
+            if (!ehClique(i, { x: e.clientX, y: e.clientY }) || e.intersections[0]?.object !== e.object) return;
+            e.stopPropagation();
+            onPredioDoMapa(chave);
+          },
+        }
+      : null;
 
   const paredes = useMemo(
     () =>
@@ -2352,19 +2377,29 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
           <Edges color={p.arestas} />
         </mesh>
       ))}
-      {prismasDoEntorno.map((p) => (
-        <mesh key={`entorno-${p.id}`} geometry={p.geom} castShadow receiveShadow>
-          <meshStandardMaterial color={maquete ? '#ffffff' : '#cbd5e1'} roughness={0.9} />
-          <Edges color={maquete ? '#d6d3d1' : '#94a3b8'} />
-        </mesh>
-      ))}
-      {prismasDosPrediosDaMaquete.map((p) => (
-        // Sem raycast: o prédio do entorno não é peça do estudo, e o mouse tem de chegar ao relevo.
-        <mesh key={`predio-osm-${p.id}`} geometry={p.geom} castShadow receiveShadow raycast={() => null}>
-          <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.2} roughness={1} />
-          <Edges color="#d6d3d1" />
-        </mesh>
-      ))}
+      {prismasDoEntorno.map((p) => {
+        // Os prédios do mapa entram no entorno do sol como `mapa:<chave>` (fase 2); os declarados por divisa, não.
+        const chave = p.id?.startsWith('mapa:') ? p.id.slice('mapa:'.length) : null;
+        const emFoco = !!chave && !!prediosDoMapaEmFoco?.has(chave);
+        return (
+          <mesh key={`entorno-${p.id}`} geometry={p.geom} castShadow receiveShadow {...(chave ? cliqueDoPredio(chave) : null)}>
+            <meshStandardMaterial color={emFoco ? '#f59e0b' : maquete ? '#ffffff' : '#cbd5e1'} roughness={0.9} />
+            <Edges color={emFoco ? '#b45309' : maquete ? '#d6d3d1' : '#94a3b8'} />
+          </mesh>
+        );
+      })}
+      {prismasDosPrediosDaMaquete.map((p) => {
+        const clique = cliqueDoPredio(p.id);
+        const emFoco = !!prediosDoMapaEmFoco?.has(p.id);
+        return (
+          // Sem clique (ou desenhando o platô): sem raycast — o prédio do entorno não é peça do estudo, e o mouse
+          // tem de chegar ao relevo.
+          <mesh key={`predio-osm-${p.id}`} geometry={p.geom} castShadow receiveShadow {...(clique ?? { raycast: () => null })}>
+            <meshStandardMaterial color={emFoco ? '#f59e0b' : '#ffffff'} emissive={emFoco ? '#000000' : '#ffffff'} emissiveIntensity={emFoco ? 0 : 0.2} roughness={1} />
+            <Edges color={emFoco ? '#b45309' : '#d6d3d1'} />
+          </mesh>
+        );
+      })}
       {maquete && mostrarTerreno && entornoDaMaquete && entornoDaMaquete.arvores.length > 0 && (
         <ArvoresDaMaquete key={entornoDaMaquete.chave} arvores={entornoDaMaquete.arvores} />
       )}
@@ -4173,6 +4208,7 @@ export default function Blueprint3DViewer(props: Props) {
         mostrarRotulosDeRede={false}
         selecionados={undefined}
         onSelecionar={undefined}
+        onPredioDoMapa={undefined}
         armadura={undefined}
         mostrarTerreno={false}
         envelope={undefined}
@@ -4383,6 +4419,7 @@ export default function Blueprint3DViewer(props: Props) {
                   mostrarRotulosDeRede={false}
                   selecionados={undefined}
                   onSelecionar={undefined}
+                  onPredioDoMapa={undefined}
                   armadura={undefined}
                 />
               </Fantasma>

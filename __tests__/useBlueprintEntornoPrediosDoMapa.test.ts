@@ -71,4 +71,33 @@ describe('useBlueprintEntorno — prédios do mapa', () => {
     });
     expect(result.current.prediosDoMapa?.release).toBe('2026-10-21.0');
   });
+
+  it('corrigir a altura (fase 3): grava a manual guardando a do mapa, e "voltar" devolve a do mapa', async () => {
+    const { result } = renderHook(() => useBlueprintEntorno('s1', 'o1'));
+    await waitFor(() => expect(result.current.carregando).toBe(false));
+    await act(async () => {
+      await result.current.buscarPrediosDoMapa(GARDEN);
+    });
+    await act(async () => {
+      await result.current.corrigirAlturaDoPredio('casa', 9.25);
+    });
+    const dados = savePrediosDoMapa.mock.calls[1][2];
+    expect(dados.predios.find((p: PredioDoMapa) => p.id === 'casa')).toMatchObject({ alturaM: 9.3, origemDaAltura: 'MANUAL', alturaDoMapa: { alturaM: 6, origem: 'ESTIMADA' } });
+    expect(result.current.prediosDoMapa?.predios.find((p) => p.id === 'casa')?.alturaM).toBe(9.3);
+
+    await act(async () => {
+      await result.current.corrigirAlturaDoPredio('casa', null);
+    });
+    expect(result.current.prediosDoMapa?.predios.find((p) => p.id === 'casa')).toEqual(predio('casa'));
+  });
+
+  it('corrigir sem lista gravada: erro com a frase, nada gravado', async () => {
+    get.mockResolvedValue({ id: 'r1', study_id: 's1', organization_id: 'o1', vizinhos: [], predios_do_mapa: null, created_at: '', updated_at: '' });
+    const { result } = renderHook(() => useBlueprintEntorno('s1', 'o1'));
+    await waitFor(() => expect(result.current.carregando).toBe(false));
+    await act(async () => {
+      await expect(result.current.corrigirAlturaDoPredio('casa', 9)).rejects.toThrow('não há prédios do mapa gravados neste estudo');
+    });
+    expect(savePrediosDoMapa).not.toHaveBeenCalled();
+  });
 });

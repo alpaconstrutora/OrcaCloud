@@ -115,6 +115,12 @@ interface Props {
   } | null;
   /** Créditos das fontes e avisos (por que algo não veio), no canto do 3D da Maquete. */
   notasDaMaquete?: string[];
+  /** Fase 3 dos vizinhos do mapa: o clique num prédio do mapa (a chave da peça) — ver `Blueprint3DViewer`. */
+  onPredioDoMapa?: ((chave: string) => void) | null;
+  /** As peças do prédio do mapa em foco, em âmbar — ver `Blueprint3DViewer`. */
+  prediosDoMapaEmFoco?: ReadonlySet<string> | null;
+  /** O cartão do prédio do mapa clicado (altura à mão), sobre o 3D, no canto de cima à direita. */
+  cartaoDoPredioDoMapa?: React.ReactNode;
   /** Ids de peça que a lista de Componentes mandou esconder. Não muda o modelo. */
   ocultos?: Set<string>;
   /** CAMADAS EM MEIO-TOM (04/10/2026): peças translúcidas e sem clique — ver `Fantasma` no `Blueprint3DViewer`. */
@@ -278,6 +284,7 @@ export default function Blueprint3DTab(props: Props) {
           {props.nomeDoEstudo && <BarraDaCaptura capturaRef={capturaRef} nomeDoEstudo={props.nomeDoEstudo} vista={props.pontosDeVista?.find((v) => v.id === props.pontoDeVistaId)?.nome ?? null} focalMm={props.pontoDeVista?.focalMm} />}
         </div>
       )}
+      {props.cartaoDoPredioDoMapa && <div className="absolute right-3 top-14 z-10 w-72">{props.cartaoDoPredioDoMapa}</div>}
       <Suspense fallback={<Carregando />}>
         <Blueprint3DViewer {...props} capturaRef={capturaRef} />
       </Suspense>

@@ -18,8 +18,8 @@ import { cubDoPadrao, type CubDoPadrao } from '../../services/cubService';
 import {
   filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios, produtoPorAreaDeTerreno,
   porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr, velocidade, porFonte,
-  comodidadesMaisFrequentes, qualidadeDosDados, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, SEM_BAIRRO, SEM_PADRAO, TODOS,
-  type LinhaDeProduto,
+  comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, SEM_BAIRRO, SEM_PADRAO, TODOS,
+  type LinhaDeProduto, type GrupoRepetido,
 } from '../../utils/opuraMarketPainel';
 
 /**
@@ -46,6 +46,10 @@ interface Props {
   onDetalhes: (l: OpuraMarketListing) => void;
   /** Abre a Tabela de Ocorrências com o recorte do painel. */
   onVerNaTabela: (f: { tipo: string; padrao: string; soSemBairro: boolean }) => void;
+  /** Pergunta ao usuário e remove as cópias repetidas (quem chama confirma e grava). */
+  onRemoverRepetidos: (grupos: GrupoRepetido[]) => void;
+  /** Por que a remoção está desligada (ex.: "Todas as organizações" no topo); ausente = ligada. */
+  motivoSemRemover?: string;
 }
 
 const CAMPO = 'h-9 px-3 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none';
@@ -61,7 +65,7 @@ const curto = (t: string, max = 26) => (t.length > max ? `${t.slice(0, max - 1)}
 /** Altura de gráfico de barras horizontais: por linha, nunca fixa (§28.2). */
 const alturaPorLinhas = (n: number) => n * 32 + 16;
 
-const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId, uf, filtroFonte, onDetalhes, onVerNaTabela }) => {
+const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId, uf, filtroFonte, onDetalhes, onVerNaTabela, onRemoverRepetidos, motivoSemRemover }) => {
   const [tipo, setTipo] = usePersistedState<string>('opuraMarket:painel:tipo', 'Apartamento');
   const [padrao, setPadrao] = usePersistedState<string>('opuraMarket:painel:padrao', TODOS);
   const [bairroId, setBairroId] = usePersistedState<string>('opuraMarket:painel:bairro', TODOS);
@@ -132,6 +136,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
   const fontes = React.useMemo(() => porFonte(recorte), [recorte]);
   const comodidades = React.useMemo(() => comodidadesMaisFrequentes(recorte), [recorte]);
   const qualidade = React.useMemo(() => qualidadeDosDados(recorte), [recorte]);
+  const repetidos = React.useMemo(() => anunciosRepetidos(recorte), [recorte]);
 
   const doTipo = tipo.toLowerCase();
 
@@ -428,6 +433,11 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         <ChartCard title="Qualidade dos dados" subtitle={`O que falta nos ${plural(qualidade.total, 'anúncio', 'anúncios')} deste recorte e pesa nas contas acima.`}>
           {qualidade.total === 0 ? <ChartEmpty>Nenhum anúncio de {doTipo} neste recorte.</ChartEmpty> : (
             <ul className="divide-y divide-gray-50 text-sm">
+              {qualidade.copiasRepetidas > 0 && (
+                <LinhaDeQualidade n={qualidade.copiasRepetidas} total={qualidade.total} rotulo="cópias repetidas do mesmo anúncio"
+                  efeito={motivoSemRemover ?? `${plural(repetidos.length, 'anúncio aparece', 'anúncios aparecem')} mais de uma vez e pesa${repetidos.length === 1 ? '' : 'm'} dobrado nas medianas`}
+                  acao={{ label: 'Revisar e remover', onClick: () => onRemoverRepetidos(repetidos), motivo: motivoSemRemover }} />
+              )}
               <LinhaDeQualidade n={qualidade.semBairro} total={qualidade.total} rotulo="sem bairro"
                 efeito="ficam fora do R$/m² por bairro, da viabilidade e das oportunidades"
                 acao={qualidade.semBairro > 0 ? { label: 'Preencher na tabela', onClick: () => onVerNaTabela({ tipo, padrao, soSemBairro: true }) } : undefined} />
@@ -488,7 +498,9 @@ const TabelaDeProduto: React.FC<{ linhas: LinhaDeProduto[] }> = ({ linhas }) => 
 );
 
 const LinhaDeQualidade: React.FC<{
-  n: number; total: number; rotulo: string; efeito: string; acao?: { label: string; onClick: () => void };
+  n: number; total: number; rotulo: string; efeito: string;
+  /** `motivo` presente = ação desligada; o motivo aparece no `title` e no texto da linha. */
+  acao?: { label: string; onClick: () => void; motivo?: string };
 }> = ({ n, total, rotulo, efeito, acao }) => (
   <li className="flex items-center justify-between gap-3 py-2">
     <span className="min-w-0">
@@ -496,7 +508,8 @@ const LinhaDeQualidade: React.FC<{
       <span className="block text-xs text-gray-500">{efeito}</span>
     </span>
     {acao && (
-      <button type="button" onClick={acao.onClick} className="shrink-0 text-xs font-medium text-blue-600 hover:text-blue-800">
+      <button type="button" onClick={acao.onClick} disabled={!!acao.motivo} title={acao.motivo}
+        className="shrink-0 text-xs font-medium text-blue-600 enabled:hover:text-blue-800 disabled:text-gray-400 disabled:cursor-not-allowed">
         {acao.label} →
       </button>
     )}

@@ -459,6 +459,8 @@ export interface QualidadeDosDados {
   semDataNaFonte: number;
   /** Preço escondido no site; o valor veio dos dados da página e entra nas contas. */
   precoOculto: number;
+  /** Cópias idênticas a remover (o anúncio original de cada grupo não conta). */
+  copiasRepetidas: number;
 }
 
 export function qualidadeDosDados(ls: readonly OpuraMarketListing[]): QualidadeDosDados {
@@ -470,5 +472,57 @@ export function qualidadeDosDados(ls: readonly OpuraMarketListing[]): QualidadeD
     semDormitorios: ls.filter(l => (l.propertyType === 'Casa' || l.propertyType === 'Apartamento') && !(l.bedrooms > 0)).length,
     semDataNaFonte: ls.filter(l => !l.publishedAt).length,
     precoOculto: ls.filter(l => l.precoOcultoNaFonte).length,
+    copiasRepetidas: anunciosRepetidos(ls).reduce((s, g) => s + g.remover.length, 0),
   };
+}
+
+// ── Anúncios repetidos ───────────────────────────────────────────────────────
+
+export interface GrupoRepetido {
+  /** A cópia que fica: a que já tem bairro, depois a que tem posição, depois a mais antiga. */
+  manter: OpuraMarketListing;
+  remover: OpuraMarketListing[];
+}
+
+/**
+ * Cópias idênticas do mesmo anúncio na mesma fonte: todos os campos que vêm da
+ * fonte iguais (link, código, tipo, preço, áreas, endereço, descrição, cômodos).
+ * Nasceu da planilha importada 4 vezes em 13/06/2026 (19 imóveis × 4). Imóveis
+ * parecidos com link ou descrição diferentes (unidades do mesmo prédio, lotes do
+ * mesmo loteamento) NÃO são cópia. Bairro e posição ficam fora da chave: são
+ * preenchidos depois, à mão, e não tornam a cópia outro imóvel.
+ */
+export function anunciosRepetidos(ls: readonly OpuraMarketListing[]): GrupoRepetido[] {
+  const grupos = new Map<string, OpuraMarketListing[]>();
+  for (const l of ls) {
+    const chave = JSON.stringify([
+      l.organizationId ?? null, l.source, l.sourceUrl ?? null, l.sourceCode ?? null, l.propertyType, l.price,
+      l.areaPrivate, l.areaTotal, (l.address ?? '').trim(), (l.description ?? '').trim(),
+      l.bedrooms, l.suites, l.bathrooms, l.parkingSpaces,
+    ]);
+    grupos.set(chave, [...(grupos.get(chave) ?? []), l]);
+  }
+  const pontos = (l: OpuraMarketListing) => (l.neighborhoodId ? 2 : 0) + (l.latitude != null ? 1 : 0);
+  return [...grupos.values()]
+    .filter(g => g.length > 1)
+    .map(g => {
+      const ordem = [...g].sort((a, b) => pontos(b) - pontos(a) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+      return { manter: ordem[0], remover: ordem.slice(1) };
+    });
+}
+
+/**
+ * O que apagar de cada grupo. Cópia monitorada como concorrente num estudo não
+ * pode ser apagada (o banco recusa), então ela é a que fica; se houver mais de
+ * uma monitorada no grupo, todas ficam.
+ */
+export function idsParaRemover(grupos: readonly GrupoRepetido[], monitorados: ReadonlySet<string>): string[] {
+  const ids: string[] = [];
+  for (const g of grupos) {
+    const todos = [g.manter, ...g.remover];
+    const usados = todos.filter(l => monitorados.has(l.id));
+    const ficam = new Set(usados.length > 0 ? usados.map(l => l.id) : [g.manter.id]);
+    for (const l of todos) if (!ficam.has(l.id)) ids.push(l.id);
+  }
+  return ids;
 }

@@ -38,6 +38,7 @@ function Casca() {
                     filtroFonte={<select aria-label="Fonte" className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-xs font-semibold text-slate-600"><option>Todas as fontes</option></select>}
                     onDetalhes={(l) => setEvento(`detalhes:${l.id}`)}
                     onVerNaTabela={(f) => setEvento(`tabela:${JSON.stringify(f)}`)}
+                    onRemoverRepetidos={(g) => setEvento(`repetidos:${g.reduce((s, x) => s + x.remover.length, 0)}`)}
                 />
             </main>
         </div>

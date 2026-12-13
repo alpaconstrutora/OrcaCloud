@@ -232,9 +232,20 @@ com terreno muito grande como faixa à parte, como já fazemos com o terreno. O 
   (`tipoEAreasDaFonte`). Bairro, descrição e posição, que o usuário completa à mão, ficam como estão.
 - [x] Painel: `areaDo` mede o terreno pela total; "Casa com terreno acima de 1.000 m²" passa a olhar
   o terreno, e não mais a área construída.
-- [ ] **Com o usuário:** aplicar a migration, fazer o deploy da função, cadastrar a fonte "Conexão 381
+- [x] **Com o usuário:** aplicar a migration, fazer o deploy da função, cadastrar a fonte "Conexão 381
   (API)" e clicar em "Importar agora" (essa fonte é só sob comando, pelos termos do site).
-- [ ] **Depois da importação:** os anúncios antigos que não vierem mais na API ficam sem fonte
-  vinculada e continuam "ativos". Decidir com o usuário se viram "saiu do ar" e com que data
-  (a última em que foram vistos é 12/07/2026).
+  - A fonte foi cadastrada na Garden SPE, e os 277 antigos estavam na Alpa. Como o conector só
+    reconhece anúncios da organização da fonte, gravou 44 como novos (26 deles cópias). Com a
+    escolha do usuário ("Tudo na Garden SPE"), as 26 cópias foram apagadas e os 277 levados para
+    a Garden SPE. Na importação seguinte, 280 foram atualizados e 37 entraram como novos.
+- [x] **Depois da importação:** 15 antigos não vêm mais na API. Com o "sim" do usuário, viraram
+  "saiu do ar" com a data em que foram vistos pela última vez (11–12/07/2026).
+
+### Pedido posterior 5 (13/12/2026): "De acordo com 1 e 2"
+Proposta aceita: 7 anúncios da Conexão 381 (5 chácaras, uma "Casa de Alto Padrão" e uma
+"Propriedade") ficavam como "Outro", sem R$/m², porque a API manda para eles um tipo que o conector
+não conhece.
+- [x] Lista da API: quando o tipo não é reconhecido, vale o tipo do título ("Chácara à venda…" →
+  Terreno; "Casa de Alto Padrão…" → Casa). Sem pista no título, continua "Outro".
+- [ ] **Com o usuário:** deploy da função e "Importar agora", que corrige o tipo dos 7 já gravados.
 

@@ -1450,7 +1450,8 @@ export function lerListaConexao381(json: any): ListaConexao381 {
     anuncios.push({
       url: `https://conexao381.com.br/imoveis/${codigo}`,
       titulo: textoLimpo(i.title, 300),
-      tipo: tipoDoTexto(textoLimpo(i.type)) ?? 'Outro',
+      // Tipo que o conector não conhece (7 chácaras e casas em 13/12/2026): vale o título.
+      tipo: tipoDoTexto(textoLimpo(i.type)) ?? tipoDoTexto(textoLimpo(i.title)) ?? 'Outro',
       preco,
       area: positivo(i.usableArea),
       areaTotal: positivo(i.landArea),

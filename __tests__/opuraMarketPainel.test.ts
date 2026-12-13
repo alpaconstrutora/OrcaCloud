@@ -7,7 +7,7 @@ import {
   mediana, percentil, filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios,
   produtoPorAreaDeTerreno, porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr,
   velocidade, porFonte, comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, idsParaRemover,
-  reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro, tipoDoPainel, CASA_AREA_GRANDE,
+  reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro, tipoDoPainel, CASA_AREA_GRANDE, areaDo,
   SEM_BAIRRO, SEM_PADRAO, TODOS,
 } from '../utils/opuraMarketPainel';
 import type { OpuraMarketListing, PrecoObservado } from '../types';
@@ -341,3 +341,18 @@ describe('casa acima de 1.000 m² é outro tipo no painel', () => {
     expect(oportunidades(ls).map(o => o.m2)).toEqual([3000]);
   });
 });
+
+describe('área do terreno (13/12/2026: R$/m² do terreno pela área total)', () => {
+  it('terreno mede pela total; chácara com a casa de 60 m² na privativa cai na faixa de 4.500 m²', () => {
+    const chacara = anuncio({ propertyType: 'Terreno', areaPrivate: 60, areaTotal: 4500 });
+    expect(areaDo(chacara)).toBe(4500);
+    expect(areaDo(anuncio({ propertyType: 'Terreno', areaPrivate: null, areaTotal: 272 }))).toBe(272);
+    expect(areaDo(anuncio({ propertyType: 'Casa', areaPrivate: 120, areaTotal: 154 }))).toBe(120);
+  });
+
+  it('casa grande pelo TERRENO: 150 m² construídos em 15.000 m² é chácara; casa de 250 m² em lote de 360 não é', () => {
+    expect(tipoDoPainel(anuncio({ propertyType: 'Casa', areaPrivate: 150, areaTotal: 15000 }))).toBe(CASA_AREA_GRANDE);
+    expect(tipoDoPainel(anuncio({ propertyType: 'Casa', areaPrivate: 250, areaTotal: 360 }))).toBe('Casa');
+  });
+});
+

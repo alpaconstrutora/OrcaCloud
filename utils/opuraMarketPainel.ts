@@ -46,9 +46,17 @@ export const mediana = (valores: readonly number[]) => percentil(valores, 0.5);
 export const m2Do = (l: OpuraMarketListing): number | null => (l.pricePerM2 && l.pricePerM2 > 0 ? l.pricePerM2 : null);
 /** Preço válido (o importador nunca grava zero, mas a planilha pode). */
 export const precoDo = (l: OpuraMarketListing): number | null => (l.price > 0 ? l.price : null);
-/** Área do anúncio: a privativa; sem ela, a total (terreno publica só a total). */
+const positiva = (v: number | null | undefined) => (v != null && v > 0 ? v : null);
+/**
+ * Área do anúncio, a mesma do R$/m² gravado (`price_per_m2`): terreno = a total
+ * (o terreno); demais tipos = a privativa (construída). Na falta, a outra.
+ */
 export const areaDo = (l: OpuraMarketListing): number | null =>
-  l.areaPrivate && l.areaPrivate > 0 ? l.areaPrivate : l.areaTotal && l.areaTotal > 0 ? l.areaTotal : null;
+  l.propertyType === 'Terreno'
+    ? positiva(l.areaTotal) ?? positiva(l.areaPrivate)
+    : positiva(l.areaPrivate) ?? positiva(l.areaTotal);
+/** Tamanho do terreno: a total; sem ela, a privativa (fontes antigas gravaram o terreno ali). */
+const terrenoDo = (l: OpuraMarketListing): number | null => positiva(l.areaTotal) ?? positiva(l.areaPrivate);
 
 /**
  * Dias desde a publicação NA FONTE. Só conta quem publica a data (Sul Minas): a
@@ -63,19 +71,19 @@ export function diasDesdeAPublicacao(l: OpuraMarketListing, agora: Date): number
 
 const numeros = (vs: (number | null)[]) => vs.filter((v): v is number => v != null);
 
-/** Acima disto, "casa" é chácara, sítio ou gleba com casa: o R$/m² é preço ÷ terreno. */
+/** Casa em terreno acima disto é chácara, sítio ou gleba com casa: outro produto. */
 export const AREA_DE_CASA_GRANDE = 1000;
-export const CASA_AREA_GRANDE = 'Casa acima de 1.000 m²';
+export const CASA_AREA_GRANDE = 'Casa com terreno acima de 1.000 m²';
 
 /**
- * Tipo do anúncio PARA O PAINEL. Casa com área acima de 1.000 m² é outro produto:
- * a Conexão 381 grava o terreno como área privativa, e chácaras de 6.000 a
- * 84.700 m² (R$ 7 a R$ 100/m²) entravam na mediana da casa urbana (≈ R$ 3.200/m²)
- * e viravam "oportunidade 99,8% abaixo" (13/12/2026). Um lugar só: filtro,
- * medianas, produto por tipo, viabilidade e oportunidades leem daqui.
+ * Tipo do anúncio PARA O PAINEL. Casa em terreno acima de 1.000 m² é outro
+ * produto (chácara, sítio): chácaras de 6.000 a 84.700 m² entravam na mediana da
+ * casa urbana (≈ R$ 3.200/m²) e viravam "oportunidade 99,8% abaixo" (13/12/2026).
+ * Um lugar só: filtro, medianas, produto por tipo, viabilidade e oportunidades
+ * leem daqui.
  */
 export function tipoDoPainel(l: OpuraMarketListing): string {
-  if (l.propertyType === 'Casa' && (areaDo(l) ?? 0) > AREA_DE_CASA_GRANDE) return CASA_AREA_GRANDE;
+  if (l.propertyType === 'Casa' && (terrenoDo(l) ?? 0) > AREA_DE_CASA_GRANDE) return CASA_AREA_GRANDE;
   return l.propertyType || 'Sem tipo';
 }
 

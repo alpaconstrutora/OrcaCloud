@@ -207,3 +207,34 @@ com terreno muito grande como faixa à parte, como já fazemos com o terreno. O 
   Corrigir na origem (a importação da Conexão 381 separar área construída de terreno, ou classificar
   "Chácara") pede reimportação e fica para quando o usuário pedir.
 
+## Pedido posterior 4 (13/12/2026): corrigir a importação da Conexão 381
+
+> Corrigir importacao da 381
+
+**O que o banco e a API mostraram:**
+- Os 277 anúncios da Conexão 381 vieram em 11–12/07/2026 por um caminho antigo: link
+  `/imovel/<texto>-id-<código>`, sem fonte salva, com o TERRENO na área privativa (274 de 277 com
+  privativa = total). A API diz, para o id-494, "Sítio", área útil vazia, terreno de 84.700 m².
+- O conector atual (`api_conexao381`) já lê área útil e terreno separados, mas nunca rodou aqui
+  (não há fonte da Conexão 381 cadastrada) e não reconhece o link antigo.
+- O defeito do R$/m² do terreno não era só da Conexão 381: `price_per_m2` era sempre preço ÷
+  privativa. Na Sul Minas, 8 lotes ficavam sem R$/m²; na Yasmin, uma chácara com 60 m² de casa
+  em 4.500 m² virava "terreno" de R$ 17.666/m².
+
+**Mudança:**
+- [x] Migration `aplicar_20271213600000_opura_market_m2_do_terreno_e_links_c381.sql`:
+  - `price_per_m2` passa a ser terreno → preço ÷ área total, e os demais tipos → preço ÷ privativa.
+    Simulado nos dados reais: terrenos com R$/m² de 403 para 412, 14 mudam, nenhum outro tipo muda.
+    O histórico de preço é recalculado pela mesma regra.
+  - os 277 links antigos passam para `/imoveis/<código>` (conferido: 277 códigos distintos, nenhum
+    concorrente monitorado).
+- [x] Conector: a cada leitura, o anúncio já gravado tem tipo e áreas corrigidos pela API
+  (`tipoEAreasDaFonte`). Bairro, descrição e posição, que o usuário completa à mão, ficam como estão.
+- [x] Painel: `areaDo` mede o terreno pela total; "Casa com terreno acima de 1.000 m²" passa a olhar
+  o terreno, e não mais a área construída.
+- [ ] **Com o usuário:** aplicar a migration, fazer o deploy da função, cadastrar a fonte "Conexão 381
+  (API)" e clicar em "Importar agora" (essa fonte é só sob comando, pelos termos do site).
+- [ ] **Depois da importação:** os anúncios antigos que não vierem mais na API ficam sem fonte
+  vinculada e continuam "ativos". Decidir com o usuário se viram "saiu do ar" e com que data
+  (a última em que foram vistos é 12/07/2026).
+

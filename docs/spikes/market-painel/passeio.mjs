@@ -51,7 +51,7 @@ async function abrir({ viewport, tipo }) {
     return { ctx, page, erros };
 }
 
-for (const tipo of ['Apartamento', 'Casa', 'Casa acima de 1.000 m²', 'Terreno', 'Todos']) {
+for (const tipo of ['Apartamento', 'Casa', 'Casa com terreno acima de 1.000 m²', 'Terreno', 'Todos']) {
     // 1600 de janela − 260 da barra lateral = a largura útil do app.
     // Altura grande: o painel rola dentro do <main>, e o print de página inteira não vê essa rolagem.
     const { ctx, page, erros } = await abrir({ viewport: { width: 1600, height: 4200 }, tipo });

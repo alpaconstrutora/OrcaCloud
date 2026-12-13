@@ -2093,3 +2093,16 @@ export function chaveDeRepeticao(c: CamposDeRepeticao): string {
     n(c.bedrooms), n(c.suites), n(c.bathrooms), n(c.parkingSpaces),
   ]);
 }
+
+/**
+ * Tipo e áreas que a FONTE informa, para corrigir um anúncio já gravado a cada
+ * leitura (Conexão 381). Área privativa = construída/útil; total = terreno. O
+ * R$/m² do terreno sai da total e o dos demais da privativa (coluna gerada
+ * `price_per_m2`). Sem nenhuma área na fonte, não mexe (não apaga o que há).
+ * Nasceu dos 277 anúncios de 07/2026 com o terreno na privativa: sítio de
+ * 84.700 m² gravado como casa de 84.700 m² (13/12/2026).
+ */
+export function tipoEAreasDaFonte(a: Pick<AnuncioLido, 'tipo' | 'area' | 'areaTotal'>): Record<string, unknown> {
+  if (a.area == null && a.areaTotal == null) return {};
+  return { property_type: a.tipo, area_private: a.area, area_total: a.areaTotal ?? a.area };
+}

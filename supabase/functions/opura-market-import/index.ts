@@ -91,6 +91,7 @@ import {
   ehPaginaDeBusca,
   lerAnunciosDaLista,
   situacaoNoLote,
+  tipoEAreasDaFonte,
   chaveDeRepeticao,
   nomeDoSite,
   MAX_ITENS_DO_LOTE,
@@ -426,6 +427,12 @@ async function gravarFeed(admin: Admin, p: {
    */
   atualizarCadastro?: boolean;
   /**
+   * A fonte é a referência de tipo e áreas (Conexão 381, API): o anúncio já
+   * gravado tem tipo e áreas corrigidos a cada leitura. Bairro, descrição e
+   * posição, que o usuário completa à mão, não mudam.
+   */
+  atualizarTipoEAreas?: boolean;
+  /**
    * Links que estão na fonte mas não foram relidos nesta rodada (site Arbo: o
    * mapa do site diz que o anúncio continua lá, e só o que mudou é relido).
    * Ganham `last_seen_at` e voltam a ativo, sem mexer no preço, e contam como
@@ -471,7 +478,7 @@ async function gravarFeed(admin: Admin, p: {
           neighborhood_id: casarBairro(a.bairro, bairros), neighborhood_name_raw: a.bairro,
           description: [a.titulo, a.descricao].filter(Boolean).join('\n\n') || null,
         }
-        : {};
+        : p.atualizarTipoEAreas ? tipoEAreasDaFonte(a) : {};
       const { error } = await admin.from('opura_market_listings')
         .update({
           price: a.preco, condo_fee: a.condominio, iptu: a.iptu, preco_oculto_na_fonte: a.precoOcultoNaFonte === true,
@@ -877,6 +884,7 @@ async function executarFonte(admin: Admin, fonte: Fonte, inicio: number) {
         organizationId: fonte.organization_id, cidade, bairros: bairrosDb ?? [],
         geo: criarGeocodificador(cidade, inicio, bairrosDb ?? []), lido, origem,
         feedId: fonte.id, agora: new Date().toISOString(), presentes,
+        atualizarTipoEAreas: fonte.tipo === 'api_conexao381',
       })),
       ...extra,
     };

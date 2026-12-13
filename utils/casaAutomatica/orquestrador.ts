@@ -213,7 +213,7 @@ export function planejarComPavimentos(original: BlueprintModel, entrada: Entrada
     muro: { ...HIPOTESES_DO_MURO_DA_CASA_PADRAO, ...(hipParcial.muro ?? {}) },
     telhado: { ...HIPOTESES_DO_TELHADO_PADRAO, ...(hipParcial.telhado ?? {}) },
     ancoras: { ...HIPOTESES_DAS_ANCORAS_PADRAO, ...(hipParcial.ancoras ?? {}) },
-    mobiliario: { ...HIPOTESES_MOBILIARIO_PADRAO, lancar: true, ...(hipParcial.mobiliario ?? {}) },
+    mobiliario: { ...HIPOTESES_MOBILIARIO_PADRAO, pecasOpcionais: false, lancar: true, ...(hipParcial.mobiliario ?? {}) },
     pontos: { ...HIPOTESES_PONTOS_PADRAO, afastamentoFriaQuenteMm: 150, ...(hipParcial.pontos ?? {}) },
     hidraulica: { lancar: true, ...(hipParcial.hidraulica ?? {}) },
     eletrica: { ...HIPOTESES_DA_ELETRICA_DA_CASA_PADRAO, ...(hipParcial.eletrica ?? {}) },

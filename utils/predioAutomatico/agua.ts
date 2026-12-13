@@ -116,7 +116,8 @@ export interface LoucasDoPredio {
 export function lancarLoucasEPontos(ctx: ContextoDoPredio, base: BaseDoPredio): LoucasDoPredio {
   const tipo = base.tipoLevelId;
   const pendencias: PendenciaDoPpci[] = [];
-  const lista = mobiliarNivel(ctx.m, tipo, HIPOTESES_MOBILIARIO_PADRAO);
+  // 12/12/2026: sem as peças opcionais (banheira, bidê, cuba de apoio, churrasqueira) — o prédio gerado fica como estava.
+  const lista = mobiliarNivel(ctx.m, tipo, { ...HIPOTESES_MOBILIARIO_PADRAO, pecasOpcionais: false });
   const lote = comandosDeMobiliario(lista, tipo, ctx.m);
   // Uma pendência por tipo de achado (no prédio, uma por peça davam dezenas), com o lugar de cada ambiente.
   const agrupar = (de: (a: (typeof lista)[number]) => string[], grupo: PendenciaDoPpci['grupo'], titulo: string) => {

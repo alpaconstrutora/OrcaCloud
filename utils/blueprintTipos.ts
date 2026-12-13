@@ -47,6 +47,7 @@ import {
   ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM,
   PARTES_DA_ESCADA,
   PARTES_DO_COMPONENTE,
+  temEscolhaDeAguaQuente,
   ROTULO_DO_MATERIAL_DE_GUARDA_CORPO,
   ROTULO_DO_TIPO_DE_GUARDA_CORPO,
   ROTULO_DO_TIPO_DE_MURO,
@@ -142,6 +143,8 @@ export interface PropriedadesDeComponente {
   ligaAoPontoEletrico?: TipoDePontoEletrico;
   /** Frente 3c, entrega 2: o código do material de cada parte do tipo de base. Ausente = nenhum. */
   materiais?: MateriaisDaPeca<ParteDoComponente>;
+  /** 12/12/2026 (kernel 0.123.0): só na banheira e no bidê — o modelo pede (ou não) água quente. Ausente = o padrão. */
+  aguaQuente?: boolean;
   /** VARIAÇÕES (frente 3c): os modelos de mesma família e mesmo `grupo` são as variações de um modelo. */
   grupo?: string;
 }
@@ -369,6 +372,7 @@ export function propriedadesDoComponente(c: Componente): PropriedadesDeComponent
     ...(c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {}),
     ...(c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {}),
     ...(c.materiais ? { materiais: { ...c.materiais } } : {}),
+    ...(typeof c.aguaQuente === 'boolean' ? { aguaQuente: c.aguaQuente } : {}),
   };
 }
 /**
@@ -386,6 +390,9 @@ export function camposDoComponente(p: PropriedadesDeComponente) {
     itemCode: p.itemCode ?? null,
     descricao: p.descricao ?? null,
     materiais: materiaisDasPartes(p.materiais, PARTES_DO_COMPONENTE[p.tipoId] ?? []) ?? null,
+    // 12/12/2026: a escolha da água quente vai sempre na banheira/bidê (o modelo sem ela devolve a peça ao padrão);
+    // noutro tipo, nem a chave (o kernel recusaria).
+    ...(temEscolhaDeAguaQuente(p.tipoId) ? { aguaQuente: typeof p.aguaQuente === 'boolean' ? p.aguaQuente : null } : {}),
   };
 }
 

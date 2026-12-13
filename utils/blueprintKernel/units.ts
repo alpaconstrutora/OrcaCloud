@@ -886,7 +886,16 @@
  * recusa uma peça BANHEIRA: a versão diz o que o kernel aceita. Goldens, marcos e plantaApi passaram com a string em
  * 0.121.0 (8 arquivos, 31 testes); depois, só hash.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.122.0';
+/**
+ * ─── 0.122.0 → 0.123.0 (12/12/2026) — ÁGUA QUENTE DA BANHEIRA E DO BIDÊ ────────
+ *
+ * Pedido: "Água quente: a banheira e o bidê hoje pedem só água fria e esgoto. Devem pedir também água quente?" — "Sim, o
+ * usuario decide". `Componente.aguaQuente?: boolean` — a escolha do usuário, só nos `TIPOS_COM_ESCOLHA_DE_AGUA_QUENTE`
+ * (banheira, bidê); `AddComponente`/`SetComponenteProps` aceitam (`null` tira; noutro tipo, `BAD_COMPONENT`; trocar o
+ * tipo sem trazê-la a tira). Ausente = o padrão (a hipótese `aguaQuenteEm` dos pontos) e a chave não existe: o payload
+ * é o de antes. Goldens, marcos e plantaApi passaram com a string em 0.122.0 (7 arquivos, 23 testes); depois, só hash.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.123.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

@@ -624,7 +624,9 @@ async function lerConexao381(admin: Admin, fonte: Fonte, cidade: Cidade, inicio:
   const detalhes = { buscados: 0, semDetalhe: 0, adiados: 0, limite: max };
   const final: AnuncioLido[] = [];
   for (const a of anuncios) {
-    if (jaGravados.has(a.url as string)) { final.push(a); continue; }
+    // Já gravado não precisa de detalhe, salvo se a lista não disse o tipo ("Outro"):
+    // o título do detalhe diz ("Residential / Farm Ranch" com "Chácara à venda…", 13/12/2026).
+    if (jaGravados.has(a.url as string) && a.tipo !== 'Outro') { final.push(a); continue; }
     if (detalhes.buscados + detalhes.semDetalhe >= max || Date.now() - inicio > TEMPO_PARA_DETALHES_MS) { detalhes.adiados++; continue; }
     const codigo = (a.url as string).split('/').pop() as string;
     try {

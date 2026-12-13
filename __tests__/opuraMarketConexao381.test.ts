@@ -94,6 +94,18 @@ describe('detalhe completa a lista', () => {
     });
   });
 
+  it('lista com tipo desconhecido ("Outro"): vale o tipo do título do detalhe (13/12/2026)', () => {
+    const lista = (code: string) => lerListaConexao381({ ...PAGINA, items: [{ ...ITENS[0], code, type: 'Residential / Farm Ranch', title: 'Imóvel residencial à venda em Cambuí/MG' }] }).anuncios[0];
+    const detalhe = (titulo: string) => lerAnuncioConexao381({ ...DETALHE, tipo: 'Residential / Farm Ranch', titulo }, lista('473').url!).anuncio;
+    expect(lista('473').tipo).toBe('Outro');
+    expect(juntarDetalheConexao381(lista('473'), detalhe('Chácara à venda em Cambuí, MG')).tipo).toBe('Terreno');
+    expect(juntarDetalheConexao381(lista('111'), detalhe('Casa à Venda em Cambuí, MG | Cód:27627')).tipo).toBe('Casa');
+    expect(juntarDetalheConexao381(lista('9'), detalhe('Propriedade à venda')).tipo).toBe('Outro');
+    // Tipo conhecido na lista não é trocado pelo do detalhe.
+    const apto = lerListaConexao381(PAGINA).anuncios[2];
+    expect(juntarDetalheConexao381(apto, detalhe('Chácara à venda')).tipo).toBe('Apartamento');
+  });
+
   it('o ponto padrão do centro da cidade no detalhe não vira posição', () => {
     const daLista = lerListaConexao381(PAGINA).anuncios[2];
     const doDetalhe = lerAnuncioConexao381({ ...DETALHE, latitude: '-22.61002670', longitude: '-46.05763010' }, daLista.url!).anuncio;

@@ -1296,7 +1296,7 @@ export function lerAnuncioConexao381(d: any, url: string): AnuncioDaPagina {
     url: codigo ? `https://conexao381.com.br/imoveis/${codigo}` : null,
     titulo: textoLimpo(d.titulo ?? d.title, 300),
     descricao: textoLimpo(d.descricao, 5000),
-    tipo: tipoDoTexto(textoLimpo(d.tipo)) ?? undefined,
+    tipo: tipoDoTexto(textoLimpo(d.tipo)) ?? tipoDoTexto(textoLimpo(d.titulo ?? d.title)) ?? undefined,
     preco: positivo(d.valor_venda) ?? undefined,
     condominio: positivo(d.valor_condominio),
     iptu: positivo(d.valor_iptu),
@@ -1487,6 +1487,7 @@ export function juntarDetalheConexao381(daLista: AnuncioLido, doDetalhe: Anuncio
   if (!doDetalhe) return daLista;
   return {
     ...daLista,
+    tipo: daLista.tipo === 'Outro' && doDetalhe.tipo ? doDetalhe.tipo : daLista.tipo,
     area: daLista.area ?? doDetalhe.area,
     areaTotal: daLista.areaTotal ?? doDetalhe.areaTotal,
     condominio: doDetalhe.condominio,

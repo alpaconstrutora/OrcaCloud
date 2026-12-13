@@ -126,7 +126,9 @@ Garden têm parede — registrar, não inventar andares).
 - [x] F1.2 — `services/orcamentoDaObraService.ts`: `herdarDaObra` (o hook do modal passou a usá-la) e `criarOrcamentoDaObra`
   (pelo `saveProject`, com código sequencial). ⚠️ Achado: no MODAL a EAP do template do tipo de obra nunca entra, porque
   `INITIAL_PROJECT_SETTINGS` já traz a EAP padrão "01. Execução da Obra" (defeito anterior). Decisão do usuário (13/12):
-  corrigir no modal, num PR pequeno à parte. Na Planta o orçamento novo nasce com a EAP do template; sem template, a padrão.
+  corrigir no modal, num PR pequeno à parte — **feito na frente `eap-template-modal`**: `herdarDaObra` trata a EAP padrão
+  intacta como "ainda não montada", então o modal e a Planta recebem o template pela mesma regra; o contorno que
+  `criarOrcamentoDaObra` tinha saiu. Na Planta o orçamento novo nasce com a EAP do template; sem template, a padrão.
 - F0 no ar pelo #1073; F1 entrou no `main` pelo #1075 (722f567).
 - [x] F1.3 (código) — o painel grava a escolha em `blueprint_studies.project_id`; as Medições leem o destino do banco e só
   enviam com orçamento confirmado. A conferência do Garden fica na F5.

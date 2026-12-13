@@ -12,6 +12,11 @@ export interface ObraParaHeranca {
   settings?: Partial<ProjectSettings> | null;
 }
 
+/** EAP vazia ou idêntica à padrão (`INITIAL_PROJECT_SETTINGS.wbs`): ninguém a montou ainda. */
+function eapAindaNaoMontada(wbs: ProjectSettings['wbs'] | undefined): boolean {
+  return !wbs || wbs.length === 0 || JSON.stringify(wbs) === JSON.stringify(INITIAL_PROJECT_SETTINGS.wbs);
+}
+
 /**
  * O que um orçamento/planejamento vinculado herda da obra (`linkedProjectId`).
  *
@@ -20,8 +25,10 @@ export interface ObraParaHeranca {
  *    modal e podia divergir da obra, criando "mistura". A trava do banco é a
  *    rede de segurança.
  * 2. **EAP do template do tipo de obra, só ao CRIAR um ORCAMENTO** com a EAP
- *    vazia (`project_type_templates.eap_phases`). Falha ao ler o template não
- *    impede a criação: o orçamento nasce sem EAP pré-montada.
+ *    vazia ou ainda a padrão de `INITIAL_PROJECT_SETTINGS` — o modal parte dela,
+ *    e até 13/12/2026 isso fazia o template nunca entrar por lá
+ *    (`project_type_templates.eap_phases`). Falha ao ler o template, ou tipo sem
+ *    template, não impede a criação: a EAP fica como veio.
  *
  * Um lugar só para as duas portas que criam orçamento de obra: o modal de
  * projeto (`useProjectOperations`) e a Planta ("Criar orçamento").
@@ -35,7 +42,7 @@ export async function herdarDaObra(
   const orgDaObra = obra.organization_id || (obra.settings as { organizationId?: string } | null)?.organizationId;
   if (orgDaObra) resultado.organizationId = orgDaObra;
 
-  if (opcoes.criando && isOrcamento({ settings: resultado }) && (!resultado.wbs || resultado.wbs.length === 0)) {
+  if (opcoes.criando && isOrcamento({ settings: resultado }) && eapAindaNaoMontada(resultado.wbs)) {
     try {
       const tipoObra = (obra.settings as { tipoObra?: TipoObra } | null)?.tipoObra;
       if (tipoObra) {
@@ -82,14 +89,10 @@ export async function criarOrcamentoDaObra(obraId: string, nome: string): Promis
     // Preço e padrão da obra: o orçamento nasce orçando na UF dela.
     ...(daObra.location ? { location: daObra.location } : {}),
     ...(daObra.standard ? { standard: daObra.standard } : {}),
-    // EAP vazia de propósito: assim a herança aplica a EAP do template do tipo de
-    // obra. ⚠️ O modal parte de INITIAL_PROJECT_SETTINGS, que já traz uma EAP
-    // padrão — e por isso nele o template nunca entra (achado de 13/12/2026, não
-    // mexido aqui). Sem template, cai na EAP padrão, como o modal.
-    wbs: [],
+    // EAP: a padrão de INITIAL_PROJECT_SETTINGS, como no modal; a herança a troca
+    // pela do template do tipo de obra quando houver.
   } as ProjectSettings;
-  const herdado = await herdarDaObra(base, obra as ObraParaHeranca, { criando: true });
-  const settings = herdado.wbs && herdado.wbs.length > 0 ? herdado : { ...herdado, wbs: INITIAL_PROJECT_SETTINGS.wbs };
+  const settings = await herdarDaObra(base, obra as ObraParaHeranca, { criando: true });
 
   const salvo = await projectService.saveProject({ name: nomeLimpo, settings, budget: [] });
   if (!salvo) throw new Error('O orçamento não foi criado.');

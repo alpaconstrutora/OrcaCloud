@@ -12,6 +12,7 @@ vi.mock('../services/projectTypeTemplatesService', () => ({
 
 import { criarOrcamentoDaObra, herdarDaObra } from '../services/orcamentoDaObraService';
 import type { ProjectSettings } from '../types';
+import { INITIAL_PROJECT_SETTINGS } from '../constants';
 
 const OBRA = {
   id: 'obra-1',
@@ -52,6 +53,22 @@ describe('herdarDaObra', () => {
     const plan = { classification: 'PLANEJAMENTO' } as unknown as ProjectSettings;
     expect((await herdarDaObra(plan, OBRA, { criando: true })).wbs).toBeUndefined();
     expect(getTemplate).not.toHaveBeenCalled();
+  });
+
+  it('o MODAL parte da EAP padrão (INITIAL_PROJECT_SETTINGS): ao criar, ela vira a do template; sem template, fica', async () => {
+    // Defeito até 13/12/2026: a EAP padrão contava como "já tem EAP" e o template nunca entrava pelo modal.
+    const doModal = { ...INITIAL_PROJECT_SETTINGS, classification: 'ORCAMENTO' } as ProjectSettings;
+    const r = await herdarDaObra(doModal, OBRA, { criando: true });
+    expect(r.wbs[0].id).toBe('eap-padrao');
+    expect(r.wbs[0].phases.map((p) => p.name)).toEqual(['01 Serviços preliminares', '02 Fundação']);
+
+    getTemplate.mockResolvedValue(null);
+    expect((await herdarDaObra(doModal, OBRA, { criando: true })).wbs).toEqual(INITIAL_PROJECT_SETTINGS.wbs);
+
+    // EAP padrão mexida (uma fase a mais) já é EAP de alguém: não troca.
+    getTemplate.mockResolvedValue(TEMPLATE);
+    const mexida = { ...doModal, wbs: [...INITIAL_PROJECT_SETTINGS.wbs, { id: '99', name: '99. Extra', phases: [] }] } as ProjectSettings;
+    expect((await herdarDaObra(mexida, OBRA, { criando: true })).wbs).toEqual(mexida.wbs);
   });
 
   it('template indisponível não impede: segue sem EAP', async () => {

@@ -1,8 +1,9 @@
 import MoneyCentsInput from './ui/MoneyCentsInput';
 import React from 'react';
-import { OpuraMarketCityConfig, OpuraMarketRule } from '../types';
+import { OpuraMarketCityConfig, OpuraMarketRule, OpuraMarketListing } from '../types';
 // Fonte única das regras padrão (antes havia uma cópia aqui e outra no módulo).
-import { REGRAS_PADRAO as DEFAULT_RULES } from '../utils/opuraMarketVocacao';
+import { REGRAS_PADRAO as DEFAULT_RULES, limitesDaRegua, reguaComLimites, limitesValidos, type LimitesDaRegua } from '../utils/opuraMarketVocacao';
+import { sugerirLimites, rotuloDaFaixa, PERCENTIS_DA_SUGESTAO, AMOSTRA_PARA_SUGERIR, type TipoComRegua } from '../utils/opuraMarketPainel';
 import { useToast } from '../hooks/useToast';
 import { useConfirm } from './ui/confirm';
 
@@ -14,7 +15,19 @@ interface CityRulesModalProps {
   cityId: string;
   cityName: string;
   initialConfig: OpuraMarketCityConfig | null;
+  /** Anúncios ativos da praça: base da sugestão de limites pelos dados. */
+  anuncios: OpuraMarketListing[];
 }
+
+const CHAVES_DOS_LIMITES = ['ecoToMed', 'medToMedAlt', 'medAltToAlto', 'altoToLuxo'] as const;
+type ChaveDoLimite = (typeof CHAVES_DOS_LIMITES)[number];
+const ROTULOS_DOS_LIMITES: Record<ChaveDoLimite, string> = {
+  ecoToMed: 'Econômico ➜ Médio',
+  medToMedAlt: 'Médio ➜ Médio-Alto',
+  medAltToAlto: 'Médio-Alto ➜ Alto Padrão',
+  altoToLuxo: 'Alto Padrão ➜ Luxo',
+};
+const real = (v: number) => `R$ ${Math.round(v).toLocaleString('pt-BR')}`;
 
 
 export const CityRulesModal: React.FC<CityRulesModalProps> = ({
@@ -24,12 +37,18 @@ export const CityRulesModal: React.FC<CityRulesModalProps> = ({
   organizationId,
   cityId,
   cityName,
-  initialConfig
+  initialConfig,
+  anuncios,
 }) => {
   const { showToast } = useToast();
   const confirm = useConfirm();
-  // Estado para armazenar as regras atuais em edição
+  // Régua do apartamento (`rules`, com tipologias; a Vocação do terreno usa esta)
+  // e régua da casa (`rulesCasa`, só faixas). Casa sem régua = null.
   const [rules, setRules] = React.useState<OpuraMarketRule[]>([]);
+  const [rulesCasa, setRulesCasa] = React.useState<OpuraMarketRule[] | null>(null);
+  /** A régua da casa só vai para o banco se foi mexida: nada é salvo sozinho. */
+  const [casaAlterada, setCasaAlterada] = React.useState(false);
+  const [tipoDaRegua, setTipoDaRegua] = React.useState<TipoComRegua>('Apartamento');
   const [selectedStandard, setSelectedStandard] = React.useState<OpuraMarketRule['standard']>('Médio');
   const [saving, setSaving] = React.useState(false);
 
@@ -42,54 +61,41 @@ export const CityRulesModal: React.FC<CityRulesModalProps> = ({
       } else {
         setRules(JSON.parse(JSON.stringify(DEFAULT_RULES)));
       }
+      setRulesCasa(initialConfig?.rulesCasa?.length ? JSON.parse(JSON.stringify(initialConfig.rulesCasa)) : null);
+      setCasaAlterada(false);
     }
   }, [isOpen, initialConfig]);
 
+  const sugestao = React.useMemo(() => (isOpen ? sugerirLimites(anuncios, tipoDaRegua) : null), [isOpen, anuncios, tipoDaRegua]);
+
   if (!isOpen) return null;
 
-  // Limites de preços
-  const getLimits = () => {
-    const ecoRule = rules.find(r => r.standard === 'Econômico');
-    const medRule = rules.find(r => r.standard === 'Médio');
-    const medAltRule = rules.find(r => r.standard === 'Médio-Alto');
-    const altoRule = rules.find(r => r.standard === 'Alto Padrão');
-
-    return {
-      ecoToMed: ecoRule?.maxPrice || 3200,
-      medToMedAlt: medRule?.maxPrice || 4300,
-      medAltToAlto: medAltRule?.maxPrice || 5500,
-      altoToLuxo: altoRule?.maxPrice || 7500
-    };
+  const ehCasa = tipoDaRegua === 'Casa';
+  // Casa ainda sem régua: os campos partem da sugestão pelos dados (ou da régua do
+  // apartamento, sem dados), mas nada vale até o usuário mexer e salvar.
+  const limitesDoTipo = (tipo: TipoComRegua): LimitesDaRegua =>
+    tipo === 'Apartamento' ? limitesDaRegua(rules)
+      : rulesCasa ? limitesDaRegua(rulesCasa)
+      : (tipo === tipoDaRegua && sugestao?.limites) || limitesDaRegua(rules);
+  const valores = limitesDoTipo(tipoDaRegua);
+  const limits: Record<ChaveDoLimite, number> = {
+    ecoToMed: valores[0], medToMedAlt: valores[1], medAltToAlto: valores[2], altoToLuxo: valores[3],
   };
 
-  const limits = getLimits();
+  const aplicarLimites = (novos: LimitesDaRegua) => {
+    if (ehCasa) {
+      setRulesCasa(reguaComLimites(novos, []));
+      setCasaAlterada(true);
+    } else {
+      setRules(prev => reguaComLimites(novos, prev));
+    }
+  };
 
-  // Atualiza os limites e reconstrói as faixas de min/max dos padrões correspondentes
-  const handleLimitChange = (limitKey: 'ecoToMed' | 'medToMedAlt' | 'medAltToAlto' | 'altoToLuxo', val: number) => {
-    setRules(prevRules => {
-      const copy = JSON.parse(JSON.stringify(prevRules)) as OpuraMarketRule[];
-      const eco = copy.find(r => r.standard === 'Econômico');
-      const med = copy.find(r => r.standard === 'Médio');
-      const medAlt = copy.find(r => r.standard === 'Médio-Alto');
-      const alto = copy.find(r => r.standard === 'Alto Padrão');
-      const luxo = copy.find(r => r.standard === 'Luxo');
-
-      if (limitKey === 'ecoToMed') {
-        if (eco) eco.maxPrice = val;
-        if (med) med.minPrice = val;
-      } else if (limitKey === 'medToMedAlt') {
-        if (med) med.maxPrice = val;
-        if (medAlt) medAlt.minPrice = val;
-      } else if (limitKey === 'medAltToAlto') {
-        if (medAlt) medAlt.maxPrice = val;
-        if (alto) alto.minPrice = val;
-      } else if (limitKey === 'altoToLuxo') {
-        if (alto) alto.maxPrice = val;
-        if (luxo) luxo.minPrice = val;
-      }
-
-      return copy;
-    });
+  // Atualiza um limite e reconstrói as faixas contíguas da régua do tipo escolhido.
+  const handleLimitChange = (limitKey: ChaveDoLimite, val: number) => {
+    const novos = [...valores] as LimitesDaRegua;
+    novos[CHAVES_DOS_LIMITES.indexOf(limitKey)] = val;
+    aplicarLimites(novos);
   };
 
   // Funções para gerenciar tipologias de um padrão selecionado
@@ -139,32 +145,30 @@ export const CityRulesModal: React.FC<CityRulesModalProps> = ({
   const handleRestoreDefaults = async () => {
     const ok = await confirm({
       title: 'Restaurar regras padrão?',
-      message: 'As alterações feitas nas regras desta praça serão perdidas.',
+      message: ehCasa
+        ? 'A régua de casa desta praça deixa de existir: o Painel do mercado não classifica casas até uma nova ser salva.'
+        : 'As alterações feitas na régua de apartamento desta praça serão perdidas.',
       confirmLabel: 'Restaurar',
       variant: 'warning',
     });
-    if (ok) {
+    if (!ok) return;
+    if (ehCasa) {
+      setRulesCasa(null);
+      setCasaAlterada(true);
+    } else {
       setRules(JSON.parse(JSON.stringify(DEFAULT_RULES)));
     }
   };
 
   // Salvar
   const handleSave = async () => {
-    // 1. Validações de faixas de preço/m²
-    if (limits.ecoToMed <= 0) {
-      showToast('A transição de Econômico para Médio deve ser maior que R$ 0.', 'error');
+    // 1. Validações de faixas de preço/m² (as duas réguas)
+    if (!limitesValidos(limitesDaRegua(rules))) {
+      showToast('Na régua de apartamento, cada limite deve ser maior que o anterior, e o primeiro maior que R$ 0.', 'error');
       return;
     }
-    if (limits.medToMedAlt <= limits.ecoToMed) {
-      showToast('A transição de Médio para Médio-Alto deve ser maior que a transição anterior.', 'error');
-      return;
-    }
-    if (limits.medAltToAlto <= limits.medToMedAlt) {
-      showToast('A transição de Médio-Alto para Alto Padrão deve ser maior que a transição anterior.', 'error');
-      return;
-    }
-    if (limits.altoToLuxo <= limits.medAltToAlto) {
-      showToast('A transição de Alto Padrão para Luxo deve ser maior que a transição anterior.', 'error');
+    if (casaAlterada && rulesCasa && !limitesValidos(limitesDaRegua(rulesCasa))) {
+      showToast('Na régua de casa, cada limite deve ser maior que o anterior, e o primeiro maior que R$ 0.', 'error');
       return;
     }
 
@@ -202,7 +206,8 @@ export const CityRulesModal: React.FC<CityRulesModalProps> = ({
       await onSave({
         organizationId,
         cityId,
-        rules
+        rules,
+        ...(casaAlterada ? { rulesCasa } : {}),
       });
       onClose();
     } catch (err: any) {
@@ -244,90 +249,83 @@ export const CityRulesModal: React.FC<CityRulesModalProps> = ({
             <div>
               <p className="font-bold text-indigo-900">Como funciona a inteligência de vocação?</p>
               <p className="text-indigo-700/80 leading-relaxed mt-0.5">
-                Defina os limites de preço/m² que separam cada padrão construtivo na praça de <strong>{cityName}</strong>. 
-                Quando você realizar análises de terrenos, o sistema irá classificar o padrão do produto com base no preço de oferta da concorrência mapeada e aplicar as tipologias de mix sugeridas por você para calcular o VGV Potencial.
+                Defina os limites de R$/m² que separam cada padrão construtivo na praça de <strong>{cityName}</strong>, um para apartamento e outro para casa.
+                A Vocação do terreno usa a régua de apartamento e as tipologias para calcular o VGV potencial. O Painel do mercado usa as duas réguas para classificar a oferta por padrão, escolher o CUB de cada bairro e comparar o mix ofertado com as tipologias.
               </p>
             </div>
           </div>
 
           {/* Seção de Limites de Preço/m² */}
           <div className="space-y-3">
-            <h4 className="text-xs font-black text-slate-400 border-b border-slate-100 pb-1.5">
-              Limites de Transição por Padrão Construtivo (R$ / m²)
-            </h4>
-            
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-1.5">
+              <h4 className="text-xs font-black text-slate-400">
+                Limites de transição por padrão construtivo (R$/m²)
+              </h4>
+              {/* Uma régua por tipo: casa e apartamento têm R$/m² muito diferentes. */}
+              <div role="tablist" aria-label="Régua do tipo" className="inline-flex rounded-[6px] border border-gray-300 overflow-hidden">
+                {(['Apartamento', 'Casa'] as const).map(t => (
+                  <button key={t} type="button" role="tab" aria-selected={tipoDaRegua === t} onClick={() => setTipoDaRegua(t)}
+                    className={`px-3 h-8 text-xs font-semibold ${tipoDaRegua === t ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {ehCasa && !rulesCasa && (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
+                A régua de casa ainda não foi definida: o Painel do mercado não classifica casas por padrão. Os campos abaixo
+                partem {sugestao ? 'da sugestão pelos anúncios' : 'da régua de apartamento'}; ao mexer em um deles (ou usar a sugestão) e salvar, a régua passa a valer.
+              </p>
+            )}
+
+            {/* Sugestão pelos anúncios da praça: hipótese, quem decide é o usuário. */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-indigo-50/50 border border-indigo-100/50 rounded-2xl px-4 py-3 text-xs">
+              {sugestao ? (
+                <>
+                  <p className="text-indigo-900 min-w-0">
+                    <span className="font-bold">Sugestão pelos {sugestao.n} anúncios de {tipoDaRegua.toLowerCase()} da praça: </span>
+                    <span className="tabular-nums">{sugestao.limites.map(real).join(' · ')}</span>
+                    <span className="block text-indigo-700/80 mt-0.5">
+                      São os percentis {PERCENTIS_DA_SUGESTAO.map(p => `P${Math.round(p * 100)}`).join(', ')} do R$/m²: um quarto da oferta fica em Econômico, um quarto em Médio, um quarto em Médio-Alto, 15% em Alto Padrão e 10% em Luxo.
+                    </span>
+                  </p>
+                  <button type="button" onClick={() => aplicarLimites(sugestao.limites)}
+                    className="shrink-0 px-3 h-8 rounded-[6px] border border-indigo-200 bg-white text-indigo-700 font-semibold hover:bg-indigo-50">
+                    Usar sugestão
+                  </button>
+                </>
+              ) : (
+                <p className="text-indigo-900">
+                  Sugestão pelos dados indisponível: a praça precisa de {AMOSTRA_PARA_SUGERIR} anúncios de {tipoDaRegua.toLowerCase()} com R$/m².
+                </p>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-2xl">
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">
-                  Econômico ➜ Médio
-                </label>
-                <div className="relative rounded-xl shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <span className="text-slate-400 text-xs">R$</span>
+              {CHAVES_DOS_LIMITES.map(chave => (
+                <div key={chave}>
+                  <label htmlFor={`limite-${chave}`} className="block text-xs font-semibold text-slate-500 mb-1">
+                    {ROTULOS_DOS_LIMITES[chave]}
+                  </label>
+                  <div className="relative rounded-xl shadow-sm">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <span className="text-slate-400 text-xs">R$</span>
+                    </div>
+                    <MoneyCentsInput
+                      id={`limite-${chave}`}
+                      value={limits[chave]}
+                      onChange={(v) => handleLimitChange(chave, v === '' ? 0 : Number(v))}
+                      className="block w-full pl-8 pr-3 h-9 bg-white border border-gray-300 rounded-[6px] text-form-input font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 enabled:hover:border-gray-400"
+                    />
                   </div>
-                  <MoneyCentsInput
-                    value={limits.ecoToMed}
-                    onChange={(v) => handleLimitChange('ecoToMed', v === '' ? 0 : Number(v))}
-                    className="block w-full pl-8 pr-3 h-9 bg-white border border-gray-300 rounded-[6px] text-form-input font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 enabled:hover:border-gray-400"
-                    placeholder="3.200,00"
-                  />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">
-                  Médio ➜ Médio-Alto
-                </label>
-                <div className="relative rounded-xl shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <span className="text-slate-400 text-xs">R$</span>
-                  </div>
-                  <MoneyCentsInput
-                    value={limits.medToMedAlt}
-                    onChange={(v) => handleLimitChange('medToMedAlt', v === '' ? 0 : Number(v))}
-                    className="block w-full pl-8 pr-3 h-9 bg-white border border-gray-300 rounded-[6px] text-form-input font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 enabled:hover:border-gray-400"
-                    placeholder="4.300,00"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">
-                  Médio-Alto ➜ Alto Padrão
-                </label>
-                <div className="relative rounded-xl shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <span className="text-slate-400 text-xs">R$</span>
-                  </div>
-                  <MoneyCentsInput
-                    value={limits.medAltToAlto}
-                    onChange={(v) => handleLimitChange('medAltToAlto', v === '' ? 0 : Number(v))}
-                    className="block w-full pl-8 pr-3 h-9 bg-white border border-gray-300 rounded-[6px] text-form-input font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 enabled:hover:border-gray-400"
-                    placeholder="5.500,00"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">
-                  Alto Padrão ➜ Luxo
-                </label>
-                <div className="relative rounded-xl shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <span className="text-slate-400 text-xs">R$</span>
-                  </div>
-                  <MoneyCentsInput
-                    value={limits.altoToLuxo}
-                    onChange={(v) => handleLimitChange('altoToLuxo', v === '' ? 0 : Number(v))}
-                    className="block w-full pl-8 pr-3 h-9 bg-white border border-gray-300 rounded-[6px] text-form-input font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 enabled:hover:border-gray-400"
-                    placeholder="7.500,00"
-                  />
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 
-          {/* Abas e Mix de Tipologias */}
+          {/* Abas e Mix de Tipologias (só apartamento: a régua da casa não sugere tipologia) */}
+          {!ehCasa && (
           <div className="space-y-4">
             <h4 className="text-xs font-black text-slate-400 border-b border-slate-100 pb-1.5">
               Personalização do Mix de Tipologias Recomendadas
@@ -347,10 +345,7 @@ export const CityRulesModal: React.FC<CityRulesModalProps> = ({
                 }
 
                 // Faixa descritiva de preço
-                let descPrice = '';
-                if (r.standard === 'Econômico') descPrice = `Até R$ ${r.maxPrice}/m²`;
-                else if (r.standard === 'Luxo') descPrice = `A partir de R$ ${r.minPrice}/m²`;
-                else descPrice = `R$ ${r.minPrice} - ${r.maxPrice}/m²`;
+                const descPrice = rotuloDaFaixa(r);
 
                 return (
                   <button
@@ -496,6 +491,7 @@ export const CityRulesModal: React.FC<CityRulesModalProps> = ({
               </div>
             )}
           </div>
+          )}
 
         </div>
 

@@ -183,7 +183,10 @@ export interface OpuraMarketCityConfig {
   id?: string;
   organizationId: string;
   cityId: string;
+  /** Régua do APARTAMENTO (a Vocação do terreno usa esta). */
   rules: OpuraMarketRule[];
+  /** Régua da CASA (só as faixas, sem tipologias). null = não definida: o Painel não classifica casas. */
+  rulesCasa?: OpuraMarketRule[] | null;
   /** Hipóteses de Saturação e Score Potencial (utils/opuraMarketIndicadores.ts). null = padrão. */
   hipotesesIndicadores?: Record<string, unknown> | null;
   createdAt?: string;

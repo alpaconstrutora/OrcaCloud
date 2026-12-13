@@ -93,6 +93,7 @@ import {
   situacaoNoLote,
   tipoEAreasDaFonte,
   chaveDeRepeticao,
+  normalizarPadrao,
   nomeDoSite,
   MAX_ITENS_DO_LOTE,
   lerAnuncioConexao381,
@@ -1162,7 +1163,7 @@ serve(async (req: Request) => {
           parking_spaces: inteiro(l?.vagas),
           price: preco,
           description: textoOuNulo(l?.descricao),
-          construction_standard: textoOuNulo(l?.padrao),
+          construction_standard: normalizarPadrao(textoOuNulo(l?.padrao)),
         };
         const chave = chaveDaLinha(registro);
         if (jaNaBase.has(chave)) { repetidas++; continue; }

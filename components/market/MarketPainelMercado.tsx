@@ -3,7 +3,7 @@ import { Ruler, DollarSign, Home, Clock } from 'lucide-react';
 import {
   BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
 } from 'recharts';
-import type { OpuraMarketListing, OpuraMarketNeighborhood, PrecoObservado } from '../../types';
+import type { OpuraMarketListing, OpuraMarketNeighborhood, PrecoObservado, OpuraMarketCityConfig } from '../../types';
 import { KpiCard } from '../ui/KpiCard';
 import { usePersistedState } from '../ui/TableUtils';
 import {
@@ -17,9 +17,9 @@ import { opuraMarketService } from '../../services/opuraMarketService';
 import { cubDoPadrao, type CubDoPadrao } from '../../services/cubService';
 import {
   filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios, produtoPorAreaDeTerreno,
-  porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr, velocidade, porFonte,
+  viabilidadePorBairro, codigoDoCub, reguaDoTipo, faixaDaRegua, rotuloDaFaixa, porFaixaDaRegua, padraoForaDaFaixa, oportunidades, tempoNoAr, velocidade, porFonte,
   comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro, tipoDoPainel, areaDo, CASA_AREA_GRANDE, AREA_DE_CASA_GRANDE, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, SEM_BAIRRO, SEM_PADRAO, TODOS,
-  type LinhaDeProduto, type GrupoRepetido, type MesDoHistorico,
+  type LinhaDeProduto, type GrupoRepetido, type MesDoHistorico, type ReguaDoTipo, type LinhaDaRegua, type CubDaVenda,
 } from '../../utils/opuraMarketPainel';
 
 /**
@@ -41,6 +41,8 @@ interface Props {
   cityId: string;
   /** UF da praça, para o CUB. */
   uf: string | null;
+  /** Regras da Praça da organização selecionada (null = nenhuma salva, ou "Todas" no topo). */
+  cityConfig: OpuraMarketCityConfig | null;
   /** Seletor de fonte, o mesmo da Tabela. */
   filtroFonte: React.ReactNode;
   onDetalhes: (l: OpuraMarketListing) => void;
@@ -65,7 +67,7 @@ const curto = (t: string, max = 26) => (t.length > max ? `${t.slice(0, max - 1)}
 /** Altura de gráfico de barras horizontais: por linha, nunca fixa (§28.2). */
 const alturaPorLinhas = (n: number) => n * 32 + 16;
 
-const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId, uf, filtroFonte, onDetalhes, onVerNaTabela, onRemoverRepetidos, motivoSemRemover }) => {
+const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId, uf, cityConfig, filtroFonte, onDetalhes, onVerNaTabela, onRemoverRepetidos, motivoSemRemover }) => {
   const [tipo, setTipo] = usePersistedState<string>('opuraMarket:painel:tipo', 'Apartamento');
   const [padrao, setPadrao] = usePersistedState<string>('opuraMarket:painel:padrao', TODOS);
   const [bairroId, setBairroId] = usePersistedState<string>('opuraMarket:painel:bairro', TODOS);
@@ -115,15 +117,30 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
     return () => { vivo = false; };
   }, [cityId, tentativaFotos]);
 
-  // ── CUB do padrão (consulta própria) ──
+  // ── CUB (consulta própria): os três padrões, porque em "Todos os padrões" cada
+  // bairro usa o do padrão em que o R$/m² de venda dele cai na régua da praça. ──
   const codigoCub = codigoDoCub(padrao);
-  const [cub, setCub] = React.useState<CubDoPadrao | null>(null);
+  const [cubs, setCubs] = React.useState<Partial<Record<'R8-B' | 'R8-N' | 'R8-A', CubDoPadrao>>>({});
   React.useEffect(() => {
-    if (!uf) { setCub(null); return; }
+    if (!uf) { setCubs({}); return; }
     let vivo = true;
-    cubDoPadrao(uf, codigoCub).then(c => { if (vivo) setCub(c); }).catch(() => { if (vivo) setCub(null); });
+    const codigos = ['R8-B', 'R8-N', 'R8-A'] as const;
+    Promise.all(codigos.map(c => cubDoPadrao(uf, c).catch(() => null)))
+      .then(vs => { if (vivo) setCubs(Object.fromEntries(codigos.flatMap((c, i) => (vs[i] ? [[c, vs[i]]] : [])))); });
     return () => { vivo = false; };
-  }, [uf, codigoCub]);
+  }, [uf]);
+  const cub = cubs[codigoCub] ?? null;
+
+  // ── Régua da praça por tipo (Regras da Praça; casa sem régua salva = null) ──
+  const reguaApto = React.useMemo(() => reguaDoTipo('Apartamento', cityConfig), [cityConfig]);
+  const reguaCasa = React.useMemo(() => reguaDoTipo('Casa', cityConfig), [cityConfig]);
+  const reguas = React.useMemo(() => [reguaApto, reguaCasa].filter((r): r is ReguaDoTipo => r != null), [reguaApto, reguaCasa]);
+  const cubDaVenda = React.useCallback<CubDaVenda>((vendaM2, tipoDaVenda) => {
+    const regua = tipoDaVenda === 'Apartamento' ? reguaApto : reguaCasa;
+    const codigo = regua ? codigoDoCub(faixaDaRegua(vendaM2, regua.regras).standard) : 'R8-N';
+    const c = cubs[codigo];
+    return c ? { codigo, valorM2: c.valorM2 } : null;
+  }, [reguaApto, reguaCasa, cubs]);
 
   // ── Séries ──
   // "Todos os tipos": nada que seja R$/m² mistura os tipos (terreno ≈ R$ 320, apartamento ≈ R$ 5.700).
@@ -137,17 +154,19 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
     () => (todosOsTipos ? produtoPorTipo(recorte) : ehTerreno ? produtoPorAreaDeTerreno(recorte) : produtoPorDormitorios(recorte)),
     [recorte, ehTerreno, todosOsTipos],
   );
-  const padroes = React.useMemo(
-    () => porPadrao(filtrarParaPainel(listings, { ...filtros, padrao: TODOS }), PADROES_CONSTRUTIVOS),
-    [listings, tipo, bairroId], // eslint-disable-line react-hooks/exhaustive-deps
+  // Régua do tipo escolhido: o card não segue o filtro de padrão (o padrão aqui é o do preço).
+  const reguaDoRecorte = tipo === 'Apartamento' ? reguaApto : tipo === 'Casa' ? reguaCasa : null;
+  const porRegua = React.useMemo(
+    () => (reguaDoRecorte ? porFaixaDaRegua(filtrarParaPainel(listings, { ...filtros, padrao: TODOS }), reguaDoRecorte, agora) : null),
+    [listings, tipo, bairroId, reguaDoRecorte, agora], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // Viabilidade cruza os tipos: o terreno não segue o padrão construtivo escolhido.
   const viabilidade = React.useMemo(() => viabilidadePorBairro(
     listings.filter(l =>
       (bairroId === TODOS || l.neighborhoodId === bairroId)
       && (l.propertyType === 'Terreno' || padrao === TODOS || (padrao === SEM_PADRAO ? !l.constructionStandard : l.constructionStandard === padrao))),
-    nomes, cub?.valorM2 ?? null,
-  ), [listings, bairroId, padrao, nomes, cub]);
+    nomes, padrao === TODOS ? cubDaVenda : cub?.valorM2 ?? null,
+  ), [listings, bairroId, padrao, nomes, cub, cubDaVenda]);
   const ops = React.useMemo(() => oportunidades(recorte), [recorte]);
   const tempo = React.useMemo(() => tempoNoAr(recorte, agora), [recorte, agora]);
   const vel = React.useMemo(
@@ -163,6 +182,14 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
   const fontes = React.useMemo(() => porFonte(recorte), [recorte]);
   const comodidades = React.useMemo(() => comodidadesMaisFrequentes(recorte), [recorte]);
   const qualidade = React.useMemo(() => qualidadeDosDados(recorte), [recorte]);
+  const foraDaFaixa = React.useMemo(() => padraoForaDaFaixa(recorte, reguas), [recorte, reguas]);
+  const [verForaDaFaixa, setVerForaDaFaixa] = React.useState(false);
+  // Tipologias sugeridas: a regra do padrão em que cai o R$/m² mediano do apartamento.
+  const regraDoProduto = tipo === 'Apartamento' && reguaApto && r.m2Mediano != null ? faixaDaRegua(r.m2Mediano, reguaApto.regras) : null;
+  const ofertadoPorDormitorio = React.useMemo(() => {
+    const total = produto.reduce((s, p) => s + p.n, 0);
+    return total ? produto.map(p => `${p.rotulo} ${percent1(p.n / total)}`).join(' · ') : '';
+  }, [produto]);
   const repetidos = React.useMemo(() => anunciosRepetidos(recorte), [recorte]);
 
   const doTipo = todosOsTipos ? 'todos os tipos' : tipo.toLowerCase();
@@ -306,62 +333,39 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
           {produto.length === 0 ? (
             <ChartEmpty>{todosOsTipos ? 'Nenhum anúncio neste recorte.' : `Nenhum anúncio de ${doTipo} informa ${ehTerreno ? 'a área' : 'dormitórios'} neste recorte.`}</ChartEmpty>
           ) : (
-            <TabelaDeProduto linhas={produto} rotuloDaFaixa={todosOsTipos ? 'Tipo' : 'Faixa'} />
+            <>
+              {regraDoProduto && regraDoProduto.tipologias.length > 0 && (
+                <p className="text-xs text-gray-600 mb-2">
+                  <span className="font-medium text-gray-800">Mix sugerido para {regraDoProduto.standard}</span>{' '}
+                  (o R$/m² mediano de {moneyBRL(r.m2Mediano!)} cai em {rotuloDaFaixa(regraDoProduto)} na régua {reguaApto?.origem === 'praca' ? 'da praça' : 'padrão'}):{' '}
+                  {regraDoProduto.tipologias.map(t => `${t.tipo}, ${areaBR(t.area)} (${t.mix}%)`).join(' · ')}.
+                  {ofertadoPorDormitorio && <> Ofertado: {ofertadoPorDormitorio}.</>}
+                </p>
+              )}
+              <TabelaDeProduto linhas={produto} rotuloDaFaixa={todosOsTipos ? 'Tipo' : 'Faixa'} />
+            </>
           )}
         </ChartCard>
 
-        {/* Padrão construtivo */}
-        <ChartCard title="Padrão construtivo"
-          subtitle={todosOsTipos
-            ? 'Quantos anúncios de todos os tipos há em cada padrão construtivo. O R$/m² por padrão aparece ao escolher um tipo. Não segue o filtro de padrão acima.'
-            : `R$/m² mediano de ${doTipo} por padrão construtivo (entre parênteses, quantos anúncios). Não segue o filtro de padrão acima.`}>
-          {todosOsTipos ? (
-            padroes.length === 0 ? <ChartEmpty>Nenhum anúncio neste recorte.</ChartEmpty> : (
-              <div style={{ height: alturaPorLinhas(padroes.length) }} role="img"
-                aria-label={`Anúncios por padrão: ${padroes.map(p => `${p.padrao}, ${p.n}`).join('; ')}.`}>
-                <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_DIMENSION}>
-                  <BarChart accessibilityLayer={false} data={padroes} layout="vertical" margin={{ top: 0, right: 48, bottom: 0, left: 0 }}>
-                    <CartesianGrid horizontal={false} stroke={GRID} />
-                    <XAxis type="number" hide />
-                    <YAxis type="category" dataKey="padrao" width={140} axisLine={false} tickLine={false} tick={CATEGORY_TICK} />
-                    <RechartsTooltip cursor={TOOLTIP_CURSOR} contentStyle={TOOLTIP_STYLE} formatter={v => [Number(v), 'Anúncios']} />
-                    <Bar dataKey="n" fill={SERIE_PRINCIPAL} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false} label={END_LABEL} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )
-          ) : (() => {
-            const comNumero = padroes.filter(p => p.m2Mediano != null).map(p => ({ ...p, rotulo: `${p.padrao} (${p.n})` }));
-            const semNumero = padroes.filter(p => p.m2Mediano == null);
-            if (comNumero.length === 0) return <ChartEmpty>Nenhum padrão tem {AMOSTRA_MINIMA} anúncios de {doTipo} com R$/m².</ChartEmpty>;
-            return (
-              <>
-                <div style={{ height: alturaPorLinhas(comNumero.length) }} role="img"
-                  aria-label={`R$/m² mediano por padrão: ${comNumero.map(p => `${p.padrao}, ${moneyBRL(p.m2Mediano!)} em ${p.n} anúncios`).join('; ')}.`}>
-                  <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_DIMENSION}>
-                    <BarChart accessibilityLayer={false} data={comNumero} layout="vertical" margin={{ top: 0, right: 84, bottom: 0, left: 0 }}>
-                      <CartesianGrid horizontal={false} stroke={GRID} />
-                      <XAxis type="number" hide />
-                      <YAxis type="category" dataKey="rotulo" width={140} axisLine={false} tickLine={false} tick={CATEGORY_TICK} />
-                      <RechartsTooltip cursor={TOOLTIP_CURSOR} contentStyle={TOOLTIP_STYLE} formatter={v => [m2BRL(Number(v)), 'Mediana']} />
-                      <Bar dataKey="m2Mediano" fill={SERIE_PRINCIPAL} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false}
-                        label={{ ...END_LABEL, formatter: (v: unknown) => moneyBRL(Number(v)) }} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                {semNumero.length > 0 && (
-                  <p className="text-xs text-gray-500 mt-2">
-                    Com menos de {AMOSTRA_MINIMA} anúncios com R$/m²: {semNumero.map(p => `${p.padrao} (${p.n})`).join(', ')}.
-                  </p>
-                )}
-              </>
-            );
-          })()}
+        {/* Padrão pela régua da praça (+ lacuna de produto) */}
+        <ChartCard title="Padrão pela régua da praça"
+          subtitle={reguaDoRecorte
+            ? `${tipo} por faixa de R$/m² da régua ${reguaDoRecorte.origem === 'praca' ? 'salva nas Regras da Praça' : 'padrão do sistema (nenhuma salva nas Regras da Praça desta organização)'}. Faixa com pouca oferta e pouco tempo no ar aponta produto que falta na praça.${tipo === 'Apartamento' ? ' Abaixo do ticket, o sugerido pela regra: R$/m² mediano da faixa × área média das tipologias.' : ''} Não segue o filtro de padrão acima.`
+            : 'Oferta por padrão construtivo, classificada pelo R$/m² na régua das Regras da Praça.'}>
+          {tipo !== 'Apartamento' && tipo !== 'Casa' ? (
+            <ChartEmpty>Escolha Apartamento ou Casa: cada um tem a sua régua, e {todosOsTipos ? 'os tipos juntos não se medem pelo mesmo R$/m²' : `${tipo.toLowerCase()} não tem régua de padrão construtivo`}.</ChartEmpty>
+          ) : !porRegua ? (
+            <ChartEmpty>A régua de casa ainda não foi definida. Abra ⚙️ Regras da Praça, escolha Casa e use a sugestão pelos anúncios (ou digite os limites). A régua padrão do sistema é de apartamento: aplicada a casas, jogaria quase metade delas em Econômico.</ChartEmpty>
+          ) : (
+            <TabelaDaRegua linhas={porRegua.linhas} semM2={porRegua.semM2} comTicketSugerido={tipo === 'Apartamento'} />
+          )}
         </ChartCard>
 
         {/* Viabilidade por bairro */}
         <ChartCard className="lg:col-span-2" title="Viabilidade por bairro: terreno × produto pronto × custo"
-          subtitle={`R$/m² mediano de cada tipo no bairro (${AMOSTRA_MINIMA}+ anúncios). Venda ÷ CUB = R$/m² do apartamento (ou da casa, sem apartamento) dividido pelo CUB ${codigoCub}${cub ? ` de ${m2BRL(cub.valorM2)}${cub.referencia ? ` (${cub.referencia})` : ' (estimado)'}` : ''}. É um indicador de margem bruta: não desconta terreno, impostos, projeto nem corretagem.`}>
+          subtitle={`R$/m² mediano de cada tipo no bairro (${AMOSTRA_MINIMA}+ anúncios). Venda ÷ CUB = R$/m² do apartamento (ou da casa, sem apartamento) dividido pelo CUB ${padrao === TODOS
+            ? `do padrão em que esse R$/m² cai na régua da praça (R8-B, R8-N ou R8-A${reguaCasa ? '' : '; casa sem régua usa R8-N'})${cubs['R8-N']?.referencia ? `, referência ${cubs['R8-N'].referencia}` : ''}`
+            : `${codigoCub}${cub ? ` de ${m2BRL(cub.valorM2)}${cub.referencia ? ` (${cub.referencia})` : ' (estimado)'}` : ''}`}. É um indicador de margem bruta: não desconta terreno, impostos, projeto nem corretagem.`}>
           {viabilidade.length === 0 ? (
             <ChartEmpty>Nenhum bairro tem {AMOSTRA_MINIMA} anúncios de casa ou apartamento com R$/m² neste recorte.</ChartEmpty>
           ) : (
@@ -379,7 +383,9 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
                   <ValorComAmostra valor={v.terrenoM2} n={v.nTerreno} />
                   <ValorComAmostra valor={v.casaM2} n={v.nCasa} />
                   <ValorComAmostra valor={v.apartamentoM2} n={v.nApartamento} />
-                  <span role="cell" className="text-right tabular-nums">{v.vendaSobreCub != null ? `${decimalBR(v.vendaSobreCub, 1)}×` : '—'}</span>
+                  <span role="cell" className="text-right tabular-nums">
+                    {v.vendaSobreCub != null ? <>{decimalBR(v.vendaSobreCub, 1)}×{padrao === TODOS && v.cubCodigo && <span className="text-xs text-gray-500"> ({v.cubCodigo})</span>}</> : '—'}
+                  </span>
                 </div>
               ))}
             </div>
@@ -627,8 +633,31 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
               <LinhaDeQualidade n={qualidade.semBairro} total={qualidade.total} rotulo="sem bairro"
                 efeito="ficam fora do R$/m² por bairro, da viabilidade e das oportunidades"
                 acao={qualidade.semBairro > 0 ? { label: 'Preencher na tabela', onClick: () => onVerNaTabela({ tipo: tipoNaTabela, padrao, soSemBairro: true }) } : undefined} />
-              <LinhaDeQualidade n={qualidade.semPadrao} total={qualidade.total} rotulo="sem padrão construtivo"
-                efeito="ficam fora do card de padrão e do filtro por padrão"
+              {foraDaFaixa.length > 0 && (
+                <LinhaDeQualidade n={foraDaFaixa.length} total={qualidade.total} rotulo="com padrão informado fora da faixa de preço"
+                  efeito="a fonte diz um padrão e o R$/m² cai em outra faixa da régua: a classificação da fonte ou o preço merece revisão"
+                  acao={{ label: verForaDaFaixa ? 'Esconder' : 'Ver quais', onClick: () => setVerForaDaFaixa(v => !v) }} />
+              )}
+              {verForaDaFaixa && foraDaFaixa.length > 0 && (
+                <li className="py-2">
+                  <ul className="space-y-1">
+                    {foraDaFaixa.slice(0, 20).map(f => (
+                      <li key={f.anuncio.id}>
+                        <button type="button" onClick={() => onDetalhes(f.anuncio)}
+                          className="w-full flex items-center justify-between gap-3 text-left text-xs hover:bg-gray-50 rounded-[6px] px-1 py-1">
+                          <span className="min-w-0 truncate text-gray-800">
+                            {tipoDoPainel(f.anuncio)} · {f.anuncio.neighborhoodId ? nomes.get(f.anuncio.neighborhoodId) ?? 'Bairro sem nome' : 'Sem bairro'} · {nomeDaFonte(f.anuncio.source)}
+                          </span>
+                          <span className="shrink-0 text-gray-600 tabular-nums">informado {f.informado} · pelo preço {f.pelaRegua} ({m2BRL(f.anuncio.pricePerM2!)})</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {foraDaFaixa.length > 20 && <p className="text-xs text-gray-500 mt-1">E mais {foraDaFaixa.length - 20}.</p>}
+                </li>
+              )}
+              <LinhaDeQualidade n={qualidade.semPadrao} total={qualidade.total} rotulo="sem padrão construtivo informado"
+                efeito="o padrão deles vem só da régua de preço; o filtro por padrão acima usa o informado"
                 acao={qualidade.semPadrao > 0 ? { label: 'Ver na tabela', onClick: () => onVerNaTabela({ tipo: tipoNaTabela, padrao: SEM_PADRAO, soSemBairro: false }) } : undefined} />
               <LinhaDeQualidade n={qualidade.semM2} total={qualidade.total} rotulo="sem R$/m² (falta área)" efeito="entram na contagem e no preço, não no R$/m²" />
               {!ehTerreno && (
@@ -682,6 +711,54 @@ const TabelaDeProduto: React.FC<{ linhas: LinhaDeProduto[]; rotuloDaFaixa?: stri
     ))}
   </div>
 );
+
+/** Oferta por faixa da régua: quanto há, a que preço, há quanto tempo no ar e o ticket que a regra sugere. */
+const TabelaDaRegua: React.FC<{ linhas: LinhaDaRegua[]; semM2: number; comTicketSugerido: boolean }> = ({ linhas, semM2, comTicketSugerido }) => {
+  const colunas = 'grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))]';
+  return (
+    <>
+      {semM2 > 0 && <p className="text-xs text-gray-500 mb-2">{plural(semM2, 'anúncio sem R$/m² fica', 'anúncios sem R$/m² ficam')} fora das faixas.</p>}
+      <div className="text-sm" role="table" aria-label="Oferta por padrão da régua">
+        <div role="row" className={`grid ${colunas} gap-x-3 pb-2 border-b border-gray-100 text-xs text-gray-500`}>
+          <span role="columnheader">Padrão (faixa)</span>
+          <span role="columnheader" className="text-right">Anúncios</span>
+          <span role="columnheader" className="text-right">R$/m²</span>
+          <span role="columnheader" className="text-right">{comTicketSugerido ? 'Ticket (sugerido)' : 'Ticket'}</span>
+          <span role="columnheader" className="text-right">Dias no ar</span>
+        </div>
+        {linhas.map(l => (
+          <div role="row" key={l.padrao} className={`grid ${colunas} gap-x-3 py-2 border-b border-gray-50 last:border-b-0 text-gray-800`}>
+            <span role="cell" className="min-w-0">
+              <span className="block truncate">{l.padrao}</span>
+              <span className="block text-xs text-gray-500 truncate" title={l.faixa}>{l.faixa}</span>
+            </span>
+            <span role="cell" className="text-right tabular-nums">
+              {l.n}<span className="block text-xs text-gray-500">{percent1(l.participacao)}</span>
+            </span>
+            {l.amostraPequena ? (
+              <span role="cell" className="col-span-3 text-right text-xs text-gray-500">
+                {l.n === 0 ? 'nenhum anúncio nesta faixa' : `amostra pequena: a mediana precisa de ${AMOSTRA_MINIMA}`}
+              </span>
+            ) : (
+              <>
+                <span role="cell" className="text-right tabular-nums">{orDash(l.m2Mediano, moneyBRL)}</span>
+                <span role="cell" className="text-right tabular-nums">
+                  {orDash(l.precoMediano, moneyBRL)}
+                  {comTicketSugerido && <span className="block text-xs text-gray-500">{l.ticketSugerido != null ? moneyBRL(l.ticketSugerido) : '—'}</span>}
+                </span>
+                <span role="cell" className="text-right tabular-nums">
+                  {l.diasMedianos != null
+                    ? <>{decimalBR(l.diasMedianos, 0)}<span className="block text-xs text-gray-500">{percent1(l.acimaDoLimiar / l.comData)} +{LIMIAR_DIAS_NO_AR}</span></>
+                    : <span className="text-xs text-gray-500" title={`Só a data publicada pela fonte conta; menos de ${AMOSTRA_MINIMA} anúncios desta faixa a publicam.`}>sem data</span>}
+                </span>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+};
 
 const LinhaDeQualidade: React.FC<{
   n: number; total: number; rotulo: string; efeito: string;

@@ -1052,6 +1052,7 @@ export const opuraMarketService = {
       organizationId: data.organization_id,
       cityId: data.city_id,
       rules: data.rules,
+      rulesCasa: data.rules_casa ?? null,
       hipotesesIndicadores: data.hipoteses_indicadores ?? null,
       createdAt: data.created_at,
       updatedAt: data.updated_at
@@ -1067,6 +1068,7 @@ export const opuraMarketService = {
     };
     // Só vai no upsert quando foi informado: salvar as regras não apaga as hipóteses.
     if (config.hipotesesIndicadores !== undefined) dbPayload.hipoteses_indicadores = config.hipotesesIndicadores;
+    if (config.rulesCasa !== undefined) dbPayload.rules_casa = config.rulesCasa;
 
     const { data, error } = await supabase
       .from('opura_market_city_configs')
@@ -1087,6 +1089,7 @@ export const opuraMarketService = {
       organizationId: data.organization_id,
       cityId: data.city_id,
       rules: data.rules,
+      rulesCasa: data.rules_casa ?? null,
       hipotesesIndicadores: data.hipoteses_indicadores ?? null,
       createdAt: data.created_at,
       updatedAt: data.updated_at

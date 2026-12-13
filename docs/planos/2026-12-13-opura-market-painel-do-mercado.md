@@ -258,3 +258,64 @@ não conhece.
 - [ ] **Com o usuário:** deploy da função e "Importar agora" (7 leituras de detalhe a mais por rodada,
   enquanto houver anúncio "Outro").
 
+
+### Pedido posterior 6 (13/12/2026): "A aba regras da praca nao foi ldvada em consideradas?"
+Resposta: não. O Painel não lia as Regras da Praça (faixas de R$/m² por padrão e tipologias
+sugeridas); só a Vocação do terreno as usa. O banco não tem nenhuma regra salva, então valem as padrão.
+Escolhas do usuário: "Padrão pelo preço", "Venda ÷ CUB pelo padrão", "Tipologias sugeridas" e, nas
+sugestões ("Existem muitas combinacoes que voce pode fazer. Faca sugestoes"): "Calibrar regras pelos
+dados", "Régua por tipo", "Padrão informado × preço" e "Lacuna de produto".
+
+**Dados medidos (13/12/2026, anúncios ativos, sem cópias):**
+- As faixas padrão (3.200 / 4.300 / 5.500 / 7.500) não servem para Cambuí. Põem 64 dos 101
+  apartamentos em Alto ou Luxo e 84 das 203 casas em Econômico.
+- Quartis e P90 do R$/m²:
+  - apartamento: 5.008 / 5.726 / 6.545 / 7.357;
+  - casa (terreno até 1.000 m²): 2.400 / 3.600 / 4.900 / 7.000.
+- O "padrão informado" é quase todo ruído. 254 dos 262 padrões da Conexão 381 são "Médio" (169 deles
+  em TERRENOS), e vieram da importação antiga de julho: a API da 381 não publica padrão. A planilha
+  usa "Baixo" e "Alto", nomes que as regras não têm.
+
+**Mudanças:**
+1. **Régua por tipo.** `rules` continua sendo a régua do apartamento, que a Vocação do terreno já usa.
+   A coluna nova `rules_casa` (jsonb, migration) guarda só os 4 limites da casa. Terreno não tem régua.
+   Nas Regras da Praça, uma chave alterna entre Apartamento e Casa.
+2. **Calibrar pelos dados.** O botão "Sugerir pelos anúncios" propõe P25/P50/P75/P90 do R$/m² do tipo
+   na praça, ao lado dos limites atuais. Os percentis são a hipótese e ficam escritos na tela. O
+   usuário edita e salva; nada é salvo sozinho.
+3. **Padrão pelo preço + lacuna de produto.** No card "Padrão pela régua da praça", para cada faixa
+   da régua (apartamento ou casa): oferta, R$/m² mediano, ticket mediano, dias no ar (mediana),
+   % acima de 90 dias e o ticket sugerido pela regra (R$/m² × área ponderada das tipologias).
+   O texto diz qual régua vale: a da praça ou a padrão.
+4. **Venda ÷ CUB pelo padrão.** Quando o filtro de padrão está em "Todos", cada bairro usa o CUB
+   do padrão em que cai o R$/m² mediano dele na régua (R8-B, R8-N ou R8-A), e não mais R8-N fixo.
+5. **Tipologias sugeridas.** No "Produto típico" do apartamento, o mix de tipologias que a regra
+   sugere para o padrão em que cai o R$/m² mediano, ao lado do que está ofertado por dormitório.
+6. **Padrão informado × preço.**
+   - Os nomes ficam unificados num lugar só: "Baixo" → Econômico, "Alto" → Alto Padrão. Valem no
+     Painel, nos filtros e na importação.
+   - Qualidade dos dados ganha o item "padrão informado fora da faixa de preço", com o botão que
+     abre a Tabela filtrada.
+
+**Dados corrigidos no banco antes do código (com o "sim" do usuário, 13/12):**
+- os 356 anúncios da Conexão 381 ficaram sem padrão informado: 262 tinham padrão, quase todos "Médio" vindo da importação de julho;
+- na planilha, "Baixo" virou Econômico (8 anúncios) e "Alto" virou Alto Padrão (3).
+
+**Feito:**
+- [x] Migration `aplicar_20271213700000_opura_market_regua_de_casa.sql` (coluna `rules_casa`). **O usuário
+  aplica antes do merge:** sem a coluna, salvar a régua de casa falha.
+- [x] Regras da Praça: chave Apartamento | Casa, sugestão pelos anúncios com "Usar sugestão", tipologias só
+  no apartamento, régua da casa salva só se mexida. As contas ficam em `utils/opuraMarketVocacao.ts`
+  (`reguaComLimites`, `limitesDaRegua`, `limitesValidos`) e em `utils/opuraMarketPainel.ts` (`sugerirLimites`).
+- [x] Painel:
+  - card "Padrão pela régua da praça" (meia largura, ao lado do Produto típico), com oferta, R$/m²,
+    ticket (e o sugerido) e dias no ar por faixa;
+  - Venda ÷ CUB com o código por bairro;
+  - mix sugerido no Produto típico;
+  - "padrão informado fora da faixa" em Qualidade dos dados.
+- [x] `normalizarPadrao` (logica.ts) é a lista única de nomes: vale na importação da planilha, no filtro do
+  Painel e no da Tabela. O card antigo de padrão informado (`porPadrao`) saiu, porque o padrão informado
+  ficou raro (22 anúncios).
+- [x] Conferência visual com os dados reais de 13/12 (810 anúncios) e régua de apartamento
+  5.000/5.700/6.500/7.400. As faixas ficaram com 23/25/23/19/10 apartamentos; a régua padrão do sistema
+  punha 64 de 101 em Alto ou Luxo.

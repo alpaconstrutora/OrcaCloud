@@ -2108,3 +2108,27 @@ export function tipoEAreasDaFonte(a: Pick<AnuncioLido, 'tipo' | 'area' | 'areaTo
   if (a.area == null && a.areaTotal == null) return {};
   return { property_type: a.tipo, area_private: a.area, area_total: a.areaTotal ?? a.area };
 }
+
+/** Os padrões construtivos do Market, na ordem: os mesmos das Regras da Praça. */
+export const PADROES_DO_MARKET = ['Econômico', 'Médio', 'Médio-Alto', 'Alto Padrão', 'Luxo'] as const;
+
+const SINONIMOS_DE_PADRAO: Record<string, (typeof PADROES_DO_MARKET)[number]> = {
+  economico: 'Econômico', baixo: 'Econômico', popular: 'Econômico',
+  medio: 'Médio', normal: 'Médio',
+  'medio-alto': 'Médio-Alto', 'medio alto': 'Médio-Alto',
+  alto: 'Alto Padrão', 'alto padrao': 'Alto Padrão',
+  luxo: 'Luxo',
+};
+
+/**
+ * Nome do padrão construtivo no vocabulário do Market. A planilha trazia "Baixo"
+ * e "Alto" (13/12/2026), nomes que as Regras da Praça não têm. Um lugar só: a
+ * importação grava com este nome, e o Painel e os filtros leem por ele. Um nome
+ * desconhecido fica como veio: não se perde o que a fonte disse.
+ */
+export function normalizarPadrao(texto: string | null | undefined): string | null {
+  const t = (texto ?? '').trim();
+  if (!t) return null;
+  const chave = t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ');
+  return SINONIMOS_DE_PADRAO[chave] ?? t;
+}

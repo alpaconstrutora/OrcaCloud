@@ -1,5 +1,6 @@
-import type { OpuraMarketListing, PrecoObservado } from '../types';
-import { chaveDeRepeticao } from '../supabase/functions/opura-market-import/logica';
+import type { OpuraMarketListing, PrecoObservado, OpuraMarketRule, OpuraMarketCityConfig } from '../types';
+import { chaveDeRepeticao, normalizarPadrao, PADROES_DO_MARKET } from '../supabase/functions/opura-market-import/logica';
+import { REGRAS_PADRAO } from './opuraMarketVocacao';
 
 /**
  * Contas do "Painel do mercado" do ÒPURA Market (plano
@@ -98,7 +99,7 @@ export interface FiltrosDoPainel {
 export function filtrarParaPainel(ls: readonly OpuraMarketListing[], f: FiltrosDoPainel): OpuraMarketListing[] {
   return ls.filter(l =>
     (f.tipo === TODOS || tipoDoPainel(l) === f.tipo)
-    && (f.padrao === TODOS || (f.padrao === SEM_PADRAO ? !l.constructionStandard : l.constructionStandard === f.padrao))
+    && (f.padrao === TODOS || (f.padrao === SEM_PADRAO ? !l.constructionStandard : normalizarPadrao(l.constructionStandard) === f.padrao))
     && (f.bairroId === TODOS || (f.bairroId === SEM_BAIRRO ? !l.neighborhoodId : l.neighborhoodId === f.bairroId)));
 }
 
@@ -290,15 +291,143 @@ export function produtoPorAreaDeTerreno(ls: readonly OpuraMarketListing[]): Linh
 
 // ── Padrão construtivo ───────────────────────────────────────────────────────
 
-export interface LinhaDePadrao { padrao: string; n: number; m2Mediano: number | null }
+// ── Régua da praça: padrão construtivo pelo preço ───────────────────────────
 
-export function porPadrao(ls: readonly OpuraMarketListing[], ordem: readonly string[]): LinhaDePadrao[] {
-  const linhas = [...ordem, 'Sem padrão'].map(padrao => {
-    const doPadrao = ls.filter(l => (padrao === 'Sem padrão' ? !l.constructionStandard : l.constructionStandard === padrao));
-    const m2 = numeros(doPadrao.map(m2Do));
-    return { padrao, n: doPadrao.length, m2Mediano: m2.length >= AMOSTRA_MINIMA ? mediana(m2) : null };
+/**
+ * Tipos que têm régua de padrão nas Regras da Praça. O apartamento usa `rules`
+ * (a mesma da Vocação do terreno) e a casa usa `rulesCasa`. O R$/m² da casa é
+ * outro: em Cambuí (12/2026), a casa tem P50 de R$ 3.600/m² e o apartamento de
+ * R$ 5.700/m². Terreno não tem padrão construtivo.
+ */
+export type TipoComRegua = 'Apartamento' | 'Casa';
+
+export interface ReguaDoTipo {
+  tipo: TipoComRegua;
+  regras: OpuraMarketRule[];
+  /** 'praca' = salva nas Regras da Praça; 'padrao' = a régua padrão do sistema (só apartamento). */
+  origem: 'praca' | 'padrao';
+}
+
+/** A régua que vale para o tipo. Casa sem régua salva = null: a régua padrão é de apartamento. */
+export function reguaDoTipo(tipo: string, config: Pick<OpuraMarketCityConfig, 'rules' | 'rulesCasa'> | null | undefined): ReguaDoTipo | null {
+  if (tipo === 'Apartamento') {
+    return config?.rules?.length ? { tipo, regras: config.rules, origem: 'praca' } : { tipo, regras: REGRAS_PADRAO, origem: 'padrao' };
+  }
+  if (tipo === 'Casa') return config?.rulesCasa?.length ? { tipo, regras: config.rulesCasa, origem: 'praca' } : null;
+  return null;
+}
+
+/** A faixa da régua em que o R$/m² cai. Abaixo da primeira = a primeira; acima da última = a última. */
+export function faixaDaRegua(m2: number, regras: readonly OpuraMarketRule[]): OpuraMarketRule {
+  return regras.find(r => m2 >= r.minPrice && m2 < (r.maxPrice ?? Infinity))
+    ?? (m2 < regras[0].minPrice ? regras[0] : regras[regras.length - 1]);
+}
+
+const milhar = (v: number) => Math.round(v).toLocaleString('pt-BR');
+
+/** "até R$ 5.000/m²", "R$ 5.000 a 5.700/m²", "acima de R$ 7.400/m²". */
+export function rotuloDaFaixa(r: OpuraMarketRule): string {
+  if (!(r.minPrice > 0)) return `até R$ ${milhar(r.maxPrice ?? 0)}/m²`;
+  if (r.maxPrice == null) return `acima de R$ ${milhar(r.minPrice)}/m²`;
+  return `R$ ${milhar(r.minPrice)} a ${milhar(r.maxPrice)}/m²`;
+}
+
+/** Área média das tipologias da regra, ponderada pelo mix (a mesma conta da Vocação). */
+export function areaPonderada(tipologias: OpuraMarketRule['tipologias']): number | null {
+  const soma = tipologias.reduce((s, t) => s + t.mix, 0);
+  return soma > 0 ? tipologias.reduce((s, t) => s + t.area * (t.mix / soma), 0) : null;
+}
+
+export interface LinhaDaRegua {
+  padrao: string;
+  faixa: string;
+  n: number;
+  /** Fração da oferta do tipo (com R$/m²) nesta faixa. */
+  participacao: number;
+  m2Mediano: number | null;
+  precoMediano: number | null;
+  /** Mediana dos dias no ar de quem publica a data; null se ninguém publica. */
+  diasMedianos: number | null;
+  comData: number;
+  acimaDoLimiar: number;
+  /** R$/m² mediano da faixa × área ponderada das tipologias da regra. */
+  ticketSugerido: number | null;
+  amostraPequena: boolean;
+}
+
+/**
+ * A oferta do tipo em cada faixa da régua: quanto há, a que preço e há quanto
+ * tempo está no ar. Faixa com pouca oferta e saída rápida aponta produto que
+ * falta na praça. Quem não tem R$/m² não entra em faixa nenhuma (`semM2`).
+ */
+export function porFaixaDaRegua(ls: readonly OpuraMarketListing[], regua: ReguaDoTipo, agora: Date): { linhas: LinhaDaRegua[]; semM2: number } {
+  const doTipo = ls.filter(l => tipoDoPainel(l) === regua.tipo);
+  const comM2 = doTipo.filter(l => m2Do(l) != null);
+  const linhas = regua.regras.map(regra => {
+    const g = comM2.filter(l => faixaDaRegua(m2Do(l)!, regua.regras) === regra);
+    const pequena = g.length < AMOSTRA_MINIMA;
+    const dias = numeros(g.map(l => diasDesdeAPublicacao(l, agora)));
+    const m2Mediano = pequena ? null : mediana(numeros(g.map(m2Do)));
+    const area = areaPonderada(regra.tipologias);
+    return {
+      padrao: regra.standard,
+      faixa: rotuloDaFaixa(regra),
+      n: g.length,
+      participacao: comM2.length ? g.length / comM2.length : 0,
+      m2Mediano,
+      precoMediano: pequena ? null : mediana(numeros(g.map(precoDo))),
+      diasMedianos: dias.length >= AMOSTRA_MINIMA ? mediana(dias) : null,
+      comData: dias.length,
+      acimaDoLimiar: dias.filter(d => d > LIMIAR_DIAS_NO_AR).length,
+      ticketSugerido: m2Mediano != null && area != null ? m2Mediano * area : null,
+      amostraPequena: pequena,
+    };
   });
-  return linhas.filter(l => l.n > 0);
+  return { linhas, semM2: doTipo.length - comM2.length };
+}
+
+/** Mínimo de anúncios do tipo para sugerir limites pelos dados. */
+export const AMOSTRA_PARA_SUGERIR = 20;
+/** Percentis que viram os 4 limites da régua sugerida: Econômico | Médio | Médio-Alto | Alto Padrão | Luxo. */
+export const PERCENTIS_DA_SUGESTAO = [0.25, 0.5, 0.75, 0.9] as const;
+
+/**
+ * Limites da régua pelos anúncios da praça: P25, P50, P75 e P90 do R$/m² do tipo,
+ * arredondados a R$ 100. É uma hipótese (a posição do anúncio na praça), não
+ * uma norma: a tela mostra os percentis e quem decide é o usuário. Com menos de
+ * AMOSTRA_PARA_SUGERIR anúncios, null.
+ */
+export function sugerirLimites(ls: readonly OpuraMarketListing[], tipo: TipoComRegua): { limites: [number, number, number, number]; n: number } | null {
+  const valores = numeros(ls.filter(l => tipoDoPainel(l) === tipo).map(m2Do));
+  if (valores.length < AMOSTRA_PARA_SUGERIR) return null;
+  const limites = PERCENTIS_DA_SUGESTAO.map(p => Math.round(percentil(valores, p)! / 100) * 100);
+  for (let i = 1; i < limites.length; i++) if (limites[i] <= limites[i - 1]) limites[i] = limites[i - 1] + 100;
+  return { limites: limites as [number, number, number, number], n: valores.length };
+}
+
+export interface PadraoForaDaFaixa {
+  anuncio: OpuraMarketListing;
+  informado: string;
+  pelaRegua: string;
+}
+
+/**
+ * Anúncios de casa e apartamento cujo padrão informado pela fonte não é o da
+ * faixa de preço na régua do tipo. Não diz quem está errado: a fonte pode ter
+ * classificado mal, ou o anúncio pode estar fora do preço do padrão.
+ */
+export function padraoForaDaFaixa(ls: readonly OpuraMarketListing[], reguas: readonly ReguaDoTipo[]): PadraoForaDaFaixa[] {
+  const conhecidos = new Set<string>(PADROES_DO_MARKET);
+  const fora: PadraoForaDaFaixa[] = [];
+  for (const l of ls) {
+    const informado = normalizarPadrao(l.constructionStandard);
+    const m2 = m2Do(l);
+    const regua = reguas.find(r => r.tipo === tipoDoPainel(l));
+    if (!informado || !conhecidos.has(informado) || m2 == null || !regua) continue;
+    const pelaRegua = faixaDaRegua(m2, regua.regras).standard;
+    if (pelaRegua !== informado) fora.push({ anuncio: l, informado, pelaRegua });
+  }
+  return fora;
 }
 
 // ── Viabilidade por bairro ───────────────────────────────────────────────────
@@ -325,7 +454,12 @@ export interface LinhaDeViabilidade {
   nApartamento: number;
   /** R$/m² do apartamento (ou da casa, sem apartamento) ÷ CUB/m². */
   vendaSobreCub: number | null;
+  /** Código do CUB usado na linha (R8-B/N/A); null sem CUB. */
+  cubCodigo: string | null;
 }
+
+/** CUB de cada bairro: pelo padrão em que o R$/m² de venda dele cai na régua da praça. */
+export type CubDaVenda = (vendaM2: number, tipo: TipoComRegua) => { codigo: string; valorM2: number } | null;
 
 /**
  * Para cada bairro, o R$/m² mediano do terreno ao lado do de casa e do de
@@ -336,7 +470,8 @@ export interface LinhaDeViabilidade {
 export function viabilidadePorBairro(
   ls: readonly OpuraMarketListing[],
   nomes: ReadonlyMap<string, string>,
-  cubM2: number | null,
+  /** Um CUB para todos (número), ou um por bairro conforme o padrão da venda (função). */
+  cub: number | null | CubDaVenda,
 ): LinhaDeViabilidade[] {
   const porBairroETipo = new Map<string, Map<string, number[]>>();
   for (const l of ls) {
@@ -354,6 +489,9 @@ export function viabilidadePorBairro(
     const apartamentoM2 = medianaDe(tipos.get('Apartamento'));
     if (casaM2 == null && apartamentoM2 == null) continue;
     const venda = apartamentoM2 ?? casaM2;
+    const usado = venda == null ? null
+      : typeof cub === 'function' ? cub(venda, apartamentoM2 != null ? 'Apartamento' : 'Casa')
+      : cub != null && cub > 0 ? { codigo: '', valorM2: cub } : null;
     linhas.push({
       bairroId,
       nome: nomes.get(bairroId) ?? 'Bairro sem nome',
@@ -363,7 +501,8 @@ export function viabilidadePorBairro(
       nTerreno: tipos.get('Terreno')?.length ?? 0,
       nCasa: tipos.get('Casa')?.length ?? 0,
       nApartamento: tipos.get('Apartamento')?.length ?? 0,
-      vendaSobreCub: venda != null && cubM2 && cubM2 > 0 ? venda / cubM2 : null,
+      vendaSobreCub: venda != null && usado && usado.valorM2 > 0 ? venda / usado.valorM2 : null,
+      cubCodigo: usado?.codigo || null,
     });
   }
   return linhas.sort((a, b) => (b.apartamentoM2 ?? b.casaM2 ?? 0) - (a.apartamentoM2 ?? a.casaM2 ?? 0));

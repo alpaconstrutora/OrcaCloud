@@ -427,7 +427,7 @@ import {
   type FamiliaDeComposicao,
 } from '../../utils/blueprintModelosDeComposicao';
 import { propriedadesDaVaga, propriedadesDoGuardaCorpo, propriedadesDoMuro, type PropriedadesDeGuardaCorpo, type PropriedadesDeMuro, type PropriedadesDeVaga } from '../../utils/blueprintTipos';
-import type { ModeloDaImportacao } from '../../utils/dxfModeloDaCamada';
+import { modeloDeParedeDaImportacao, type ModeloDaImportacao, type ModeloDeParedeDaImportacao } from '../../utils/dxfModeloDaCamada';
 import PainelCorteSelecionado from './PainelCorteSelecionado';
 import PainelEixoSelecionado from './PainelEixoSelecionado';
 import PainelEixosAutomaticos from './PainelEixosAutomaticos';
@@ -3262,11 +3262,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const doCatalogo = tiposDoCatalogo.filter((t) => t.active).flatMap((t): ModeloDaImportacao[] => {
       if (t.familia === 'GUARDA_CORPO') return [{ id: t.id, nome: t.nome, categoria: 'GUARDA_CORPO', propriedades: t.propriedades as PropriedadesDeGuardaCorpo }];
       if (t.familia === 'MURO') return [{ id: t.id, nome: t.nome, categoria: 'MURO', propriedades: t.propriedades as PropriedadesDeMuro }];
+      // Modelos de parede (13/12/2026): a camada de parede do DXF pareia pela soma das camadas.
+      if (t.familia === 'PAREDE' && t.propriedades.familia === 'PAREDE' && t.propriedades.camadas.length) return [modeloDeParedeDaImportacao(t.id, t.nome, t.propriedades)];
       if (t.familia === 'COMPONENTE' && t.propriedades.familia === 'COMPONENTE' && !ehConjunto(t.propriedades.tipoId)) return [{ id: t.id, nome: t.nome, categoria: 'COMPONENTE', propriedades: t.propriedades }];
       return [];
     });
     return [...esquadrias, ...doCatalogo].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
   }, [tiposDeEsquadria, tiposDoCatalogo]);
+  /** Modelos de parede (13/12/2026): o IFC pareia pelo nome do conjunto de camadas (`LayerSetName`). */
+  const modelosDeParedeDaImportacao = useMemo(
+    () => modelosDaImportacao.filter((m): m is ModeloDeParedeDaImportacao => m.categoria === 'PAREDE'),
+    [modelosDaImportacao],
+  );
   /** "No desenho" da esquadria: a abertura leva o NOME do modelo (`esquadria.nome`). */
   const usosDeEsquadrias = useMemo(() => {
     const mapa = new Map<string, number>();
@@ -11058,7 +11065,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   useEffect(() => {
     // O catálogo de bombas carrega quando o cálculo abre (uma vez por abertura).
     // Importar DXF/DWG (09/12/2026): os guarda-corpos e muros do cadastro, para parear com as camadas.
-    if (tarefaAberta === 'incendioCalculo' || tarefaAberta === 'incendioPpci' || tarefaAberta === 'selecaoSplit' || tarefaAberta === 'geradorClimatizacao' || tarefaAberta === 'importar-dxf' || telaAberta === 'casa' || telaAberta === 'predio') recarregarCatalogoDeTipos();
+    if (tarefaAberta === 'incendioCalculo' || tarefaAberta === 'incendioPpci' || tarefaAberta === 'selecaoSplit' || tarefaAberta === 'geradorClimatizacao' || tarefaAberta === 'importar-dxf' || tarefaAberta === 'importar-ifc' || telaAberta === 'casa' || telaAberta === 'predio') recarregarCatalogoDeTipos();
   }, [tarefaAberta, telaAberta, recarregarCatalogoDeTipos]);
   // MODELOS DE PAREDE (13/12/2026): o catálogo carrega quando uma parede é selecionada ou uma ferramenta que desenha
   // parede abre — uma vez por virada, não a cada troca de peça. Sem isto o seletor de modelo nasceria vazio.
@@ -23160,7 +23167,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           )}
 
           {tarefaAberta === 'importar-ifc' && (
-            <PainelImportarIfc model={editor.model} levelIdAtivo={levelId} onImportar={importarDoIfc} />
+            <PainelImportarIfc model={editor.model} levelIdAtivo={levelId} onImportar={importarDoIfc} modelosDeParede={modelosDeParedeDaImportacao} />
           )}
 
           {tarefaAberta === 'referencias' && (

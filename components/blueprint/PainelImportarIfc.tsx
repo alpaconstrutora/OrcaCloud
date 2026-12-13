@@ -31,6 +31,7 @@ import {
 } from '../../utils/ifcParaKernel';
 import { listarArquivos, baixarArquivo, type ArquivoDigital } from '../../services/digitalFileService';
 import { useOrgContext } from '../../hooks/useOrgContext';
+import { camposDaParedePeloModelo, palpiteDeModelo, textoDaParedeDivergente, type ModeloDeParedeDaImportacao } from '../../utils/dxfModeloDaCamada';
 
 /**
  * Importar a ESTRUTURA de um IFC para o desenho.
@@ -78,6 +79,11 @@ interface Props {
   levelIdAtivo: string | null;
   /** Executa o lote. O editor decide o histórico. */
   onImportar: (comandos: Command[]) => void;
+  /**
+   * MODELOS DE PAREDE (13/12/2026): os modelos ativos da organização. Presente, cada conjunto de camadas do arquivo
+   * (`LayerSetName`) ganha o seletor "Modelo", com palpite pelo nome; a parede entra com as camadas do modelo.
+   */
+  modelosDeParede?: readonly ModeloDeParedeDaImportacao[];
 }
 
 interface Preparado {
@@ -135,7 +141,7 @@ const nomeDoNovoPavimento = (elevacaoMm: number) => `Pavimento ${elevacaoMm < 0 
 
 const m2 = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 
-export default function PainelImportarIfc({ model, levelIdAtivo, onImportar }: Props) {
+export default function PainelImportarIfc({ model, levelIdAtivo, onImportar, modelosDeParede }: Props) {
   const { orgId } = useOrgContext();
   const [biblioteca, setBiblioteca] = useState<ArquivoDigital[]>([]);
   const [lendo, setLendo] = useState(false);
@@ -143,6 +149,8 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar }: P
   const [preparado, setPreparado] = useState<Preparado | null>(null);
   const [casamento, setCasamento] = useState<Casamento>({});
   const [ancoragem, setAncoragem] = useState<AncoragemIfc>('ARQUIVO');
+  /** Modelo por conjunto de camadas, escolhido à mão (`''` = sem modelo); o que não está aqui segue o palpite. */
+  const [escolhaDoConjunto, setEscolhaDoConjunto] = useState<Record<string, string>>({});
 
   useEffect(() => {
     listarArquivos(orgId)
@@ -280,6 +288,7 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar }: P
             ],
           };
           setPreparado(p);
+          setEscolhaDoConjunto({});
           setCasamento(sugerir(leitura.pavimentos));
         } finally {
           api.CloseModel(id);
@@ -312,6 +321,17 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar }: P
   const paredesAImportar = preparado
     ? preparado.paredes.filter((p) => p.pavimento !== null && casamento[p.pavimento])
     : [];
+  // MODELO DE PAREDE (13/12/2026): o nome do conjunto de camadas sugere o modelo (a mesma regra da camada do DXF).
+  const modeloDoConjunto = (nome: string): ModeloDeParedeDaImportacao | null => {
+    if (!modelosDeParede || !nome) return null;
+    const id = nome in escolhaDoConjunto ? escolhaDoConjunto[nome] : palpiteDeModelo(nome, 'PAREDE', modelosDeParede);
+    return (id && modelosDeParede.find((m) => m.id === id)) || null;
+  };
+  const conjuntos = modelosDeParede ? [...new Set(paredesAImportar.map((p) => p.nomeDoConjunto).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })) : [];
+  const paredeDivergente = paredesAImportar.flatMap((p) => {
+    const m = modeloDoConjunto(p.nomeDoConjunto);
+    return m && camposDaParedePeloModelo(m, p.espessuraMm).divergente ? [{ nome: m.nome, medidaMm: p.espessuraMm }] : [];
+  });
 
   // A pegada junta as DUAS famílias: ancorar só pela estrutura jogaria as
   // paredes junto com ela, mas o enquadramento contaria a história errada — e a
@@ -410,6 +430,11 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar }: P
         heightMm: p.alturaMm ?? nivel.defaultHeightMm,
         alinhamento: p.alinhamento,
         ...(p.camadas.length > 0 ? { camadas: p.camadas } : {}),
+        // Com modelo (13/12/2026): as camadas e o nome do modelo no lugar da composição do arquivo.
+        ...(() => {
+          const m = modeloDoConjunto(p.nomeDoConjunto);
+          return m ? camposDaParedePeloModelo(m, p.espessuraMm).campos : {};
+        })(),
         // Sem o uid do arquivo a parede entra mesmo assim, com identidade nova:
         // perde-se a ida e volta com o Revit, não a parede.
         ...(p.uid ? { uid: p.uid } : {}),
@@ -656,6 +681,36 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar }: P
                 </p>
               )}
             </>
+          )}
+
+          {/* ── Modelo por conjunto de camadas (13/12/2026) ─────────────────── */}
+          {conjuntos.length > 0 && (
+            <div className="mt-3" role="group" aria-label="Modelos das paredes" data-testid="modelos-dos-conjuntos">
+              <p className="text-[11px] font-medium text-slate-600">Modelo das paredes, por composição do arquivo</p>
+              {conjuntos.map((nome) => (
+                <div key={nome} className="mt-1 flex items-center gap-2 text-xs text-slate-700">
+                  <span className="min-w-0 flex-1 truncate" title={nome}>
+                    {nome} <span className="text-slate-500">· {paredesAImportar.filter((p) => p.nomeDoConjunto === nome).length} parede(s)</span>
+                  </span>
+                  <select
+                    value={modeloDoConjunto(nome)?.id ?? ''}
+                    onChange={(e) => setEscolhaDoConjunto((atual) => ({ ...atual, [nome]: e.target.value }))}
+                    aria-label={`Modelo do conjunto ${nome}`}
+                    className="h-9 w-48 shrink-0 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400"
+                  >
+                    <option value="">— composição do arquivo</option>
+                    {(modelosDeParede ?? []).map((m) => (
+                      <option key={m.id} value={m.id}>{m.nome}</option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+              {paredeDivergente.length > 0 && (
+                <p className="mt-0.5 text-[10px] text-amber-700" data-testid="resumo-parede-divergente">
+                  {textoDaParedeDivergente(paredeDivergente)}
+                </p>
+              )}
+            </div>
           )}
 
           {/* ── As recusas, ANTES de confirmar ────────────────────────────── */}

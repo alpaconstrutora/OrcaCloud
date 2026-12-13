@@ -1,0 +1,506 @@
+import React from 'react';
+import { Ruler, DollarSign, Home, Clock } from 'lucide-react';
+import {
+  BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
+} from 'recharts';
+import type { OpuraMarketListing, OpuraMarketNeighborhood } from '../../types';
+import { KpiCard } from '../ui/KpiCard';
+import { usePersistedState } from '../ui/TableUtils';
+import {
+  moneyBRL, compactAxis, niceTicks, percent1, decimalBR, orDash, plural,
+  GRID, TICK, CATEGORY_TICK, TOOLTIP_STYLE, TOOLTIP_CURSOR, INITIAL_DIMENSION, END_LABEL,
+  SERIE_PRINCIPAL, SERIE_CONTEXTO, AGING_COLORS,
+  ChartCard, ChartEmpty, ChartSourceState, Legend, type AnalysisSourceState,
+} from '../analysis/chartKit';
+import { PADROES_CONSTRUTIVOS } from './MarketTabelaOcorrencias';
+import { opuraMarketService } from '../../services/opuraMarketService';
+import { cubDoPadrao, type CubDoPadrao } from '../../services/cubService';
+import {
+  filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios, produtoPorAreaDeTerreno,
+  porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr, velocidade, porFonte,
+  comodidadesMaisFrequentes, qualidadeDosDados, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, SEM_BAIRRO, SEM_PADRAO, TODOS,
+  type LinhaDeProduto,
+} from '../../utils/opuraMarketPainel';
+
+/**
+ * Aba "Painel do mercado" do ÒPURA Market (plano
+ * docs/planos/2026-12-13-opura-market-painel-do-mercado.md): leitura dos
+ * anúncios coletados, com as métricas que o FipeZap e os estudos de viabilidade
+ * usam e que os nossos dados permitem medir. As contas moram em
+ * utils/opuraMarketPainel.ts; aqui só se desenha.
+ *
+ * Painel analítico (guia §4.5): indicadores neutros, sem cor por gosto — nenhum
+ * limiar de gestão foi decidido para o mercado, então nenhum `tom` acende.
+ * Gráficos no vocabulário do §28 (`chartKit`).
+ */
+
+interface Props {
+  /** Anúncios ativos da praça, já recortados pela fonte escolhida (o mesmo `daFonte` da Tabela). */
+  listings: OpuraMarketListing[];
+  neighborhoods: OpuraMarketNeighborhood[];
+  cityId: string;
+  /** UF da praça, para o CUB. */
+  uf: string | null;
+  /** Seletor de fonte, o mesmo da Tabela. */
+  filtroFonte: React.ReactNode;
+  onDetalhes: (l: OpuraMarketListing) => void;
+  /** Abre a Tabela de Ocorrências com o recorte do painel. */
+  onVerNaTabela: (f: { tipo: string; padrao: string; soSemBairro: boolean }) => void;
+}
+
+const CAMPO = 'h-9 px-3 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none';
+const MESES_DE_SAIDAS = 6;
+const MAX_BAIRROS_NO_GRAFICO = 15;
+
+const m2BRL = (v: number) => `${moneyBRL(v)}/m²`;
+const areaBR = (v: number) => `${decimalBR(v, 0)} m²`;
+/** "Site imobiliariasulminas.com.br" → "imobiliariasulminas.com.br": o eixo não comporta o prefixo. */
+const nomeDaFonte = (f: string) => f.replace(/^Site\s+/i, '');
+/** Rótulo de eixo com no máximo `max` letras: o nome inteiro fica no tooltip (o eixo cortava à esquerda). */
+const curto = (t: string, max = 26) => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
+/** Altura de gráfico de barras horizontais: por linha, nunca fixa (§28.2). */
+const alturaPorLinhas = (n: number) => n * 32 + 16;
+
+const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId, uf, filtroFonte, onDetalhes, onVerNaTabela }) => {
+  const [tipo, setTipo] = usePersistedState<string>('opuraMarket:painel:tipo', 'Apartamento');
+  const [padrao, setPadrao] = usePersistedState<string>('opuraMarket:painel:padrao', TODOS);
+  const [bairroId, setBairroId] = usePersistedState<string>('opuraMarket:painel:bairro', TODOS);
+  const agora = React.useMemo(() => new Date(), []);
+
+  const nomes = React.useMemo(() => new Map(neighborhoods.map(n => [n.id, n.name])), [neighborhoods]);
+  const tipos = React.useMemo(
+    () => [...new Set([...listings.map(l => l.propertyType).filter(Boolean), tipo])].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [listings, tipo],
+  );
+  const bairrosComAnuncio = React.useMemo(() => {
+    const ids = new Set(listings.map(l => l.neighborhoodId).filter(Boolean) as string[]);
+    if (bairroId !== TODOS && bairroId !== SEM_BAIRRO) ids.add(bairroId);
+    return [...ids].map(id => ({ id, nome: nomes.get(id) ?? 'Bairro sem nome' })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }, [listings, nomes, bairroId]);
+
+  const filtros = { tipo, padrao, bairroId };
+  const recorte = React.useMemo(() => filtrarParaPainel(listings, filtros), [listings, tipo, padrao, bairroId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const r = React.useMemo(() => resumo(recorte, agora), [recorte, agora]);
+
+  // ── Saídas do ar (consulta própria: falha sozinha) ──
+  const [saidas, setSaidas] = React.useState<OpuraMarketListing[]>([]);
+  const [estadoSaidas, setEstadoSaidas] = React.useState<AnalysisSourceState>('loading');
+  const [tentativa, setTentativa] = React.useState(0);
+  React.useEffect(() => {
+    if (!cityId) return;
+    let vivo = true;
+    setEstadoSaidas('loading');
+    const desde = new Date(agora.getFullYear(), agora.getMonth() - (MESES_DE_SAIDAS - 1), 1);
+    opuraMarketService.listarSaidasDoAr(cityId, desde)
+      .then(ls => { if (vivo) { setSaidas(ls); setEstadoSaidas('ready'); } })
+      .catch(err => { console.error(err); if (vivo) setEstadoSaidas('error'); });
+    return () => { vivo = false; };
+  }, [cityId, agora, tentativa]);
+
+  // ── CUB do padrão (consulta própria) ──
+  const codigoCub = codigoDoCub(padrao);
+  const [cub, setCub] = React.useState<CubDoPadrao | null>(null);
+  React.useEffect(() => {
+    if (!uf) { setCub(null); return; }
+    let vivo = true;
+    cubDoPadrao(uf, codigoCub).then(c => { if (vivo) setCub(c); }).catch(() => { if (vivo) setCub(null); });
+    return () => { vivo = false; };
+  }, [uf, codigoCub]);
+
+  // ── Séries ──
+  const bairros = React.useMemo(() => porBairro(recorte, nomes), [recorte, nomes]);
+  const faixas = React.useMemo(() => faixasDePreco(recorte), [recorte]);
+  const ehTerreno = tipo === 'Terreno';
+  const produto = React.useMemo(() => (ehTerreno ? produtoPorAreaDeTerreno(recorte) : produtoPorDormitorios(recorte)), [recorte, ehTerreno]);
+  const padroes = React.useMemo(
+    () => porPadrao(filtrarParaPainel(listings, { ...filtros, padrao: TODOS }), PADROES_CONSTRUTIVOS),
+    [listings, tipo, bairroId], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // Viabilidade cruza os tipos: o terreno não segue o padrão construtivo escolhido.
+  const viabilidade = React.useMemo(() => viabilidadePorBairro(
+    listings.filter(l =>
+      (bairroId === TODOS || l.neighborhoodId === bairroId)
+      && (l.propertyType === 'Terreno' || padrao === TODOS || (padrao === SEM_PADRAO ? !l.constructionStandard : l.constructionStandard === padrao))),
+    nomes, cub?.valorM2 ?? null,
+  ), [listings, bairroId, padrao, nomes, cub]);
+  const ops = React.useMemo(() => oportunidades(recorte), [recorte]);
+  const tempo = React.useMemo(() => tempoNoAr(recorte, agora), [recorte, agora]);
+  const vel = React.useMemo(
+    () => (estadoSaidas === 'ready' ? velocidade(recorte.length, filtrarParaPainel(saidas, filtros), agora, MESES_DE_SAIDAS) : null),
+    [estadoSaidas, saidas, recorte, agora, tipo, padrao, bairroId], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const fontes = React.useMemo(() => porFonte(recorte), [recorte]);
+  const comodidades = React.useMemo(() => comodidadesMaisFrequentes(recorte), [recorte]);
+  const qualidade = React.useMemo(() => qualidadeDosDados(recorte), [recorte]);
+
+  const doTipo = tipo.toLowerCase();
+
+  return (
+    <div className="space-y-3">
+      {/* Recorte: vale para todos os cards abaixo. */}
+      <div className="flex flex-wrap items-center gap-3">
+        {filtroFonte}
+        <select aria-label="Tipo de imóvel" value={tipo} onChange={e => setTipo(e.target.value)} className={CAMPO}>
+          {tipos.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+        <select aria-label="Padrão construtivo" value={padrao} onChange={e => setPadrao(e.target.value)} className={CAMPO}>
+          <option value={TODOS}>Todos os padrões</option>
+          {PADROES_CONSTRUTIVOS.map(p => <option key={p} value={p}>{p}</option>)}
+          <option value={SEM_PADRAO}>Sem padrão</option>
+        </select>
+        <select aria-label="Bairro" value={bairroId} onChange={e => setBairroId(e.target.value)} className={CAMPO}>
+          <option value={TODOS}>Todos os bairros</option>
+          {bairrosComAnuncio.map(b => <option key={b.id} value={b.id}>{b.nome}</option>)}
+          <option value={SEM_BAIRRO}>Sem bairro</option>
+        </select>
+        <p className="text-xs text-gray-500">
+          {plural(recorte.length, 'anúncio ativo', 'anúncios ativos')}. Preços pela mediana, nunca pela média; grupo com menos de {AMOSTRA_MINIMA} anúncios não vira número.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <KpiCard destaque label="R$/m² mediano" icon={<Ruler />}
+          value={orDash(r.m2Mediano, moneyBRL)}
+          sub={r.m2Mediano != null ? `metade entre ${moneyBRL(r.m2P25!)} e ${moneyBRL(r.m2P75!)} · ${plural(r.comM2, 'anúncio', 'anúncios')}` : 'nenhum anúncio com preço e área'} />
+        <KpiCard destaque label="Preço mediano" icon={<DollarSign />}
+          value={orDash(r.precoMediano, moneyBRL)}
+          sub={r.areaMediana != null ? `área mediana ${areaBR(r.areaMediana)}` : undefined} />
+        <KpiCard destaque label="Anúncios ativos" icon={<Home />}
+          value={r.total}
+          sub={`${plural(r.bairros, 'bairro', 'bairros')} · ${plural(r.fontes, 'fonte', 'fontes')} · ${r.semBairro} sem bairro`} />
+        <KpiCard destaque label={`Mais de ${LIMIAR_DIAS_NO_AR} dias no ar`} icon={<Clock />}
+          value={r.comData > 0 ? percent1(r.acimaDoLimiar / r.comData) : '—'}
+          sub={r.comData > 0
+            ? `${r.acimaDoLimiar} de ${r.comData} que publicam a data · mediana de ${r.diasMedianos} dias`
+            : 'nenhuma fonte deste recorte publica a data do anúncio'} />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        {/* R$/m² por bairro */}
+        <ChartCard title="R$/m² por bairro"
+          subtitle={`Mediana do R$/m² de ${doTipo} em cada bairro com ${AMOSTRA_MINIMA} ou mais anúncios${bairros.pequenos ? `; ${plural(bairros.pequenos, 'bairro com menos ficou', 'bairros com menos ficaram')} de fora` : ''}. Clique na barra para recortar o painel pelo bairro.`}>
+          {bairros.linhas.length === 0 ? (
+            <ChartEmpty>Nenhum bairro tem {AMOSTRA_MINIMA} anúncios de {doTipo} com R$/m².{r.semBairro ? ` ${plural(r.semBairro, 'anúncio ainda está', 'anúncios ainda estão')} sem bairro.` : ''}</ChartEmpty>
+          ) : (() => {
+            const linhas = bairros.linhas.slice(0, MAX_BAIRROS_NO_GRAFICO);
+            return (
+              <div style={{ height: alturaPorLinhas(linhas.length) }} role="img"
+                aria-label={`R$/m² mediano por bairro: ${linhas.map(b => `${b.nome}, ${moneyBRL(b.m2Mediano)} em ${b.n} anúncios`).join('; ')}.`}>
+                <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_DIMENSION}>
+                  <BarChart accessibilityLayer={false} data={linhas} layout="vertical" margin={{ top: 0, right: 84, bottom: 0, left: 0 }}>
+                    <CartesianGrid horizontal={false} stroke={GRID} />
+                    <XAxis type="number" hide />
+                    <YAxis type="category" dataKey="nome" width={140} axisLine={false} tickLine={false} tick={CATEGORY_TICK} />
+                    <RechartsTooltip cursor={TOOLTIP_CURSOR} contentStyle={TOOLTIP_STYLE}
+                      formatter={(v, _n, item) => {
+                        const b = (item as { payload?: { n: number; p25: number; p75: number } }).payload;
+                        return [`${m2BRL(Number(v))}${b ? ` · ${b.n} anúncios · metade entre ${moneyBRL(b.p25)} e ${moneyBRL(b.p75)}` : ''}`, 'Mediana'];
+                      }} />
+                    <Bar dataKey="m2Mediano" fill={SERIE_PRINCIPAL} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false}
+                      cursor="pointer" onClick={(d: { payload?: { bairroId?: string } }) => d?.payload?.bairroId && setBairroId(d.payload.bairroId)}
+                      label={{ ...END_LABEL, formatter: (v: unknown) => moneyBRL(Number(v)) }} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            );
+          })()}
+        </ChartCard>
+
+        {/* Faixas de preço */}
+        <ChartCard title="Faixas de preço" subtitle={`Quantos anúncios de ${doTipo} em cada faixa de preço pedido: mostra onde a oferta se concentra.`}>
+          {faixas.length === 0 ? <ChartEmpty>Nenhum anúncio de {doTipo} neste recorte.</ChartEmpty> : (
+            <div style={{ height: alturaPorLinhas(faixas.length) }} role="img"
+              aria-label={`Anúncios por faixa de preço: ${faixas.map(f => `${f.rotulo}, ${f.n}`).join('; ')}.`}>
+              <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_DIMENSION}>
+                <BarChart accessibilityLayer={false} data={faixas} layout="vertical" margin={{ top: 0, right: 48, bottom: 0, left: 0 }}>
+                  <CartesianGrid horizontal={false} stroke={GRID} />
+                  <XAxis type="number" hide />
+                  <YAxis type="category" dataKey="rotulo" width={120} axisLine={false} tickLine={false} tick={CATEGORY_TICK} />
+                  <RechartsTooltip cursor={TOOLTIP_CURSOR} contentStyle={TOOLTIP_STYLE} formatter={v => [Number(v), 'Anúncios']} />
+                  <Bar dataKey="n" fill={SERIE_PRINCIPAL} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false} label={END_LABEL} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </ChartCard>
+
+        {/* Produto típico */}
+        <ChartCard title={ehTerreno ? 'Terrenos por tamanho do lote' : 'Produto típico por dormitórios'}
+          subtitle={ehTerreno
+            ? 'Quantidade, área, preço e R$/m² medianos de cada faixa de lote.'
+            : `Quantidade, área, preço e R$/m² medianos de ${doTipo} por número de dormitórios. Quem não informa dormitório fica de fora.`}>
+          {produto.length === 0 ? <ChartEmpty>Nenhum anúncio de {doTipo} informa {ehTerreno ? 'a área' : 'dormitórios'} neste recorte.</ChartEmpty> : (
+            <TabelaDeProduto linhas={produto} />
+          )}
+        </ChartCard>
+
+        {/* Padrão construtivo */}
+        <ChartCard title="Padrão construtivo"
+          subtitle={`R$/m² mediano de ${doTipo} por padrão construtivo (entre parênteses, quantos anúncios). Não segue o filtro de padrão acima.`}>
+          {(() => {
+            const comNumero = padroes.filter(p => p.m2Mediano != null).map(p => ({ ...p, rotulo: `${p.padrao} (${p.n})` }));
+            const semNumero = padroes.filter(p => p.m2Mediano == null);
+            if (comNumero.length === 0) return <ChartEmpty>Nenhum padrão tem {AMOSTRA_MINIMA} anúncios de {doTipo} com R$/m².</ChartEmpty>;
+            return (
+              <>
+                <div style={{ height: alturaPorLinhas(comNumero.length) }} role="img"
+                  aria-label={`R$/m² mediano por padrão: ${comNumero.map(p => `${p.padrao}, ${moneyBRL(p.m2Mediano!)} em ${p.n} anúncios`).join('; ')}.`}>
+                  <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_DIMENSION}>
+                    <BarChart accessibilityLayer={false} data={comNumero} layout="vertical" margin={{ top: 0, right: 84, bottom: 0, left: 0 }}>
+                      <CartesianGrid horizontal={false} stroke={GRID} />
+                      <XAxis type="number" hide />
+                      <YAxis type="category" dataKey="rotulo" width={140} axisLine={false} tickLine={false} tick={CATEGORY_TICK} />
+                      <RechartsTooltip cursor={TOOLTIP_CURSOR} contentStyle={TOOLTIP_STYLE} formatter={v => [m2BRL(Number(v)), 'Mediana']} />
+                      <Bar dataKey="m2Mediano" fill={SERIE_PRINCIPAL} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false}
+                        label={{ ...END_LABEL, formatter: (v: unknown) => moneyBRL(Number(v)) }} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                {semNumero.length > 0 && (
+                  <p className="text-xs text-gray-500 mt-2">
+                    Com menos de {AMOSTRA_MINIMA} anúncios com R$/m²: {semNumero.map(p => `${p.padrao} (${p.n})`).join(', ')}.
+                  </p>
+                )}
+              </>
+            );
+          })()}
+        </ChartCard>
+
+        {/* Viabilidade por bairro */}
+        <ChartCard className="lg:col-span-2" title="Viabilidade por bairro: terreno × produto pronto × custo"
+          subtitle={`R$/m² mediano de cada tipo no bairro (${AMOSTRA_MINIMA}+ anúncios). Venda ÷ CUB = R$/m² do apartamento (ou da casa, sem apartamento) dividido pelo CUB ${codigoCub}${cub ? ` de ${m2BRL(cub.valorM2)}${cub.referencia ? ` (${cub.referencia})` : ' (estimado)'}` : ''}. É um indicador de margem bruta: não desconta terreno, impostos, projeto nem corretagem.`}>
+          {viabilidade.length === 0 ? (
+            <ChartEmpty>Nenhum bairro tem {AMOSTRA_MINIMA} anúncios de casa ou apartamento com R$/m² neste recorte.</ChartEmpty>
+          ) : (
+            <div className="text-sm" role="table" aria-label="Viabilidade por bairro">
+              <div role="row" className="grid grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] gap-x-4 pb-2 border-b border-gray-100 text-xs text-gray-500">
+                <span role="columnheader">Bairro</span>
+                <span role="columnheader" className="text-right">Terreno</span>
+                <span role="columnheader" className="text-right">Casa</span>
+                <span role="columnheader" className="text-right">Apartamento</span>
+                <span role="columnheader" className="text-right">Venda ÷ CUB</span>
+              </div>
+              {viabilidade.map(v => (
+                <div role="row" key={v.bairroId} className="grid grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] gap-x-4 py-2 border-b border-gray-50 last:border-b-0 text-gray-800">
+                  <span role="cell" className="truncate" title={v.nome}>{v.nome}</span>
+                  <ValorComAmostra valor={v.terrenoM2} n={v.nTerreno} />
+                  <ValorComAmostra valor={v.casaM2} n={v.nCasa} />
+                  <ValorComAmostra valor={v.apartamentoM2} n={v.nApartamento} />
+                  <span role="cell" className="text-right tabular-nums">{v.vendaSobreCub != null ? `${decimalBR(v.vendaSobreCub, 1)}×` : '—'}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </ChartCard>
+
+        {/* Oportunidades */}
+        <ChartCard title="Oportunidades"
+          subtitle={`Os ${ops.length || 10} anúncios de ${doTipo} com R$/m² mais abaixo da mediana do mesmo bairro${ehTerreno ? ' e da mesma faixa de tamanho de lote' : ''} (grupos com ${AMOSTRA_MINIMA}+ anúncios). Clique para abrir o anúncio.`}>
+          {ops.length === 0 ? (
+            <ChartEmpty>Nenhum bairro tem {AMOSTRA_MINIMA} anúncios de {doTipo} para comparar.{r.semBairro ? ` Anúncio sem bairro não entra: ${r.semBairro} neste recorte.` : ''}</ChartEmpty>
+          ) : (
+            <ul className="divide-y divide-gray-50">
+              {ops.map(o => (
+                <li key={o.anuncio.id}>
+                  <button type="button" onClick={() => onDetalhes(o.anuncio)}
+                    className="w-full flex items-center justify-between gap-3 py-2 text-left hover:bg-gray-50 rounded-[6px] px-1">
+                    <span className="min-w-0">
+                      <span className="block text-sm text-gray-800 truncate">
+                        {nomes.get(o.anuncio.neighborhoodId!) ?? 'Bairro sem nome'} · {moneyBRL(o.anuncio.price)}
+                        {o.anuncio.areaPrivate || o.anuncio.areaTotal ? ` · ${areaBR((o.anuncio.areaPrivate || o.anuncio.areaTotal)!)}` : ''}
+                      </span>
+                      <span className="block text-xs text-gray-500 truncate">{nomeDaFonte(o.anuncio.source)}{o.anuncio.sourceCode ? ` · código ${o.anuncio.sourceCode}` : ''}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-sm font-medium text-gray-900 tabular-nums">{m2BRL(o.m2)}</span>
+                      <span className="block text-xs text-gray-500 tabular-nums">{percent1(o.abaixo)} abaixo de {moneyBRL(o.m2MedianoDoGrupo)}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ChartCard>
+
+        {/* Tempo no ar */}
+        <ChartCard title="Tempo no ar"
+          subtitle={`Dias desde a publicação na imobiliária; ${r.comData} de ${plural(recorte.length, 'anúncio informa', 'anúncios informam')} a data. Pesquisa FipeZap: oferta com mais de ${LIMIAR_DIAS_NO_AR} dias tende a fechar com desconto maior.`}>
+          {tempo.length === 0 ? <ChartEmpty>Nenhuma fonte deste recorte publica a data do anúncio, então não dá para medir o tempo no ar.</ChartEmpty> : (
+            <>
+              <Legend items={[{ label: `Até ${LIMIAR_DIAS_NO_AR} dias`, color: SERIE_CONTEXTO }, { label: `Mais de ${LIMIAR_DIAS_NO_AR} dias`, color: AGING_COLORS[2] }]} />
+              <div style={{ height: alturaPorLinhas(tempo.length) }} role="img"
+                aria-label={`Anúncios por tempo no ar: ${tempo.map(t => `${t.rotulo}, ${t.n}`).join('; ')}.`}>
+                <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_DIMENSION}>
+                  <BarChart accessibilityLayer={false} data={tempo} layout="vertical" margin={{ top: 0, right: 48, bottom: 0, left: 0 }}>
+                    <CartesianGrid horizontal={false} stroke={GRID} />
+                    <XAxis type="number" hide />
+                    <YAxis type="category" dataKey="rotulo" width={110} axisLine={false} tickLine={false} tick={CATEGORY_TICK} />
+                    <RechartsTooltip cursor={TOOLTIP_CURSOR} contentStyle={TOOLTIP_STYLE} formatter={v => [Number(v), 'Anúncios']} />
+                    <Bar dataKey="n" radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false} label={END_LABEL}>
+                      {/* Até 90 dias neutro; depois, a rampa de atraso (§28.4), clara → escura. */}
+                      {tempo.map((t, i) => <Cell key={t.rotulo} fill={t.acimaDoLimiar ? AGING_COLORS[Math.min(i - 1, AGING_COLORS.length - 1)] : SERIE_CONTEXTO} />)}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </>
+          )}
+        </ChartCard>
+
+        {/* Velocidade aproximada */}
+        <ChartCard title="Velocidade de saída (aproximada)"
+          subtitle={`Anúncios de ${doTipo} que saíram do ar por mês, nos últimos ${MESES_DE_SAIDAS} meses. Sair do ar não é vender: o anúncio pode ter sido retirado. É a aproximação possível do VSO (vendas ÷ oferta).`}>
+          {estadoSaidas !== 'ready' ? (
+            <ChartSourceState state={estadoSaidas} onRetry={() => setTentativa(t => t + 1)} what="os anúncios que saíram do ar" />
+          ) : vel == null ? (
+            <ChartEmpty>Nenhum anúncio deste recorte saiu do ar nos últimos {MESES_DE_SAIDAS} meses. A conta começa sozinha: a cada importação, o anúncio que some da fonte é marcado.</ChartEmpty>
+          ) : (
+            <>
+              <p className="text-sm text-gray-700 mb-2">
+                {decimalBR(vel.mediaMensal, 1)} saídas por mês
+                {vel.vsoMensal != null && <> · {percent1(vel.vsoMensal)} da oferta por mês</>}
+                {vel.mesesDeEstoque != null && <> · oferta atual dura {decimalBR(vel.mesesDeEstoque, 0)} meses nesse ritmo</>}
+              </p>
+              <div style={{ height: 200 }} role="img" aria-label={`Saídas do ar por mês: ${vel.meses.map(m => `${m.rotulo}, ${m.n}`).join('; ')}.`}>
+                <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_DIMENSION}>
+                  <BarChart accessibilityLayer={false} data={vel.meses} margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
+                    <CartesianGrid vertical={false} stroke={GRID} />
+                    <XAxis dataKey="rotulo" axisLine={false} tickLine={false} tick={TICK} />
+                    {(() => {
+                      const ticks = niceTicks(Math.max(...vel.meses.map(m => m.n)));
+                      return <YAxis axisLine={false} tickLine={false} tick={TICK} tickFormatter={compactAxis} width={40} ticks={ticks} domain={[0, ticks[ticks.length - 1]]} allowDecimals={false} />;
+                    })()}
+                    <RechartsTooltip cursor={TOOLTIP_CURSOR} contentStyle={TOOLTIP_STYLE} formatter={v => [Number(v), 'Saíram do ar']} />
+                    <Bar dataKey="n" fill={SERIE_PRINCIPAL} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}
+                      label={{ position: 'top', fontSize: 11, fill: '#64748b' }} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </>
+          )}
+        </ChartCard>
+
+        {/* Fontes */}
+        <ChartCard title="Participação por fonte" subtitle={`Quantos anúncios de ${doTipo} cada imobiliária publica; o R$/m² mediano de cada uma aparece ao passar o mouse.`}>
+          {fontes.length === 0 ? <ChartEmpty>Nenhum anúncio de {doTipo} neste recorte.</ChartEmpty> : (() => {
+            const linhas = fontes.map(f => ({ ...f, rotulo: curto(nomeDaFonte(f.fonte)) }));
+            return (
+              <div style={{ height: alturaPorLinhas(linhas.length) }} role="img"
+                aria-label={`Anúncios por fonte: ${linhas.map(f => `${nomeDaFonte(f.fonte)}, ${f.n}${f.m2Mediano != null ? `, ${moneyBRL(f.m2Mediano)} por m²` : ''}`).join('; ')}.`}>
+                <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_DIMENSION}>
+                  <BarChart accessibilityLayer={false} data={linhas} layout="vertical" margin={{ top: 0, right: 48, bottom: 0, left: 0 }}>
+                    <CartesianGrid horizontal={false} stroke={GRID} />
+                    <XAxis type="number" hide />
+                    <YAxis type="category" dataKey="rotulo" width={190} axisLine={false} tickLine={false} tick={CATEGORY_TICK} />
+                    <RechartsTooltip cursor={TOOLTIP_CURSOR} contentStyle={TOOLTIP_STYLE}
+                      formatter={(v, _n, item) => {
+                        const f = (item as { payload?: { fonte: string; m2Mediano: number | null } }).payload;
+                        return [`${Number(v)} anúncios${f?.m2Mediano != null ? ` · ${m2BRL(f.m2Mediano)} mediano` : ''}`, f ? nomeDaFonte(f.fonte) : 'Fonte'];
+                      }} />
+                    <Bar dataKey="n" fill={SERIE_PRINCIPAL} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false} label={END_LABEL} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            );
+          })()}
+        </ChartCard>
+
+        {/* Comodidades */}
+        <ChartCard title="Comodidades mais frequentes"
+          subtitle={`${comodidades.base} de ${plural(recorte.length, 'anúncio publica', 'anúncios publicam')} comodidades; a barra conta em quantos deles cada uma aparece.`}>
+          {comodidades.linhas.length === 0 ? <ChartEmpty>Nenhuma fonte deste recorte publica comodidades.</ChartEmpty> : (
+            <div style={{ height: alturaPorLinhas(comodidades.linhas.length) }} role="img"
+              aria-label={`Comodidades: ${comodidades.linhas.map(c => `${c.rotulo}, ${c.n}`).join('; ')}.`}>
+              <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_DIMENSION}>
+                <BarChart accessibilityLayer={false} data={comodidades.linhas} layout="vertical" margin={{ top: 0, right: 48, bottom: 0, left: 0 }}>
+                  <CartesianGrid horizontal={false} stroke={GRID} />
+                  <XAxis type="number" hide />
+                  <YAxis type="category" dataKey="rotulo" width={140} axisLine={false} tickLine={false} tick={CATEGORY_TICK} />
+                  <RechartsTooltip cursor={TOOLTIP_CURSOR} contentStyle={TOOLTIP_STYLE} formatter={v => [Number(v), 'Anúncios']} />
+                  <Bar dataKey="n" fill={SERIE_PRINCIPAL} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false} label={END_LABEL} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </ChartCard>
+
+        {/* Qualidade dos dados */}
+        <ChartCard title="Qualidade dos dados" subtitle={`O que falta nos ${plural(qualidade.total, 'anúncio', 'anúncios')} deste recorte e pesa nas contas acima.`}>
+          {qualidade.total === 0 ? <ChartEmpty>Nenhum anúncio de {doTipo} neste recorte.</ChartEmpty> : (
+            <ul className="divide-y divide-gray-50 text-sm">
+              <LinhaDeQualidade n={qualidade.semBairro} total={qualidade.total} rotulo="sem bairro"
+                efeito="ficam fora do R$/m² por bairro, da viabilidade e das oportunidades"
+                acao={qualidade.semBairro > 0 ? { label: 'Preencher na tabela', onClick: () => onVerNaTabela({ tipo, padrao, soSemBairro: true }) } : undefined} />
+              <LinhaDeQualidade n={qualidade.semPadrao} total={qualidade.total} rotulo="sem padrão construtivo"
+                efeito="ficam fora do card de padrão e do filtro por padrão"
+                acao={qualidade.semPadrao > 0 ? { label: 'Ver na tabela', onClick: () => onVerNaTabela({ tipo, padrao: SEM_PADRAO, soSemBairro: false }) } : undefined} />
+              <LinhaDeQualidade n={qualidade.semM2} total={qualidade.total} rotulo="sem R$/m² (falta área)" efeito="entram na contagem e no preço, não no R$/m²" />
+              {!ehTerreno && (
+                <LinhaDeQualidade n={qualidade.semDormitorios} total={qualidade.total} rotulo="sem dormitórios informados" efeito="ficam fora do produto típico" />
+              )}
+              <LinhaDeQualidade n={qualidade.semDataNaFonte} total={qualidade.total} rotulo="sem data de publicação na fonte" efeito="ficam fora do tempo no ar" />
+              <LinhaDeQualidade n={qualidade.precoOculto} total={qualidade.total} rotulo="com preço escondido no site"
+                efeito="o valor veio dos dados da página e entra nas contas" />
+            </ul>
+          )}
+        </ChartCard>
+      </div>
+    </div>
+  );
+};
+
+/** Mediana com a amostra ao lado; amostra pequena aparece como tal, sem número. */
+const ValorComAmostra: React.FC<{ valor: number | null; n: number }> = ({ valor, n }) => (
+  <span role="cell" className="text-right tabular-nums">
+    {valor != null ? (
+      <>{moneyBRL(valor)}<span className="text-xs text-gray-500"> ({n})</span></>
+    ) : n > 0 ? (
+      <span className="text-xs text-gray-500" title={`Só ${plural(n, 'anúncio', 'anúncios')}: a mediana precisa de ${AMOSTRA_MINIMA}.`}>amostra pequena ({n})</span>
+    ) : '—'}
+  </span>
+);
+
+const TabelaDeProduto: React.FC<{ linhas: LinhaDeProduto[] }> = ({ linhas }) => (
+  <div className="text-sm" role="table" aria-label="Produto típico">
+    <div role="row" className="grid grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))] gap-x-3 pb-2 border-b border-gray-100 text-xs text-gray-500">
+      <span role="columnheader">Faixa</span>
+      <span role="columnheader" className="text-right">Anúncios</span>
+      <span role="columnheader" className="text-right">Área</span>
+      <span role="columnheader" className="text-right">Preço</span>
+      <span role="columnheader" className="text-right">R$/m²</span>
+    </div>
+    {linhas.map(l => (
+      <div role="row" key={l.rotulo} className="grid grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))] gap-x-3 py-2 border-b border-gray-50 last:border-b-0 text-gray-800">
+        <span role="cell">{l.rotulo}</span>
+        <span role="cell" className="text-right tabular-nums">{l.n}</span>
+        {l.amostraPequena ? (
+          <span role="cell" className="col-span-3 text-right text-xs text-gray-500">amostra pequena: a mediana precisa de {AMOSTRA_MINIMA}</span>
+        ) : (
+          <>
+            <span role="cell" className="text-right tabular-nums">{orDash(l.areaMediana, areaBR)}</span>
+            <span role="cell" className="text-right tabular-nums">{orDash(l.precoMediano, moneyBRL)}</span>
+            <span role="cell" className="text-right tabular-nums">{orDash(l.m2Mediano, moneyBRL)}</span>
+          </>
+        )}
+      </div>
+    ))}
+  </div>
+);
+
+const LinhaDeQualidade: React.FC<{
+  n: number; total: number; rotulo: string; efeito: string; acao?: { label: string; onClick: () => void };
+}> = ({ n, total, rotulo, efeito, acao }) => (
+  <li className="flex items-center justify-between gap-3 py-2">
+    <span className="min-w-0">
+      <span className="block text-gray-800"><span className="font-medium tabular-nums">{n}</span> {rotulo} <span className="text-gray-500">({percent1(total ? n / total : 0)})</span></span>
+      <span className="block text-xs text-gray-500">{efeito}</span>
+    </span>
+    {acao && (
+      <button type="button" onClick={acao.onClick} className="shrink-0 text-xs font-medium text-blue-600 hover:text-blue-800">
+        {acao.label} →
+      </button>
+    )}
+  </li>
+);
+
+export default MarketPainelMercado;

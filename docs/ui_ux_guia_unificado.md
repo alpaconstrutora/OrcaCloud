@@ -4231,6 +4231,27 @@ não desenha a grade 5×5 à mão.
 > célula): o mapa é posição P × I. O gatilho é dito numa frase abaixo do mapa e
 > aparece na lista como "Crítico · gatilho".
 
+### 28.9 Quadro de leitura dentro de card analítico (13/12/2026)
+
+**Onde:** ÒPURA Market › Painel do mercado (`components/market/MarketPainelMercado.tsx`),
+cards "Produto típico" e "Viabilidade por bairro". Plano:
+`docs/planos/2026-12-13-opura-market-painel-do-mercado.md`.
+
+Quando o card compara **vários números por linha** (área, preço, R$/m² por dormitório;
+terreno × casa × apartamento × venda ÷ CUB por bairro), barras viram 3–4 gráficos com
+escalas diferentes (§28.1 proíbe dois eixos). A saída é um quadro curto **dentro do
+`ChartCard`**:
+
+- `div` com `role="table"`/`row`/`columnheader`/`cell` e `grid-cols-[minmax(0,1.6fr)_repeat(N,minmax(0,1fr))]`,
+  não `<table>`: não é lista de registros, não ordena, não pagina, não tem ações (§6/§7
+  não se aplicam).
+- Cabeçalho `text-xs text-gray-500` com `border-b border-gray-100`; linhas `py-2 text-sm
+  text-gray-800`, número à direita em `tabular-nums`.
+- Base da mediana entre parênteses em `text-xs text-gray-500` ("R$ 6.143 (74)"); amostra
+  insuficiente escrita como tal ("amostra pequena (2)"), nunca zero nem número (§28.5).
+- Só leitura curta (≤ ~20 linhas). Se o usuário precisa buscar, ordenar ou agir, é tabela
+  de verdade (§6.10) em tela própria.
+
 ---
 
 ## 29. BARRA DE PROGRESSO SEGMENTADA (`SegmentedProgress`)

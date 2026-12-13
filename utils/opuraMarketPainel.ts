@@ -1,0 +1,474 @@
+import type { OpuraMarketListing } from '../types';
+
+/**
+ * Contas do "Painel do mercado" do ÒPURA Market (plano
+ * docs/planos/2026-12-13-opura-market-painel-do-mercado.md). Tudo puro: recebe
+ * os anúncios já carregados pela tela e devolve números prontos para os cards.
+ *
+ * Regras que valem para todas as contas:
+ * - preço é sempre MEDIANA, nunca média (um terreno de R$ 35 mil puxa a média);
+ *   é como o FipeZap mede: mediana do R$/m² por estrato;
+ * - R$/m² nunca mistura tipos de imóvel (terreno ≈ R$ 500/m², apartamento ≈ R$ 6.000/m²):
+ *   quem mistura é a tela que não filtra por tipo, e aqui a comparação por bairro
+ *   (viabilidade, oportunidades) agrupa por tipo sozinha;
+ * - grupo com menos de AMOSTRA_MINIMA anúncios não vira número: vira "amostra pequena".
+ */
+
+/** Abaixo disto a mediana de um grupo não é publicada. */
+export const AMOSTRA_MINIMA = 5;
+/** Pesquisa FipeZap (3º tri/2025): oferta acima de 90 dias tende a ter desconto maior. */
+export const LIMIAR_DIAS_NO_AR = 90;
+/** Filtro "sem bairro" / "sem padrão" do painel. */
+export const SEM_BAIRRO = '__sem_bairro__';
+export const SEM_PADRAO = '__sem_padrao__';
+export const TODOS = 'Todos';
+
+const DIA_MS = 86_400_000;
+
+// ── Estatística ──────────────────────────────────────────────────────────────
+
+/** Percentil por interpolação linear — o mesmo resultado do `percentile_cont` do Postgres. */
+export function percentil(valores: readonly number[], p: number): number | null {
+  const v = valores.filter(n => Number.isFinite(n)).sort((a, b) => a - b);
+  if (v.length === 0) return null;
+  const pos = (v.length - 1) * p;
+  const base = Math.floor(pos);
+  const resto = pos - base;
+  return base + 1 < v.length ? v[base] + resto * (v[base + 1] - v[base]) : v[base];
+}
+
+export const mediana = (valores: readonly number[]) => percentil(valores, 0.5);
+
+// ── Campos lidos do anúncio ──────────────────────────────────────────────────
+
+/** R$/m² do anúncio; sem área ou sem preço não há R$/m². */
+export const m2Do = (l: OpuraMarketListing): number | null => (l.pricePerM2 && l.pricePerM2 > 0 ? l.pricePerM2 : null);
+/** Preço válido (o importador nunca grava zero, mas a planilha pode). */
+export const precoDo = (l: OpuraMarketListing): number | null => (l.price > 0 ? l.price : null);
+/** Área do anúncio: a privativa; sem ela, a total (terreno publica só a total). */
+export const areaDo = (l: OpuraMarketListing): number | null =>
+  l.areaPrivate && l.areaPrivate > 0 ? l.areaPrivate : l.areaTotal && l.areaTotal > 0 ? l.areaTotal : null;
+
+/**
+ * Dias desde a publicação NA FONTE. Só conta quem publica a data (Sul Minas): a
+ * data de captura diria há quanto tempo o Market coleta, não há quanto tempo o
+ * imóvel está à venda.
+ */
+export function diasDesdeAPublicacao(l: OpuraMarketListing, agora: Date): number | null {
+  if (!l.publishedAt) return null;
+  const dias = Math.floor((agora.getTime() - new Date(l.publishedAt).getTime()) / DIA_MS);
+  return Number.isFinite(dias) ? Math.max(0, dias) : null;
+}
+
+const numeros = (vs: (number | null)[]) => vs.filter((v): v is number => v != null);
+
+// ── Filtro do painel ─────────────────────────────────────────────────────────
+
+export interface FiltrosDoPainel {
+  tipo: string;
+  padrao: string;
+  bairroId: string;
+}
+
+export function filtrarParaPainel(ls: readonly OpuraMarketListing[], f: FiltrosDoPainel): OpuraMarketListing[] {
+  return ls.filter(l =>
+    (f.tipo === TODOS || l.propertyType === f.tipo)
+    && (f.padrao === TODOS || (f.padrao === SEM_PADRAO ? !l.constructionStandard : l.constructionStandard === f.padrao))
+    && (f.bairroId === TODOS || (f.bairroId === SEM_BAIRRO ? !l.neighborhoodId : l.neighborhoodId === f.bairroId)));
+}
+
+// ── Resumo (indicadores do topo) ─────────────────────────────────────────────
+
+export interface ResumoDoPainel {
+  total: number;
+  m2Mediano: number | null;
+  m2P25: number | null;
+  m2P75: number | null;
+  /** Quantos anúncios entraram no R$/m². */
+  comM2: number;
+  precoMediano: number | null;
+  areaMediana: number | null;
+  /** Anúncios que publicam a data na fonte. */
+  comData: number;
+  diasMedianos: number | null;
+  acimaDoLimiar: number;
+  semBairro: number;
+  bairros: number;
+  fontes: number;
+}
+
+export function resumo(ls: readonly OpuraMarketListing[], agora: Date): ResumoDoPainel {
+  const m2 = numeros(ls.map(m2Do));
+  const dias = numeros(ls.map(l => diasDesdeAPublicacao(l, agora)));
+  return {
+    total: ls.length,
+    m2Mediano: mediana(m2),
+    m2P25: percentil(m2, 0.25),
+    m2P75: percentil(m2, 0.75),
+    comM2: m2.length,
+    precoMediano: mediana(numeros(ls.map(precoDo))),
+    areaMediana: mediana(numeros(ls.map(areaDo))),
+    comData: dias.length,
+    diasMedianos: mediana(dias),
+    acimaDoLimiar: dias.filter(d => d > LIMIAR_DIAS_NO_AR).length,
+    semBairro: ls.filter(l => !l.neighborhoodId).length,
+    bairros: new Set(ls.map(l => l.neighborhoodId).filter(Boolean)).size,
+    fontes: new Set(ls.map(l => l.source).filter(Boolean)).size,
+  };
+}
+
+// ── R$/m² por bairro ─────────────────────────────────────────────────────────
+
+export interface LinhaDeBairro {
+  bairroId: string;
+  nome: string;
+  n: number;
+  m2Mediano: number;
+  p25: number;
+  p75: number;
+}
+
+/**
+ * R$/m² mediano por bairro, do mais caro ao mais barato. Só bairros com amostra
+ * (AMOSTRA_MINIMA anúncios com R$/m²); os outros vão contados em `pequenos`.
+ */
+export function porBairro(ls: readonly OpuraMarketListing[], nomes: ReadonlyMap<string, string>): { linhas: LinhaDeBairro[]; pequenos: number } {
+  const grupos = new Map<string, number[]>();
+  for (const l of ls) {
+    const v = m2Do(l);
+    if (!l.neighborhoodId || v == null) continue;
+    grupos.set(l.neighborhoodId, [...(grupos.get(l.neighborhoodId) ?? []), v]);
+  }
+  const linhas: LinhaDeBairro[] = [];
+  let pequenos = 0;
+  for (const [bairroId, vs] of grupos) {
+    if (vs.length < AMOSTRA_MINIMA) { pequenos++; continue; }
+    linhas.push({
+      bairroId,
+      nome: nomes.get(bairroId) ?? 'Bairro sem nome',
+      n: vs.length,
+      m2Mediano: mediana(vs)!,
+      p25: percentil(vs, 0.25)!,
+      p75: percentil(vs, 0.75)!,
+    });
+  }
+  linhas.sort((a, b) => b.m2Mediano - a.m2Mediano);
+  return { linhas, pequenos };
+}
+
+// ── Faixas de preço ──────────────────────────────────────────────────────────
+
+const LIMITES_DE_PRECO = [100_000, 200_000, 350_000, 500_000, 750_000, 1_000_000, 1_500_000, 2_000_000, 3_000_000];
+
+const milOuMi = (v: number) =>
+  v >= 1_000_000 ? `${(v / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : `${Math.round(v / 1000)} mil`;
+
+export interface Faixa { rotulo: string; n: number }
+
+/**
+ * Quantos anúncios em cada faixa de preço. As faixas vazias das pontas saem
+ * (terreno não chega a R$ 3 mi, apartamento não fica abaixo de R$ 100 mil); as do
+ * meio ficam, com zero, para o eixo não pular faixa.
+ */
+export function faixasDePreco(ls: readonly OpuraMarketListing[]): Faixa[] {
+  const faixas: Faixa[] = [
+    { rotulo: `até ${milOuMi(LIMITES_DE_PRECO[0])}`, n: 0 },
+    ...LIMITES_DE_PRECO.slice(1).map((lim, i) => ({ rotulo: `${milOuMi(LIMITES_DE_PRECO[i])}–${milOuMi(lim)}`, n: 0 })),
+    { rotulo: `acima de ${milOuMi(LIMITES_DE_PRECO[LIMITES_DE_PRECO.length - 1])}`, n: 0 },
+  ];
+  for (const l of ls) {
+    const p = precoDo(l);
+    if (p == null) continue;
+    const i = LIMITES_DE_PRECO.findIndex(lim => p <= lim);
+    faixas[i === -1 ? faixas.length - 1 : i].n++;
+  }
+  const primeira = faixas.findIndex(f => f.n > 0);
+  if (primeira === -1) return [];
+  const ultima = faixas.length - 1 - [...faixas].reverse().findIndex(f => f.n > 0);
+  return faixas.slice(primeira, ultima + 1);
+}
+
+// ── Produto típico ───────────────────────────────────────────────────────────
+
+export interface LinhaDeProduto {
+  rotulo: string;
+  n: number;
+  areaMediana: number | null;
+  precoMediano: number | null;
+  m2Mediano: number | null;
+  amostraPequena: boolean;
+}
+
+function linhaDeProduto(rotulo: string, ls: readonly OpuraMarketListing[]): LinhaDeProduto {
+  const pequena = ls.length < AMOSTRA_MINIMA;
+  return {
+    rotulo,
+    n: ls.length,
+    areaMediana: pequena ? null : mediana(numeros(ls.map(areaDo))),
+    precoMediano: pequena ? null : mediana(numeros(ls.map(precoDo))),
+    m2Mediano: pequena ? null : mediana(numeros(ls.map(m2Do))),
+    amostraPequena: pequena,
+  };
+}
+
+/** Por dormitórios (1, 2, 3, 4+). Quem não informa dormitório fica de fora. */
+export function produtoPorDormitorios(ls: readonly OpuraMarketListing[]): LinhaDeProduto[] {
+  const grupos: [string, (d: number) => boolean][] = [
+    ['1 dormitório', d => d === 1],
+    ['2 dormitórios', d => d === 2],
+    ['3 dormitórios', d => d === 3],
+    ['4 ou mais', d => d >= 4],
+  ];
+  return grupos
+    .map(([rotulo, casa]) => linhaDeProduto(rotulo, ls.filter(l => casa(l.bedrooms))))
+    .filter(g => g.n > 0);
+}
+
+/** Lote urbano, lote grande, chácara, gleba: o R$/m² cai muito a cada degrau. */
+const FAIXAS_DE_LOTE = ['até 360 m²', '360 a 1.000 m²', '1.000 a 10.000 m²', 'acima de 10.000 m²'] as const;
+
+/** Faixa de tamanho do lote: o R$/m² de uma gleba de 20.000 m² não se compara com o de um lote de 300 m². */
+export function faixaDoLote(area: number | null): (typeof FAIXAS_DE_LOTE)[number] | null {
+  if (area == null) return null;
+  return area <= 360 ? FAIXAS_DE_LOTE[0] : area <= 1000 ? FAIXAS_DE_LOTE[1] : area <= 10000 ? FAIXAS_DE_LOTE[2] : FAIXAS_DE_LOTE[3];
+}
+
+/** Terrenos por tamanho do lote (FAIXAS_DE_LOTE). */
+export function produtoPorAreaDeTerreno(ls: readonly OpuraMarketListing[]): LinhaDeProduto[] {
+  return FAIXAS_DE_LOTE
+    .map(rotulo => linhaDeProduto(rotulo, ls.filter(l => faixaDoLote(areaDo(l)) === rotulo)))
+    .filter(g => g.n > 0);
+}
+
+// ── Padrão construtivo ───────────────────────────────────────────────────────
+
+export interface LinhaDePadrao { padrao: string; n: number; m2Mediano: number | null }
+
+export function porPadrao(ls: readonly OpuraMarketListing[], ordem: readonly string[]): LinhaDePadrao[] {
+  const linhas = [...ordem, 'Sem padrão'].map(padrao => {
+    const doPadrao = ls.filter(l => (padrao === 'Sem padrão' ? !l.constructionStandard : l.constructionStandard === padrao));
+    const m2 = numeros(doPadrao.map(m2Do));
+    return { padrao, n: doPadrao.length, m2Mediano: m2.length >= AMOSTRA_MINIMA ? mediana(m2) : null };
+  });
+  return linhas.filter(l => l.n > 0);
+}
+
+// ── Viabilidade por bairro ───────────────────────────────────────────────────
+
+/**
+ * Código do CUB (Sinduscon) para o padrão escolhido no painel: residencial
+ * multifamiliar de 8 pavimentos, no padrão baixo/normal/alto. Sem padrão
+ * escolhido, o normal.
+ */
+export function codigoDoCub(padrao: string): 'R8-B' | 'R8-N' | 'R8-A' {
+  if (padrao === 'Econômico') return 'R8-B';
+  if (padrao === 'Alto Padrão' || padrao === 'Luxo') return 'R8-A';
+  return 'R8-N';
+}
+
+export interface LinhaDeViabilidade {
+  bairroId: string;
+  nome: string;
+  terrenoM2: number | null;
+  casaM2: number | null;
+  apartamentoM2: number | null;
+  nTerreno: number;
+  nCasa: number;
+  nApartamento: number;
+  /** R$/m² do apartamento (ou da casa, sem apartamento) ÷ CUB/m². */
+  vendaSobreCub: number | null;
+}
+
+/**
+ * Para cada bairro, o R$/m² mediano do terreno ao lado do de casa e do de
+ * apartamento, e quantas vezes o preço de venda cobre o CUB. Recebe os anúncios
+ * de TODOS os tipos: a comparação é justamente entre tipos, cada um com a sua
+ * mediana. Só entram bairros com amostra em ao menos um produto construído.
+ */
+export function viabilidadePorBairro(
+  ls: readonly OpuraMarketListing[],
+  nomes: ReadonlyMap<string, string>,
+  cubM2: number | null,
+): LinhaDeViabilidade[] {
+  const porBairroETipo = new Map<string, Map<string, number[]>>();
+  for (const l of ls) {
+    const v = m2Do(l);
+    if (!l.neighborhoodId || v == null) continue;
+    const tipos = porBairroETipo.get(l.neighborhoodId) ?? new Map<string, number[]>();
+    tipos.set(l.propertyType, [...(tipos.get(l.propertyType) ?? []), v]);
+    porBairroETipo.set(l.neighborhoodId, tipos);
+  }
+  const medianaDe = (vs: number[] | undefined) => (vs && vs.length >= AMOSTRA_MINIMA ? mediana(vs) : null);
+  const linhas: LinhaDeViabilidade[] = [];
+  for (const [bairroId, tipos] of porBairroETipo) {
+    const casaM2 = medianaDe(tipos.get('Casa'));
+    const apartamentoM2 = medianaDe(tipos.get('Apartamento'));
+    if (casaM2 == null && apartamentoM2 == null) continue;
+    const venda = apartamentoM2 ?? casaM2;
+    linhas.push({
+      bairroId,
+      nome: nomes.get(bairroId) ?? 'Bairro sem nome',
+      terrenoM2: medianaDe(tipos.get('Terreno')),
+      casaM2,
+      apartamentoM2,
+      nTerreno: tipos.get('Terreno')?.length ?? 0,
+      nCasa: tipos.get('Casa')?.length ?? 0,
+      nApartamento: tipos.get('Apartamento')?.length ?? 0,
+      vendaSobreCub: venda != null && cubM2 && cubM2 > 0 ? venda / cubM2 : null,
+    });
+  }
+  return linhas.sort((a, b) => (b.apartamentoM2 ?? b.casaM2 ?? 0) - (a.apartamentoM2 ?? a.casaM2 ?? 0));
+}
+
+// ── Oportunidades ────────────────────────────────────────────────────────────
+
+export interface Oportunidade {
+  anuncio: OpuraMarketListing;
+  m2: number;
+  m2MedianoDoGrupo: number;
+  /** 0,25 = 25% abaixo da mediana do bairro e tipo. */
+  abaixo: number;
+  nDoGrupo: number;
+}
+
+/**
+ * Anúncios com R$/m² mais abaixo da mediana do MESMO bairro e tipo (grupo com
+ * amostra) — terreno, também da mesma faixa de tamanho de lote. Anúncio sem
+ * bairro não tem com quem comparar e fica de fora.
+ */
+export function oportunidades(ls: readonly OpuraMarketListing[], limite = 10): Oportunidade[] {
+  const grupos = new Map<string, OpuraMarketListing[]>();
+  for (const l of ls) {
+    if (!l.neighborhoodId || m2Do(l) == null) continue;
+    const lote = l.propertyType === 'Terreno' ? faixaDoLote(areaDo(l)) : '';
+    const chave = `${l.neighborhoodId}|${l.propertyType}|${lote}`;
+    grupos.set(chave, [...(grupos.get(chave) ?? []), l]);
+  }
+  const saida: Oportunidade[] = [];
+  for (const grupo of grupos.values()) {
+    if (grupo.length < AMOSTRA_MINIMA) continue;
+    const med = mediana(grupo.map(l => m2Do(l)!))!;
+    for (const l of grupo) {
+      const v = m2Do(l)!;
+      if (v < med) saida.push({ anuncio: l, m2: v, m2MedianoDoGrupo: med, abaixo: 1 - v / med, nDoGrupo: grupo.length });
+    }
+  }
+  return saida.sort((a, b) => b.abaixo - a.abaixo).slice(0, limite);
+}
+
+// ── Tempo no ar ──────────────────────────────────────────────────────────────
+
+export interface FaixaDeTempo extends Faixa { acimaDoLimiar: boolean }
+
+/** Faixas de dias desde a publicação na fonte; só quem publica a data entra. */
+export function tempoNoAr(ls: readonly OpuraMarketListing[], agora: Date): FaixaDeTempo[] {
+  const faixas: [string, number, number][] = [
+    ['até 30 dias', 0, 30],
+    ['31 a 90 dias', 31, 90],
+    ['91 a 180 dias', 91, 180],
+    ['181 a 365 dias', 181, 365],
+    ['mais de 1 ano', 366, Infinity],
+  ];
+  const dias = numeros(ls.map(l => diasDesdeAPublicacao(l, agora)));
+  if (dias.length === 0) return [];
+  return faixas.map(([rotulo, de, ate]) => ({
+    rotulo,
+    n: dias.filter(d => d >= de && d <= ate).length,
+    acimaDoLimiar: de > LIMIAR_DIAS_NO_AR,
+  }));
+}
+
+// ── Velocidade (aproximada) ──────────────────────────────────────────────────
+
+export interface Velocidade {
+  meses: { rotulo: string; n: number }[];
+  /** Média de saídas por mês nos meses medidos. */
+  mediaMensal: number;
+  /** Saídas do mês ÷ oferta ativa — o "VSO" aproximado. */
+  vsoMensal: number | null;
+  /** Oferta ativa ÷ saídas por mês. */
+  mesesDeEstoque: number | null;
+}
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/**
+ * Saídas do ar por mês nos últimos `nMeses` (o mês corrente incluído) e a
+ * velocidade que elas sugerem. "Saiu do ar" não é "vendeu": o anúncio pode ter
+ * sido retirado. Sem nenhuma saída no período devolve null (não medido, não zero).
+ */
+export function velocidade(ativos: number, saidas: readonly OpuraMarketListing[], agora: Date, nMeses = 6): Velocidade | null {
+  const meses = Array.from({ length: nMeses }, (_, i) => {
+    const d = new Date(agora.getFullYear(), agora.getMonth() - (nMeses - 1 - i), 1);
+    const rotulo = i === 0 || d.getMonth() === 0 ? `${MESES[d.getMonth()]}/${String(d.getFullYear()).slice(2)}` : MESES[d.getMonth()];
+    return { ano: d.getFullYear(), mes: d.getMonth(), rotulo, n: 0 };
+  });
+  for (const l of saidas) {
+    if (!l.removedAt) continue;
+    const d = new Date(l.removedAt);
+    const m = meses.find(x => x.ano === d.getFullYear() && x.mes === d.getMonth());
+    if (m) m.n++;
+  }
+  const total = meses.reduce((s, m) => s + m.n, 0);
+  if (total === 0) return null;
+  const mediaMensal = total / nMeses;
+  return {
+    meses: meses.map(({ rotulo, n }) => ({ rotulo, n })),
+    mediaMensal,
+    vsoMensal: ativos > 0 ? mediaMensal / ativos : null,
+    mesesDeEstoque: mediaMensal > 0 ? ativos / mediaMensal : null,
+  };
+}
+
+// ── Fontes e comodidades ─────────────────────────────────────────────────────
+
+export interface LinhaDeFonte { fonte: string; n: number; m2Mediano: number | null }
+
+export function porFonte(ls: readonly OpuraMarketListing[]): LinhaDeFonte[] {
+  const grupos = new Map<string, OpuraMarketListing[]>();
+  for (const l of ls) grupos.set(l.source || 'Sem fonte', [...(grupos.get(l.source || 'Sem fonte') ?? []), l]);
+  return [...grupos].map(([fonte, g]) => {
+    const m2 = numeros(g.map(m2Do));
+    return { fonte, n: g.length, m2Mediano: m2.length >= AMOSTRA_MINIMA ? mediana(m2) : null };
+  }).sort((a, b) => b.n - a.n);
+}
+
+export function comodidadesMaisFrequentes(ls: readonly OpuraMarketListing[], limite = 10): { base: number; linhas: Faixa[] } {
+  const contagem = new Map<string, number>();
+  let base = 0;
+  for (const l of ls) {
+    if (!l.amenities?.length) continue;
+    base++;
+    for (const c of new Set(l.amenities)) contagem.set(c, (contagem.get(c) ?? 0) + 1);
+  }
+  const linhas = [...contagem].map(([rotulo, n]) => ({ rotulo, n }))
+    .sort((a, b) => b.n - a.n || a.rotulo.localeCompare(b.rotulo, 'pt-BR'))
+    .slice(0, limite);
+  return { base, linhas };
+}
+
+// ── Qualidade dos dados ──────────────────────────────────────────────────────
+
+export interface QualidadeDosDados {
+  total: number;
+  semBairro: number;
+  semM2: number;
+  semPadrao: number;
+  /** Casa e apartamento sem dormitório informado (terreno não tem). */
+  semDormitorios: number;
+  semDataNaFonte: number;
+  /** Preço escondido no site; o valor veio dos dados da página e entra nas contas. */
+  precoOculto: number;
+}
+
+export function qualidadeDosDados(ls: readonly OpuraMarketListing[]): QualidadeDosDados {
+  return {
+    total: ls.length,
+    semBairro: ls.filter(l => !l.neighborhoodId).length,
+    semM2: ls.filter(l => m2Do(l) == null).length,
+    semPadrao: ls.filter(l => !l.constructionStandard).length,
+    semDormitorios: ls.filter(l => (l.propertyType === 'Casa' || l.propertyType === 'Apartamento') && !(l.bedrooms > 0)).length,
+    semDataNaFonte: ls.filter(l => !l.publishedAt).length,
+    precoOculto: ls.filter(l => l.precoOcultoNaFonte).length,
+  };
+}

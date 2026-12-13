@@ -75,6 +75,10 @@ export interface OpuraMarketListing {
   sourceCode?: string | null;
   /** Comodidades publicadas pela fonte (Arbo). */
   amenities?: string[] | null;
+  /** O site esconde o preço; o valor veio dos dados da página (é preço real). */
+  precoOcultoNaFonte?: boolean;
+  /** Quando a importação viu que o anúncio saiu do ar (listingStatus 'inactive'). */
+  removedAt?: string | null;
 }
 
 export interface OpuraMarketDevelopment {

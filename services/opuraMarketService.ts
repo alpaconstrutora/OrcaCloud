@@ -270,6 +270,8 @@ function mapearAnuncio(l: any): OpuraMarketListing {
     publishedAt: l.published_at ?? null,
     sourceCode: l.source_code ?? null,
     amenities: Array.isArray(l.amenities) && l.amenities.length ? l.amenities : null,
+    precoOcultoNaFonte: l.preco_oculto_na_fonte === true,
+    removedAt: l.removed_at ?? null,
   };
 }
 
@@ -450,6 +452,23 @@ export const opuraMarketService = {
       throw new Error(`Failed to fetch listings: ${error.message}`);
     }
 
+    return (data || []).map(mapearAnuncio);
+  },
+
+  /**
+   * Anúncios que saíram do ar desde `desde` (a importação marca 'inactive' +
+   * removed_at quando o anúncio some da fonte). É a base da velocidade aproximada
+   * do Painel do mercado; `listListings` só traz os ativos.
+   */
+  async listarSaidasDoAr(cityId: string, desde: Date): Promise<OpuraMarketListing[]> {
+    const { data, error } = await supabase
+      .from('opura_market_listings')
+      .select('*')
+      .eq('city_id', cityId)
+      .eq('listing_status', 'inactive')
+      .is('parent_listing_id', null)
+      .gte('removed_at', desde.toISOString());
+    if (error) throw new Error(`Falha ao ler os anúncios que saíram do ar: ${error.message}`);
     return (data || []).map(mapearAnuncio);
   },
 

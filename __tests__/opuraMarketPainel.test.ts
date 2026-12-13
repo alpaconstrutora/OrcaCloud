@@ -1,0 +1,197 @@
+/**
+ * Contas do Painel do mercado do ÒPURA Market (plano
+ * docs/planos/2026-12-13-opura-market-painel-do-mercado.md).
+ */
+import { describe, it, expect } from 'vitest';
+import {
+  mediana, percentil, filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios,
+  produtoPorAreaDeTerreno, porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr,
+  velocidade, porFonte, comodidadesMaisFrequentes, qualidadeDosDados, SEM_BAIRRO, SEM_PADRAO, TODOS,
+} from '../utils/opuraMarketPainel';
+import type { OpuraMarketListing } from '../types';
+
+let seq = 0;
+const anuncio = (o: Partial<OpuraMarketListing> = {}): OpuraMarketListing => ({
+  id: String(++seq), cityId: 'c1', neighborhoodId: 'b1', source: 'Sul Minas', sourceUrl: null,
+  propertyType: 'Apartamento', address: null, zipCode: null, areaPrivate: 100, areaTotal: 120, bedrooms: 2, suites: 0,
+  bathrooms: 1, parkingSpaces: 1, price: 600000, pricePerM2: 6000, condoFee: null, iptu: null, latitude: null,
+  longitude: null, description: null, constructionStandard: null, listingStatus: 'active',
+  capturedAt: '2026-12-01T00:00:00Z', lastSeenAt: '2026-12-12T00:00:00Z', createdAt: '2026-12-01T00:00:00Z', ...o,
+});
+const varios = (n: number, o: Partial<OpuraMarketListing> = {}) => Array.from({ length: n }, () => anuncio(o));
+const AGORA = new Date('2026-12-13T12:00:00Z');
+const NOMES = new Map([['b1', 'Centro'], ['b2', 'Jardim']]);
+
+describe('estatística', () => {
+  it('mediana e percentil iguais ao percentile_cont do Postgres', () => {
+    expect(mediana([])).toBeNull();
+    expect(mediana([3, 1, 2])).toBe(2);
+    expect(mediana([1, 2, 3, 4])).toBe(2.5);
+    expect(percentil([10, 20, 30, 40, 50], 0.25)).toBe(20);
+    expect(percentil([1, 2, 3, 4], 0.75)).toBe(3.25);
+  });
+});
+
+describe('filtro e resumo', () => {
+  it('filtra por tipo, padrão (inclusive sem padrão) e bairro (inclusive sem bairro)', () => {
+    const ls = [
+      anuncio({ propertyType: 'Casa', constructionStandard: 'Médio' }),
+      anuncio({ constructionStandard: null, neighborhoodId: null }),
+    ];
+    expect(filtrarParaPainel(ls, { tipo: 'Casa', padrao: TODOS, bairroId: TODOS })).toHaveLength(1);
+    expect(filtrarParaPainel(ls, { tipo: TODOS, padrao: SEM_PADRAO, bairroId: TODOS })).toEqual([ls[1]]);
+    expect(filtrarParaPainel(ls, { tipo: TODOS, padrao: TODOS, bairroId: SEM_BAIRRO })).toEqual([ls[1]]);
+  });
+
+  it('usa mediana (um preço fora da curva não puxa) e só conta dias de quem publica a data', () => {
+    const ls = [
+      anuncio({ price: 500000, pricePerM2: 5000, publishedAt: '2026-12-03T12:00:00Z' }), // 10 dias
+      anuncio({ price: 600000, pricePerM2: 6000, publishedAt: '2026-06-16T12:00:00Z' }), // 180 dias
+      anuncio({ price: 9_000_000, pricePerM2: 90000, neighborhoodId: null }),
+    ];
+    const r = resumo(ls, AGORA);
+    expect(r.precoMediano).toBe(600000);
+    expect(r.m2Mediano).toBe(6000);
+    expect(r.comData).toBe(2);
+    expect(r.diasMedianos).toBe(95);
+    expect(r.acimaDoLimiar).toBe(1);
+    expect(r.semBairro).toBe(1);
+  });
+});
+
+describe('por bairro', () => {
+  it('bairro com menos de 5 anúncios vira "pequeno", não número', () => {
+    const ls = [...varios(5, { pricePerM2: 7000 }), ...varios(4, { neighborhoodId: 'b2', pricePerM2: 3000 })];
+    const { linhas, pequenos } = porBairro(ls, NOMES);
+    expect(linhas).toEqual([expect.objectContaining({ nome: 'Centro', n: 5, m2Mediano: 7000 })]);
+    expect(pequenos).toBe(1);
+  });
+});
+
+describe('faixas de preço', () => {
+  it('corta as faixas vazias das pontas e mantém as do meio', () => {
+    const f = faixasDePreco([anuncio({ price: 150000 }), anuncio({ price: 600000 })]);
+    expect(f.map(x => x.rotulo)).toEqual(['100 mil–200 mil', '200 mil–350 mil', '350 mil–500 mil', '500 mil–750 mil']);
+    expect(f.map(x => x.n)).toEqual([1, 0, 0, 1]);
+  });
+});
+
+describe('produto típico', () => {
+  it('agrupa por dormitórios e esconde a mediana de amostra pequena', () => {
+    const ls = [...varios(5, { bedrooms: 2, areaPrivate: 70 }), anuncio({ bedrooms: 4 }), anuncio({ bedrooms: 0 })];
+    const p = produtoPorDormitorios(ls);
+    expect(p.map(x => x.rotulo)).toEqual(['2 dormitórios', '4 ou mais']);
+    expect(p[0]).toMatchObject({ n: 5, areaMediana: 70, amostraPequena: false });
+    expect(p[1]).toMatchObject({ n: 1, areaMediana: null, amostraPequena: true });
+  });
+
+  it('terreno por tamanho do lote usa a área total', () => {
+    const ls = [anuncio({ propertyType: 'Terreno', areaPrivate: null, areaTotal: 300 }), anuncio({ propertyType: 'Terreno', areaPrivate: null, areaTotal: 1500 })];
+    expect(produtoPorAreaDeTerreno(ls).map(x => [x.rotulo, x.n])).toEqual([['até 360 m²', 1], ['1.000 a 10.000 m²', 1]]);
+  });
+
+  it('padrão construtivo na ordem dada, com "Sem padrão" no fim', () => {
+    const ls = [anuncio({ constructionStandard: 'Luxo' }), anuncio({ constructionStandard: null })];
+    expect(porPadrao(ls, ['Médio', 'Luxo']).map(x => x.padrao)).toEqual(['Luxo', 'Sem padrão']);
+  });
+});
+
+describe('viabilidade por bairro', () => {
+  it('cada tipo com a sua mediana (nunca misturados) e venda ÷ CUB', () => {
+    const ls = [
+      ...varios(5, { propertyType: 'Terreno', pricePerM2: 500 }),
+      ...varios(5, { propertyType: 'Apartamento', pricePerM2: 6000 }),
+      ...varios(2, { propertyType: 'Casa', pricePerM2: 4000 }),
+    ];
+    const [linha] = viabilidadePorBairro(ls, NOMES, 2000);
+    expect(linha).toMatchObject({ nome: 'Centro', terrenoM2: 500, apartamentoM2: 6000, casaM2: null, nCasa: 2, vendaSobreCub: 3 });
+  });
+
+  it('bairro só com terreno não entra; sem CUB não há razão', () => {
+    expect(viabilidadePorBairro(varios(5, { propertyType: 'Terreno', pricePerM2: 500 }), NOMES, 2000)).toEqual([]);
+    expect(viabilidadePorBairro(varios(5, { propertyType: 'Casa', pricePerM2: 4000 }), NOMES, null)[0].vendaSobreCub).toBeNull();
+  });
+
+  it('código do CUB pelo padrão escolhido', () => {
+    expect(codigoDoCub(TODOS)).toBe('R8-N');
+    expect(codigoDoCub('Econômico')).toBe('R8-B');
+    expect(codigoDoCub('Alto Padrão')).toBe('R8-A');
+  });
+});
+
+describe('oportunidades', () => {
+  it('compara só com o mesmo bairro e tipo, e só em grupo com amostra', () => {
+    const barato = anuncio({ pricePerM2: 4500 });
+    const ls = [
+      barato, ...varios(4, { pricePerM2: 6000 }),
+      // Casa barata no mesmo bairro não é comparada com apartamento.
+      anuncio({ propertyType: 'Casa', pricePerM2: 1000 }),
+      // Grupo pequeno no outro bairro.
+      ...varios(3, { neighborhoodId: 'b2', pricePerM2: 100 }),
+    ];
+    const ops = oportunidades(ls);
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({ m2: 4500, m2MedianoDoGrupo: 6000, nDoGrupo: 5 });
+    expect(ops[0].abaixo).toBeCloseTo(0.25);
+    expect(ops[0].anuncio).toBe(barato);
+  });
+});
+
+describe('oportunidades de terreno', () => {
+  it('gleba não é oportunidade diante de lote urbano: compara só na mesma faixa de lote', () => {
+    const terreno = (area: number, m2: number) => anuncio({ propertyType: 'Terreno', areaPrivate: null, areaTotal: area, pricePerM2: m2 });
+    const lotes = Array.from({ length: 5 }, () => terreno(300, 500));
+    const gleba = terreno(18000, 22);
+    expect(oportunidades([...lotes, gleba])).toEqual([]);
+    const loteBarato = terreno(300, 250);
+    expect(oportunidades([...lotes, loteBarato, gleba]).map(o => o.anuncio)).toEqual([loteBarato]);
+  });
+});
+
+describe('tempo no ar', () => {
+  it('faixas a partir da data da fonte; acima de 90 dias marcado', () => {
+    const ls = [anuncio({ publishedAt: '2026-12-01T12:00:00Z' }), anuncio({ publishedAt: '2025-01-01T12:00:00Z' }), anuncio()];
+    const f = tempoNoAr(ls, AGORA);
+    expect(f.map(x => x.n)).toEqual([1, 0, 0, 0, 1]);
+    expect(f.map(x => x.acimaDoLimiar)).toEqual([false, false, true, true, true]);
+  });
+
+  it('ninguém publica a data: sem faixas (não medido)', () => {
+    expect(tempoNoAr([anuncio()], AGORA)).toEqual([]);
+  });
+});
+
+describe('velocidade aproximada', () => {
+  it('sem saída do ar no período é não medido (null), não zero', () => {
+    expect(velocidade(100, [], AGORA)).toBeNull();
+  });
+
+  it('saídas por mês, VSO mensal e meses de estoque', () => {
+    const saidas = [
+      ...varios(3, { listingStatus: 'inactive', removedAt: '2026-12-05T00:00:00Z' }),
+      ...varios(3, { listingStatus: 'inactive', removedAt: '2026-11-05T00:00:00Z' }),
+    ];
+    const v = velocidade(60, saidas, AGORA)!;
+    expect(v.meses.map(m => m.rotulo)).toEqual(['jul/26', 'ago', 'set', 'out', 'nov', 'dez']);
+    expect(v.meses.map(m => m.n)).toEqual([0, 0, 0, 0, 3, 3]);
+    expect(v.mediaMensal).toBe(1);
+    expect(v.vsoMensal).toBeCloseTo(1 / 60);
+    expect(v.mesesDeEstoque).toBe(60);
+  });
+});
+
+describe('fontes, comodidades e qualidade', () => {
+  it('participação por fonte e comodidades contadas uma vez por anúncio', () => {
+    const ls = [anuncio({ amenities: ['Piscina', 'Piscina', 'Sala'] }), anuncio({ source: 'Yasmin', amenities: ['Piscina'] }), anuncio()];
+    expect(porFonte(ls).map(f => [f.fonte, f.n])).toEqual([['Sul Minas', 2], ['Yasmin', 1]]);
+    expect(comodidadesMaisFrequentes(ls)).toEqual({ base: 2, linhas: [{ rotulo: 'Piscina', n: 2 }, { rotulo: 'Sala', n: 1 }] });
+  });
+
+  it('qualidade: dormitório só conta para casa e apartamento; preço oculto só informa', () => {
+    const ls = [
+      anuncio({ propertyType: 'Terreno', bedrooms: 0, neighborhoodId: null }),
+      anuncio({ bedrooms: 0, precoOcultoNaFonte: true, pricePerM2: null }),
+    ];
+    expect(qualidadeDosDados(ls)).toMatchObject({ total: 2, semBairro: 1, semDormitorios: 1, precoOculto: 1, semM2: 1, semDataNaFonte: 2 });
+  });
+});

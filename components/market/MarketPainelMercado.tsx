@@ -3,7 +3,7 @@ import { Ruler, DollarSign, Home, Clock } from 'lucide-react';
 import {
   BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
 } from 'recharts';
-import type { OpuraMarketListing, OpuraMarketNeighborhood } from '../../types';
+import type { OpuraMarketListing, OpuraMarketNeighborhood, PrecoObservado } from '../../types';
 import { KpiCard } from '../ui/KpiCard';
 import { usePersistedState } from '../ui/TableUtils';
 import {
@@ -18,8 +18,8 @@ import { cubDoPadrao, type CubDoPadrao } from '../../services/cubService';
 import {
   filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios, produtoPorAreaDeTerreno,
   porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr, velocidade, porFonte,
-  comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, SEM_BAIRRO, SEM_PADRAO, TODOS,
-  type LinhaDeProduto, type GrupoRepetido,
+  comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, reducoesDePreco, variacaoMensal, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, SEM_BAIRRO, SEM_PADRAO, TODOS,
+  type LinhaDeProduto, type GrupoRepetido, type MesDoHistorico,
 } from '../../utils/opuraMarketPainel';
 
 /**
@@ -101,6 +101,20 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
     return () => { vivo = false; };
   }, [cityId, agora, tentativa]);
 
+  // ── Histórico de preço (consulta própria: falha sozinha) ──
+  const [fotos, setFotos] = React.useState<PrecoObservado[]>([]);
+  const [estadoFotos, setEstadoFotos] = React.useState<AnalysisSourceState>('loading');
+  const [tentativaFotos, setTentativaFotos] = React.useState(0);
+  React.useEffect(() => {
+    if (!cityId) return;
+    let vivo = true;
+    setEstadoFotos('loading');
+    opuraMarketService.listarHistoricoDePreco(cityId)
+      .then(fs => { if (vivo) { setFotos(fs); setEstadoFotos('ready'); } })
+      .catch(err => { console.error(err); if (vivo) setEstadoFotos('error'); });
+    return () => { vivo = false; };
+  }, [cityId, tentativaFotos]);
+
   // ── CUB do padrão (consulta própria) ──
   const codigoCub = codigoDoCub(padrao);
   const [cub, setCub] = React.useState<CubDoPadrao | null>(null);
@@ -132,6 +146,12 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
   const vel = React.useMemo(
     () => (estadoSaidas === 'ready' ? velocidade(recorte.length, filtrarParaPainel(saidas, filtros), agora, MESES_DE_SAIDAS) : null),
     [estadoSaidas, saidas, recorte, agora, tipo, padrao, bairroId], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const reducoes = React.useMemo(() => reducoesDePreco(recorte, fotos), [recorte, fotos]);
+  // O mês passado conta também quem saiu do ar depois dele.
+  const meses = React.useMemo(
+    () => variacaoMensal([...recorte, ...filtrarParaPainel(saidas, filtros)], fotos, agora),
+    [recorte, saidas, fotos, agora, tipo, padrao, bairroId], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const fontes = React.useMemo(() => porFonte(recorte), [recorte]);
   const comodidades = React.useMemo(() => comodidadesMaisFrequentes(recorte), [recorte]);
@@ -383,6 +403,100 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
               </div>
             </>
           )}
+        </ChartCard>
+
+        {/* Reduções de preço */}
+        <ChartCard title="Reduções de preço"
+          subtitle={`Anúncios de ${doTipo} cujo preço mudou desde que o histórico começou${meses[0] ? ` (${meses[0].rotulo})` : ''}: o preço atual contra o anterior. É o desconto no preço pedido que o FipeZap acompanha. Clique para abrir o anúncio.`}>
+          {estadoFotos !== 'ready' ? (
+            <ChartSourceState state={estadoFotos} onRetry={() => setTentativaFotos(t => t + 1)} what="o histórico de preço" />
+          ) : reducoes.mudaram === 0 ? (
+            <ChartEmpty>
+              {reducoes.acompanhados === 0
+                ? `Nenhum anúncio de ${doTipo} deste recorte tem histórico de preço ainda.`
+                : `Nenhum dos ${reducoes.acompanhados} anúncios de ${doTipo} acompanhados mudou de preço até agora.`}
+              {' '}A cada importação, a mudança de preço fica gravada.
+            </ChartEmpty>
+          ) : (
+            <>
+              <p className="text-sm text-gray-700 mb-2">
+                {plural(reducoes.reduziram, 'reduziu', 'reduziram')} · {plural(reducoes.subiram, 'subiu', 'subiram')} · de {plural(reducoes.acompanhados, 'anúncio acompanhado', 'anúncios acompanhados')}
+                {reducoes.quedaMediana != null && <> · queda mediana de {percent1(reducoes.quedaMediana)}</>}
+              </p>
+              {reducoes.maiores.length > 0 && (
+                <ul className="divide-y divide-gray-50">
+                  {reducoes.maiores.map(q => (
+                    <li key={q.anuncio.id}>
+                      <button type="button" onClick={() => onDetalhes(q.anuncio)}
+                        className="w-full flex items-center justify-between gap-3 py-2 text-left hover:bg-gray-50 rounded-[6px] px-1">
+                        <span className="min-w-0">
+                          <span className="block text-sm text-gray-800 truncate">
+                            {q.anuncio.neighborhoodId ? nomes.get(q.anuncio.neighborhoodId) ?? 'Bairro sem nome' : 'Sem bairro'} · {nomeDaFonte(q.anuncio.source)}
+                          </span>
+                          <span className="block text-xs text-gray-500 truncate tabular-nums">
+                            de {moneyBRL(q.anterior)} para {moneyBRL(q.atual)} em {new Date(q.quando).toLocaleDateString('pt-BR')}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-sm font-medium text-gray-900 tabular-nums">−{percent1(q.queda)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </ChartCard>
+
+        {/* Variação mensal */}
+        <ChartCard title="R$/m² mediano mês a mês"
+          subtitle={`Mediana do R$/m² de ${doTipo} em cada mês, com o último preço visto até o fim do mês; entra quem estava no ar no mês. A série começa na primeira foto de preço guardada: antes dela o preço não foi registrado.`}>
+          {estadoFotos !== 'ready' ? (
+            <ChartSourceState state={estadoFotos} onRetry={() => setTentativaFotos(t => t + 1)} what="o histórico de preço" />
+          ) : meses.length === 0 ? (
+            <ChartEmpty>Nenhum anúncio de {doTipo} deste recorte tem histórico de preço ainda.</ChartEmpty>
+          ) : meses.filter(m => m.m2Mediano != null).length < 4 ? (
+            <>
+              <div className="text-sm" role="table" aria-label="R$/m² mediano por mês">
+                <div role="row" className="grid grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,1fr))] gap-x-3 pb-2 border-b border-gray-100 text-xs text-gray-500">
+                  <span role="columnheader">Mês</span>
+                  <span role="columnheader" className="text-right">Anúncios</span>
+                  <span role="columnheader" className="text-right">R$/m²</span>
+                  <span role="columnheader" className="text-right">Variação</span>
+                </div>
+                {meses.map(m => (
+                  <div role="row" key={m.rotulo} className="grid grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,1fr))] gap-x-3 py-2 border-b border-gray-50 last:border-b-0 text-gray-800">
+                    <span role="cell">{m.rotulo}</span>
+                    <span role="cell" className="text-right tabular-nums">{m.n}</span>
+                    <span role="cell" className="text-right tabular-nums">{m.m2Mediano != null ? moneyBRL(m.m2Mediano) : <span className="text-xs text-gray-500">amostra pequena</span>}</span>
+                    <span role="cell" className="text-right tabular-nums">{m.variacao != null ? `${m.variacao > 0 ? '+' : ''}${percent1(m.variacao)}` : '—'}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-gray-500 mt-2">As colunas aparecem a partir de 4 meses com número; até lá, a lista.</p>
+            </>
+          ) : (() => {
+            const comNumero = meses.filter(m => m.m2Mediano != null);
+            const ticks = niceTicks(Math.max(...comNumero.map(m => m.m2Mediano!)));
+            return (
+              <div style={{ height: 220 }} role="img"
+                aria-label={`R$/m² mediano por mês: ${comNumero.map(m => `${m.rotulo}, ${moneyBRL(m.m2Mediano!)}`).join('; ')}.`}>
+                <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_DIMENSION}>
+                  <BarChart accessibilityLayer={false} data={meses} margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
+                    <CartesianGrid vertical={false} stroke={GRID} />
+                    <XAxis dataKey="rotulo" axisLine={false} tickLine={false} tick={TICK} />
+                    <YAxis axisLine={false} tickLine={false} tick={TICK} tickFormatter={compactAxis} width={48} ticks={ticks} domain={[0, ticks[ticks.length - 1]]} />
+                    <RechartsTooltip cursor={TOOLTIP_CURSOR} contentStyle={TOOLTIP_STYLE}
+                      formatter={(v, _n, item) => {
+                        const m = (item as { payload?: MesDoHistorico }).payload;
+                        return [`${m2BRL(Number(v))}${m ? ` · ${m.n} anúncios${m.variacao != null ? ` · ${m.variacao > 0 ? '+' : ''}${percent1(m.variacao)} no mês` : ''}` : ''}`, 'Mediana'];
+                      }} />
+                    <Bar dataKey="m2Mediano" fill={SERIE_PRINCIPAL} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}
+                      label={{ position: 'top', fontSize: 11, fill: '#64748b', formatter: (v: unknown) => (v == null ? '' : compactAxis(Number(v))) }} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            );
+          })()}
         </ChartCard>
 
         {/* Fontes */}

@@ -7,9 +7,11 @@ import {
   mediana, percentil, filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios,
   produtoPorAreaDeTerreno, porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr,
   velocidade, porFonte, comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, idsParaRemover,
+  reducoesDePreco, variacaoMensal,
   SEM_BAIRRO, SEM_PADRAO, TODOS,
 } from '../utils/opuraMarketPainel';
-import type { OpuraMarketListing } from '../types';
+import type { OpuraMarketListing, PrecoObservado } from '../types';
+import { chaveDeRepeticao } from '../supabase/functions/opura-market-import/logica';
 
 let seq = 0;
 const anuncio = (o: Partial<OpuraMarketListing> = {}): OpuraMarketListing => ({
@@ -228,5 +230,71 @@ describe('anúncios repetidos', () => {
     const grupos = anunciosRepetidos([a, b, c]);
     expect(idsParaRemover(grupos, new Set())).toEqual([b.id, c.id]);
     expect(idsParaRemover(grupos, new Set([c.id]))).toEqual([a.id, b.id]);
+  });
+});
+
+describe('chave de repetição (a mesma da importação de planilha)', () => {
+  it('número que o banco devolve como texto e espaços nas pontas não separam a cópia', () => {
+    const base = { organizationId: 'o1', source: 'Planilha Importada', propertyType: 'Casa', price: 400000, areaPrivate: 92, areaTotal: 92, address: 'Rua A, 10', description: null, bedrooms: 2, suites: 0, bathrooms: 1, parkingSpaces: 1 };
+    expect(chaveDeRepeticao({ ...base, price: '400000', address: ' Rua A, 10 ', description: '' })).toBe(chaveDeRepeticao(base));
+    expect(chaveDeRepeticao({ ...base, price: 390000 })).not.toBe(chaveDeRepeticao(base));
+    expect(chaveDeRepeticao({ ...base, organizationId: 'o2' })).not.toBe(chaveDeRepeticao(base));
+  });
+});
+
+describe('histórico de preço', () => {
+  let fid = 0;
+  const foto = (l: OpuraMarketListing, price: number, observedAt: string, area = 100): PrecoObservado =>
+    ({ id: ++fid, listingId: l.id, price, pricePerM2: price / area, observedAt });
+
+  it('redução: preço atual contra o anterior; quem só tem uma foto não mudou', () => {
+    const [a, b, c, d] = varios(4);
+    const fora = anuncio();
+    const r = reducoesDePreco([a, b, c, d], [
+      foto(a, 500000, '2026-12-10T00:00:00+00:00'), foto(a, 450000, '2026-12-20T00:00:00+00:00'),
+      foto(b, 500000, '2026-12-10T00:00:00+00:00'), foto(b, 550000, '2026-12-20T00:00:00+00:00'),
+      // fora de ordem no banco: vale a data, não a posição
+      foto(c, 400000, '2026-12-20T00:00:00+00:00'), foto(c, 500000, '2026-12-10T00:00:00+00:00'),
+      foto(d, 300000, '2026-12-10T00:00:00+00:00'),
+      foto(fora, 100, '2026-12-10T00:00:00+00:00'), foto(fora, 50, '2026-12-11T00:00:00+00:00'),
+    ]);
+    expect(r).toMatchObject({ acompanhados: 4, mudaram: 3, subiram: 1, reduziram: 2, quedaMediana: null });
+    expect(r.maiores.map(q => [q.anuncio.id, q.anterior, q.atual, q.queda])).toEqual([[c.id, 500000, 400000, 0.2], [a.id, 500000, 450000, 0.1]]);
+  });
+
+  it('queda mediana só com 5 ou mais reduções', () => {
+    const ls = varios(5);
+    const fotos = ls.flatMap((l, i) => [foto(l, 100000, '2026-12-01T00:00:00Z'), foto(l, 100000 * (1 - (i + 1) / 100), '2026-12-05T00:00:00Z')]);
+    expect(reducoesDePreco(ls, fotos).quedaMediana).toBeCloseTo(0.03);
+  });
+
+  it('mês a mês: começa na primeira foto, usa o último preço do mês e respeita entrada e saída do ar', () => {
+    const agora = new Date('2027-02-15T12:00:00Z');
+    const ls = varios(5, { capturedAt: '2026-12-01T00:00:00Z' });
+    const fotos = ls.map(l => foto(l, 500000, '2026-12-12T00:00:00Z'));
+    // três baixam em janeiro, duas vezes no mês: vale a última (300 mil, não 480 mil)
+    for (const l of ls.slice(0, 3)) fotos.push(foto(l, 480000, '2027-01-05T00:00:00Z'), foto(l, 300000, '2027-01-20T00:00:00Z'));
+    // um sai do ar em janeiro: em fevereiro fica fora
+    ls[4].removedAt = '2027-01-10T00:00:00Z';
+    // um nasce em fevereiro: não conta antes
+    const novo = anuncio({ capturedAt: '2027-02-02T00:00:00Z' });
+    fotos.push(foto(novo, 700000, '2027-02-02T00:00:00Z'));
+    const m = variacaoMensal([...ls, novo], fotos, agora);
+    expect(m.map(x => x.rotulo)).toEqual(['dez/26', 'jan/27', 'fev']);
+    expect(m.map(x => x.n)).toEqual([5, 5, 5]);
+    expect(m.map(x => x.m2Mediano)).toEqual([5000, 3000, 3000]);
+    expect(m[0].variacao).toBeNull();
+    expect(m[1].variacao).toBeCloseTo(-0.4);
+    expect(m[2].variacao).toBe(0);
+  });
+
+  it('mês com amostra pequena fica sem número e a variação pula para o último mês com número', () => {
+    const agora = new Date('2027-01-15T12:00:00Z');
+    const ls = varios(5);
+    const fotos = ls.map(l => foto(l, 500000, '2026-12-12T00:00:00Z'));
+    ls[0].removedAt = '2026-12-20T00:00:00Z';
+    const m = variacaoMensal(ls, fotos, agora);
+    expect(m.map(x => [x.n, x.m2Mediano])).toEqual([[5, 5000], [4, null]]);
+    expect(variacaoMensal(ls, [], agora)).toEqual([]);
   });
 });

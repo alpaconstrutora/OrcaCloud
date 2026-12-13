@@ -81,6 +81,15 @@ export interface OpuraMarketListing {
   removedAt?: string | null;
 }
 
+/** Uma foto do preço de um anúncio (opura_market_price_history): ao nascer e a cada mudança. */
+export interface PrecoObservado {
+  id: number;
+  listingId: string;
+  price: number;
+  pricePerM2: number | null;
+  observedAt: string;
+}
+
 export interface OpuraMarketDevelopment {
   id: string;
   cityId: string;

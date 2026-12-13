@@ -213,6 +213,7 @@ export const ImportListingsModal: React.FC<ImportListingsModalProps> = ({
     try {
       const r = await opuraMarketService.importarPlanilha(organizationId, cityId, linhas);
       const partes = [`Importação concluída. Anúncios novos: ${r.novos}`];
+      if (r.repetidas) partes.push(`♻️ Já importados antes (pulados): ${r.repetidas}`);
       if (r.duplicados > 0) partes.push(`🛡️ Repetidos de anúncios que já existiam: ${r.duplicados} (gravados como duplicados, fora das contas)`);
       if (r.semLocalizacao > 0) partes.push(`📍 Endereço não encontrado: ${r.semLocalizacao}. Ficam na tabela, fora do mapa e da análise de raio.`);
       if (r.pendentes > 0) partes.push(`⏳ Ainda sem localização por limite de tempo: ${r.pendentes}. Use "Localizar anúncios sem coordenada" na aba Feed XML.`);

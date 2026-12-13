@@ -9,8 +9,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 
 const saidasDoAr = vi.fn();
+const historico = vi.fn();
 vi.mock('../../services/opuraMarketService', () => ({
-  opuraMarketService: { listarSaidasDoAr: (...a: unknown[]) => saidasDoAr(...a) },
+  opuraMarketService: {
+    listarSaidasDoAr: (...a: unknown[]) => saidasDoAr(...a),
+    listarHistoricoDePreco: (...a: unknown[]) => historico(...a),
+  },
 }));
 vi.mock('../../services/cubService', () => ({
   cubDoPadrao: vi.fn(async () => ({ valorM2: 2000, fonte: 'TABELA', referencia: '11/2026 · Com Desoneração' })),
@@ -51,6 +55,8 @@ beforeEach(() => {
   localStorage.clear();
   saidasDoAr.mockReset();
   saidasDoAr.mockResolvedValue([]);
+  historico.mockReset();
+  historico.mockResolvedValue([]);
 });
 
 describe('Painel do mercado', () => {
@@ -120,5 +126,31 @@ describe('Painel do mercado', () => {
     expect(await screen.findByText(/Nenhum anúncio deste recorte saiu do ar/)).toBeTruthy();
     expect(saidasDoAr).toHaveBeenCalledTimes(2);
     expect(screen.getByText('R$/m² mediano')).toBeTruthy();
+  });
+
+  it('reduções de preço: conta quem baixou, lista a queda e abre o anúncio', async () => {
+    const caiu = anuncio({ price: 450000 });
+    const igual = anuncio();
+    historico.mockResolvedValue([
+      { id: 1, listingId: caiu.id, price: 500000, pricePerM2: 5000, observedAt: '2026-12-10T00:00:00+00:00' },
+      { id: 2, listingId: caiu.id, price: 450000, pricePerM2: 4500, observedAt: '2026-12-12T00:00:00+00:00' },
+      { id: 3, listingId: igual.id, price: 600000, pricePerM2: 6000, observedAt: '2026-12-10T00:00:00+00:00' },
+    ]);
+    const { onDetalhes } = await abrir([caiu, igual]);
+    const card = (await screen.findByText(/1 reduziu/)).closest('div')!.parentElement!;
+    expect(card.textContent).toMatch(/de 2 anúncios acompanhados/);
+    fireEvent.click(within(card).getByText(/de R\$\s500\.000 para R\$\s450\.000/));
+    expect(onDetalhes).toHaveBeenCalledWith(caiu);
+  });
+
+  it('sem a tabela de histórico (migration não aplicada) o card mostra o erro com "tentar de novo"', async () => {
+    historico.mockRejectedValue(new Error('relation does not exist'));
+    await abrir([anuncio()]);
+    // os dois cards do histórico avisam e oferecem tentar de novo; o resto do painel segue
+    expect(await screen.findAllByText(/Não foi possível carregar o histórico de preço/)).toHaveLength(2);
+    expect(screen.getByText('R$/m² mediano')).toBeTruthy();
+    historico.mockResolvedValue([]);
+    fireEvent.click(screen.getAllByText('Tentar de novo')[0]);
+    expect(await screen.findAllByText(/deste recorte tem histórico de preço ainda/)).toHaveLength(2);
   });
 });

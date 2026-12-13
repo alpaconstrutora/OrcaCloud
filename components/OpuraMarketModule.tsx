@@ -37,7 +37,7 @@ import { useConfirm } from './ui/confirm';
 import { usePersistedState } from './ui/TableUtils';
 // Valor do filtro de padrão para "sem padrão" (anúncio ainda não classificado): o
 // mesmo na Tabela e no Painel, que leva à Tabela já filtrada.
-import { SEM_PADRAO } from '../utils/opuraMarketPainel';
+import { SEM_PADRAO, idsParaRemover, type GrupoRepetido } from '../utils/opuraMarketPainel';
 
 /**
  * ÒPURA Market Intelligence — orquestrador. Até a Fase 5 do plano
@@ -335,6 +335,63 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
     }
   };
 
+  /**
+   * Remove as cópias repetidas que o Painel achou, depois de mostrar ao usuário o
+   * que sai e o que fica. Só as da organização do topo: as de outra organização ou
+   * da base comum não são dela para apagar.
+   */
+  const removerRepetidos = async (grupos: GrupoRepetido[]) => {
+    // Sem organização no topo nada é dela para apagar (o botão já vem desligado com o motivo).
+    const daOrg = organizationId ? grupos.filter(g => g.manter.organizationId === organizationId) : [];
+    const deFora = grupos.length - daOrg.length;
+    if (daOrg.length === 0) {
+      showToast('As cópias repetidas deste recorte não são da organização selecionada no topo.', 'error');
+      return;
+    }
+    let ids: string[];
+    try {
+      const monitorados = await opuraMarketService.anunciosMonitorados(daOrg.flatMap(g => [g.manter.id, ...g.remover.map(l => l.id)]));
+      ids = idsParaRemover(daOrg, monitorados);
+    } catch (err: any) {
+      console.error(err);
+      showToast(err.message, 'error');
+      return;
+    }
+    if (ids.length === 0) {
+      showToast('Nenhuma cópia pode sair: todas estão em uso como concorrente num estudo.', 'error');
+      return;
+    }
+    const linhas = daOrg.slice(0, 12).map(g =>
+      `• ${g.manter.propertyType} · ${g.manter.address || 'sem endereço'} · ${g.manter.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })} · ${g.remover.length + 1} vezes`);
+    if (daOrg.length > 12) linhas.push(`… e mais ${daOrg.length - 12}`);
+    const ok = await confirm({
+      title: `Remover ${ids.length} ${ids.length === 1 ? 'cópia repetida' : 'cópias repetidas'}?`,
+      message: [
+        `${daOrg.length} ${daOrg.length === 1 ? 'anúncio aparece' : 'anúncios aparecem'} mais de uma vez, com todos os dados iguais. Fica uma cópia de cada (a que já tem bairro ou posição no mapa); as outras saem da base da organização.`,
+        '',
+        ...linhas,
+        '',
+        deFora ? `${deFora} ${deFora === 1 ? 'grupo é' : 'grupos são'} de outra organização e não ${deFora === 1 ? 'entra' : 'entram'}.` : '',
+        'Não dá para desfazer: para ter as cópias de volta, seria preciso importar de novo.',
+      ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n'),
+      confirmLabel: `Remover ${ids.length}`,
+      variant: 'danger',
+    });
+    if (!ok) return;
+    try {
+      const apagados = await opuraMarketService.excluirAnuncios(ids);
+      if (apagados < ids.length) {
+        showToast(`${apagados} de ${ids.length} cópias removidas; as outras foram recusadas pelo banco (sem permissão de exclusão nesta organização).`, 'error');
+      } else {
+        showToast(`${apagados} ${apagados === 1 ? 'cópia repetida removida' : 'cópias repetidas removidas'}.`);
+      }
+      if (selectedCityId) await loadListings(selectedCityId);
+    } catch (err: any) {
+      console.error(err);
+      showToast('Erro ao remover as cópias: ' + err.message, 'error');
+    }
+  };
+
   const abrirEstudo = (study: OpuraMarketTerrainStudy) => {
     v.abrirEstudo(study);
     focar({ lat: study.latitude, lng: study.longitude }, 15);
@@ -518,6 +575,8 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
               uf={cidadeAtual?.state ?? null}
               filtroFonte={seletorFonte('h-9 px-3 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none')}
               onDetalhes={setDetalhe}
+              onRemoverRepetidos={removerRepetidos}
+              motivoSemRemover={organizationId ? undefined : SEM_ORG}
               onVerNaTabela={(f) => {
                 setFiltroTipo(f.tipo);
                 setFiltroPadrao(f.padrao);

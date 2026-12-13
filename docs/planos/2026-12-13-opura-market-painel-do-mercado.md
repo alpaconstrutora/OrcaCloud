@@ -16,6 +16,13 @@ Respostas às perguntas da sugestão (mesma sessão):
 
 O plano foi aprovado no plan mode em 13/12/2026.
 
+### Pedido posterior (mesma sessão, 13/12/2026, depois do #1059)
+
+> Pontos para você saber:
+> 1. Limite de 1.000 anúncios: Corrigir com paginacao
+> 2. Duplicados da Planilha Importada: identificar itens duplicados e perguntar o usuário quer remover
+> 3. Segunda etapa, ainda não feita: iniciar
+
 ## O que a pesquisa trouxe e como entra
 
 | Métrica de mercado | Fonte | Com os nossos dados |
@@ -104,6 +111,31 @@ Cada item traz o que muda e, na linha "Pronto", como sei que terminou.
   - Terreno: 320, n = 403.
   - Centro: apartamento 6.143 (74), casa 4.248 (25), terreno 1.485 (12).
 - Padrão novo documentado no guia: §28.9, quadro de leitura dentro de card analítico.
+
+## Fase 1b: paginação e cópias repetidas (pedido posterior, itens 1 e 2)
+
+- [x] **Paginação** (`services/opuraMarketService.ts`): `listListings`, `listarSaidasDoAr` e `anunciosNoRaio`
+  passam a usar `fetchAllPages` (de `lib/supabasePaginate.ts`), ordenados por `id`.
+  - O `anunciosNoRaio` tinha `.limit(500)` sem ordem: devolvia um subconjunto arbitrário da caixa.
+  - Pronto: `__tests__/opuraMarketPaginacao.test.ts` (1.005 anúncios → 2 páginas, todos voltam). Ele falha
+    com o serviço antigo e passa com o novo.
+  - As leituras sem página da FUNÇÃO de importação (marcar saídas do ar etc.) vão na Fase 2,
+    que já precisa de deploy dela.
+- [x] **Cópias repetidas**:
+  - **Causa:** a mesma planilha de 19 imóveis foi importada 4 vezes em 13/06/2026 (19:33, 19:40, 19:45 e
+    19:54), e a importação de planilha não confere o que já existe.
+  - **Detecção:** `anunciosRepetidos` considera cópia o anúncio com todos os campos da fonte iguais,
+    dentro da mesma organização. Os grupos parecidos da Conexão 381, da Sul Minas e da Yasmin têm link e
+    descrição diferentes: são imóveis distintos e não entram.
+  - **Onde aparece:** no Painel › Qualidade dos dados, na linha "N cópias repetidas", com o botão
+    "Revisar e remover".
+  - **A pergunta antes de remover:** a confirmação lista cada grupo, diz qual cópia fica (a que tem
+    bairro ou posição no mapa; se alguma for concorrente monitorado num estudo, é ela que fica) e avisa
+    que não dá para desfazer.
+  - **A remoção:** `excluirAnuncios` conta o que o banco de fato apagou.
+  - **Sem organização no topo:** o botão fica desligado e mostra o motivo.
+  - Pronto: os testes de `anunciosRepetidos` e `idsParaRemover` e os do componente estão verdes.
+- [ ] **Causa raiz**: a importação de planilha passa a pular a linha que já existe (Fase 2, função).
 
 ## Fase 2: medir o que ainda não guardamos (PR separado, com migration e deploy da função)
 

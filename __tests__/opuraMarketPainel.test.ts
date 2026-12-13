@@ -6,7 +6,8 @@ import { describe, it, expect } from 'vitest';
 import {
   mediana, percentil, filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios,
   produtoPorAreaDeTerreno, porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr,
-  velocidade, porFonte, comodidadesMaisFrequentes, qualidadeDosDados, SEM_BAIRRO, SEM_PADRAO, TODOS,
+  velocidade, porFonte, comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, idsParaRemover,
+  SEM_BAIRRO, SEM_PADRAO, TODOS,
 } from '../utils/opuraMarketPainel';
 import type { OpuraMarketListing } from '../types';
 
@@ -193,5 +194,39 @@ describe('fontes, comodidades e qualidade', () => {
       anuncio({ bedrooms: 0, precoOcultoNaFonte: true, pricePerM2: null }),
     ];
     expect(qualidadeDosDados(ls)).toMatchObject({ total: 2, semBairro: 1, semDormitorios: 1, precoOculto: 1, semM2: 1, semDataNaFonte: 2 });
+  });
+});
+
+describe('anúncios repetidos', () => {
+  const copia = (o: Partial<OpuraMarketListing> = {}) =>
+    anuncio({ source: 'Planilha Importada', address: 'Rua A, 10', description: 'Apto 3 quartos', organizationId: 'org', ...o });
+
+  it('só cópia idêntica é repetida; mesmo preço e área com link diferente não é', () => {
+    const a = copia({ createdAt: '2026-06-13T19:33:00Z' });
+    const b = copia({ createdAt: '2026-06-13T19:40:00Z' });
+    const outroLink = anuncio({ source: 'Conexão 381', sourceUrl: 'https://x/1' });
+    const outroLink2 = anuncio({ source: 'Conexão 381', sourceUrl: 'https://x/2' });
+    const g = anunciosRepetidos([a, b, outroLink, outroLink2]);
+    expect(g).toHaveLength(1);
+    expect(g[0].manter).toBe(a);
+    expect(g[0].remover).toEqual([b]);
+    expect(qualidadeDosDados([a, b, outroLink]).copiasRepetidas).toBe(1);
+  });
+
+  it('fica a cópia que já tem bairro, mesmo sendo a mais nova; bairro não separa as cópias', () => {
+    const velha = copia({ neighborhoodId: null, createdAt: '2026-06-13T19:33:00Z' });
+    const comBairro = copia({ neighborhoodId: 'b1', createdAt: '2026-06-13T19:54:00Z' });
+    expect(anunciosRepetidos([velha, comBairro])[0].manter).toBe(comBairro);
+  });
+
+  it('organizações diferentes nunca são cópia uma da outra', () => {
+    expect(anunciosRepetidos([copia(), copia({ organizationId: 'outra' })])).toEqual([]);
+  });
+
+  it('a cópia monitorada como concorrente fica; as outras saem', () => {
+    const [a, b, c] = [copia({ createdAt: '2026-06-13T19:33:00Z' }), copia({ createdAt: '2026-06-13T19:40:00Z' }), copia({ createdAt: '2026-06-13T19:45:00Z' })];
+    const grupos = anunciosRepetidos([a, b, c]);
+    expect(idsParaRemover(grupos, new Set())).toEqual([b.id, c.id]);
+    expect(idsParaRemover(grupos, new Set([c.id]))).toEqual([a.id, b.id]);
   });
 });

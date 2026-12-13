@@ -30,13 +30,14 @@ const anuncio = (o: Partial<OpuraMarketListing> = {}): OpuraMarketListing => ({
 const bairros = [{ id: 'b1', name: 'Centro' }] as never;
 
 /** Monta e espera o CUB chegar (consulta própria do card de viabilidade). */
-async function abrir(listings: OpuraMarketListing[]) {
+async function abrir(listings: OpuraMarketListing[], motivo?: string) {
   const onDetalhes = vi.fn();
   const onVerNaTabela = vi.fn();
+  const onRemoverRepetidos = vi.fn();
   render(<MarketPainelMercado listings={listings} neighborhoods={bairros} cityId="c1" uf="MG" filtroFonte={null}
-    onDetalhes={onDetalhes} onVerNaTabela={onVerNaTabela} />);
+    onDetalhes={onDetalhes} onVerNaTabela={onVerNaTabela} onRemoverRepetidos={onRemoverRepetidos} motivoSemRemover={motivo} />);
   await screen.findByText(/CUB R8-N de R\$\s2\.000\/m²/);
-  return { onDetalhes, onVerNaTabela };
+  return { onDetalhes, onVerNaTabela, onRemoverRepetidos };
 }
 
 /** O cartão do indicador: sobe do rótulo até o bloco que tem o valor. */
@@ -88,6 +89,26 @@ describe('Painel do mercado', () => {
     const linha = screen.getByText('sem bairro').closest('li')!;
     fireEvent.click(within(linha).getByText(/Preencher na tabela/));
     expect(onVerNaTabela).toHaveBeenCalledWith({ tipo: 'Apartamento', padrao: 'Todos', soSemBairro: true });
+    await screen.findByText(/Nenhum anúncio deste recorte saiu do ar/);
+  });
+
+  it('cópias repetidas: conta as que sobram e entrega os grupos para revisar', async () => {
+    const copia = () => anuncio({ source: 'Planilha Importada', address: 'Rua A, 10', organizationId: 'org' });
+    const { onRemoverRepetidos } = await abrir([copia(), copia(), copia(), anuncio()]);
+    const linha = screen.getByText('cópias repetidas do mesmo anúncio').closest('li')!;
+    expect(linha.textContent).toMatch(/^2 cópias repetidas/);
+    fireEvent.click(within(linha).getByText(/Revisar e remover/));
+    expect(onRemoverRepetidos).toHaveBeenCalledTimes(1);
+    expect(onRemoverRepetidos.mock.calls[0][0][0].remover).toHaveLength(2);
+    await screen.findByText(/Nenhum anúncio deste recorte saiu do ar/);
+  });
+
+  it('sem organização no topo, a remoção fica desligada e diz por quê', async () => {
+    const copia = () => anuncio({ source: 'Planilha Importada', address: 'Rua A, 10', organizationId: 'org' });
+    await abrir([copia(), copia()], 'Selecione uma organização no topo da tela.');
+    const botao = screen.getByText(/Revisar e remover/).closest('button')!;
+    expect(botao.disabled).toBe(true);
+    expect(botao.title).toBe('Selecione uma organização no topo da tela.');
     await screen.findByText(/Nenhum anúncio deste recorte saiu do ar/);
   });
 

@@ -1,4 +1,5 @@
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '../lib/supabase';
+import { fetchAllPages } from '../lib/supabasePaginate';
 import type { DinamicaDoBairro } from '../utils/opuraMarketIndicadores';
 import { caixaDoRaio, noRaio, type ConcorrenteMonitorado, type Ponto } from '../utils/marketConcorrentes';
 import { atualizacaoDoBairro } from '../utils/opuraMarketBairroDoAnuncio';
@@ -423,36 +424,28 @@ export const opuraMarketService = {
       bedrooms?: number;
     }
   ): Promise<OpuraMarketListing[]> {
-    let query = supabase
-      .from('opura_market_listings')
-      .select('*')
-      .eq('city_id', cityId)
-      .eq('listing_status', 'active')
-      .is('parent_listing_id', null);
-
-    if (filters) {
-      if (filters.neighborhoodId) {
-        query = query.eq('neighborhood_id', filters.neighborhoodId);
-      }
-      if (filters.propertyType) {
-        query = query.eq('property_type', filters.propertyType);
-      }
-      if (filters.constructionStandard) {
-        query = query.eq('construction_standard', filters.constructionStandard);
-      }
-      if (filters.bedrooms !== undefined) {
-        query = query.eq('bedrooms', filters.bedrooms);
-      }
-    }
-
-    const { data, error } = await query;
+    // Paginado: o PostgREST devolve no máximo 1000 linhas e cortava a praça em
+    // silêncio (810 anúncios em 13/12/2026, crescendo a cada importação).
+    const { data, error } = await fetchAllPages(() => {
+      let query = supabase
+        .from('opura_market_listings')
+        .select('*')
+        .eq('city_id', cityId)
+        .eq('listing_status', 'active')
+        .is('parent_listing_id', null);
+      if (filters?.neighborhoodId) query = query.eq('neighborhood_id', filters.neighborhoodId);
+      if (filters?.propertyType) query = query.eq('property_type', filters.propertyType);
+      if (filters?.constructionStandard) query = query.eq('construction_standard', filters.constructionStandard);
+      if (filters?.bedrooms !== undefined) query = query.eq('bedrooms', filters.bedrooms);
+      return query.order('id');
+    });
 
     if (error) {
       console.error('Error fetching market listings:', error);
-      throw new Error(`Failed to fetch listings: ${error.message}`);
+      throw new Error(`Failed to fetch listings: ${(error as { message?: string }).message ?? String(error)}`);
     }
 
-    return (data || []).map(mapearAnuncio);
+    return data.map(mapearAnuncio);
   },
 
   /**
@@ -461,15 +454,16 @@ export const opuraMarketService = {
    * do Painel do mercado; `listListings` só traz os ativos.
    */
   async listarSaidasDoAr(cityId: string, desde: Date): Promise<OpuraMarketListing[]> {
-    const { data, error } = await supabase
+    const { data, error } = await fetchAllPages(() => supabase
       .from('opura_market_listings')
       .select('*')
       .eq('city_id', cityId)
       .eq('listing_status', 'inactive')
       .is('parent_listing_id', null)
-      .gte('removed_at', desde.toISOString());
-    if (error) throw new Error(`Falha ao ler os anúncios que saíram do ar: ${error.message}`);
-    return (data || []).map(mapearAnuncio);
+      .gte('removed_at', desde.toISOString())
+      .order('id'));
+    if (error) throw new Error(`Falha ao ler os anúncios que saíram do ar: ${(error as { message?: string }).message ?? String(error)}`);
+    return data.map(mapearAnuncio);
   },
 
   // ── Concorrentes monitorados (Fase 7.7 do plano 2026-11-21-imovib-oportunidades-consolidacao) ──
@@ -489,16 +483,18 @@ export const opuraMarketService = {
   /** Anúncios ativos com posição dentro do raio, do mais perto ao mais longe. */
   async anunciosNoRaio(centro: Ponto, raioM: number): Promise<(OpuraMarketListing & { distanciaKm: number })[]> {
     const c = caixaDoRaio(centro, raioM);
-    const { data, error } = await supabase
+    // Paginado: o `.limit(500)` sem ordem cortava a caixa num subconjunto
+    // arbitrário, e o recorte do círculo vinha depois.
+    const { data, error } = await fetchAllPages(() => supabase
       .from('opura_market_listings')
       .select('*')
       .eq('listing_status', 'active')
       .is('parent_listing_id', null)
       .gte('latitude', c.latMin).lte('latitude', c.latMax)
       .gte('longitude', c.lngMin).lte('longitude', c.lngMax)
-      .limit(500);
-    if (error) throw new Error(`Falha ao ler os anúncios do raio: ${error.message}`);
-    return noRaio((data || []).map(mapearAnuncio), centro, raioM);
+      .order('id'));
+    if (error) throw new Error(`Falha ao ler os anúncios do raio: ${(error as { message?: string }).message ?? String(error)}`);
+    return noRaio(data.map(mapearAnuncio), centro, raioM);
   },
 
   async listarConcorrentes(studyId: string): Promise<ConcorrenteMonitorado[]> {
@@ -961,6 +957,39 @@ export const opuraMarketService = {
     return (data ?? []).map((r: { nome: string; anuncios: number; sem_posicao: number }) => ({
       nome: r.nome, anuncios: Number(r.anuncios), semPosicao: Number(r.sem_posicao),
     }));
+  },
+
+  /**
+   * Exclui vários anúncios de uma vez (cópias repetidas). Devolve quantos o banco
+   * de fato apagou: a RLS recusa em silêncio o que não é da organização, e quem
+   * chama compara com o pedido.
+   */
+  async excluirAnuncios(ids: string[]): Promise<number> {
+    let apagados = 0;
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await supabase
+        .from('opura_market_listings')
+        .delete()
+        .in('id', ids.slice(i, i + 100))
+        .select('id');
+      if (error) throw new Error(`Falha ao excluir anúncios: ${error.message}`);
+      apagados += data?.length ?? 0;
+    }
+    return apagados;
+  },
+
+  /** Dos anúncios dados, os que algum estudo monitora como concorrente (a exclusão seria recusada). */
+  async anunciosMonitorados(ids: string[]): Promise<Set<string>> {
+    const usados = new Set<string>();
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await supabase
+        .from('opura_market_monitored_competitors')
+        .select('listing_id')
+        .in('listing_id', ids.slice(i, i + 100));
+      if (error) throw new Error(`Falha ao conferir concorrentes monitorados: ${error.message}`);
+      for (const r of data ?? []) if (r.listing_id) usados.add(r.listing_id as string);
+    }
+    return usados;
   },
 
   // Deletar anúncio/ocorrência individual

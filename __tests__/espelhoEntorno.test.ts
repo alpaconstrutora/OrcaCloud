@@ -47,6 +47,18 @@ describe('formato gravado', () => {
     expect(entornoDaColuna({ ...ENTORNO, vizinhos: 'x' })?.vizinhos).toEqual([]);
   });
 
+  it('atribuição (créditos do mapa): grava quando vem, some quando é vazia, e volta do banco', () => {
+    const base = { latitude: -22.9, norteDeg: 0, prismas: ENTORNO.vizinhos };
+    expect(entornoParaGravar(base)).not.toHaveProperty('atribuicao');
+    expect(entornoParaGravar({ ...base, atribuicao: null })).not.toHaveProperty('atribuicao');
+    const com = entornoParaGravar({ ...base, atribuicao: '© Overture Maps Foundation' });
+    expect(com.atribuicao).toBe('© Overture Maps Foundation');
+    expect(entornoDaColuna(JSON.parse(JSON.stringify(com)))?.atribuicao).toBe('© Overture Maps Foundation');
+    expect(entornoDaColuna({ ...ENTORNO, atribuicao: '' })).not.toHaveProperty('atribuicao');
+    expect(entornoDaColuna({ ...ENTORNO, atribuicao: 7 })).not.toHaveProperty('atribuicao');
+    expect(mesmoEntorno(com, entornoParaGravar(base))).toBe(false);
+  });
+
   it('mesmoEntorno: igual depois de ir e voltar do banco; outra altura = mudou', () => {
     expect(mesmoEntorno(ENTORNO, JSON.parse(JSON.stringify(ENTORNO)))).toBe(true);
     expect(mesmoEntorno(ENTORNO, { ...ENTORNO, vizinhos: [{ ...ENTORNO.vizinhos[0], alturaMm: 12_000 }] })).toBe(false);

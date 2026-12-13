@@ -16,12 +16,20 @@
  * Licença: ODbL (a de cada fonte vem no próprio prédio). A atribuição aparece onde os prédios aparecem.
  */
 
+import type { Georreferencia, Point } from './blueprintKernel';
 import { areaNoLadrilho, geoDoLadrilho, recortarNoLadrilho, type CaixaGeo, type Ladrilho } from './blueprintMaqueteOsm';
-import { metrosPorGrauLatitude, metrosPorGrauLongitude, type LatLon } from './blueprintTopografia';
+import { geoParaLocal, metrosPorGrauLatitude, metrosPorGrauLongitude, type LatLon } from './blueprintTopografia';
 import type { CamadaMvt, ValorMvt } from './geo/mvt';
 
 /** Raio da busca em volta do terreno: o quarteirão e a vista de quem está no prédio, sem pesar no portal. */
 export const RAIO_DOS_PREDIOS_M = 250;
+/**
+ * Até onde os prédios do mapa entram no SOL da Planta (horas de sol por ambiente, sol da massa, sombra no 3D): a
+ * sombra de um sobrado de 6 m com o sol a 10° chega a ~35 m; 60 m cobre o quarteirão sem encher a conta de prismas.
+ */
+export const RAIO_NO_SOL_DA_PLANTA_M = 60;
+/** Até onde vão ao Espelho de Vendas 3D: a vizinhança que o comprador reconhece, sem pesar no portal. */
+export const RAIO_NO_ESPELHO_M = 200;
 export const ATRIBUICAO_OVERTURE = '© Overture Maps Foundation · © colaboradores do OpenStreetMap';
 
 /** A altura estimada (quando o mapa não traz altura nem andares), pela área do contorno. */
@@ -219,3 +227,63 @@ export function contarPorOrigem(p: PrediosDoMapa): Record<OrigemDaAltura, number
   for (const x of p.predios) c[x.origemDaAltura]++;
   return c;
 }
+
+// ── No desenho ──────────────────────────────────────────────────────────────
+
+/** Um prédio do mapa no desenho do estudo (mm). */
+export interface PredioDoMapaNoDesenho {
+  /** O id do PRÉDIO no Overture — repetido nas peças do prédio cortado na divisa de dois ladrilhos (a altura é uma só). */
+  id: string;
+  /** Única por PEÇA (o id, e `id~2`, `id~3`… nas peças seguintes): a chave do desenho. */
+  chave: string;
+  rotulo: string;
+  anel: Point[];
+  alturaM: number;
+  origemDaAltura: OrigemDaAltura;
+}
+
+function dentroDoPoligono(p: Point, poli: readonly Point[]): boolean {
+  let dentro = false;
+  for (let i = 0, j = poli.length - 1; i < poli.length; j = i++) {
+    const a = poli[i];
+    const b = poli[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) dentro = !dentro;
+  }
+  return dentro;
+}
+
+export const centroDoAnel = (anel: readonly Point[]): Point => ({ x: anel.reduce((s, p) => s + p.x, 0) / anel.length, y: anel.reduce((s, p) => s + p.y, 0) / anel.length });
+
+const metros = (v: number) => `${String(Math.round(v * 10) / 10).replace('.', ',')} m`;
+
+/**
+ * Os prédios gravados → o desenho do estudo (pela georreferência de AGORA). O prédio cujo centro cai DENTRO DO LOTE
+ * sai: é o que existe hoje no terreno, e ali o projeto o substitui (no Garden, 4 contornos).
+ */
+export function prediosDoMapaNoDesenho(d: PrediosDoMapa, geo: Georreferencia, lote: readonly Point[] | null = null): PredioDoMapaNoDesenho[] {
+  const out: PredioDoMapaNoDesenho[] = [];
+  const vistos = new Map<string, number>();
+  for (const p of d.predios) {
+    const anel = p.anel.map((c) => geoParaLocal(c, geo));
+    if (anel.length < 3) continue;
+    if (lote && lote.length >= 3 && dentroDoPoligono(centroDoAnel(anel), lote)) continue;
+    const quanto = `${metros(p.alturaM)}${p.origemDaAltura === 'ESTIMADA' ? ' (estimada)' : ''}`;
+    const n = (vistos.get(p.id) ?? 0) + 1;
+    vistos.set(p.id, n);
+    out.push({ id: p.id, chave: n === 1 ? p.id : `${p.id}~${n}`, rotulo: `${p.nome ?? 'Prédio do mapa'} · ${quanto}`, anel, alturaM: p.alturaM, origemDaAltura: p.origemDaAltura });
+  }
+  return out;
+}
+
+/** Só os que têm o centro a até `raioM` do ponto (mm do desenho). */
+export function prediosNoRaio<T extends { anel: readonly Point[] }>(predios: readonly T[], centro: Point, raioM: number): T[] {
+  const r = raioM * 1000;
+  return predios.filter((p) => {
+    const c = centroDoAnel(p.anel);
+    return Math.hypot(c.x - centro.x, c.y - centro.y) <= r;
+  });
+}
+
+/** No formato dos prismas do entorno (sol da Planta, 3D, Espelho): contorno em mm e altura em mm. */
+export const prismasDosPrediosDoMapa = (predios: readonly PredioDoMapaNoDesenho[]): { id: string; rotulo: string; anel: Point[]; alturaMm: number }[] =>
+  predios.map((p) => ({ id: `mapa:${p.chave}`, rotulo: p.rotulo, anel: p.anel.map((q) => ({ x: Math.round(q.x), y: Math.round(q.y) })), alturaMm: Math.round(p.alturaM * 1000) }));

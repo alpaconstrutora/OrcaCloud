@@ -17,8 +17,9 @@ import { curvasDeNivel3d } from '../../../utils/blueprintTopografia3dExtras';
 import { gradeDeProjeto, PARAMETROS_PADRAO, saldoDoPlato, terraplenagemComTalude, type ParametrosDeTerraplenagem } from '../../../utils/blueprintTopografiaAnalises';
 import { anelValido } from '../../../utils/blueprintPlato3d';
 import { planoDaTexturaDoMapa } from '../../../utils/blueprintMapaDeFundo';
-import { ATRIBUICAO_OSM, caixaGeoDaGrade, prediosNoDesenho } from '../../../utils/blueprintMaqueteOsm';
-import { buscarPrediosNoOpenFreeMap } from '../../../hooks/usePrediosDaMaquete';
+import { caixaGeoDaGrade, prediosNoDesenho } from '../../../utils/blueprintMaqueteOsm';
+import { buscarPrediosDoOverture } from '../../../services/prediosDoMapaService';
+import { montarPrediosDoMapa, prediosDoMapaNoDesenho, RAIO_DOS_PREDIOS_M } from '../../../utils/blueprintPrediosDoMapa';
 import { arvoresDaCobertura } from '../../../utils/blueprintMaqueteArvores';
 import { CLASSE_ARVORE, PIXELS_POR_GRAU, type GradeDeCobertura } from '../../../utils/geo/coberturaDoSolo';
 
@@ -95,7 +96,8 @@ window.__terreno = relevo ? { minY: relevo.minY, maxY: relevo.maxY, triangulos: 
 
 /**
  * O ENTORNO DA MAQUETE no harness (25/11/2026):
- *   `?osm=1`               prédios do OpenStreetMap de verdade (ladrilhos do OpenFreeMap);
+ *   `?osm=1`               prédios do mapa de verdade (Overture Maps, raio de 250 m — 13/12/2026: a Maquete
+ *                          deixou o OpenFreeMap e desenha a lista gravada no estudo; aqui se busca na hora);
  *   `?arvores=sintetico`   uma mancha de mata sintética no lugar do WorldCover — a grade real só vem
  *                          pela Edge Function (com login); aqui se confere o desenho das árvores.
  */
@@ -112,8 +114,12 @@ function useEntorno(): { entorno: Entorno | null; notas: string[] } {
       let predios: ReturnType<typeof prediosNoDesenho> = [];
       if (q.get('osm')) {
         try {
-          predios = prediosNoDesenho(await buscarPrediosNoOpenFreeMap(caixa, new AbortController().signal), GEO, cotaEm);
-          notas.push(`Prédios ${ATRIBUICAO_OSM} (${predios.length})`);
+          const centro = { lat: GEO.latitude, lon: GEO.longitude };
+          const r = await buscarPrediosDoOverture(centro, RAIO_DOS_PREDIOS_M);
+          const d = montarPrediosDoMapa({ release: r.release, buscadoEm: new Date().toISOString(), centro, raioM: RAIO_DOS_PREDIOS_M, predios: r.predios });
+          const noDesenho = prediosDoMapaNoDesenho(d, GEO);
+          predios = prediosNoDesenho(noDesenho.map((p) => ({ id: p.chave, anel: p.anel, alturaM: p.alturaM, inicioM: 0 })), cotaEm);
+          notas.push(`Prédios do mapa: ${d.atribuicao} (${predios.length})`);
         } catch (e) {
           notas.push(`Prédios não vieram: ${String(e)}`);
         }

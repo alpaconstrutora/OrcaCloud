@@ -38,6 +38,8 @@ import {
   AREA_PEQUENO_M2,
   contarPorOrigem,
   RAIO_DOS_PREDIOS_M,
+  RAIO_NO_ESPELHO_M,
+  RAIO_NO_SOL_DA_PLANTA_M,
   type PrediosDoMapa,
 } from '../../utils/blueprintPrediosDoMapa';
 
@@ -190,10 +192,15 @@ function PrediosDoMapaNoEntornoBloco({ predios }: { predios: PrediosDoMapaNoEnto
         </button>
       </div>
       {d && c ? (
-        <p className="mt-1 text-slate-700" data-testid="predios-do-mapa-resumo">
-          <strong>{d.predios.length}</strong> prédio(s) num raio de {d.raioM} m: {c.MAPA} com a altura do mapa, {c.ANDARES} pelos andares, {c.ESTIMADA} com a altura estimada ({regra})
-          {c.MANUAL > 0 ? `, ${c.MANUAL} corrigido(s) à mão` : ''}. Overture {d.release}, buscados em {quandoFoi(d.buscadoEm)}.
-        </p>
+        <>
+          <p className="mt-1 text-slate-700" data-testid="predios-do-mapa-resumo">
+            <strong>{d.predios.length}</strong> prédio(s) num raio de {d.raioM} m: {c.MAPA} com a altura do mapa, {c.ANDARES} pelos andares, {c.ESTIMADA} com a altura estimada ({regra})
+            {c.MANUAL > 0 ? `, ${c.MANUAL} corrigido(s) à mão` : ''}. Overture {d.release}, buscados em {quandoFoi(d.buscadoEm)}.
+          </p>
+          <p className="mt-1 text-slate-600" data-testid="predios-do-mapa-uso">
+            Usados na Maquete (todos), no sol desta gaveta (até {RAIO_NO_SOL_DA_PLANTA_M} m do lote) e no Espelho 3D (até {RAIO_NO_ESPELHO_M} m, ao enviar o entorno). O prédio de dentro do lote fica de fora.
+          </p>
+        </>
       ) : (
         <p className="mt-1 text-slate-600">
           Nenhum prédio do mapa neste estudo. A busca traz os contornos do Overture Maps num raio de {RAIO_DOS_PREDIOS_M} m em volta do terreno, com a altura do mapa ou estimada ({regra}), e grava no estudo.
@@ -273,7 +280,7 @@ export default function PainelInsolacao({ hipoteses, onHipoteses, latitudeDoEstu
           {norteGraus == null ? 'norte = +Y do desenho' : `norte girado ${norteGraus}°`}
         </p>
         <p className="mt-0.5 text-[11px] text-slate-500">
-          Hora SOLAR (meio-dia = sol no meridiano), não a do relógio. Horas de sol contadas a cada 15 min em cada fachada com janela, a 1,20 m do piso, descontando a sombra do entorno declarado; a sombra
+          Hora SOLAR (meio-dia = sol no meridiano), não a do relógio. Horas de sol contadas a cada 15 min em cada fachada com janela, a 1,20 m do piso, descontando a sombra do entorno declarado e dos prédios do mapa (até {RAIO_NO_SOL_DA_PLANTA_M} m do lote); a sombra
           da própria edificação não entra na conta (o 3D a mostra).
         </p>
       </div>

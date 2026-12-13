@@ -417,6 +417,21 @@ describe('Espelho3D — sol do lugar e vizinhos (E4)', () => {
         expect(screen.getByTestId('cena').getAttribute('data-vizinhos')).toBe('0');
     });
 
+    it('vizinhos do mapa: os créditos aparecem só com os vizinhos à vista', () => {
+        montar({ cena: montarCenaDoEspelho({ torres: [daPlanta], entorno: { ...ENTORNO, atribuicao: '© Overture Maps Foundation' } }) });
+        expect(screen.queryByTestId('atribuicao-dos-vizinhos')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Sol do lugar/ }));
+        expect(screen.getByTestId('atribuicao-dos-vizinhos').textContent).toBe('Vizinhos: © Overture Maps Foundation');
+        fireEvent.click(screen.getByRole('button', { name: /Vizinhos 1/ }));
+        expect(screen.queryByTestId('atribuicao-dos-vizinhos')).toBeNull();
+    });
+
+    it('vizinhos sem atribuição (declarados à mão): sem créditos', () => {
+        montar({ cena: montarCenaDoEspelho({ torres: [daPlanta], entorno: ENTORNO }) });
+        fireEvent.click(screen.getByRole('button', { name: /Sol do lugar/ }));
+        expect(screen.queryByTestId('atribuicao-dos-vizinhos')).toBeNull();
+    });
+
     it('entorno sem vizinhos: o botão Vizinhos fica desligado e diz por quê', () => {
         montar({ cena: montarCenaDoEspelho({ torres: [daPlanta], entorno: { ...ENTORNO, vizinhos: [] } }) });
         const b = screen.getByRole('button', { name: /Vizinhos 0/ });

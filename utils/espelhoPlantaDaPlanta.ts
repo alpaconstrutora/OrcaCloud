@@ -631,3 +631,317 @@ export function pinosNaCaixa(pinos: readonly PinoDoComodo[], de: CaixaNaImagem, 
   const leva = (v: number, a0: number, a1: number, b0: number, b1: number) => (a1 - a0 > 0 ? b0 + ((v - a0) / (a1 - a0)) * (b1 - b0) : (b0 + b1) / 2);
   return pinos.map((p) => ({ ...p, x: r(leva(p.x, de.x0, de.x1, para.x0, para.x1)), y: r(leva(p.y, de.y0, de.y1, para.y0, para.y1)) }));
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// A planta do ANDAR (P2, 12/12/2026): o prédio inteiro, por torre, para o Espelho
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// A Planta envia a cada torre do Empreendimento a planta de cada pavimento nos três estilos e o polígono de cada
+// unidade LIGADA (`empreendimento_units.blueprint_unidade_chave`). O pavimento-tipo é desenhado UMA vez e serve aos
+// andares das cópias (a cópia viva tem a mesma geometria); cada unidade leva o andar dela no Empreendimento. A unidade
+// sem ligação não entra — o envio diz quantas são e aponta para "Trazer unidades do Empreendimento". Dois prédios no
+// mesmo pavimento do desenho (duas torres lado a lado): cada torre recebe o recorte das unidades dela.
+
+/** A unidade do Empreendimento ligada a uma chave do prédio (`uid` ou `uid:levelUid`). */
+export interface LigacaoDaUnidade {
+  unitId: string;
+  torreId: string;
+  /** O andar da unidade no Empreendimento (0 = térreo) — é por ele que o Espelho agrupa. */
+  andar: number;
+}
+
+/** Um retângulo do desenho, em mm reais. */
+export type RecorteDoPavimento = Retangulo;
+
+export interface UnidadeDoPlano {
+  chave: string;
+  numero: string;
+  unitId: string;
+  andar: number;
+  /** Os cômodos da unidade (mm reais) — no pavimento-tipo, iguais aos da cópia. */
+  aneis: Point[][];
+}
+
+export interface PavimentoDoPlano {
+  /** O pavimento DESENHADO: o tipo, quando há cópias. */
+  levelId: ObjectId;
+  nome: string;
+  elevacaoMm: number;
+  alturaMm: number;
+  /** Os andares do Empreendimento que esta imagem cobre. */
+  andares: number[];
+  /** Os pavimentos do desenho com unidade ligada que esta imagem cobre (o tipo e as cópias), de baixo para cima. */
+  pavimentosDoDesenho: string[];
+  unidades: UnidadeDoPlano[];
+  /** Só com outra torre no mesmo pavimento: a caixa das unidades desta, com folga. */
+  recorte: RecorteDoPavimento | null;
+}
+
+export interface PlanoDaTorre {
+  torreId: string;
+  torre: string;
+  pavimentos: PavimentoDoPlano[];
+  /** O desenho dos pavimentos e as ligações: mudou = "a planta do prédio no Espelho está desatualizada". */
+  assinatura: string;
+}
+
+export interface UnidadeForaDoEnvio {
+  chave: string;
+  numero: string;
+  pavimento: string;
+  motivo: string;
+}
+
+export interface PlanoDoPredio {
+  torres: PlanoDaTorre[];
+  /** As unidades do desenho sem ligação com uma unidade das torres — não aparecem no Espelho. */
+  semLigacao: UnidadeForaDoEnvio[];
+  /** As que têm ligação mas não cabem numa planta de andar (duplex). */
+  foraDoEnvio: UnidadeForaDoEnvio[];
+  /** Os pavimentos com unidade mas nenhuma ligada: ficam fora inteiros. */
+  pavimentosFora: { pavimento: string; motivo: string }[];
+}
+
+export const MOTIVO_SEM_LIGACAO =
+  'sem ligação com uma unidade do Empreendimento — ligue em Ambientes › "Trazer unidades do Empreendimento"';
+/** A folga em volta das unidades de uma torre quando o pavimento tem duas, em mm reais. */
+const FOLGA_DO_RECORTE_MM = 1500;
+/** O lado maior da imagem de um pavimento, em px (o andar inteiro em 12 px/mm passaria do limite do bucket). */
+export const LADO_MAXIMO_DA_PLANTA_DO_ANDAR_PX = 5000;
+
+const centroDe = (pts: readonly Point[]): Point =>
+  ({ x: pts.reduce((t, p) => t + p.x, 0) / pts.length, y: pts.reduce((t, p) => t + p.y, 0) / pts.length }) as Point;
+
+/** O que o desenho do pavimento mostra, sem os ids (que mudam sem o desenho mudar): a base da assinatura. */
+function assinaturaDoDesenhoDoPavimento(model: BlueprintModel, levelId: ObjectId, recorte: RecorteDoPavimento | null, rotuloDoUso?: RotuloDoUsoNoDesenho): string {
+  const m = modeloDoPavimentoDeVenda(model, levelId, rotuloDoUso);
+  const visivel = { walls: m.walls, openings: m.openings, spaces: m.spaces, labels: m.labels, componentes: m.componentes ?? [], guardaCorpos: m.guardaCorpos ?? [], boundaries: m.boundaries, stairs: m.stairs, nucleos: m.nucleos ?? [], muros: m.muros ?? [], recorte };
+  return fnv1a(JSON.stringify(visivel, (k, v) => (k === 'id' || k === 'uid' || k === 'hash' || /(Id|Uid|Ids|Uids)$/.test(k) ? undefined : v)));
+}
+
+/**
+ * O PLANO do envio do prédio: por torre, os pavimentos a desenhar (o tipo uma vez), os andares de cada um e as unidades
+ * ligadas; e o que fica de fora, com o motivo. Leve (não desenha): a tela o usa para a situação e para o "N sem ligação".
+ */
+export function planoDoPredioNoEspelho(
+  model: BlueprintModel,
+  entrada: { ligacoes: ReadonlyMap<string, LigacaoDaUnidade>; torres: readonly { id: string; nome: string }[]; rotuloDoUso?: RotuloDoUsoNoDesenho },
+): PlanoDoPredio {
+  const nivelPorId = new Map(model.levels.map((l) => [l.id, l]));
+  const torresValidas = new Set(entrada.torres.map((t) => t.id));
+  const grupoDe = (levelId: ObjectId) => {
+    const l = nivelPorId.get(levelId);
+    return l?.tipoDeId !== undefined && nivelPorId.has(l.tipoDeId) ? l.tipoDeId : levelId;
+  };
+  const semLigacao: UnidadeForaDoEnvio[] = [];
+  const foraDoEnvio: UnidadeForaDoEnvio[] = [];
+  // grupo → torre → unidades (e de que pavimento do desenho cada uma veio).
+  const porGrupo = new Map<ObjectId, Map<string, { u: UnidadeDoPlano; levelId: ObjectId }[]>>();
+  const comUnidade = new Set<ObjectId>();
+  const comLigada = new Set<ObjectId>();
+  for (const u of unidadesDoPredio(model).unidades) {
+    const niveis = [...new Set(u.medida.ambientes.map((s) => s.levelId))];
+    if (niveis.length === 0) continue;
+    const nome = niveis.map((id) => nivelPorId.get(id)?.name ?? '').join(' + ');
+    if (niveis.length > 1) {
+      foraDoEnvio.push({ chave: u.chave, numero: u.numero, pavimento: nome, motivo: 'atravessa pavimentos (duplex): a planta do andar mostra uma unidade num pavimento só' });
+      continue;
+    }
+    const levelId = niveis[0];
+    comUnidade.add(levelId);
+    const lig = entrada.ligacoes.get(u.chave);
+    if (!lig || !torresValidas.has(lig.torreId)) {
+      semLigacao.push({ chave: u.chave, numero: u.numero, pavimento: nome, motivo: MOTIVO_SEM_LIGACAO });
+      continue;
+    }
+    comLigada.add(levelId);
+    const g = grupoDe(levelId);
+    const daTorre = porGrupo.get(g) ?? new Map();
+    porGrupo.set(g, daTorre);
+    const lista = daTorre.get(lig.torreId) ?? [];
+    daTorre.set(lig.torreId, lista);
+    lista.push({ u: { chave: u.chave, numero: u.numero, unitId: lig.unitId, andar: lig.andar, aneis: u.medida.ambientes.map((s) => s.ring.map((p) => ({ x: p.x, y: p.y }) as Point)) }, levelId });
+  }
+  const pavimentosFora = model.levels
+    .filter((l) => comUnidade.has(l.id) && !comLigada.has(l.id))
+    .sort((a, b) => a.elevationMm - b.elevationMm)
+    .map((l) => ({ pavimento: l.name, motivo: 'nenhuma unidade ligada ao Empreendimento: o andar fica fora do Espelho' }));
+
+  const torres: PlanoDaTorre[] = [];
+  for (const t of entrada.torres) {
+    const pavimentos: PavimentoDoPlano[] = [];
+    for (const [g, daTorre] of porGrupo) {
+      const lista = daTorre.get(t.id);
+      if (!lista || lista.length === 0) continue;
+      const tipo = nivelPorId.get(g)!;
+      let recorte: RecorteDoPavimento | null = null;
+      if (daTorre.size > 1) {
+        const pts = lista.flatMap((x) => x.u.aneis.flat());
+        recorte = {
+          minX: Math.min(...pts.map((p) => p.x)) - FOLGA_DO_RECORTE_MM,
+          minY: Math.min(...pts.map((p) => p.y)) - FOLGA_DO_RECORTE_MM,
+          maxX: Math.max(...pts.map((p) => p.x)) + FOLGA_DO_RECORTE_MM,
+          maxY: Math.max(...pts.map((p) => p.y)) + FOLGA_DO_RECORTE_MM,
+        };
+      }
+      const niveis = [...new Set(lista.map((x) => x.levelId))].map((id) => nivelPorId.get(id)!).sort((a, b) => a.elevationMm - b.elevationMm);
+      pavimentos.push({
+        levelId: g,
+        nome: tipo.name,
+        elevacaoMm: tipo.elevationMm,
+        alturaMm: tipo.defaultHeightMm,
+        andares: [...new Set(lista.map((x) => x.u.andar))].sort((a, b) => a - b),
+        pavimentosDoDesenho: niveis.map((l) => l.name),
+        unidades: lista.map((x) => x.u).sort((a, b) => a.andar - b.andar || a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true })),
+        recorte,
+      });
+    }
+    if (pavimentos.length === 0) continue;
+    pavimentos.sort((a, b) => a.andares[0] - b.andares[0] || a.elevacaoMm - b.elevacaoMm);
+    const assinatura = fnv1a(
+      JSON.stringify({
+        v: 1,
+        pavimentos: pavimentos.map((p) => ({
+          desenho: assinaturaDoDesenhoDoPavimento(model, p.levelId, p.recorte, entrada.rotuloDoUso),
+          andares: p.andares,
+          unidades: p.unidades.map((u) => [u.chave, u.unitId, u.andar]),
+        })),
+      }),
+    );
+    torres.push({ torreId: t.id, torre: t.nome, pavimentos, assinatura });
+  }
+  return { torres, semLigacao, foraDoEnvio, pavimentosFora };
+}
+
+/** O anel cortado pelo retângulo (Sutherland–Hodgman: o retângulo é convexo). Menos de 3 pontos = fora. */
+function anelNoRetangulo(anel: readonly Point[], r: Retangulo): Point[] {
+  const lados: [(p: Point) => boolean, (a: Point, b: Point) => Point][] = [
+    [(p) => p.x >= r.minX, (a, b) => ({ x: r.minX, y: a.y + ((b.y - a.y) * (r.minX - a.x)) / (b.x - a.x) }) as Point],
+    [(p) => p.x <= r.maxX, (a, b) => ({ x: r.maxX, y: a.y + ((b.y - a.y) * (r.maxX - a.x)) / (b.x - a.x) }) as Point],
+    [(p) => p.y >= r.minY, (a, b) => ({ x: a.x + ((b.x - a.x) * (r.minY - a.y)) / (b.y - a.y), y: r.minY }) as Point],
+    [(p) => p.y <= r.maxY, (a, b) => ({ x: a.x + ((b.x - a.x) * (r.maxY - a.y)) / (b.y - a.y), y: r.maxY }) as Point],
+  ];
+  let saida = [...anel];
+  for (const [dentro, corte] of lados) {
+    const entrada = saida;
+    saida = [];
+    for (let i = 0; i < entrada.length; i++) {
+      const a = entrada[(i + entrada.length - 1) % entrada.length];
+      const b = entrada[i];
+      if (dentro(b)) {
+        if (!dentro(a)) saida.push(corte(a, b));
+        saida.push(b);
+      } else if (dentro(a)) saida.push(corte(a, b));
+    }
+    if (saida.length < 3) return [];
+  }
+  return saida;
+}
+
+/**
+ * O modelo só do que cai no retângulo (a torre de um pavimento com duas): paredes aparadas, cômodos cortados (o hall
+ * que atravessa vira o trecho dele), o resto pelo centro.
+ */
+function recortarModelo(m: BlueprintModel, r: Retangulo): BlueprintModel {
+  const dentro = (p: Point) => p.x >= r.minX && p.x <= r.maxX && p.y >= r.minY && p.y <= r.maxY;
+  const spaces = m.spaces.flatMap((s) => {
+    if (s.ring.length < 3) return [];
+    if (s.ring.every(dentro) && s.holes.every((h) => h.every(dentro))) return [s];
+    const ring = anelNoRetangulo(s.ring, r);
+    return ring.length >= 3 ? [{ ...s, ring, holes: s.holes.map((h) => anelNoRetangulo(h, r)).filter((h) => h.length >= 3) }] : [];
+  });
+  const etiquetas = new Set(spaces.map((s) => s.labelUid).filter((u): u is string => !!u));
+  return {
+    ...m,
+    ...aparar(m.walls, m.openings, r),
+    spaces,
+    labels: m.labels.filter((l) => etiquetas.has(l.uid)),
+    componentes: (m.componentes ?? []).filter((c) => dentro(c.at)),
+    guardaCorpos: (m.guardaCorpos ?? []).filter((g) => g.pontos.length > 0 && g.pontos.every(dentro)),
+    boundaries: m.boundaries.filter((b) => dentro(centroDe([b.a, b.b]))),
+    stairs: m.stairs.filter((e) => e.pontos.length > 0 && dentro(centroDe(e.pontos))),
+    nucleos: (m.nucleos ?? []).filter((n) => n.ring.length > 0 && dentro(centroDe(n.ring))),
+    muros: (m.muros ?? []).filter((x) => x.pontos.length > 0 && dentro(centroDe(x.pontos))),
+  };
+}
+
+export interface PavimentoDesenhado {
+  desenhos: Record<EstiloDaPlanta, DesenhoDaPlanta>;
+  /** Como vai à coluna: os cômodos de cada unidade em fração da imagem ([x, y], 4 casas). */
+  unidades: { unit_id: string; andar: number; poligonos: [number, number][][] }[];
+  /** Os cômodos com nome e sem unidade (hall, lazer), em fração. */
+  comuns: { nome: string; poligono: [number, number][] }[];
+}
+
+/**
+ * O desenho de um pavimento do plano nos três estilos (mesmo enquadramento) e os polígonos em fração da imagem.
+ * `null` = nada a desenhar (o pavimento não tem parede nem cômodo).
+ */
+export function desenharPavimentoNoEspelho(model: BlueprintModel, pav: PavimentoDoPlano, rotuloDoUso?: RotuloDoUsoNoDesenho): PavimentoDesenhado | null {
+  const base = modeloDoPavimentoDeVenda(model, pav.levelId, rotuloDoUso);
+  const modelo = pav.recorte ? recortarModelo(base, pav.recorte) : base;
+  const desenhos = planejarOsTresEstilos(modelo, pav.nome);
+  if (!desenhos) return null;
+  const d = desenhos.HUMANIZADA;
+  const naImagem = (anel: readonly Point[]): [number, number][] =>
+    anel.map((p) => {
+      const f = fracaoDaImagem(d, d.noPapel(p));
+      return [f.x, f.y];
+    });
+  const daUnidade = new Set((model.unidades ?? []).flatMap((u) => u.etiquetaUids));
+  return {
+    desenhos,
+    unidades: pav.unidades.map((u) => ({ unit_id: u.unitId, andar: u.andar, poligonos: u.aneis.filter((a) => a.length >= 3).map(naImagem) })),
+    comuns: modelo.spaces
+      .filter((s) => s.ring.length >= 3 && (s.name ?? '').trim() && !(s.labelUid && daUnidade.has(s.labelUid)))
+      .map((s) => ({ nome: (s.name ?? '').trim(), poligono: naImagem(s.ring) })),
+  };
+}
+
+/** Os px por mm de papel da imagem do pavimento: os da planta, menos quando o lado maior passaria do máximo. */
+export function pxPorMmDoPavimento(desenho: DesenhoDaPlanta): number {
+  const lado = Math.max(desenho.caixa.largura, desenho.caixa.altura);
+  return lado > 0 ? Math.min(PX_POR_MM_DA_PLANTA, LADO_MAXIMO_DA_PLANTA_DO_ANDAR_PX / lado) : PX_POR_MM_DA_PLANTA;
+}
+
+/** A planta do prédio que uma torre tem no Espelho (o que a tela da Planta precisa para dizer "desatualizada"). */
+export interface PlantaDoPredioNaTorre {
+  assinatura: string | null;
+  em: string | null;
+}
+
+export interface SituacaoDoPredioNoEspelho {
+  tipo: 'NUNCA' | 'EM_DIA' | 'MUDOU';
+  /** O envio mais recente entre as torres do plano. */
+  enviadoEm: string | null;
+  /** As torres cujo desenho ou ligações mudaram depois do envio (ou que nunca receberam a planta). */
+  desatualizadas: string[];
+}
+
+/** NUNCA = nenhuma torre do plano tem planta; MUDOU = alguma tem assinatura diferente (ou não tem); EM_DIA = todas iguais. */
+export function situacaoDoPredioNoEspelho(plano: PlanoDoPredio, gravadas: ReadonlyMap<string, PlantaDoPredioNaTorre>): SituacaoDoPredioNoEspelho {
+  const enviadas = plano.torres.map((t) => gravadas.get(t.torreId)).filter((g): g is PlantaDoPredioNaTorre => !!g);
+  if (enviadas.length === 0) return { tipo: 'NUNCA', enviadoEm: null, desatualizadas: [] };
+  const enviadoEm = enviadas.map((g) => g.em).filter((em): em is string => !!em).sort().at(-1) ?? null;
+  const desatualizadas = plano.torres.filter((t) => gravadas.get(t.torreId)?.assinatura !== t.assinatura).map((t) => t.torre);
+  return { tipo: desatualizadas.length ? 'MUDOU' : 'EM_DIA', enviadoEm, desatualizadas };
+}
+
+/** Por que não há o que enviar: nenhuma unidade do desenho ligada a uma unidade das torres. */
+export const MOTIVO_SEM_UNIDADE_LIGADA =
+  'Nenhuma unidade do desenho está ligada a uma unidade das torres do Empreendimento — ligue em Ambientes › "Trazer unidades do Empreendimento".';
+
+/** "térreo, 1–3, 5": os andares do Empreendimento em faixas (três ou mais seguidos viram "a–b"). */
+export function textoDosAndares(andares: readonly number[]): string {
+  const nome = (n: number) => (n === 0 ? 'térreo' : String(n));
+  const partes: string[] = [];
+  const ord = [...new Set(andares)].sort((a, b) => a - b);
+  for (let i = 0; i < ord.length; ) {
+    let j = i;
+    while (j + 1 < ord.length && ord[j + 1] === ord[j] + 1) j++;
+    if (j - i >= 2) partes.push(`${nome(ord[i])}–${nome(ord[j])}`);
+    else for (let k = i; k <= j; k++) partes.push(nome(ord[k]));
+    i = j + 1;
+  }
+  return partes.join(', ');
+}

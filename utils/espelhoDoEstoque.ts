@@ -29,6 +29,7 @@ import { contornoDaLinha, type LinhaComContorno } from './espelhoContornoDaTorre
 import { entornoDasTorres } from './espelhoEntorno';
 import { mapaDoLazerDasTorres } from './espelhoMapaDoLazer';
 import { plantaParaAFicha, plantasNaFichaPorChave, type PlantaDaTipologia, type PlantaNaFicha } from './espelhoPlantaDaTipologia';
+import { plantaDoPredioDaColuna } from './espelhoPlantaDoAndar';
 import { orientacaoDoImovel, rotuloDaVista, vistaDaUnidade, type VistaDaTorre } from './espelhoVistaDaJanela';
 import { decoradoParaAFicha, decoradosPorChave, type ImagemDoDecorado } from './espelhoDecoradoDaTipologia';
 import { montarCenaDoEspelho, type CenaDoEspelho, type HipotesesDoEspelho, type TorreDoEspelho } from './espelhoDeVendas3d';
@@ -58,6 +59,8 @@ export interface TorreDaEstrutura extends LinhaComContorno {
   espelho_entorno?: unknown;
   /** O mapa do lazer do empreendimento (E5), cru. Ausente antes da migration. */
   mapa_do_lazer?: unknown;
+  /** `empreendimento_towers.espelho_planta` (P2), cru: a planta de cada andar. Ausente antes da migration. */
+  espelho_planta?: unknown;
   floors: EmpreendimentoFloor[];
   units: UnidadeDaEstrutura[];
   /** As vistas da janela da torre, por faixa de andares (F6). Ausente antes da migration. */
@@ -259,6 +262,11 @@ export function montarEspelhoDoEstoque(entrada: {
       ordem_das_unidades_na_planta: t.ordem_das_unidades_na_planta ?? undefined,
       // O contorno enviado pela Planta (F1b); sem ele a torre sai esquemática.
       contorno: contornoDaLinha(t),
+      // A planta de cada andar (P2): a unidade vira o imóvel (o id do desenho); a que o corretor não vê sai dela.
+      planta: plantaDoPredioDaColuna(t.espelho_planta, (unitId) => {
+        const p = t.units.find((u) => u.id === unitId)?.property_id;
+        return p && porId.has(p) ? p : null;
+      }),
       units: t.units.map((u) => {
         const visivel = !!u.property_id && porId.has(u.property_id);
         // A unidade que o corretor não vê guarda o lugar com um id próprio, que nunca casa com um imóvel.

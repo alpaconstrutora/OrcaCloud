@@ -30,6 +30,7 @@ import { chaveDaUnidade, type UnidadeDoPiso } from '../../utils/blueprintEstrutu
 import { UNIT_STATUS_LABEL } from '../../utils/empreendimentoComercial';
 import type { EscolhaDaArrumacao } from '../../utils/blueprintUnidadesNoPavimento';
 import type { OrdemDasUnidadesNaPlanta } from '../../types/empreendimento';
+import type { SituacaoDoPredioNoEspelho } from '../../utils/espelhoPlantaDaPlanta';
 import IdentificadorDoElemento from './IdentificadorDoElemento';
 
 interface Props {
@@ -85,6 +86,22 @@ interface Props {
       /** Quando foi o último envio (ISO); null = nunca. */
       enviadoEm: string | null;
       onEnviar: () => Promise<string | void>;
+    };
+    /**
+     * A PLANTA DOS ANDARES NO ESPELHO (P2, 12/12/2026): a situação pela assinatura do envio, o que fica de fora e o botão
+     * que abre o envio. Ausente = a planta não tem torre do Empreendimento para receber.
+     */
+    predio?: {
+      /** null = ainda lendo o que as torres têm. */
+      situacao: SituacaoDoPredioNoEspelho | null;
+      /** Pavimentos desenhados e andares que eles cobrem. */
+      pavimentos: number;
+      andares: number;
+      /** Unidades do desenho sem ligação com uma unidade das torres (não aparecem no Espelho). */
+      semLigacao: number;
+      /** Por que não há o que enviar; null = pode enviar. */
+      motivo: string | null;
+      onAbrir: () => void;
     };
   } | null;
   /** M6a: a divisão do pavimento tipo deste bloco (ou o motivo de não haver) e as saídas. */
@@ -514,6 +531,41 @@ export default function PainelBlocoSelecionado({ bloco, medida, onProps, onExclu
                 {ocupado === 'contorno' ? 'Enviando…' : 'Enviar contorno ao Espelho 3D'}
               </button>
               {resultado && deQuem === 'contorno' && <p className="text-slate-700" data-testid="contorno-resultado">{resultado}</p>}
+            </div>
+          )}
+          {empreendimento.predio && (
+            <div className="space-y-1 border-t border-slate-200 pt-1.5" data-testid="predio-no-espelho">
+              <p className="text-slate-700">
+                Planta dos andares no Espelho:{' '}
+                {empreendimento.predio.situacao === null
+                  ? 'conferindo o que as torres têm…'
+                  : empreendimento.predio.situacao.tipo === 'NUNCA'
+                    ? 'nunca enviada — nos portais, o "Planta do andar" fica desligado.'
+                    : empreendimento.predio.situacao.tipo === 'EM_DIA'
+                      ? `em dia${empreendimento.predio.situacao.enviadoEm ? ` (enviada em ${quandoFoi(empreendimento.predio.situacao.enviadoEm)})` : ''}.`
+                      : `desatualizada — o desenho ou as ligações mudaram depois do envio${empreendimento.predio.situacao.enviadoEm ? ` (${quandoFoi(empreendimento.predio.situacao.enviadoEm)})` : ''}: ${empreendimento.predio.situacao.desatualizadas.join(', ')}.`}
+              </p>
+              {empreendimento.predio.pavimentos > 0 && (
+                <p className="text-slate-600">
+                  {empreendimento.predio.pavimentos === 1 ? '1 pavimento desenhado' : `${empreendimento.predio.pavimentos} pavimentos desenhados`} para {empreendimento.predio.andares === 1 ? '1 andar' : `${empreendimento.predio.andares} andares`}.
+                </p>
+              )}
+              {empreendimento.predio.semLigacao > 0 && (
+                <p className="text-amber-800" data-testid="predio-sem-ligacao-no-painel">
+                  {empreendimento.predio.semLigacao === 1 ? '1 unidade sem ligação fica' : `${empreendimento.predio.semLigacao} unidades sem ligação ficam`} fora — ligue em Ambientes › "Trazer unidades do Empreendimento".
+                </p>
+              )}
+              {empreendimento.predio.motivo && <p className="text-slate-600">{empreendimento.predio.motivo}</p>}
+              <button
+                type="button"
+                disabled={!!ocupado || !!empreendimento.predio.motivo}
+                onClick={empreendimento.predio.onAbrir}
+                title={empreendimento.predio.motivo ?? 'Desenha cada pavimento com unidade ligada nos três estilos e grava nas torres: é a "Planta do andar" dos portais'}
+                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 hover:border-slate-500 disabled:border-slate-200 disabled:text-slate-400"
+                data-testid="enviar-predio"
+              >
+                Enviar prédio ao Espelho
+              </button>
             </div>
           )}
         </div>

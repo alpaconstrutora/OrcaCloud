@@ -18,6 +18,7 @@ import { contornoDaLinha, type LinhaComContorno } from './espelhoContornoDaTorre
 import { entornoDasTorres } from './espelhoEntorno';
 import { mapaDoLazerDasTorres } from './espelhoMapaDoLazer';
 import { plantaParaAFicha, plantasNaFichaPorChave, type PlantaDaTipologia } from './espelhoPlantaDaTipologia';
+import { plantaDoPredioDaColuna } from './espelhoPlantaDoAndar';
 import { rotuloDaVista, vistaDaUnidade, type VistaDaTorre } from './espelhoVistaDaJanela';
 import { decoradoParaAFicha, decoradosPorChave, type ImagemDoDecorado } from './espelhoDecoradoDaTipologia';
 import { montarCenaDoEspelho, type CenaDoEspelho, type HipotesesDoEspelho, type TorreDoEspelho } from './espelhoDeVendas3d';
@@ -61,6 +62,8 @@ export interface TorreDoInvestidor extends LinhaComContorno {
   espelho_entorno?: unknown;
   /** O mapa do lazer do empreendimento (E5), cru. Ausente antes da migration. */
   mapa_do_lazer?: unknown;
+  /** `empreendimento_towers.espelho_planta` (P2), cru: a planta de cada andar. Ausente antes da migration. */
+  espelho_planta?: unknown;
   floors: EmpreendimentoFloor[];
   units: UnidadeDoInvestidor[];
   /** As vistas da janela da torre, por faixa de andares (F6). Ausente antes da migration. */
@@ -134,6 +137,8 @@ export function montarEspelhoDoInvestidor(obra: ObraDoEspelho, hipoteses?: Parti
         ordem_das_unidades_na_planta: t.ordem_das_unidades_na_planta ?? undefined,
         // O contorno enviado pela Planta (F1b); sem ele a torre sai esquemática.
         contorno: contornoDaLinha(t),
+        // A planta de cada andar (P2), pelo id da unidade do Empreendimento; a não vendável (neutra no 3D) sai dela.
+        planta: plantaDoPredioDaColuna(t.espelho_planta, (unitId) => ((t.units ?? []).some((u) => u.id === unitId && u.is_vendavel !== false) ? unitId : null)),
         units: (t.units ?? []).map((u) => {
           const status = statusDoInvestidor(u.status);
           const preco = numero(u.price);

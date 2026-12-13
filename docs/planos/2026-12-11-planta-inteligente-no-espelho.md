@@ -220,7 +220,47 @@ Garden, por ordem:
   - **Banco:** migration `aplicar_20271212200000_planta_humanizada_externa.sql` (ensaiada e aplicada com autorização em
     12/12): `humanizada_externa`, `pinos_humanizada`, `humanizada_alinhamento` com CHECKs (só na origem PLANTA); as
     duas funções do Espelho entregam os dois primeiros (o alinhamento fica só no cadastro). ACL igual à de antes.
-- [ ] P2 · [ ] P3 · [ ] caso real
+- [ ] **P2 (12/12/2026) — planta do andar: código pronto (#1046, rascunho); a migration foi ENSAIADA e NÃO aplicada.**
+  Pedido do usuário (12/12/2026), à pergunta "A P2 precisa de uma alteração nova no banco, que só aplico com a sua
+  autorização": *"autorizado"*. Quem aplica é o agente que coordena, depois de ler.
+  - **Banco:** `aplicar_20271212600000_planta_do_andar_no_espelho.sql` — `empreendimento_towers.espelho_planta jsonb` e
+    `espelho_planta_em timestamptz`, com CHECK (objeto da versão 1, lista de pavimentos, até 2 MB; a data anda junto). As
+    funções que MONTAM as torres — `fn_broker_portal_get_espelho` e `fn_espelho_de_vendas_das_obras` — reescritas a partir
+    das definições vivas (as chaves da P1/P1b todas, conferidas por teste) e entregando a planta sem `arquivos`,
+    `assinatura` e `estudo_id`. `fn_espelho_publico_get`, `fn_investor_portal_get_espelho` e `fn_investor_get_espelho`
+    repassam as torres inteiras (conferido no banco), então não mudam. Gravação: o UPDATE da torre pela RLS de hoje
+    (como o contorno), sem função nova. ACL repetida igual à de antes. Ensaio com ROLLBACK em 12/12: as 2 colunas, os 2
+    CHECKs, as duas funções com a chave nova e as da P1b, ACL igual, chamadas de prova ok; depois, 0 coluna no banco.
+  - **Planta:** no painel do bloco, abaixo do contorno, "Planta dos andares no Espelho: nunca enviada / em dia /
+    desatualizada" (pela assinatura do desenho dos pavimentos + andares + ligações), "N unidades sem ligação ficam fora"
+    e o botão **"Enviar prédio ao Espelho"** (desligado com o motivo). O diálogo (`EnviarPredioAoEspelho`) mostra por
+    torre os pavimentos e os andares, a lista das sem ligação com o motivo, as duplex e os pavimentos fora, e a prévia
+    de cada pavimento nos 3 estilos (os mesmos PNGs que vão). Grava uma torre por vez (`gravarPlantaDoPredio`): sobe os
+    PNGs em `<org>/<empreendimento>/predio/<torre>/`, confere a linha que voltou, e só então apaga os do envio anterior.
+  - **Portais:** cada andar da lista "Unidades por andar" ganhou o botão da planta (desligado com o motivo: prédio sem
+    planta enviada, ou andar que ela não cobre). `PlantaDoAndar` abre num Modal: a imagem, o SVG com as unidades do
+    andar pintadas pela paleta, a legenda com as contagens, a lista das unidades (o caminho do teclado), o seletor de
+    estilo e o selo. Tocar na unidade fecha e seleciona a ficha. Vale para os três portais (público, corretor,
+    investidor), pela leitura da coluna em `espelhoDoEstoque` e `espelhoDoInvestidor`.
+  - **Decisão minha:** `poligonos` (a lista de cômodos da unidade) no lugar de um `poligono` só — a unidade é a soma dos
+    cômodos e nem sempre é um anel; e cada unidade leva o `andar` dela (o pavimento-tipo cobre vários).
+  - **Decisão minha:** com duas torres no mesmo pavimento do desenho, cada torre recebe o RECORTE das unidades dela com
+    1,5 m de folga; o cômodo que atravessa (o hall) é cortado no retângulo.
+  - **Decisão minha:** permutada conta como Vendida (não está à venda); "outro status" fica só com o contorno cinza.
+    Selo "Gerada do projeto · imagem ilustrativa".
+  - **Decisão minha:** o botão fica só no painel do bloco (uma operação, um lugar) — não na Tela Unidades, que é da
+    planta da unidade.
+  - **Decisão minha:** o botão da planta na lista fica fora do Tab (a lista já tem o roving): chega-se a ele pela seta →
+    no fim da linha; ← volta às unidades.
+  - **Decisão minha:** o lado maior da imagem do pavimento vai até 5.000 px (menos px/mm quando o andar é grande) e cada
+    imagem até 10 MB.
+  - **Decisão minha:** a unidade duplex (cômodos em dois pavimentos) fica fora, com o motivo; o Espelho montado só pelo
+    estoque (sem torres do Empreendimento) fica sem planta do andar; unidade sem `floor` no Empreendimento não se liga.
+  - **Testes:** `espelhoPlantaDoAndar.test.ts`, `espelhoPlantaDoPredioService.test.ts`,
+    `plantaDoAndarNoEspelhoMigration.test.ts`, `components/PlantaDoAndar.test.tsx`,
+    `components/EnviarPredioAoEspelho.test.tsx` (sintéticos). O harness `passeio.mjs` não foi rodado. Roteiro de
+    conferência no app, para depois da migration: `c:/tmp/pwtest/conferencia-espelho-p2.cjs`.
+- [ ] P3 · [ ] caso real
 
 ### Decisões tomadas na P0 (para o usuário corrigir se discordar)
 

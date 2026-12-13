@@ -12,6 +12,9 @@ import type { VistaDaTorre } from '../utils/espelhoVistaDaJanela';
 import { entornoDaColuna, type EntornoDoEspelho } from '../utils/espelhoEntorno';
 import type { MapaDoLazer } from '../utils/espelhoMapaDoLazer';
 import { empreendimentoMapasService } from './empreendimentoMapasService';
+import { storageService } from './storageService';
+import type { EstiloDaPlanta } from '../utils/espelhoPlantaDaTipologia';
+import { VERSAO_DA_PLANTA_DO_PREDIO } from '../utils/espelhoPlantaDoAndar';
 
 /**
  * ESPELHO DE VENDAS 3D (F3, 09/11/2026) — a estrutura das torres do Empreendimento
@@ -28,14 +31,43 @@ import { empreendimentoMapasService } from './empreendimentoMapasService';
 const TOWER_COLS = 'id, empreendimento_id, name, sort_order, floors_count, units_per_floor, pe_direito_padrao_m, elevacao_terreo_m, ordem_das_unidades_na_planta, blueprint_quadra_uid';
 /** As colunas do contorno (F1b). Lidas à parte: antes da migration elas não existem, e o resto não pode cair junto. */
 const CONTORNO_COLS = 'contorno_na_planta, contorno_frente, contorno_norte_deg, contorno_atualizado_em';
+/** A planta de cada andar (P2). Lida à parte, pelo mesmo motivo. */
+const PLANTA_DO_PREDIO_COLS = 'espelho_planta, espelho_planta_em';
 const FLOOR_COLS = 'id, tower_id, name, tipo, floor_number, repeat_count, units_per_floor, prefix, pe_direito_m, elevacao_m, sort_order, created_at, updated_at';
 const UNIT_COLS = 'id, tower_id, name, floor, floor_tipo, private_area, position_type, sun_orientation, sort_order, vaga_na_planta, elevacao_m, commercial_property_id';
 
 type LinhaDaTorre = Omit<TorreDaEstrutura, 'commercial_building_id' | 'distancias_entre_torres' | 'floors' | 'units' | 'vistas' | 'contorno_na_planta' | 'contorno_frente' | 'contorno_norte_deg'> & { empreendimento_id: string };
 
-/** Coluna que ainda não existe no banco (a migration do contorno, ou a do entorno, não foi aplicada). */
+/** Coluna que ainda não existe no banco (a migration do contorno, do entorno ou da planta do andar não foi aplicada). */
 const colunaAusente = (e: { code?: string; message?: string } | null) =>
-    !!e && (e.code === '42703' || e.code === 'PGRST204' || /contorno_|espelho_entorno/.test(e.message ?? ''));
+    !!e && (e.code === '42703' || e.code === 'PGRST204' || /contorno_|espelho_entorno|espelho_planta/.test(e.message ?? ''));
+
+const BUCKET = 'empreendimento-midia';
+/** O maior PNG de um pavimento (o bucket aceita 50 MB; o andar em 5.000 px fica bem abaixo). */
+export const TAMANHO_MAXIMO_DA_PLANTA_DO_ANDAR = 10 * 1024 * 1024;
+const FALTA_A_MIGRATION_DA_PLANTA_DO_ANDAR = 'O banco ainda não tem a planta do andar no Espelho — falta aplicar a migration aplicar_20271212600000.';
+
+/** O que a torre tem gravado da planta do prédio (P2): o que a Planta precisa para a situação e para limpar o bucket. */
+export interface PlantaDoPredioGravada {
+    assinatura: string | null;
+    arquivos: string[];
+    em: string | null;
+    pavimentos: number;
+    andares: number;
+}
+
+/** Um pavimento pronto para gravar: as três imagens e o que vai à coluna (polígonos em fração). */
+export interface PavimentoParaGravar {
+    andares: number[];
+    nome: string;
+    elevacaoMm: number;
+    alturaMm: number;
+    imagens: Record<EstiloDaPlanta, Blob>;
+    unidades: { unit_id: string; andar: number; poligonos: [number, number][][] }[];
+    comuns: { nome: string; poligono: [number, number][] }[];
+}
+
+const ESTILOS_DO_PAVIMENTO: readonly [EstiloDaPlanta, 'humanizada' | 'tecnica' | 'cotas'][] = [['HUMANIZADA', 'humanizada'], ['TECNICA', 'tecnica'], ['COM_MEDIDAS', 'cotas']];
 
 /** O sol e os vizinhos (E4) que o empreendimento tem gravados, e quando foram enviados. */
 export interface EntornoGravado {
@@ -101,7 +133,7 @@ export const espelhoDeVendasService = {
         if (torres.length === 0) return [];
         const ids = torres.map(t => t.id);
 
-        const [floorsRes, unitsRes, contornos, vistas, entornos, mapas] = await Promise.all([
+        const [floorsRes, unitsRes, contornos, vistas, entornos, mapas, plantasDoPredio] = await Promise.all([
             supabase.from('empreendimento_floors').select(FLOOR_COLS).in('tower_id', ids).order('sort_order'),
             supabase.from('empreendimento_units').select(UNIT_COLS).in('tower_id', ids).order('sort_order'),
             // Sem contorno (ou sem a coluna) a torre sai esquemática — nunca derruba o desenho.
@@ -112,6 +144,8 @@ export const espelhoDeVendasService = {
             this.entornosGravados(empreendimentos.map(e => e.id)).catch(() => new Map<string, EntornoGravado>()),
             // Sem mapa (ou sem a tabela) o botão Lazer só fica desligado com o motivo (E5).
             empreendimentoMapasService.mapasDoLazer(empreendimentos.map(e => e.id)).catch(() => new Map<string, MapaDoLazer>()),
+            // Sem a planta do andar (ou sem a coluna) o botão "Planta do andar" só fica desligado com o motivo (P2).
+            this.plantasDoPredioCruas(ids).catch(() => new Map<string, unknown>()),
         ]);
         if (floorsRes.error) throw floorsRes.error;
         if (unitsRes.error) throw unitsRes.error;
@@ -128,6 +162,7 @@ export const espelhoDeVendasService = {
             distancias_entre_torres: doEmpreendimento.get(empreendimento_id)?.distancias_entre_torres ?? null,
             espelho_entorno: entornos.get(empreendimento_id)?.entorno ?? null,
             mapa_do_lazer: mapas.get(empreendimento_id) ?? null,
+            espelho_planta: plantasDoPredio.get(t.id) ?? null,
             floors: floors.filter(f => f.tower_id === t.id),
             vistas: vistas.get(t.id) ?? [],
             units: units.filter(u => u.tower_id === t.id).map(({ tower_id: _torre, commercial_property_id, ...u }) => ({ ...u, property_id: commercial_property_id })),
@@ -187,6 +222,105 @@ export const espelhoDeVendasService = {
             if (contorno) out.set(linha.id, { contorno, atualizadoEm: linha.contorno_atualizado_em ?? null });
         }
         return out;
+    },
+
+    /** A coluna `espelho_planta` crua de cada torre (P2), para o desenho do app. Antes da migration = mapa vazio. */
+    async plantasDoPredioCruas(torreIds: readonly string[]): Promise<Map<string, unknown>> {
+        const out = new Map<string, unknown>();
+        if (torreIds.length === 0) return out;
+        const { data, error } = await supabase.from('empreendimento_towers').select(`id, ${PLANTA_DO_PREDIO_COLS}`).in('id', [...torreIds]);
+        if (error) {
+            if (colunaAusente(error)) return out;
+            throw error;
+        }
+        for (const linha of (data ?? []) as unknown as { id: string; espelho_planta: unknown }[]) if (linha.espelho_planta) out.set(linha.id, linha.espelho_planta);
+        return out;
+    },
+
+    /**
+     * O que cada torre tem gravado da planta do prédio (P2): a assinatura do desenho enviado (o "desatualizada"), os
+     * arquivos no bucket (para o próximo envio apagar), quando e quanto. Torre sem planta não entra. Antes da migration
+     * = mapa vazio.
+     */
+    async plantasDoPredioGravadas(torreIds: readonly string[]): Promise<Map<string, PlantaDoPredioGravada>> {
+        const out = new Map<string, PlantaDoPredioGravada>();
+        if (torreIds.length === 0) return out;
+        const { data, error } = await supabase.from('empreendimento_towers').select(`id, ${PLANTA_DO_PREDIO_COLS}`).in('id', [...torreIds]);
+        if (error) {
+            if (colunaAusente(error)) return out;
+            throw error;
+        }
+        for (const linha of (data ?? []) as unknown as { id: string; espelho_planta: unknown; espelho_planta_em: string | null }[]) {
+            const p = linha.espelho_planta as { assinatura?: unknown; arquivos?: unknown; pavimentos?: unknown } | null;
+            if (!p || typeof p !== 'object') continue;
+            const pavimentos = Array.isArray(p.pavimentos) ? (p.pavimentos as { andares?: unknown }[]) : [];
+            out.set(linha.id, {
+                assinatura: typeof p.assinatura === 'string' ? p.assinatura : null,
+                arquivos: Array.isArray(p.arquivos) ? p.arquivos.filter((a): a is string => typeof a === 'string' && a.length > 0) : [],
+                em: linha.espelho_planta_em ?? null,
+                pavimentos: pavimentos.length,
+                andares: new Set(pavimentos.flatMap(x => (Array.isArray(x?.andares) ? x.andares : []))).size,
+            });
+        }
+        return out;
+    },
+
+    /**
+     * Grava na torre a planta do prédio que a Planta desenhou (P2): sobe as três imagens de cada pavimento, grava o JSON
+     * da versão 1 e apaga os arquivos do envio anterior. ⚠️ Confere a linha que voltou (UPDATE barrado pela RLS não dá
+     * erro, só não muda nada); falha no meio = nenhum arquivo novo fica solto, e os antigos ficam.
+     */
+    async gravarPlantaDoPredio(entrada: {
+        organizationId: string;
+        empreendimentoId: string;
+        torreId: string;
+        torre: string;
+        estudoId: string | null;
+        assinatura: string;
+        pavimentos: readonly PavimentoParaGravar[];
+        /** Os arquivos do envio anterior (`plantasDoPredioGravadas`), apagados depois que o novo ficou gravado. */
+        anteriores: readonly string[];
+    }): Promise<void> {
+        if (entrada.pavimentos.length === 0) throw new Error(`A ${entrada.torre} não tem nenhum pavimento com unidade ligada para enviar.`);
+        for (const p of entrada.pavimentos) {
+            for (const [estilo] of ESTILOS_DO_PAVIMENTO) {
+                if (p.imagens[estilo].size > TAMANHO_MAXIMO_DA_PLANTA_DO_ANDAR) throw new Error(`A imagem ${estilo.toLowerCase()} do ${p.nome} passa de 10 MB.`);
+            }
+        }
+        const base = `${entrada.organizationId}/${entrada.empreendimentoId}/predio/${entrada.torreId}/${crypto.randomUUID()}`;
+        const subidos: string[] = [];
+        const pavimentos: Record<string, unknown>[] = [];
+        try {
+            for (const [i, p] of entrada.pavimentos.entries()) {
+                const imagens: Record<string, string> = {};
+                for (const [estilo, chave] of ESTILOS_DO_PAVIMENTO) {
+                    const path = `${base}-p${i + 1}-${estilo.toLowerCase()}.png`;
+                    await storageService.uploadFile(BUCKET, path, new File([p.imagens[estilo]], path.split('/').pop()!, { type: 'image/png' }));
+                    subidos.push(path);
+                    imagens[chave] = storageService.getPublicUrl(BUCKET, path);
+                }
+                pavimentos.push({ andares: p.andares, nome: p.nome, elevacaoMm: p.elevacaoMm, alturaMm: p.alturaMm, imagens, unidades: p.unidades, comuns: p.comuns });
+            }
+        } catch (err) {
+            if (subidos.length > 0) await storageService.remove(BUCKET, subidos).catch(() => undefined);
+            throw err;
+        }
+        const { data, error } = await supabase
+            .from('empreendimento_towers')
+            .update({
+                espelho_planta: { versao: VERSAO_DA_PLANTA_DO_PREDIO, assinatura: entrada.assinatura, estudo_id: entrada.estudoId, arquivos: subidos, pavimentos },
+                espelho_planta_em: new Date().toISOString(),
+            })
+            .eq('id', entrada.torreId)
+            .select('id');
+        if (error || !data || data.length === 0) {
+            if (subidos.length > 0) await storageService.remove(BUCKET, subidos).catch(() => undefined);
+            if (colunaAusente(error)) throw new Error(FALTA_A_MIGRATION_DA_PLANTA_DO_ANDAR);
+            if (error) throw new Error(`Não foi possível gravar a planta da ${entrada.torre}: ${error.message}`);
+            throw new Error(`A planta da ${entrada.torre} não foi gravada — você não tem permissão para alterar esta torre.`);
+        }
+        const antigos = entrada.anteriores.filter(a => !subidos.includes(a));
+        if (antigos.length > 0) await storageService.remove(BUCKET, antigos).catch(err => console.warn('[espelho] arquivo antigo da planta do andar não apagado:', err));
     },
 
     /**

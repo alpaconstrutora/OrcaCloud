@@ -64,7 +64,10 @@ import { garantirCaminhosNaWbs } from '../utils/wbsFromBudget';
 import { SinapiType, type BudgetEntry, type SinapiItem } from '../types/budget';
 import { blueprintMaterialService } from './blueprintMaterialService';
 import { itemDoMaterial } from '../utils/blueprintMateriais';
-import type { ProjectSchedule, ProjectSettings } from '../types';
+import type { ProjectSchedule, ProjectSettings, WBSGroup } from '../types';
+import { medidasCobertasPorCodigo, sugerirItensDasMedidas, type CandidatoDoCatalogo, type ResultadoDaSugestao } from '../utils/blueprintSugestaoDeItem';
+import { termoDeBuscaDaMedida } from '../utils/blueprintCoberturaOrcamento';
+import { dimensaoDaUnidade } from '../utils/blueprintBudget';
 import { outlineBudgetItemIds } from '../utils/scheduleOutline';
 import { isPlanejamento } from '../utils/projectClassification';
 import { SYSTEM_PROJECT_NAMES_SQL } from '../utils/systemProjects';
@@ -650,4 +653,111 @@ export async function contarLinhasDaPlanta(
   return ((data?.budget ?? []) as BudgetEntry[]).filter((e) =>
     String(e.id).startsWith(prefixo),
   ).length;
+}
+
+// ─── F3 (13/12/2026): SUGERIR O DE-PARA ─────────────────────────────────────
+
+/** A EAP do orçamento de destino (`settings.wbs`) — onde a sugestão procura a etapa de cada medida. */
+export async function eapDoOrcamento(projectId: string): Promise<WBSGroup[]> {
+  const { data, error } = await supabase.from('projects').select('s_wbs:settings->wbs').eq('id', projectId).single();
+  if (error) fail('eapDoOrcamento', error);
+  const wbs = (data as { s_wbs?: unknown } | null)?.s_wbs;
+  return Array.isArray(wbs) ? (wbs as WBSGroup[]) : [];
+}
+
+/** Quantos candidatos da busca a sugestão olha por medida. */
+const CANDIDATOS_POR_MEDIDA = 20;
+/** Buscas simultâneas no catálogo: uma rajada de 40 derrubava o login (ver a memória das RPCs do login). */
+const BUSCAS_SIMULTANEAS = 3;
+
+/**
+ * Sugere item e etapa para cada medida que a prévia apontou SEM de-para (F3). Só PROPÕE: gravar é
+ * `confirmarSugestoes`, depois da conferência do engenheiro.
+ *
+ * O catálogo é buscado com a UF, os encargos e a competência do orçamento de destino — o mesmo preço que a prévia e
+ * o BudgetEditor mostram —, e o termo é o mesmo do "Vincular item" (`termoDeBuscaDaMedida`).
+ */
+export async function sugerirDePara(
+  previa: PreviaOrcamento,
+  orcamentoId: string,
+): Promise<ResultadoDaSugestao & { wbs: WBSGroup[] }> {
+  const semMapeamento = previa.cobertura.faltando
+    .filter((l) => l.estado === 'SEM_MAPEAMENTO')
+    .map((l) => ({ medidaId: l.medidaId, rotulo: l.rotulo, dimensao: l.dimensao, quantidade: l.quantidade }));
+  const cobertas = medidasCobertasPorCodigo(previa.entries.map((e) => ({ id: String(e.id) })), previa.contexto.studyId);
+  const [ref, wbs] = await Promise.all([referenciaDoOrcamento(orcamentoId), eapDoOrcamento(orcamentoId)]);
+
+  const aBuscar = semMapeamento.filter((m) => !cobertas.has(m.medidaId));
+  const candidatos = new Map<string, CandidatoDoCatalogo[]>();
+  for (let i = 0; i < aBuscar.length; i += BUSCAS_SIMULTANEAS) {
+    const lote = aBuscar.slice(i, i + BUSCAS_SIMULTANEAS);
+    const achados = await Promise.all(
+      lote.map((m) =>
+        sinapiService.search(termoDeBuscaDaMedida(m.medidaId, m.rotulo), {
+          state: ref.state,
+          chargeType: ref.chargeType,
+          referenceDate: ref.referenceDate,
+          searchMode: 'all-words',
+        }),
+      ),
+    );
+    lote.forEach((m, k) => {
+      // Os que já estão na unidade da medida, de TODO o resultado (a busca ordena por código, e o serviço certo pode
+      // estar depois do 20º); e os 20 primeiros, para a equivalência de unidade ter onde agir.
+      const naUnidade = achados[k].filter((it) => dimensaoDaUnidade(it.unit) === m.dimensao).slice(0, CANDIDATOS_POR_MEDIDA);
+      const vistos = new Set<string>();
+      candidatos.set(
+        m.medidaId,
+        [...naUnidade, ...achados[k].slice(0, CANDIDATOS_POR_MEDIDA)]
+          .filter((it) => !vistos.has(it.code) && vistos.add(it.code))
+          .map((it) => ({ code: it.code, description: it.description, unit: it.unit, price: it.price, type: it.type })),
+      );
+    });
+  }
+
+  let equivalencias: EquivalenciasPorItem = new Map();
+  const codigos = [...new Set([...candidatos.values()].flat().map((c) => c.code))];
+  if (codigos.length > 0) {
+    try {
+      equivalencias = await equivalenciaUnidadesService.listarPorCodigos(codigos);
+    } catch (e) {
+      console.warn('[blueprintBudget] equivalências indisponíveis na sugestão — sem conversão', e);
+    }
+  }
+  return { ...sugerirItensDasMedidas(semMapeamento, candidatos, wbs, cobertas, equivalencias), wbs };
+}
+
+/** Uma sugestão conferida pelo engenheiro: o item e a etapa que ele deixou. */
+export interface SugestaoConfirmada {
+  medidaId: string;
+  itemCode: string;
+  budget_group: string;
+  phase: string;
+}
+
+/**
+ * Grava as sugestões confirmadas como de-para da organização (`blueprint_budget_mappings`), com a etapa. Uma linha
+ * por medida, TOTAL, ativa. Para no primeiro erro e diz quantas já gravou — as anteriores ficam (cada uma vale sozinha).
+ */
+export async function confirmarSugestoes(organizationId: string, confirmadas: readonly SugestaoConfirmada[]): Promise<number> {
+  let gravadas = 0;
+  for (const c of confirmadas) {
+    try {
+      await saveMapping({
+        organization_id: organizationId,
+        medida: c.medidaId,
+        item_code: c.itemCode,
+        phase: c.phase,
+        budget_group: c.budget_group,
+        agrupamento: 'TOTAL',
+        filtro_ambiente: [],
+        active: true,
+      });
+      gravadas++;
+    } catch (e) {
+      const motivo = e instanceof Error ? e.message : String(e);
+      throw new Error(`${gravadas} de ${confirmadas.length} gravada(s); parou em ${c.medidaId}: ${motivo}`);
+    }
+  }
+  return gravadas;
 }

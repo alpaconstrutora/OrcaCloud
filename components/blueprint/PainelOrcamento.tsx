@@ -12,18 +12,25 @@ import {
 } from '../../services/blueprintService';
 import {
   aplicarNoProjeto,
+  confirmarSugestoes,
   deleteMapping,
+  eapDoOrcamento,
   linhasQueSaemComVinculo,
   listMappings,
   orcamentoFechado,
   preverLancamentos,
   referenciaDoOrcamento,
   saveMapping,
+  sugerirDePara,
   type LinhaQueSaiComVinculo,
+  type SugestaoConfirmada,
   type PreviaOrcamento,
   type VinculoDaLinha,
 } from '../../services/blueprintBudgetService';
 import { useConfirm } from '../ui/confirm';
+import SugestoesDoDePara from './SugestoesDoDePara';
+import { etapaNaEap, type ResultadoDaSugestao } from '../../utils/blueprintSugestaoDeItem';
+import type { WBSGroup } from '../../types';
 import { carregarDestinoDaPlanta, type DestinoDaPlanta } from '../../services/blueprintDestinoDoOrcamento';
 import { criarOrcamentoDaObra } from '../../services/orcamentoDaObraService';
 
@@ -62,6 +69,8 @@ export default function PainelOrcamento({
   // Recusa = nenhuma linha gerada; parcial = a linha saiu com parte da medida fora (a rampa). Contadas à parte.
   const recusadas = previa?.divergencias.filter((d) => !d.parcial) ?? [];
   const parciais = previa?.divergencias.filter((d) => d.parcial) ?? [];
+  /** F3: medidas que a planta mede e ninguém mapeou — as que "Sugerir itens" propõe. */
+  const semMapeamento = previa?.cobertura.faltando.filter((l) => l.estado === 'SEM_MAPEAMENTO').length ?? 0;
   const [carregando, setCarregando] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -122,6 +131,24 @@ export default function PainelOrcamento({
   useEffect(() => {
     void recarregar();
   }, [recarregar]);
+
+  /**
+   * F3: a EAP do orçamento de destino — onde a sugestão e o "Vincular item" põem a etapa da medida (antes a linha
+   * caía sempre em fase vazia). Sem destino, sem EAP: o de-para fica no grupo "Planta Inteligente".
+   */
+  const [wbsDoDestino, setWbsDoDestino] = useState<WBSGroup[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    setWbsDoDestino([]);
+    if (!orcamentoId) return;
+    eapDoOrcamento(orcamentoId)
+      .then((w) => vivo && setWbsDoDestino(w))
+      .catch(() => vivo && setWbsDoDestino([]));
+    return () => {
+      vivo = false;
+    };
+  }, [orcamentoId]);
+  const [sugestao, setSugestao] = useState<(ResultadoDaSugestao & { wbs: WBSGroup[] }) | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -218,12 +245,13 @@ export default function PainelOrcamento({
   async function vincularItem(medidaId: string, itemCode: string) {
     setOcupado(true);
     try {
+      const etapa = etapaNaEap(medidaId, wbsDoDestino);
       await saveMapping({
         organization_id: study.organization_id,
         medida: medidaId,
         item_code: itemCode,
-        phase: '',
-        budget_group: 'Planta Inteligente',
+        phase: etapa.phase,
+        budget_group: etapa.budget_group,
         agrupamento: 'TOTAL',
         filtro_ambiente: [],
         active: true,
@@ -258,6 +286,7 @@ export default function PainelOrcamento({
     setOcupado(true);
     setErro(null);
     setAviso(null);
+    setSugestao(null);
     try {
       const snaps = await listSnapshots(study.id);
       if (snaps.length === 0) {
@@ -274,6 +303,40 @@ export default function PainelOrcamento({
     } finally {
       setOcupado(false);
     }
+  }
+
+  /** F3: propõe item e etapa para as medidas sem de-para — só propõe; gravar é `confirmarSugeridas`. */
+  async function sugerir() {
+    if (!previa || !orcamentoId) return;
+    setOcupado(true);
+    setErro(null);
+    try {
+      setSugestao(await sugerirDePara(previa, orcamentoId));
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'falha ao sugerir os itens');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function confirmarSugeridas(confirmadas: SugestaoConfirmada[]) {
+    setOcupado(true);
+    setErro(null);
+    let n: number;
+    try {
+      n = await confirmarSugestoes(study.organization_id, confirmadas);
+      setSugestao(null);
+      await recarregar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'falha ao gravar as sugestões');
+      await recarregar();
+      return;
+    } finally {
+      setOcupado(false);
+    }
+    // A prévia antiga mente assim que o de-para muda: refaz, e a cobertura sobe na tela.
+    await prever();
+    setAviso(`${n} de-para gravado(s); a prévia foi refeita com eles.`);
   }
 
   async function aplicar() {
@@ -543,6 +606,35 @@ export default function PainelOrcamento({
                 </strong>{' '}
                 O total acima é só dessas.
               </p>
+              {semMapeamento > 0 && !sugestao && (
+                <span
+                  className="mt-2 inline-block"
+                  title={
+                    !orcamentoId
+                      ? 'Escolha o orçamento de destino: a sugestão usa a UF, o preço e a EAP dele'
+                      : ocupado
+                        ? 'Aguarde'
+                        : 'Propõe um item do catálogo e a etapa da EAP para cada medida sem item — nada é gravado antes de confirmar'
+                  }
+                >
+                  <button
+                    type="button"
+                    className="h-9 rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => void sugerir()}
+                    disabled={ocupado || !orcamentoId}
+                  >
+                    Sugerir itens ({semMapeamento})
+                  </button>
+                </span>
+              )}
+              {sugestao && (
+                <SugestoesDoDePara
+                  resultado={sugestao}
+                  ocupado={ocupado}
+                  onConfirmar={(c) => void confirmarSugeridas(c)}
+                  onFechar={() => setSugestao(null)}
+                />
+              )}
               {previa.cobertura.faltando.length === 0 ? (
                 <p className="mt-1 text-[11px] text-slate-500" data-testid="cobertura-completa">
                   Tudo o que a planta mede está no orçamento.

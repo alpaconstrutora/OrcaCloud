@@ -363,6 +363,9 @@ vi.mock('../../services/blueprintBudgetService', () => ({
   preverLancamentos: vi.fn(async () => null),
   referenciaDoOrcamento: vi.fn(async () => ({})),
   linhasQueSaemComVinculo: vi.fn(async () => []),
+  eapDoOrcamento: vi.fn(async () => []),
+  sugerirDePara: vi.fn(async () => ({ sugestoes: [], puladas: [], wbs: [] })),
+  confirmarSugestoes: vi.fn(async () => 0),
   aplicarNoProjeto: vi.fn(async () => ({ removidas: 0, adicionadas: 0, total: 0 })),
 }));
 

@@ -3233,7 +3233,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   }, [orgId]);
   /**
    * PAREAR CAMADA × MODELO (09/12/2026): os modelos ativos que a importação DXF/DWG oferece por camada — as esquadrias
-   * (Porta: porta e de correr; Janela: janela) e os guarda-corpos e muros do catálogo de tipos.
+   * (Porta: porta e de correr; Janela: janela) e os guarda-corpos e muros do catálogo de tipos. Os de móvel e louça
+   * (COMPONENTE, 12/12/2026) vão para a lista de BLOCOS da importação (`dxfMovelDoBloco`); os conjuntos ficam de fora.
    */
   const modelosDaImportacao = useMemo((): ModeloDaImportacao[] => {
     const esquadrias: ModeloDaImportacao[] = tiposDeEsquadria
@@ -3242,6 +3243,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const doCatalogo = tiposDoCatalogo.filter((t) => t.active).flatMap((t): ModeloDaImportacao[] => {
       if (t.familia === 'GUARDA_CORPO') return [{ id: t.id, nome: t.nome, categoria: 'GUARDA_CORPO', propriedades: t.propriedades as PropriedadesDeGuardaCorpo }];
       if (t.familia === 'MURO') return [{ id: t.id, nome: t.nome, categoria: 'MURO', propriedades: t.propriedades as PropriedadesDeMuro }];
+      if (t.familia === 'COMPONENTE' && t.propriedades.familia === 'COMPONENTE' && !ehConjunto(t.propriedades.tipoId)) return [{ id: t.id, nome: t.nome, categoria: 'COMPONENTE', propriedades: t.propriedades }];
       return [];
     });
     return [...esquadrias, ...doCatalogo].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));

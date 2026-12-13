@@ -49,6 +49,8 @@ export interface SegmentoDxf {
   b: { x: number; y: number };
   /** Nome do bloco de onde veio, quando veio de um `INSERT` expandido. */
   bloco?: string;
+  /** MÓVEL DO BLOCO (12/12/2026): o `indice` do `INSERT` de cima de onde veio — a INSTÂNCIA, não só o nome. */
+  insercao?: number;
 }
 
 /** Um arco (ou círculo: 0→360) lido do arquivo, na unidade do DXF; ângulos em graus, anti-horário. */
@@ -59,6 +61,8 @@ export interface ArcoDxf {
   anguloInicial: number;
   anguloFinal: number;
   bloco?: string;
+  /** O `indice` do `INSERT` de cima de onde veio (12/12/2026). */
+  insercao?: number;
 }
 
 /** P2.35: um `INSERT` do desenho (nível de cima), com os ATRIBUTOS que o acompanham — é assim que o Padrão ÒPURA declara largura, altura e peitoril. */
@@ -73,6 +77,8 @@ export interface InsercaoDxf {
   rotacao: number;
   /** `ATTRIB` por TAG (maiúsculas) → valor. */
   atributos: Record<string, string>;
+  /** MÓVEL DO BLOCO (12/12/2026): a ordem deste INSERT no desenho; os traços dele levam o mesmo número (`insercao`). */
+  indice?: number;
 }
 
 /** P2.35: um `TEXT`/`MTEXT` — o nome de ambiente do Padrão ÒPURA. */
@@ -350,14 +356,15 @@ export function lerDxf(texto: string): LeituraDxf {
   const IDENTIDADE: Transformacao = { ex: 1, ey: 0, fx: 0, fy: 1, tx: 0, ty: 0, escalaRaio: 1 };
   const aplicar = (t: Transformacao, p: { x: number; y: number }) => ({ x: t.tx + t.ex * p.x + t.fx * p.y, y: t.ty + t.ey * p.x + t.fy * p.y });
 
-  const emitir = (e: Entidade, t: Transformacao, bloco: string | undefined, camadaHerdada: string | undefined, profundidade: number) => {
+  const emitir = (e: Entidade, t: Transformacao, bloco: string | undefined, camadaHerdada: string | undefined, profundidade: number, insercao?: number) => {
+    const daInstancia = insercao !== undefined ? { insercao } : {};
     // Camada `0` dentro de um bloco é "a camada do INSERT" — a convenção do CAD.
     const camada = bloco && e.camada === '0' && camadaHerdada ? camadaHerdada : e.camada;
     if (e.tipo === 'LINE') {
       const a = aplicar(t, e.a);
       const b = aplicar(t, e.b);
       if (a.x === b.x && a.y === b.y) return;
-      segmentos.push({ camada, a, b, ...(bloco ? { bloco } : {}) });
+      segmentos.push({ camada, a, b, ...(bloco ? { bloco } : {}), ...daInstancia });
     } else if (e.tipo === 'ARC') {
       // Os ângulos passam pela parte LINEAR da transformação (giro, escala, espelho), medidos
       // de novo nas pontas; espelho (determinante negativo) inverte o sentido, e as pontas trocam.
@@ -378,6 +385,7 @@ export function lerDxf(texto: string): LeituraDxf {
         anguloInicial: completo ? 0 : a0,
         anguloFinal: completo ? 360 : a1,
         ...(bloco ? { bloco } : {}),
+        ...daInstancia,
       });
     } else if (e.tipo === 'RECUSA') {
       recusar(camada, e.nome);
@@ -386,7 +394,9 @@ export function lerDxf(texto: string): LeituraDxf {
     } else if (e.tipo === 'INSERT') {
       // O registro do bloco inserido, só no nível de cima: é o que o Padrão ÒPURA lê (com os atributos,
       // que chegam ao MESMO objeto depois — ver `ultimoInsert`).
-      if (profundidade === 0) insercoes.push({ camada, nome: e.nome, x: e.x, y: e.y, sx: e.sx, sy: e.sy, rotacao: e.rotacao, atributos: e.atributos });
+      // O número da instância: o deste INSERT, se é de cima; senão, o do INSERT de cima que o contém.
+      const indice = profundidade === 0 ? insercoes.length : insercao;
+      if (profundidade === 0) insercoes.push({ camada, nome: e.nome, x: e.x, y: e.y, sx: e.sx, sy: e.sy, rotacao: e.rotacao, atributos: e.atributos, indice: insercoes.length });
       const def = blocos.get(e.nome);
       // Anônimo (`*D12` é cota, `*Model_Space` é layout): não é desenho de arquitetura.
       if (e.nome.startsWith('*')) return;
@@ -417,7 +427,7 @@ export function lerDxf(texto: string): LeituraDxf {
         ty: t.ty + t.ey * local.tx + t.fy * local.ty,
         escalaRaio: t.escalaRaio * local.escalaRaio,
       };
-      for (const filho of def.entidades) emitir(filho, composta, bloco ?? e.nome, camada, profundidade + 1);
+      for (const filho of def.entidades) emitir(filho, composta, bloco ?? e.nome, camada, profundidade + 1, indice);
     }
   };
 

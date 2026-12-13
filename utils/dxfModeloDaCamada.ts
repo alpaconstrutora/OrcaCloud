@@ -10,10 +10,11 @@
  * Nada disso = sem modelo, como antes. É palpite: a tela mostra e a pessoa troca.
  */
 import type { TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
-import type { PropriedadesDeGuardaCorpo, PropriedadesDeMuro } from './blueprintTipos';
+import type { PropriedadesDeComponente, PropriedadesDeGuardaCorpo, PropriedadesDeMuro } from './blueprintTipos';
 import { larguraDoNome } from './dxfParaKernel';
 
-export type CategoriaDoModelo = 'PORTA' | 'JANELA' | 'GUARDA_CORPO' | 'MURO';
+/** `COMPONENTE` (12/12/2026): móvel e louça — pareados por BLOCO, não por camada (`dxfMovelDoBloco`). */
+export type CategoriaDoModelo = 'PORTA' | 'JANELA' | 'GUARDA_CORPO' | 'MURO' | 'COMPONENTE';
 
 export interface ModeloParaParear {
   id: string;
@@ -69,7 +70,8 @@ export type ModeloDaImportacao =
       };
     })
   | (ModeloParaParear & { categoria: 'GUARDA_CORPO'; propriedades: PropriedadesDeGuardaCorpo })
-  | (ModeloParaParear & { categoria: 'MURO'; propriedades: PropriedadesDeMuro });
+  | (ModeloParaParear & { categoria: 'MURO'; propriedades: PropriedadesDeMuro })
+  | (ModeloParaParear & { categoria: 'COMPONENTE'; propriedades: PropriedadesDeComponente });
 
 export type ModeloDeEsquadriaDaImportacao = Extract<ModeloDaImportacao, { categoria: 'PORTA' | 'JANELA' }>;
 

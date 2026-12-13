@@ -18,6 +18,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, PointerLockControls, Grid, Edges, PivotControls, useGLTF, Line } from '@react-three/drei';
 import { RotateCcw, Maximize, Minimize, Footprints, BoxSelect } from 'lucide-react';
 import type { Agua, BlueprintModel, Structural } from '../../utils/blueprintKernel';
+import { SinalDo3d, registrarSinalDo3d, sinalDo3dDoCanvas } from '../../utils/blueprintSinaisDePronto';
 import {
   ehConjunto,
   contornoDaAguaEm3d,
@@ -473,6 +474,32 @@ function ModeloProcedural({ tipoId, larguraM, alturaM, profundidadeM, materiais,
   );
   useEffect(() => () => montado?.liberar(), [montado]);
   return montado ? <primitive object={montado.objeto} /> : null;
+}
+
+/**
+ * SINAIS DE PRONTO (12/12/2026) — para os roteiros de conferência esperarem "o 3D desenhou a cena atual" em vez de
+ * dormir. `ContadorDeQuadros` fica DENTRO do `<Canvas>`: registra o sinal pelo `<canvas>` (para o fallback do
+ * Suspense achá-lo lá no fundo da `Cena`) e conta quadros até o pronto — direto no DOM, sem estado de React. Prioridade
+ * 0 no `useFrame`: não toma o render para si. Ver `utils/blueprintSinaisDePronto.ts`.
+ */
+function ContadorDeQuadros({ sinal }: { sinal: SinalDo3d }) {
+  const canvas = useThree((s) => s.gl.domElement);
+  // Layout effect: roda antes dos efeitos passivos do MESMO commit — inclusive o `PecaPendente` de um .glb que já
+  // suspendeu na montagem, que precisa achar o sinal registrado.
+  useLayoutEffect(() => registrarSinalDo3d(canvas, sinal), [canvas, sinal]);
+  useFrame(() => sinal.quadro());
+  return null;
+}
+
+/** Montado junto com o fallback do Suspense de um .glb: enquanto ele existe, o 3D não está pronto. */
+function PecaPendente() {
+  const canvas = useThree((s) => s.gl.domElement);
+  useEffect(() => {
+    const sinal = sinalDo3dDoCanvas(canvas);
+    sinal?.suspender();
+    return () => sinal?.retomar();
+  }, [canvas]);
+  return null;
 }
 
 /** Modelo que não carrega (rede, arquivo ruim) vira a CAIXA da peça — nunca um buraco na cena. */
@@ -2255,7 +2282,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
             {c.modelo ? (
               <FalhaDoModelo reserva={caixa}>
                 {/* Enquanto o arquivo chega, a caixa — a cena nunca fica com o buraco da peça. */}
-                <Suspense fallback={caixa}>
+                <Suspense fallback={<><PecaPendente />{caixa}</>}>
                   <ModeloGltf url={c.modelo.url} giroGraus={c.modelo.giroGraus} {...c.m} tipoId={c.tipoId} materiais={c.materiais} porCodigo={materiaisPorCodigo} />
                 </Suspense>
                 {/* Selecionado: a caixa da peça em azul translúcido por cima do móvel. */}
@@ -4035,6 +4062,12 @@ function idsDoModelo(model: Props['model']): Set<string> {
 
 export default function Blueprint3DViewer(props: Props) {
   const sobreOPlato = useRef({ mesh: false, alca: false });
+  // Sinal de pronto (`data-3d-cena` / `data-3d-pronto` no contêiner) — escrito pelo próprio sinal, fora do React.
+  const sinalRef = useRef<SinalDo3d | null>(null);
+  if (!sinalRef.current) sinalRef.current = new SinalDo3d();
+  const sinal = sinalRef.current;
+  const ligarSinal = React.useCallback((el: HTMLDivElement | null) => sinal.ligar(el), [sinal]);
+  useLayoutEffect(() => sinal.trocarCena(), [props.model, sinal]);
   /** Os créditos do canto do 3D: os da maquete (no estilo Maquete) e os do mapa colado no relevo (26/11/2026). */
   const creditosDo3d = [
     ...(props.estilo === 'MAQUETE' ? (props.notasDaMaquete ?? []) : []),
@@ -4150,7 +4183,7 @@ export default function Blueprint3DViewer(props: Props) {
   );
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-slate-50">
+    <div ref={ligarSinal} className="relative h-full w-full overflow-hidden bg-slate-50">
       <div className={`absolute right-4 top-4 z-10 flex flex-col gap-2${props.semControles ? ' hidden' : ''}`}>
         <div className="flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
           <button
@@ -4424,6 +4457,7 @@ export default function Blueprint3DViewer(props: Props) {
             automático da montagem passava por cima do ponto de vista (o 3D abria de fora, não do olho). */}
         {!andando && <PontoDeVista vista={props.pontoDeVista ?? null} controlsRef={controlsRef} fovPadrao={props.estilo === 'CONCEPCAO' ? FOV_DA_CONCEPCAO : FOV_PADRAO} />}
         <Captura alvo={props.capturaRef} />
+        <ContadorDeQuadros sinal={sinal} />
       </Canvas>
     </div>
   );

@@ -78,6 +78,27 @@ export function aparenciaDaCamada(c: Pick<CamadaParede, 'itemCode' | 'funcao' | 
   };
 }
 
+/**
+ * A FACE DA PAREDE na fachada (13/12/2026, modelos de parede): o padrão de SUPERFÍCIE do material da camada que olha
+ * para quem vê, recortado no retângulo da parede. Sem padrão de superfície (ou sem material, sem biblioteca): `null` —
+ * o desenho de hoje. O padrão de CORTE nunca vai para a fachada. Tela e PDF chamam esta.
+ */
+export function pinturaDaFaceDaParede(
+  p: { uMin: number; uMax: number; vMin: number; vMax: number; camadaDaFace?: Pick<CamadaParede, 'itemCode' | 'funcao' | 'hachura'> },
+  porCodigo: ReadonlyMap<string, Material> | undefined,
+): PinturaNaVista | null {
+  if (!p.camadaDaFace) return null;
+  const superficie = aparenciaDaCamada(p.camadaDaFace, porCodigo).superficie;
+  if (!superficie) return null;
+  const anel = [
+    { x: p.uMin, y: p.vMin },
+    { x: p.uMax, y: p.vMin },
+    { x: p.uMax, y: p.vMax },
+    { x: p.uMin, y: p.vMax },
+  ] as Point[];
+  return { uMin: p.uMin, uMax: p.uMax, vMin: p.vMin, vMax: p.vMax, preenchimento: null, linhas: linhasDoPadrao(superficie, anel, [], 0), contorno: false };
+}
+
 /** O preenchimento da parte CORTADA sem material — próximo dos tons do 3D de hoje. */
 export const NEUTRO_DE_CORTE: Record<ParteDaEsquadria, string> = { CAIXILHO: '#475569', TRAVESSA: '#334155', FOLHA: '#94a3b8', VIDRO: '#bae6fd' };
 

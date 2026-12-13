@@ -18,7 +18,7 @@ import {
   projetarElevacao,
 } from '../../utils/blueprintElevation';
 import { simboloDaElevacao } from '../../utils/blueprintFolhas';
-import { pinturasDasPartes, type PinturaDaParte } from '../../utils/blueprintAparenciaDaParte';
+import { pinturaDaFaceDaParede, pinturasDasPartes, type PinturaDaParte } from '../../utils/blueprintAparenciaDaParte';
 import { pintarPartesNaTela } from '../../utils/blueprintPinturaNaTela';
 import { pinturasDoGuardaCorpo, type PinturaDoGuardaCorpo } from '../../utils/blueprintGuardaCorpoNaVista';
 import type { Material } from '../../utils/blueprintMateriais';
@@ -619,6 +619,9 @@ export default function ElevationCanvas({
           ctx.strokeStyle = COR_PAREDE_BORDA;
           ctx.lineWidth = 1;
           ctx.strokeRect(r.x, r.y, r.w, r.h);
+          // Modelos de parede: o padrão de superfície da camada da face (a mesma conta do PDF), sob os vãos.
+          const face = pinturaDaFaceDaParede(p, materiaisPorCodigo);
+          if (face) pintarPartesNaTela(ctx, [face], retangulo, paraTela);
 
           for (const o of vaos) {
             const rv = retangulo(o.uMin, o.uMax, o.vMin, o.vMax);
@@ -1035,6 +1038,7 @@ export default function ElevationCanvas({
     projecao,
     pinturasDasEsquadrias,
     pinturasDosGuardaCorpos,
+    materiaisPorCodigo,
     massa,
     unidadesDaMassa,
     verNomesDosBlocos,

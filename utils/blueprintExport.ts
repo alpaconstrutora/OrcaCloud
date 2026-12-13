@@ -44,7 +44,7 @@ import { contornoDaNuvem, cotaAngularDesenhada, cotaLinearDesenhada, dataDaRevis
 import { acabamentosDoAmbiente, areaUtilDoAmbiente, paredesDaArea, contornoEmPlanta, ehConjunto, extensaoDeCanto, isFreeWallEnd, wallLength } from './blueprintKernel';
 import { linhasDoPadrao } from './blueprintPadroes';
 import { simboloDaElevacao, simboloDasFolhas } from './blueprintFolhas';
-import { aparenciaDaCamada, pinturasDasPartes, type PinturaNaVista } from './blueprintAparenciaDaParte';
+import { aparenciaDaCamada, pinturaDaFaceDaParede, pinturasDasPartes, type PinturaNaVista } from './blueprintAparenciaDaParte';
 import { hachuraEmPlanta, pinturaEmPlanta } from './blueprintPartesDoComponente';
 import { desenhaPorPecas, pegadasDoGuardaCorpo, tracosSimplesDoGuardaCorpo } from './blueprintGuardaCorpoPecas';
 import { cantosDoSolido, paredesDoGuardaCorpo, pinturasDoGuardaCorpo, solidosDaVista } from './blueprintGuardaCorpoNaVista';
@@ -1690,6 +1690,9 @@ export function desenharElevacao(
           espessuraMm: p.ehContorno ? 0.35 : ESPESSURA_FINA_MM,
           cor: COR_TRACO,
         });
+        // Modelos de parede: o padrão de superfície da camada da face (a mesma conta da tela), sob os vãos.
+        const face = pinturaDaFaceDaParede(p, opcoes.materiaisPorCodigo);
+        if (face) pintarPartesDaEsquadria(d, [face], caixa, px, py);
         for (const a of vaos) {
           const v = caixa(a.uMin, a.uMax, a.vMin, a.vMax);
           d.retangulo(v.x, v.y, v.w, v.h, { espessuraMm: 0, cor: '#ffffff' });

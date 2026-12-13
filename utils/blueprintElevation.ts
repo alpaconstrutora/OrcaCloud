@@ -37,6 +37,7 @@ import {
   type Point,
   type Segment,
   type Structural,
+  type CamadaParede,
   type StructuralKind,
   type Wall,
   DEFAULT_TOLERANCE_MM,
@@ -87,6 +88,11 @@ export interface RetanguloElevacao {
   ehContorno: boolean;
   /** `uMax - uMin < tolerância`: parede quase paralela à direção de visão. */
   degenerada: boolean;
+  /**
+   * MODELOS DE PAREDE (13/12/2026): a camada da FACE que olha para quem vê — a 1ª (esquerda de a→b) ou a última. A
+   * fachada pinta o padrão de superfície do material dela (`pinturaDaFaceDaParede`). Parede homogênea: ausente.
+   */
+  camadaDaFace?: Pick<CamadaParede, 'itemCode' | 'funcao' | 'hachura'>;
 }
 
 /**
@@ -412,6 +418,20 @@ function distPontoSegmento(p: Point, s: Segment): number {
  * `levelIds` omitido = todos os níveis. Um nível sem parede nenhuma não
  * contribui com retângulo, mas ainda conta para a linha do solo.
  */
+/**
+ * A camada da face vista: as camadas vão da esquerda para a direita de a→b (normal esquerda = `(-uy, ux)`); quem olha
+ * na direção `d` vê a face cuja normal aponta contra `d`. Parede em arco ou homogênea: nada.
+ */
+function camadaDaFaceVista(wall: Wall, d: Point): Pick<RetanguloElevacao, 'camadaDaFace'> {
+  const camadas = wall.camadas;
+  if (!camadas?.length || wall.arco) return {};
+  const L = Math.hypot(wall.b.x - wall.a.x, wall.b.y - wall.a.y);
+  if (L === 0) return {};
+  const esquerdaOlhaParaQuemVe = (-(wall.b.y - wall.a.y) / L) * d.x + ((wall.b.x - wall.a.x) / L) * d.y < 0;
+  const c = esquerdaOlhaParaQuemVe ? camadas[0] : camadas[camadas.length - 1];
+  return { camadaDaFace: { itemCode: c.itemCode, funcao: c.funcao, ...(c.hachura ? { hachura: { ...c.hachura } } : {}) } };
+}
+
 export function projetarElevacao(
   model: BlueprintModel,
   opts: {
@@ -498,6 +518,7 @@ export function projetarElevacao(
         profundidade,
         ehContorno: noContorno(meio),
         degenerada: uMax - uMin < DEFAULT_TOLERANCE_MM,
+        ...camadaDaFaceVista(wall, base.d),
       });
 
       const comp = wallLength(wall);

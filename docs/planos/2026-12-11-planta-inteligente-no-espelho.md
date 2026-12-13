@@ -260,8 +260,7 @@ Garden, por ordem:
     `plantaDoAndarNoEspelhoMigration.test.ts`, `components/PlantaDoAndar.test.tsx`,
     `components/EnviarPredioAoEspelho.test.tsx` (sintéticos). O harness `passeio.mjs` não foi rodado. Roteiro de
     conferência no app, para depois da migration: `c:/tmp/pwtest/conferencia-espelho-p2.cjs`.
-- [ ] **P3 (13/12/2026) — prédio exato no 3D: código pronto (PR desta frente); faltam o celular com 16 pavimentos e o
-  caso real.** Pedido do usuário (13/12/2026): *"Inicie p3"*; depois, *"Fica com p3"*.
+- [ ] **P3 (13/12/2026) — prédio exato no 3D: NO AR (#1058, 13/12); celular medido; falta o caso real.** Pedido do usuário (13/12/2026): *"Inicie p3"*; depois, *"Fica com p3"*.
   - **Dados (sem migration):** o envio do prédio (P2) leva, por unidade, `anelMm` — o contorno em mm do desenho, a
     UNIÃO dos cômodos dela (`contornosDaUniao`, `utils/espelhoContornoDaUnidade.ts`) — e, por pavimento, `comunsMm`: o
     resto do andar (tudo o que não é das unidades enviadas, com nome ou sem), unido, neutro no 3D. Os cômodos da Planta
@@ -297,8 +296,21 @@ Garden, por ordem:
     (`c:/tmp/pwtest/conferencia-espelho-p3.cjs`, 13/12): 26 ok — envio com a 101 de dois cômodos num contorno só e o
     hall neutro; o Espelho de verdade abrindo na forma da Planta, trocando para a simplificada, a 101 escolhida pela
     lista; o 2º andar (a 202 sem ligação) simplificado com o aviso.
-  - **Falta:** medir no CELULAR com 16 pavimentos (não medido; a forma da Planta soma ao andar só os contornos
-    neutros do resto do andar); o harness `passeio.mjs` não foi rodado.
+  - **Celular com 16 pavimentos (13/12, medido):** "prédio como o Garden", o andar real das 8 unidades como tipo de
+    2 torres × 16 andares (128 unidades; roteiro fora do repo, `c:/tmp/pwtest/conferencia-garden-espelho-16.cjs`).
+    Pixel 7 emulado num navegador próprio, CPU 4× mais lenta: 1º quadro ~0,85–1 s, giro a 60 quadros/s, toque na
+    unidade 0,2 s. O harness `passeio.mjs` não foi rodado (o roteiro acima cobriu o mesmo caminho).
+  - **Achados do teste do Garden (13/12):** só 37/128 unidades saíram com a forma. Causas e consertos:
+    - [ ] a cópia do pavimento tipo não levava os guarda-corpos e a varanda sumia nas cópias: kernel 0.124.0, PR #1061
+      (`docs/planos/2026-12-13-guarda-corpo-na-copia-do-tipo.md`);
+    - [x] o pedaço solto de 0,19–0,29 m² (shaft/nicho da unidade) dava dois pedaços na união e a forma era
+      descartada. Agora `contornoDaUnidade` ignora o pedaço abaixo de 1 m² (`AREA_MINIMA_DO_PEDACO_MM2`); dois
+      pedaços de verdade continuam sem contorno (andar simplificado, com o aviso). Testes: `contornoDaUnidade` (4) e
+      a 101 com shaft solto no hall (`espelhoPredioExato.test.ts`). Pedido do usuário (13/12/2026), sobre
+      *"Ataco o 1 primeiro, depois o 2?"*: **"sim"**.
+    - [ ] rodar de novo o teste do Garden com os dois consertos no ar: esperado 128/128 com a forma.
+    - Observado, sem conserto (anterior à P3): as geometrias da GPU do Espelho sobem a cada reconstrução da cena
+      (forma, luz, seleção), +2 a +10 por vez.
 - [ ] caso real
 
 ### Decisões tomadas na P0 (para o usuário corrigir se discordar)

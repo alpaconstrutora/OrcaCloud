@@ -4,7 +4,7 @@
  * é o contorno da unidade. Sintético.
  */
 import { describe, expect, it } from 'vitest';
-import { contornosDaUniao } from '../utils/espelhoContornoDaUnidade';
+import { contornoDaUnidade, contornosDaUniao } from '../utils/espelhoContornoDaUnidade';
 
 type P = { x: number; y: number };
 const ret = (x0: number, y0: number, x1: number, y1: number): P[] => [
@@ -74,5 +74,28 @@ describe('contornosDaUniao', () => {
   it('nada, ou anel degenerado = nenhum contorno', () => {
     expect(contornosDaUniao([])).toEqual([]);
     expect(contornosDaUniao([[{ x: 0, y: 0 }, { x: 10, y: 0 }]])).toEqual([]);
+  });
+});
+
+describe('contornoDaUnidade', () => {
+  it('pedaço solto abaixo de 1 m² (shaft, nicho) fica de fora: sobra o corpo da unidade', () => {
+    const corpo = [ret(0, 0, 4000, 3000), ret(4000, 0, 7000, 3000)];
+    const shaft = ret(8000, 0, 8350, 551); // 0,19 m², como o da 103 do Garden
+    const c = contornoDaUnidade([...corpo, shaft]);
+    expect(c).not.toBeNull();
+    expect(caixa(c!)).toEqual({ minX: 0, minY: 0, maxX: 7000, maxY: 3000 });
+  });
+
+  it('dois pedaços de verdade (cada um com 1 m² ou mais) = sem contorno único', () => {
+    expect(contornoDaUnidade([ret(0, 0, 4000, 3000), ret(5000, 0, 6000, 1000)])).toBeNull();
+  });
+
+  it('só pedaços minúsculos, ou nada = sem contorno', () => {
+    expect(contornoDaUnidade([ret(0, 0, 400, 600)])).toBeNull();
+    expect(contornoDaUnidade([])).toBeNull();
+  });
+
+  it('um pedaço só = o contorno da união, como antes', () => {
+    expect(contornoDaUnidade([ret(0, 0, 4000, 3000), ret(0, 3000, 2000, 6000)])).toEqual(contornosDaUniao([ret(0, 0, 4000, 3000), ret(0, 3000, 2000, 6000)])[0]);
   });
 });

@@ -97,6 +97,25 @@ describe('o envio do prédio leva a forma exata (mm do desenho)', () => {
     expect(caixa(aPontos(d.comunsMm[0]))).toEqual({ minX: 0, minY: 6000, maxX: 12000, maxY: 8000 });
   });
 
+  it('o shaft de 0,24 m² da 101, solto dentro do hall, não derruba a forma: a 101 vai com o corpo dela', () => {
+    // Caso do Garden (13/12/2026): um cômodo minúsculo da unidade, sem lado comum com os outros, dava DOIS pedaços na
+    // união — e a forma exata era descartada (o andar inteiro caía no simplificado).
+    let m = predio();
+    const tipo = m.levels.find((l) => l.name === '1º')!.id;
+    const w = (ax: number, ay: number, bx: number, by: number): Command => ({ type: 'AddWall', levelId: tipo, a: point(ax, ay), b: point(bx, by), thicknessMm: 100, heightMm: 3000 });
+    m = applyBatch(m, [w(500, 6500, 900, 6500), w(900, 6500, 900, 7100), w(900, 7100, 500, 7100), w(500, 7100, 500, 6500)]).model;
+    const shaft = m.spaces.find((s) => s.levelId === tipo && s.areaMm2 === 240_000)!;
+    m = applyBatch(m, [{ type: 'NameSpace', spaceId: shaft.id, name: 'Shaft 101' }]).model;
+    const u101 = m.unidades!.find((u) => u.numero === '101')!;
+    const shaftLbl = m.labels.find((l) => l.name === 'Shaft 101')!;
+    m = applyBatch(m, [{ type: 'SetUnidadeProps', unidadeId: u101.id, labelIds: [...m.labels.filter((l) => u101.etiquetaUids.includes(l.uid)).map((l) => l.id), shaftLbl.id] }]).model;
+    expect(unidadesDoPredio(m).unidades.find((u) => u.numero === '101')!.medida.ambientes).toHaveLength(3);
+    const d = desenhar(m);
+    const de101 = d.unidades.find((u) => u.unit_id === 'e-101')!;
+    expect(de101.anelMm).toBeDefined();
+    expect(caixa(aPontos(de101.anelMm!))).toEqual({ minX: 0, minY: 0, maxX: 6000, maxY: 6000 });
+  });
+
   it('no pavimento-tipo, a unidade de cada andar tem o mesmo contorno da do tipo', () => {
     const d = desenhar(predio(2));
     const de = (id: string) => d.unidades.find((u) => u.unit_id === id)!;

@@ -20,6 +20,8 @@ import {
   saveMapping,
   type PreviaOrcamento,
 } from '../../services/blueprintBudgetService';
+import { carregarDestinoDaPlanta, type DestinoDaPlanta } from '../../services/blueprintDestinoDoOrcamento';
+import { criarOrcamentoDaObra } from '../../services/orcamentoDaObraService';
 
 /** Os grupos que SOMAM a outra linha (partes, peças) saem em blocos próprios, nesta ordem, depois das linhas comuns —
  * o bloco separado deixa uma contagem dobrada visível antes de aplicar. */
@@ -62,11 +64,20 @@ export default function PainelOrcamento({
   const [aviso, setAviso] = useState<string | null>(null);
   const [novaMedida, setNovaMedida] = useState(MEDIDAS[0].id);
   const [novoCodigo, setNovoCodigo] = useState('');
-  // A obra vinculada vive em estado local porque vincular acontece AQUI: o
-  // `study` chega por prop do módulo e não seria reatualizado sem recarregar a
-  // lista inteira, contra o §22 do guia.
-  const [obraId, setObraId] = useState<string | null>(study.project_id);
-  const [obras, setObras] = useState<{ id: string; name: string }[]>([]);
+  // O vínculo vive em estado local porque vincular acontece AQUI: o `study`
+  // chega por prop do módulo e não seria reatualizado sem recarregar a lista
+  // inteira, contra o §22 do guia.
+  const [vinculo, setVinculo] = useState<string | null>(study.project_id);
+  /**
+   * Para qual orçamento as linhas vão (planta → Empreendimento → obra →
+   * orçamento). Só há destino quando a situação é VINCULADO: um vínculo antigo
+   * com a OBRA não serve mais (o orçamento que a Engenharia abre é o filho dela).
+   */
+  const [destino, setDestino] = useState<DestinoDaPlanta | null>(null);
+  const orcamentoId = destino?.situacao === 'VINCULADO' ? destino.orcamento?.id ?? null : null;
+  /** Só para a planta solta (sem Empreendimento): os orçamentos da organização. */
+  const [orcamentosDaOrg, setOrcamentosDaOrg] = useState<{ id: string; name: string }[]>([]);
+  const [nomeDoNovo, setNomeDoNovo] = useState('');
   /**
    * O destino está com o orçamento FECHADO?
    *
@@ -100,28 +111,56 @@ export default function PainelOrcamento({
     void recarregar();
   }, [recarregar]);
 
-  // As obras só são buscadas quando faltam — o caso comum é o estudo já
-  // vinculado, e aí a lista não serve para nada.
   useEffect(() => {
-    if (obraId) return;
-    listOrcamentosDaOrganizacao(study.organization_id)
-      .then(setObras)
-      .catch((e) => setErro(e instanceof Error ? e.message : 'falha ao listar orçamentos'));
-  }, [obraId, study.organization_id]);
+    let vivo = true;
+    carregarDestinoDaPlanta({ id: study.id, project_id: vinculo })
+      .then((d) => {
+        if (!vivo) return;
+        setDestino(d);
+        setEscolhida('');
+        if (d.obra) setNomeDoNovo(`${d.obra.name} — Planta`);
+      })
+      .catch((e) => vivo && setErro(e instanceof Error ? e.message : 'falha ao resolver o orçamento de destino'));
+    return () => {
+      vivo = false;
+    };
+  }, [study.id, vinculo]);
 
-  async function vincular() {
-    if (!escolhida) return;
+  // A lista da organização só serve à planta solta; nos outros casos o destino
+  // sai do Empreendimento.
+  useEffect(() => {
+    if (destino?.situacao !== 'SEM_EMPREENDIMENTO') return;
+    listOrcamentosDaOrganizacao(study.organization_id)
+      .then(setOrcamentosDaOrg)
+      .catch((e) => setErro(e instanceof Error ? e.message : 'falha ao listar orçamentos'));
+  }, [destino?.situacao, study.organization_id]);
+
+  async function vincular(alvo: { id: string; name: string }) {
     setOcupado(true);
     setErro(null);
     try {
-      const atualizado = await setStudyProject(study.id, escolhida);
-      setObraId(atualizado.project_id);
+      const atualizado = await setStudyProject(study.id, alvo.id);
+      setVinculo(atualizado.project_id);
       // A prévia foi feita sem destino (preço padrão do catálogo): refazer com o do orçamento.
       invalidarPrevia();
-      setAviso(`Planta vinculada a "${obras.find((o) => o.id === escolhida)?.name ?? 'orçamento'}".`);
+      setAviso(`Planta vinculada ao orçamento "${alvo.name}".`);
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'falha ao vincular');
     } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function criarOrcamento() {
+    if (!destino?.obra || !nomeDoNovo.trim()) return;
+    setOcupado(true);
+    setErro(null);
+    try {
+      const novo = await criarOrcamentoDaObra(destino.obra.id, nomeDoNovo);
+      setOcupado(false);
+      await vincular(novo);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'falha ao criar o orçamento');
       setOcupado(false);
     }
   }
@@ -214,7 +253,7 @@ export default function PainelOrcamento({
         return;
       }
       // Com destino, o preço sai da UF/competência DELE — o mesmo que o BudgetEditor mostra.
-      const ref = obraId ? await referenciaDoOrcamento(obraId) : {};
+      const ref = orcamentoId ? await referenciaDoOrcamento(orcamentoId) : {};
       const p = await preverLancamentos(snaps[0].id, undefined, ref);
       setPrevia(p);
       onPrevia?.(p);
@@ -226,11 +265,11 @@ export default function PainelOrcamento({
   }
 
   async function aplicar() {
-    if (!previa || !obraId) return;
+    if (!previa || !orcamentoId) return;
     setOcupado(true);
     setErro(null);
     try {
-      const r = await aplicarNoProjeto(obraId, previa.entries, previa.contexto, 'DERIVADO');
+      const r = await aplicarNoProjeto(orcamentoId, previa.entries, previa.contexto, 'DERIVADO');
       setAviso(
         `${r.adicionadas} linha(s) no orçamento` +
           (r.removidas > 0
@@ -248,12 +287,12 @@ export default function PainelOrcamento({
   // aba enquanto este painel está aberto, e um valor guardado da montagem
   // mentiria justamente no caso que interessa.
   useEffect(() => {
-    if (!obraId) {
+    if (!orcamentoId) {
       setDestinoFechado(null);
       return;
     }
     let vivo = true;
-    orcamentoFechado(obraId)
+    orcamentoFechado(orcamentoId)
       .then((f) => vivo && setDestinoFechado(f))
       // Falhar a consulta NÃO pode bloquear: a trava do serviço continua de pé,
       // e travar a tela por uma leitura que caiu seria pior que deixar seguir.
@@ -261,7 +300,7 @@ export default function PainelOrcamento({
     return () => {
       vivo = false;
     };
-  }, [obraId]);
+  }, [orcamentoId]);
 
   const definicao = MEDIDA_POR_ID.get(novaMedida);
 
@@ -275,43 +314,17 @@ export default function PainelOrcamento({
         </p>
       </div>
 
-      {!obraId && (
-        <div className="border-b border-amber-200 bg-amber-50 px-6 py-3">
-          <p className="text-xs text-amber-800">
-            Esta planta não está vinculada a um orçamento — não há onde aplicar.
-            Escolha o orçamento:
-          </p>
-          <div className="mt-2 flex gap-1.5">
-            <select
-              value={escolhida}
-              onChange={(e) => setEscolhida(e.target.value)}
-              aria-label="Orçamento a vincular"
-              className="min-w-0 flex-1 rounded-md border border-amber-300 px-2 py-1 text-xs bg-white"
-            >
-              <option value="">Selecione…</option>
-              {obras.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => void vincular()}
-              disabled={ocupado || !escolhida}
-              className="shrink-0 rounded-md border border-amber-400 bg-white px-2 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-40"
-            >
-              Vincular
-            </button>
-          </div>
-          {obras.length === 0 && (
-            <p className="mt-1 text-[11px] text-amber-700">
-              Nenhum orçamento nesta organização. Crie o orçamento primeiro, em
-              Engenharia › Orçamentos.
-            </p>
-          )}
-        </div>
-      )}
+      <SecaoDoDestino
+        destino={destino}
+        ocupado={ocupado}
+        orcamentosDaOrg={orcamentosDaOrg}
+        escolhida={escolhida}
+        onEscolher={setEscolhida}
+        nomeDoNovo={nomeDoNovo}
+        onNomeDoNovo={setNomeDoNovo}
+        onVincular={(alvo) => void vincular(alvo)}
+        onCriar={() => void criarOrcamento()}
+      />
 
       {/* Revisão 0 não é "a versão 0": é a ausência de qualquer versão. Dizer
           "a prévia usa a versão 0" mandaria o usuário procurar um snapshot que
@@ -591,11 +604,11 @@ export default function PainelOrcamento({
                 <button
                   type="button"
                   onClick={() => void aplicar()}
-                  disabled={ocupado || !obraId || destinoFechado === true}
+                  disabled={ocupado || !orcamentoId || destinoFechado === true}
                   title={
                     destinoFechado
                       ? 'O orçamento está fechado'
-                      : obraId
+                      : orcamentoId
                         ? 'Substitui as linhas que esta planta já havia gerado'
                         : 'A planta precisa estar vinculada a um orçamento'
                   }
@@ -627,6 +640,141 @@ export default function PainelOrcamento({
           if (alvo) void vincularItem(alvo.medidaId, item.code);
         }}
       />
+    </div>
+  );
+}
+
+const CAMPO = 'h-9 min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 text-sm';
+const BOTAO =
+  'h-9 shrink-0 rounded-md border border-amber-400 bg-white px-3 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-40';
+
+/**
+ * Para onde as linhas vão — o caminho Empreendimento › Obra › Orçamento.
+ *
+ * Mostra a situação e a ÚNICA ação que cabe nela: confirmar o orçamento
+ * sugerido, escolher entre os da obra, criar um, ou (planta solta) escolher
+ * entre os da organização. A obra NÃO se cria aqui: mora no Empreendimento.
+ */
+function SecaoDoDestino({
+  destino,
+  ocupado,
+  orcamentosDaOrg,
+  escolhida,
+  onEscolher,
+  nomeDoNovo,
+  onNomeDoNovo,
+  onVincular,
+  onCriar,
+}: {
+  destino: DestinoDaPlanta | null;
+  ocupado: boolean;
+  orcamentosDaOrg: { id: string; name: string }[];
+  escolhida: string;
+  onEscolher: (id: string) => void;
+  nomeDoNovo: string;
+  onNomeDoNovo: (nome: string) => void;
+  onVincular: (alvo: { id: string; name: string }) => void;
+  onCriar: () => void;
+}) {
+  if (!destino) return null;
+  const caminho = [destino.empreendimento?.name, destino.obra?.name, destino.orcamento?.name].filter(Boolean).join(' › ');
+
+  if (destino.situacao === 'VINCULADO') {
+    return (
+      <p className="border-b border-slate-200 px-6 py-2 text-xs text-slate-600" data-testid="destino-do-orcamento">
+        Destino: <span className="font-medium text-slate-800">{caminho}</span>
+      </p>
+    );
+  }
+
+  const lista = destino.situacao === 'SEM_EMPREENDIMENTO' ? orcamentosDaOrg : destino.orcamentos;
+  const alvoEscolhido = lista.find((o) => o.id === escolhida) ?? null;
+
+  return (
+    <div className="border-b border-amber-200 bg-amber-50 px-6 py-3" data-testid="destino-do-orcamento">
+      {caminho && <p className="text-xs font-medium text-amber-900">{caminho}</p>}
+      {destino.legadoObra && (
+        <p className="mt-1 text-xs text-amber-800">
+          Esta planta estava ligada à obra, não a um orçamento. Confirme o orçamento de destino.
+        </p>
+      )}
+
+      {destino.situacao === 'CONFIRMAR' && destino.orcamento && (
+        <div className="mt-2 flex items-center gap-2">
+          <p className="min-w-0 flex-1 text-xs text-amber-800">
+            As linhas vão para o orçamento <strong>{destino.orcamento.name}</strong>, da obra.
+          </p>
+          <button type="button" className={BOTAO} disabled={ocupado} onClick={() => onVincular(destino.orcamento!)}>
+            Usar este orçamento
+          </button>
+        </div>
+      )}
+
+      {(destino.situacao === 'ESCOLHER' || destino.situacao === 'SEM_EMPREENDIMENTO') && (
+        <>
+          <p className="mt-1 text-xs text-amber-800">
+            {destino.situacao === 'ESCOLHER'
+              ? 'A obra tem mais de um orçamento. Escolha para qual as linhas vão:'
+              : 'Esta planta não está ligada a um Empreendimento. Escolha o orçamento:'}
+          </p>
+          <div className="mt-2 flex gap-1.5">
+            <select value={escolhida} onChange={(e) => onEscolher(e.target.value)} aria-label="Orçamento a vincular" className={CAMPO}>
+              <option value="">Selecione…</option>
+              {lista.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+            <span title={alvoEscolhido ? undefined : 'Escolha um orçamento na lista'}>
+              <button type="button" className={BOTAO} disabled={ocupado || !alvoEscolhido} onClick={() => alvoEscolhido && onVincular(alvoEscolhido)}>
+                Vincular
+              </button>
+            </span>
+          </div>
+          {lista.length === 0 && (
+            <p className="mt-1 text-[11px] text-amber-700">
+              Nenhum orçamento nesta organização. Crie o orçamento primeiro, em Engenharia › Orçamentos.
+            </p>
+          )}
+        </>
+      )}
+
+      {destino.situacao === 'CRIAR_ORCAMENTO' && (
+        <>
+          <p className="mt-1 text-xs text-amber-800">A obra ainda não tem orçamento. Crie um, já pendurado nela:</p>
+          <div className="mt-2 flex gap-1.5">
+            <input
+              value={nomeDoNovo}
+              onChange={(e) => onNomeDoNovo(e.target.value)}
+              aria-label="Nome do novo orçamento"
+              className={CAMPO}
+            />
+            <span title={nomeDoNovo.trim() ? undefined : 'Dê um nome ao orçamento'}>
+              <button type="button" className={BOTAO} disabled={ocupado || !nomeDoNovo.trim()} onClick={onCriar}>
+                Criar orçamento
+              </button>
+            </span>
+          </div>
+        </>
+      )}
+
+      {destino.situacao === 'SEM_OBRA' && (
+        <p className="mt-1 text-xs text-amber-800">
+          O Empreendimento ainda não tem obra, e o orçamento se pendura nela. Crie a obra no Empreendimento, em
+          Vinculações
+          {destino.empreendimento && (
+            <>
+              {' '}
+              —{' '}
+              <a className="font-medium underline" href={`#/empreendimentos?id=${destino.empreendimento.id}`}>
+                abrir o Empreendimento
+              </a>
+            </>
+          )}
+          .
+        </p>
+      )}
     </div>
   );
 }

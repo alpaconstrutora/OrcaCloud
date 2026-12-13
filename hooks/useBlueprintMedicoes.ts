@@ -10,6 +10,8 @@ import {
 } from '../services/blueprintMedicaoService';
 import { referenciaDoOrcamento, resolverItens } from '../services/blueprintBudgetService';
 import { aplicarNoProjeto } from '../services/blueprintBudgetService';
+import { carregarDestinoDaPlanta } from '../services/blueprintDestinoDoOrcamento';
+import { getStudy } from '../services/blueprintService';
 import {
   formaValida,
   transformarPorRecalibracao,
@@ -246,19 +248,24 @@ export function useBlueprintMedicoes(
 
   const enviarAoOrcamento = useCallback(
     async (
-      projectId: string | null,
       studyName: string,
       underlaySha256: string | null,
       mmPorPixel: number | null,
     ) => {
-      if (!projectId) {
-        setErro('Esta planta não está vinculada a uma obra — não há orçamento onde aplicar.');
-        return;
-      }
       setOcupado(true);
       setErro(null);
       setAviso(null);
       try {
+        // O destino é o mesmo do orçamento derivado, lido do BANCO (a prop `study`
+        // do editor não acompanha o vínculo feito no painel) e só se for um
+        // ORCAMENTO: até 13/12/2026 a planta podia apontar para a OBRA.
+        const estudo = await getStudy(studyId);
+        const destino = estudo ? await carregarDestinoDaPlanta({ id: studyId, project_id: estudo.project_id }) : null;
+        if (destino?.situacao !== 'VINCULADO' || !destino.orcamento) {
+          setErro('Esta planta ainda não tem orçamento de destino — escolha-o em Analisar › Quantidades › Orçamento.');
+          return;
+        }
+        const projectId = destino.orcamento.id;
         const codigos = formas.map((f) => f.itemCode).filter((c): c is string => !!c);
         // O preço do orçamento de destino (UF, encargos, competência), como no derivado.
         const itens = await resolverItens(codigos, null, await referenciaDoOrcamento(projectId));

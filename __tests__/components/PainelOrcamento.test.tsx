@@ -56,6 +56,23 @@ vi.mock('../../services/blueprintBudgetService', () => ({
   referenciaDoOrcamento: (...a: unknown[]) => referenciaDoOrcamento(...a),
 }));
 
+// Destino (F1, 13/12/2026): planta → Empreendimento → obra → orçamento. Por
+// padrão, com vínculo = VINCULADO; sem vínculo = planta solta (seletor manual).
+const carregarDestinoDaPlanta = vi.fn();
+const criarOrcamentoDaObra = vi.fn();
+vi.mock('../../services/blueprintDestinoDoOrcamento', () => ({
+  carregarDestinoDaPlanta: (...a: unknown[]) => carregarDestinoDaPlanta(...a),
+}));
+vi.mock('../../services/orcamentoDaObraService', () => ({
+  criarOrcamentoDaObra: (...a: unknown[]) => criarOrcamentoDaObra(...a),
+}));
+const destinoPadrao = async ({ project_id }: { project_id: string | null }) =>
+  project_id
+    ? { situacao: 'VINCULADO', empreendimento: null, obra: null, orcamentos: [], orcamento: { id: project_id, name: 'Residencial Alfa' }, legadoObra: false }
+    : { situacao: 'SEM_EMPREENDIMENTO', empreendimento: null, obra: null, orcamentos: [], orcamento: null, legadoObra: false };
+const EMP = { id: 'emp_1', name: '011 - Garden Cambuhy' };
+const OBRA = { id: 'obra_1', name: 'Garden Cambuhy' };
+
 // E9.2: o cadastro de composição por peça mora no painel; aqui ele começa vazio.
 vi.mock('../../services/blueprintComposicaoService', () => ({
   listarComposicoes: vi.fn().mockResolvedValue([]),
@@ -109,6 +126,7 @@ beforeEach(() => {
   listOrcamentosDaOrganizacao.mockResolvedValue([{ id: 'prj_1', name: 'Residencial Alfa' }]);
   setStudyProject.mockResolvedValue({ ...study, project_id: 'prj_1' });
   orcamentoFechado.mockResolvedValue(false);
+  carregarDestinoDaPlanta.mockImplementation(destinoPadrao);
 });
 
 async function montar(over: Partial<BlueprintStudy> = {}) {
@@ -193,7 +211,7 @@ describe('PainelOrcamento · o que o painel oferece', () => {
 
     const aplicar = await screen.findByRole('button', { name: /aplicar no orçamento/i });
     expect(aplicar).toBeDisabled();
-    expect(screen.getByText(/não está vinculada a um orçamento/i)).toBeInTheDocument();
+    expect(await screen.findByText(/escolha o orçamento/i)).toBeInTheDocument();
   });
 
   it('com obra vinculada, Aplicar chama o serviço e relata a substituição', async () => {
@@ -327,7 +345,9 @@ describe('PainelOrcamento · vincular a obra', () => {
     await montar();
     const user = userEvent.setup();
 
-    await user.selectOptions(await screen.findByLabelText(/orçamento a vincular/i), 'prj_1');
+    // Espera a OPÇÃO, não o seletor: a lista chega depois do destino resolvido.
+    await screen.findByRole('option', { name: 'Residencial Alfa' });
+    await user.selectOptions(screen.getByLabelText(/orçamento a vincular/i), 'prj_1');
     await user.click(screen.getByRole('button', { name: /^vincular$/i }));
 
     await waitFor(() => expect(setStudyProject).toHaveBeenCalledWith('std_1', 'prj_1'));
@@ -629,5 +649,85 @@ describe('PainelOrcamento · divergência parcial (rampa fora de uma linha gerad
     await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
     expect(await screen.findByText(/com parte de fora/i)).toBeInTheDocument();
     expect(screen.queryByText(/recusada/i)).toBeNull();
+  });
+});
+
+describe('PainelOrcamento · destino pelo Empreendimento (F1)', () => {
+  it('planta do Empreendimento com UM orçamento na obra: mostra o caminho e confirma num clique', async () => {
+    carregarDestinoDaPlanta.mockImplementation(async ({ project_id }: { project_id: string | null }) =>
+      project_id
+        ? { situacao: 'VINCULADO', empreendimento: EMP, obra: OBRA, orcamentos: [], orcamento: { id: 'orc_1', name: 'Garden' }, legadoObra: false }
+        : { situacao: 'CONFIRMAR', empreendimento: EMP, obra: OBRA, orcamentos: [{ id: 'orc_1', name: 'Garden' }], orcamento: { id: 'orc_1', name: 'Garden' }, legadoObra: false },
+    );
+    setStudyProject.mockResolvedValue({ ...study, project_id: 'orc_1' });
+    await montar();
+    const user = userEvent.setup();
+
+    const secao = await screen.findByTestId('destino-do-orcamento');
+    expect(within(secao).getByText('011 - Garden Cambuhy › Garden Cambuhy › Garden')).toBeInTheDocument();
+    await user.click(within(secao).getByRole('button', { name: /usar este orçamento/i }));
+
+    await waitFor(() => expect(setStudyProject).toHaveBeenCalledWith('std_1', 'orc_1'));
+    expect(await screen.findByText(/Destino:/)).toBeInTheDocument();
+    expect(await screen.findByText(/vinculada ao orçamento "Garden"/)).toBeInTheDocument();
+  });
+
+  it('obra sem orçamento: cria pendurado na obra (nome sugerido) e já vincula', async () => {
+    carregarDestinoDaPlanta.mockImplementation(async ({ project_id }: { project_id: string | null }) =>
+      project_id
+        ? { situacao: 'VINCULADO', empreendimento: EMP, obra: OBRA, orcamentos: [], orcamento: { id: 'orc_novo', name: 'Garden Cambuhy — Planta' }, legadoObra: false }
+        : { situacao: 'CRIAR_ORCAMENTO', empreendimento: EMP, obra: OBRA, orcamentos: [], orcamento: null, legadoObra: false },
+    );
+    criarOrcamentoDaObra.mockResolvedValue({ id: 'orc_novo', name: 'Garden Cambuhy — Planta' });
+    setStudyProject.mockResolvedValue({ ...study, project_id: 'orc_novo' });
+    await montar();
+    const user = userEvent.setup();
+
+    expect(await screen.findByLabelText(/nome do novo orçamento/i)).toHaveValue('Garden Cambuhy — Planta');
+    await user.click(screen.getByRole('button', { name: /criar orçamento/i }));
+
+    await waitFor(() => expect(criarOrcamentoDaObra).toHaveBeenCalledWith('obra_1', 'Garden Cambuhy — Planta'));
+    await waitFor(() => expect(setStudyProject).toHaveBeenCalledWith('std_1', 'orc_novo'));
+  });
+
+  it('nome vazio: Criar desligado e diz por quê', async () => {
+    carregarDestinoDaPlanta.mockResolvedValue({ situacao: 'CRIAR_ORCAMENTO', empreendimento: EMP, obra: OBRA, orcamentos: [], orcamento: null, legadoObra: false });
+    await montar();
+    const user = userEvent.setup();
+    await user.clear(await screen.findByLabelText(/nome do novo orçamento/i));
+    const botao = screen.getByRole('button', { name: /criar orçamento/i });
+    expect(botao).toBeDisabled();
+    expect(botao.parentElement).toHaveAttribute('title', 'Dê um nome ao orçamento');
+  });
+
+  it('Empreendimento sem obra: não cria obra aqui, aponta o Empreendimento', async () => {
+    carregarDestinoDaPlanta.mockResolvedValue({ situacao: 'SEM_OBRA', empreendimento: EMP, obra: null, orcamentos: [], orcamento: null, legadoObra: false });
+    await montar();
+    const link = await screen.findByRole('link', { name: /abrir o empreendimento/i });
+    expect(link).toHaveAttribute('href', '#/empreendimentos?id=emp_1');
+    expect(screen.queryByRole('button', { name: /criar orçamento/i })).not.toBeInTheDocument();
+  });
+
+  it('vínculo antigo com a OBRA: avisa e pede confirmar o orçamento — Aplicar não vai para a obra', async () => {
+    carregarDestinoDaPlanta.mockResolvedValue({ situacao: 'CONFIRMAR', empreendimento: null, obra: OBRA, orcamentos: [{ id: 'orc_1', name: 'Garden' }], orcamento: { id: 'orc_1', name: 'Garden' }, legadoObra: true });
+    preverLancamentos.mockResolvedValue({
+      entries: [{ id: 'bp:std_1:map_1:total', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 1, phase: '', group: 'G' }],
+      divergencias: [], contexto: CONTEXTO, totalEstimado: 50, cobertura: COBERTURA,
+    });
+    await montar({ project_id: 'obra_1' });
+    expect(await screen.findByText(/estava ligada à obra/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
+    expect(await screen.findByRole('button', { name: /aplicar no orçamento/i })).toBeDisabled();
+  });
+
+  it('vários orçamentos na obra: escolhe na lista da obra (não na da organização)', async () => {
+    carregarDestinoDaPlanta.mockResolvedValue({
+      situacao: 'ESCOLHER', empreendimento: EMP, obra: OBRA,
+      orcamentos: [{ id: 'a', name: 'Executivo' }, { id: 'b', name: 'Torre B' }], orcamento: null, legadoObra: false,
+    });
+    await montar();
+    expect(await screen.findByRole('option', { name: 'Executivo' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Residencial Alfa' })).not.toBeInTheDocument();
+    expect(listOrcamentosDaOrganizacao).not.toHaveBeenCalled();
   });
 });

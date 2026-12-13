@@ -7,10 +7,8 @@ import { contractService } from '../services/contractService';
 import { organizationService } from '../services/organizationService';
 import { useConfirm } from '../components/ui/confirm';
 import { useOrgWriteTarget } from './useOrgContext';
-import { projectTypeTemplatesService } from '../services/projectTypeTemplatesService';
+import { herdarDaObra, type ObraParaHeranca } from '../services/orcamentoDaObraService';
 import { BudgetEntry, ProjectSettings, Organization, Contract } from '../types';
-import { TipoObra } from '../types/project';
-import { WBSGroup, WBSPhase } from '../types/budget';
 import { INITIAL_PROJECT_SETTINGS, INITIAL_BUDGET, BASE_CUB_RATES, CUB_STANDARDS_DATA } from '../constants';
 
 interface UseProjectOperationsProps {
@@ -73,7 +71,7 @@ export const useProjectOperations = ({
       const baseRate = BASE_CUB_RATES[data.location as keyof typeof BASE_CUB_RATES] || 2000.00;
       const multiplier = CUB_STANDARDS_DATA[data.standard as keyof typeof CUB_STANDARDS_DATA]?.multiplier || 1.0;
       const estimatedCubRate = baseRate * multiplier;
-      const newSettings = {
+      let newSettings = {
         ...(projectModalMode === 'edit' ? projectSettings : INITIAL_PROJECT_SETTINGS),
         ...data,
         cubRate: estimatedCubRate,
@@ -84,19 +82,18 @@ export const useProjectOperations = ({
         ...(data.code ? { code: data.code } : {})
       } as ProjectSettings;
 
-      // Organização em cascata: um projeto vinculado a outro (Orçamento/Planejamento
-      // → Obra, via settings.linkedProjectId) SEMPRE herda a organização do pai —
-      // que remonta ao Empreendimento. Sem isto, o org vinha do seletor do modal
-      // (default = primeira org) e podia divergir da Obra, criando "mistura". Vale
-      // para create e edit, orçamento e planejamento. A trava do banco é a rede de
-      // segurança. `linkedProject` é reusado logo abaixo para o template de WBS.
-      let linkedProject: Awaited<ReturnType<typeof projectService.loadProject>> = null;
+      // Vinculado a uma obra (settings.linkedProjectId): herda a organização dela
+      // (criar e editar) e, ao criar um ORCAMENTO, a EAP do template do tipo de
+      // obra. Regra única em services/orcamentoDaObraService.ts — a Planta cria
+      // orçamento pelo mesmo caminho.
       if (newSettings.linkedProjectId) {
         try {
-          linkedProject = await projectService.loadProject(newSettings.linkedProjectId);
-          const parentOrg = (linkedProject as any)?.organization_id
-            || (linkedProject?.settings as any)?.organizationId;
-          if (parentOrg) newSettings.organizationId = parentOrg;
+          const linkedProject = await projectService.loadProject(newSettings.linkedProjectId);
+          if (linkedProject) {
+            newSettings = await herdarDaObra(newSettings, linkedProject as ObraParaHeranca, {
+              criando: projectModalMode === 'create',
+            });
+          }
         } catch {
           // Non-critical: se não carregar o pai, mantém a org já resolvida.
         }
@@ -108,31 +105,6 @@ export const useProjectOperations = ({
         const alvo = await resolveWriteOrg('single');
         if (!alvo) { showToast(semOrganizacao, 'error'); return; }
         newSettings.organizationId = alvo.kind === 'org' ? alvo.orgId : alvo.orgIds[0];
-      }
-
-      // Auto-populate WBS from tipo_obra template when creating an ORCAMENTO linked to an OBRA
-      if (projectModalMode === 'create' && newSettings.classification === 'ORCAMENTO' && newSettings.linkedProjectId) {
-        try {
-          const tipoObra = (linkedProject?.settings as any)?.tipoObra as TipoObra | undefined;
-          if (tipoObra) {
-            const tmpl = await projectTypeTemplatesService.getTemplate(tipoObra, newSettings.organizationId);
-            if (tmpl && tmpl.eap_phases.length > 0 && (!newSettings.wbs || newSettings.wbs.length === 0)) {
-              const phases: WBSPhase[] = tmpl.eap_phases.map(p => ({
-                id: `eap-${p.code}`,
-                name: `${p.code} ${p.name}`,
-                subPhases: [],
-              }));
-              const wbsGroup: WBSGroup = {
-                id: 'eap-padrao',
-                name: 'EAP Padrão',
-                phases,
-              };
-              newSettings.wbs = [wbsGroup];
-            }
-          }
-        } catch {
-          // Non-critical: proceed without WBS pre-population if template fetch fails
-        }
       }
 
       if (projectModalMode === 'create') {

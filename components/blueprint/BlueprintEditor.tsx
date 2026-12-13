@@ -24053,7 +24053,6 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               onRemover={(id) => void medicoes.remover(id)}
               onEnviarOrcamento={() =>
                 void medicoes.enviarAoOrcamento(
-                  study.project_id,
                   study.name,
                   fundo.linha?.file_sha256 ?? null,
                   fundo.underlay?.mmPorPixel ?? null,

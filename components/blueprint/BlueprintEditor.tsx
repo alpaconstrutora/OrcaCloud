@@ -423,6 +423,7 @@ import { HIPOTESES_EIXOS_PADRAO, eixosNaConvencaoAntiga, normalizarHipotesesDeEi
 import PainelRestricoes from './PainelRestricoes';
 import FichaDoElemento from './FichaDoElemento';
 import { fichaDoElemento } from '../../utils/blueprintFicha';
+import { estadoDaPlanta, sinalDoRascunho } from '../../utils/blueprintSinaisDePronto';
 import { deleteParameterDefinition, listParameterDefinitions, updateParameterDefinition, type DefinicaoDeParametro } from '../../services/blueprintParameterDefinitionService';
 import { camposDoTelhado, propriedadesDaEscada, propriedadesDoTelhado, type PropriedadesDeEscada } from '../../utils/blueprintTipos';
 import { conferirRestricoes, violacoes } from '../../utils/blueprintRestricoes';
@@ -2074,6 +2075,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   /** Elevacao OU corte - as duas vistas que o `ElevationCanvas` desenha. */
   const vistaEhProjecao = ehVistaDeProjecao(vista) && (!corteDaVista(vista) || !!corteAtual);
   const em3d = vista === '3d';
+  // SINAIS DE PRONTO (12/12/2026) — `data-planta-estado` na raiz, para os roteiros de conferência esperarem o editor
+  // em vez de dormir. O canvas 2D avisa o 1º desenho UMA vez por montagem (`onPrimeiroDesenho`); recarregar o rascunho
+  // o desmonta, então o aviso volta a valer. Um setState por carga, não por quadro. Ver `utils/blueprintSinaisDePronto.ts`.
+  const [canvasDesenhou, setCanvasDesenhou] = useState(false);
+  const marcarPrimeiroDesenho = useCallback(() => setCanvasDesenhou(true), []);
+  useEffect(() => {
+    if (editor.loading) setCanvasDesenhou(false);
+  }, [editor.loading]);
+  const sinalDaPlanta = estadoDaPlanta({ carregando: editor.loading, vistaUsaCanvas2d: !em3d && !vistaEhProjecao, canvasDesenhou });
   // As abas que esta vista admite, e a que está aberta de fato. "Modificar" só
   // com seleção na planta.
   const modificarDisponivel = !emVista && editor.selectedIds.length > 0;
@@ -15192,6 +15202,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     <div
       className={`flex h-full flex-col bg-slate-50 ${telaCheia ? 'fixed inset-0 z-40' : ''}`}
       data-tela-cheia={telaCheia ? '' : undefined}
+      // Sinais para os roteiros de conferência — invisíveis (ver `utils/blueprintSinaisDePronto.ts`).
+      data-planta-estado={sinalDaPlanta}
+      data-rascunho={sinalDoRascunho(editor.saveState)}
+      data-ferramenta={editor.tool}
       hidden={telaAberta != null}
     >
 
@@ -18750,6 +18764,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             <div className="flex h-full">
               <div className="relative h-full min-w-0 flex-1">
                 <BlueprintCanvas
+                  onPrimeiroDesenho={marcarPrimeiroDesenho}
                   materiaisPorCodigo={bibliotecaDaAparencia.porCodigo}
                   pressoesDaAgua={pressoesDaAgua}
                   referenciasEmPlanta={referenciasEmPlanta.length ? referenciasEmPlanta : undefined}

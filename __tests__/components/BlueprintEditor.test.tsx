@@ -9698,3 +9698,58 @@ describe('BlueprintEditor · excluir vão livre pergunta se fecha com parede', (
     expect(paredesNaLista()).toBe(5);
   });
 });
+
+// ─── Sinais de "pronto" para os roteiros de conferência (12/12/2026) ──────────
+//
+// Os roteiros Playwright dormiam 35–51 s em `waitForTimeout` fixo por não saber
+// quando o editor estava pronto. A raiz do editor passa a dizer, em atributos
+// invisíveis: `data-planta-estado`, `data-rascunho` e `data-ferramenta`. Ver
+// `utils/blueprintSinaisDePronto.ts`.
+describe('BlueprintEditor · sinais de pronto (12/12/2026)', () => {
+  const raiz = () => document.querySelector<HTMLElement>('[data-planta-estado]');
+
+  it('data-planta-estado: "carregando" enquanto o rascunho não chega; "pronta" depois do 1º desenho do canvas; data-ferramenta diz a ativa', async () => {
+    let entregar!: (m: unknown) => void;
+    loadBranchModel.mockImplementationOnce(() => new Promise((r) => { entregar = r; }));
+    await montar();
+    expect(raiz()).not.toBeNull();
+    expect(raiz()).toHaveAttribute('data-planta-estado', 'carregando');
+    await act(async () => entregar(null));
+    await waitFor(() => expect(raiz()).toHaveAttribute('data-planta-estado', 'pronta'));
+    expect(document.querySelector('canvas[role="application"]')).toBeInTheDocument();
+    expect(raiz()).toHaveAttribute('data-rascunho', 'salvo');
+    // O editor nasce com a Parede ativa (ou a ferramenta lembrada) — o roteiro lê daqui.
+    expect(raiz()).toHaveAttribute('data-ferramenta', 'parede');
+    await userEvent.setup().click(botao(/^selecionar$/i));
+    expect(raiz()).toHaveAttribute('data-ferramenta', 'selecionar');
+  });
+
+  it('data-rascunho: sujo → salvando → salvo, da MESMA fonte do "Rascunho salvo" da barra', async () => {
+    const k = await import('../../utils/blueprintKernel');
+    const nivel = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });
+    const t = nivel.model.levels[0].id;
+    loadBranchModel.mockResolvedValue(
+      k.applyBatch(nivel.model, [
+        { type: 'AddStructural', levelId: t, kind: 'PILAR', pontos: [k.point(1000, 1000)], larguraMm: 200, profundidadeMm: 200, alturaMm: 2800, rotulo: 'P1' },
+      ]).model,
+    );
+    await montar();
+    await waitFor(() => expect(raiz()).toHaveAttribute('data-planta-estado', 'pronta'));
+    expect(raiz()).toHaveAttribute('data-rascunho', 'salvo');
+    const user = userEvent.setup();
+    await abrirComponentes(user);
+    await user.click(await screen.findByRole('button', { name: /^P1 · Pilar/ }));
+
+    const { saveDraft } = await import('../../services/blueprintService');
+    let concluir!: () => void;
+    vi.mocked(saveDraft).mockImplementationOnce(() => new Promise((r) => { concluir = () => r('hash'); }) as never);
+    await user.click(screen.getByRole('tab', { name: 'Modificar' }));
+    await user.click(within(screen.getByRole('toolbar')).getByRole('button', { name: /^excluir$/i }));
+    expect(raiz()).toHaveAttribute('data-rascunho', 'sujo');
+    expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
+    await waitFor(() => expect(raiz()).toHaveAttribute('data-rascunho', 'salvando'), { timeout: 5000 });
+    await act(async () => concluir());
+    await waitFor(() => expect(raiz()).toHaveAttribute('data-rascunho', 'salvo'));
+    expect(screen.getByText('Rascunho salvo')).toBeInTheDocument();
+  });
+});

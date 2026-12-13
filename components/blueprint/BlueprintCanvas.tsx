@@ -1299,6 +1299,11 @@ interface Props {
    */
   onVistaMudou?: (limites: { x0: number; y0: number; x1: number; y1: number }) => void;
   /**
+   * Chamado UMA vez por montagem, logo depois do 1º desenho (o efeito de desenho é síncrono e roda antes). Alimenta o
+   * `data-planta-estado` do editor — sinal para os roteiros de conferência (`utils/blueprintSinaisDePronto.ts`).
+   */
+  onPrimeiroDesenho?: () => void;
+  /**
    * Quais tipos de ENCAIXE valem agora.
    *
    * ⚠️ Ausente = TODOS ligados, e não nenhum. Um `Set` vazio é uma resposta
@@ -1897,6 +1902,7 @@ export default function BlueprintCanvas({
   enquadrarPrancha = null,
   navegacao = null,
   onVistaMudou,
+  onPrimeiroDesenho,
   encaixesAtivos: encaixesAtivosProp,
   mostrarCircuitos = true,
   exibicaoEletrica: exibicaoEletricaProp = EXIBICAO_ELETRICA_PADRAO,
@@ -10659,6 +10665,16 @@ export default function BlueprintCanvas({
     exibicaoEletrica,
     mostrarCircuitos,
   ]);
+
+  // SINAL DE PRONTO (12/12/2026): declarado DEPOIS do efeito de desenho — efeitos rodam na ordem da declaração, então
+  // quando este roda o 1º desenho já aconteceu. Uma vez por montagem: o editor desmonta o canvas ao recarregar.
+  const primeiroDesenhoAvisado = useRef(false);
+  useEffect(() => {
+    if (primeiroDesenhoAvisado.current) return;
+    primeiroDesenhoAvisado.current = true;
+    onPrimeiroDesenho?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ── Interação ─────────────────────────────────────────────────────────────
   /**

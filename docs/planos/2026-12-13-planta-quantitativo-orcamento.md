@@ -121,7 +121,14 @@ Garden têm parede — registrar, não inventar andares).
   gravar. O risco real é o editor aberto em outra aba com estado velho, que grava DEPOIS ("quem grava por último
   vence", sem detecção de conflito no `usePersistenceSync` — comportamento geral do app, não desta frente). A saída é
   a F4.2: aberto no orçamento, o drawer grava no estado do editor. Risco conhecido registrado.
-- [ ] F1.1 · [ ] F1.2 · [ ] F1.3
+- [x] F1.1 — `services/blueprintDestinoDoOrcamento.ts`: `decidirDestino` (pura) + `carregarDestinoDaPlanta`; situações
+  VINCULADO / CONFIRMAR / ESCOLHER / CRIAR_ORCAMENTO / SEM_OBRA / SEM_EMPREENDIMENTO; vínculo legado com a OBRA marcado.
+- [x] F1.2 — `services/orcamentoDaObraService.ts`: `herdarDaObra` (o hook do modal passou a usá-la) e `criarOrcamentoDaObra`
+  (pelo `saveProject`, com código sequencial). ⚠️ Achado: no MODAL a EAP do template do tipo de obra nunca entra, porque
+  `INITIAL_PROJECT_SETTINGS` já traz a EAP padrão "01. Execução da Obra" (defeito anterior, não mexido — perguntar ao
+  usuário). Na Planta o orçamento novo nasce com a EAP do template; sem template, a padrão.
+- [x] F1.3 (código) — o painel grava a escolha em `blueprint_studies.project_id`; as Medições leem o destino do banco e só
+  enviam com orçamento confirmado. A conferência do Garden fica na F5.
 - [ ] F2.1 · [ ] F2.2 · [ ] F2.3
 - [ ] F3.1 · [ ] F3.2
 - [ ] F4.1 · [ ] F4.2 · [ ] F4.3

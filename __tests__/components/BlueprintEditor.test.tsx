@@ -351,6 +351,11 @@ vi.mock('../../services/blueprintKitService', () => ({
   salvarKit: vi.fn(),
   apagarKit: vi.fn(),
 }));
+// F1 (13/12/2026): destino do orçamento pelo Empreendimento. Aqui, planta solta.
+vi.mock('../../services/blueprintDestinoDoOrcamento', () => ({
+  carregarDestinoDaPlanta: vi.fn(async () => ({ situacao: 'SEM_EMPREENDIMENTO', empreendimento: null, obra: null, orcamentos: [], orcamento: null, legadoObra: false })),
+}));
+
 vi.mock('../../services/blueprintBudgetService', () => ({
   listMappings: vi.fn(async () => []),
   saveMapping: vi.fn(async () => ({})),

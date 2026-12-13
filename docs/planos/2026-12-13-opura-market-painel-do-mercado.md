@@ -187,3 +187,23 @@ Com "Todos os tipos", o que é contagem soma tudo, e o que é R$/m² aparece por
   comparavam por tipo ou são contagem: seguem iguais.
 - [x] Conferido no harness com os 810 anúncios reais (`passeio.mjs` ganhou "Todos" e portões exatos).
 
+## Pedido posterior 3 (13/12/2026): casa com terreno muito grande à parte
+
+Ao entregar "Todos os tipos", eu apontei que as primeiras Oportunidades eram "casas" de 84.700 e
+6.000 m², da Conexão 381, comparadas com a casa urbana do bairro (99,8% abaixo). Propus tratar a casa
+com terreno muito grande como faixa à parte, como já fazemos com o terreno. O usuário respondeu:
+
+> sim
+
+- **Causa:** a Conexão 381 grava o tamanho do terreno como área privativa (103 das 104 casas têm a
+  privativa igual à total). As 19 casas acima de 1.000 m² são chácaras, sítios e até um "terreno às
+  margens da BR 381", com R$/m² de R$ 7 a R$ 600.
+- [x] `tipoDoPainel`: casa com área acima de 1.000 m² vira "Casa acima de 1.000 m²". O filtro, o produto
+  por tipo, a viabilidade (coluna Casa) e as oportunidades leem daqui. Os atalhos para a Tabela
+  mandam "Casa", que é o tipo gravado.
+- [x] Dados reais: a mediana da casa foi de R$ 3.227 para R$ 3.442/m² (205 casas); as 19 grandes têm
+  mediana de R$ 103/m²; nenhuma chácara aparece mais como oportunidade.
+- Fora daqui: os módulos que comparam por raio (Imovib, concorrentes) continuam lendo `property_type`.
+  Corrigir na origem (a importação da Conexão 381 separar área construída de terreno, ou classificar
+  "Chácara") pede reimportação e fica para quando o usuário pedir.
+

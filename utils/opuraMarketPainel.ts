@@ -63,6 +63,22 @@ export function diasDesdeAPublicacao(l: OpuraMarketListing, agora: Date): number
 
 const numeros = (vs: (number | null)[]) => vs.filter((v): v is number => v != null);
 
+/** Acima disto, "casa" é chácara, sítio ou gleba com casa: o R$/m² é preço ÷ terreno. */
+export const AREA_DE_CASA_GRANDE = 1000;
+export const CASA_AREA_GRANDE = 'Casa acima de 1.000 m²';
+
+/**
+ * Tipo do anúncio PARA O PAINEL. Casa com área acima de 1.000 m² é outro produto:
+ * a Conexão 381 grava o terreno como área privativa, e chácaras de 6.000 a
+ * 84.700 m² (R$ 7 a R$ 100/m²) entravam na mediana da casa urbana (≈ R$ 3.200/m²)
+ * e viravam "oportunidade 99,8% abaixo" (13/12/2026). Um lugar só: filtro,
+ * medianas, produto por tipo, viabilidade e oportunidades leem daqui.
+ */
+export function tipoDoPainel(l: OpuraMarketListing): string {
+  if (l.propertyType === 'Casa' && (areaDo(l) ?? 0) > AREA_DE_CASA_GRANDE) return CASA_AREA_GRANDE;
+  return l.propertyType || 'Sem tipo';
+}
+
 // ── Filtro do painel ─────────────────────────────────────────────────────────
 
 export interface FiltrosDoPainel {
@@ -73,7 +89,7 @@ export interface FiltrosDoPainel {
 
 export function filtrarParaPainel(ls: readonly OpuraMarketListing[], f: FiltrosDoPainel): OpuraMarketListing[] {
   return ls.filter(l =>
-    (f.tipo === TODOS || l.propertyType === f.tipo)
+    (f.tipo === TODOS || tipoDoPainel(l) === f.tipo)
     && (f.padrao === TODOS || (f.padrao === SEM_PADRAO ? !l.constructionStandard : l.constructionStandard === f.padrao))
     && (f.bairroId === TODOS || (f.bairroId === SEM_BAIRRO ? !l.neighborhoodId : l.neighborhoodId === f.bairroId)));
 }
@@ -241,7 +257,7 @@ export function produtoPorDormitorios(ls: readonly OpuraMarketListing[]): LinhaD
 export function produtoPorTipo(ls: readonly OpuraMarketListing[]): LinhaDeProduto[] {
   const grupos = new Map<string, OpuraMarketListing[]>();
   for (const l of ls) {
-    const tipo = l.propertyType || 'Sem tipo';
+    const tipo = tipoDoPainel(l);
     grupos.set(tipo, [...(grupos.get(tipo) ?? []), l]);
   }
   return [...grupos].map(([tipo, g]) => linhaDeProduto(tipo, g))
@@ -319,7 +335,8 @@ export function viabilidadePorBairro(
     const v = m2Do(l);
     if (!l.neighborhoodId || v == null) continue;
     const tipos = porBairroETipo.get(l.neighborhoodId) ?? new Map<string, number[]>();
-    tipos.set(l.propertyType, [...(tipos.get(l.propertyType) ?? []), v]);
+    const tipo = tipoDoPainel(l);
+    tipos.set(tipo, [...(tipos.get(tipo) ?? []), v]);
     porBairroETipo.set(l.neighborhoodId, tipos);
   }
   const medianaDe = (vs: number[] | undefined) => (vs && vs.length >= AMOSTRA_MINIMA ? mediana(vs) : null);
@@ -365,7 +382,7 @@ export function oportunidades(ls: readonly OpuraMarketListing[], limite = 10): O
   for (const l of ls) {
     if (!l.neighborhoodId || m2Do(l) == null) continue;
     const lote = l.propertyType === 'Terreno' ? faixaDoLote(areaDo(l)) : '';
-    const chave = `${l.neighborhoodId}|${l.propertyType}|${lote}`;
+    const chave = `${l.neighborhoodId}|${tipoDoPainel(l)}|${lote}`;
     grupos.set(chave, [...(grupos.get(chave) ?? []), l]);
   }
   const saida: Oportunidade[] = [];

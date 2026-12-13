@@ -122,7 +122,6 @@ const BASELINE: Record<string, number> = {
     'components/blueprint/PainelKitsDeInsercao.tsx': 1,      // PLANTA
     'components/blueprint/PainelLod.tsx': 2,                 // PLANTA
     'components/blueprint/PainelMedicoes.tsx': 2,            // PLANTA
-    'components/blueprint/PainelOrcamento.tsx': 1,           // PLANTA
     'components/blueprint/PainelParedeSelecionada.tsx': 2,   // PLANTA
     'components/blueprint/PainelPlugin.tsx': 2,              // PLANTA
     'components/blueprint/PainelQuadroSelecionado.tsx': 1,   // PLANTA

@@ -14201,6 +14201,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               avaliacao={avaliacao}
               onAbrirAvaliacao={() => setTelaAberta('avaliacao')}
               rotuloDoUso={rotuloDoUsoNoDesenho}
+              // O drawer mora na raiz do editor, que fica `hidden` com tela aberta: fecha a tela (e volta à planta
+              // baixa, onde o Orçamento existe) antes de abrir — senão o drawer nasce invisível.
+              onEnviarAoOrcamento={() => {
+                setTelaAberta(null);
+                setVista('planta');
+                setRelatorio('orcamento');
+              }}
             />
           </div>
         </div>
@@ -16998,7 +17005,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     rotulo="Orçamento"
                     ativo={relatorioAberto === 'orcamento'}
                     onClick={() => alternarRelatorio('orcamento')}
-                    ajuda="A ponte com o orçamento da obra: prévia e aplicação por elemento"
+                    ajuda="A ponte com Engenharia › Orçamentos: destino, prévia e aplicação por elemento"
                   />
                 )}
                 <BotaoDoRibbon
@@ -23731,7 +23738,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             {relatorioNoDrawer === 'restricoes' &&
               'As intenções declaradas — sobre o eixo, distância ao eixo, comprimento travado, mesmo comprimento, paralela — conferidas contra o desenho. A restrição não trava o gesto: a violada mostra o desvio e oferece Ajustar (um comando, Ctrl+Z desfaz).'}
             {relatorioNoDrawer === 'orcamento' &&
-              'A ponte com o orçamento da obra: o de-para dos itens e a prévia do que a versão publicada gera.'}
+              'A ponte com Engenharia › Orçamentos: o destino (Empreendimento › Obra › Orçamento), o de-para dos itens e a prévia do que a versão publicada gera.'}
             {relatorioNoDrawer === 'loteamento' &&
               'Área e testada mínimas, lote encravado, número repetido na quadra e o percentual de áreas públicas. Os mínimos vêm da zona do estudo quando informados; senão, do piso da Lei 6.766/79. Só acusa — nada trava o desenho.'}
             {relatorioNoDrawer === 'sigef' &&

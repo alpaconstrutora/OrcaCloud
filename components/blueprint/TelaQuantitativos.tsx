@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { volumeDoAmbienteM3 } from '../../utils/blueprintNumeracao';
-import { Calculator } from 'lucide-react';
+import { Calculator, Send } from 'lucide-react';
 import { ROTULO_DA_CONEXAO, medidaDaBitola, nomeDoTipoEstrutural, type BlueprintModel, type DisciplinaDeRede, type MaterialDeTubo, type TipoDePontoEletrico, type TipoDePontoHidraulico, type computeQuantities } from '../../utils/blueprintKernel';
 import { FICHA_DO_MATERIAL } from '../../utils/blueprintHidraulicaPressao';
 import { ROTULO_DA_DISCIPLINA, ROTULO_DO_PONTO_ELETRICO } from '../../utils/blueprintRede';
@@ -187,6 +187,11 @@ interface Props {
   porCodigoDeMaterial?: Map<string, Material>;
   /** O nome do uso do ambiente no catálogo da organização — o "onde" da aba Componentes. Ausente = o do app. */
   rotuloDoUso?: RotuloDoUsoNoDesenho;
+  /**
+   * A porta para Engenharia › Orçamentos (F2, 13/12/2026): abre o drawer "Planta → Orçamento".
+   * É o MESMO drawer do item Orçamento do menu Quantidades — um lugar só para enviar (§18.1).
+   */
+  onEnviarAoOrcamento?: () => void;
 }
 
 type Fmt = (v: number) => string;
@@ -196,7 +201,7 @@ const num = (fmt: Fmt, v: number) => <span className="block text-right text-sm t
 const nomeDoMaterial = (material: string | null | undefined) =>
   material && material in FICHA_DO_MATERIAL ? ` · ${FICHA_DO_MATERIAL[material as MaterialDeTubo].rotulo}` : '';
 
-export default function TelaQuantitativos({ model, quant, armadura, revisao, oficial, gerando, onGerar, dirty, onSelecionarPeca, avaliacao, onAbrirAvaliacao, porCodigoDeMaterial, rotuloDoUso }: Props) {
+export default function TelaQuantitativos({ model, quant, armadura, revisao, oficial, gerando, onGerar, dirty, onSelecionarPeca, avaliacao, onAbrirAvaliacao, porCodigoDeMaterial, rotuloDoUso, onEnviarAoOrcamento }: Props) {
   const t = quant.totais;
   // PAVIMENTOS: o mapa entidade → nível, as linhas por pavimento e o filtro
   // das abas de ambiente/peça. O filtro só aparece com dois níveis ou mais —
@@ -415,10 +420,36 @@ export default function TelaQuantitativos({ model, quant, armadura, revisao, ofi
 
   const vazio = quant.ambientes.length === 0 && quant.estruturas.length === 0;
 
+  // ENVIAR AO ORÇAMENTO (F2): só a versão PUBLICADA vira linha — o rascunho que difere dela não.
+  const motivoSemEnvio =
+    revisao === 0
+      ? 'Publique uma versão para enviar — o orçamento não cita rascunho'
+      : dirty
+        ? `Publique a versão para enviar — o desenho mudou desde a revisão ${revisao}`
+        : null;
+  // Azul sólido só quando é a única ação do cartão: com "Gerar oficial" na tela, o azul é dele (§17).
+  const enviarEhPrimario = revisao > 0 && !!oficial;
+  const botaoEnviar = onEnviarAoOrcamento && (
+    <span className="shrink-0" title={motivoSemEnvio ?? 'Destino, prévia e aplicar no orçamento da Engenharia'}>
+      <button
+        type="button"
+        onClick={onEnviarAoOrcamento}
+        disabled={!!motivoSemEnvio}
+        className={`inline-flex h-9 items-center gap-2 rounded-[6px] px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+          enviarEhPrimario ? 'bg-blue-600 text-white hover:bg-blue-700' : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+        }`}
+      >
+        <Send className="h-4 w-4" />
+        Enviar ao orçamento
+      </button>
+    </span>
+  );
+
   return (
     <div className="space-y-4">
       {/* OFICIAL × AO VIVO. A distinção é o ponto: o orçamento cita o oficial. */}
-      <div className="rounded-[10px] border border-slate-200 bg-white p-4" data-testid="quantitativo-oficial">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-slate-200 bg-white p-4" data-testid="quantitativo-oficial">
+        <div className="min-w-0 flex-[1_1_20rem]">
         {revisao === 0 ? (
           <p className="text-sm text-slate-600">
             Do desenho atual (política {quant.policy.version}). Publique uma versão para gerar o quantitativo oficial — o orçamento não cita rascunho.
@@ -450,6 +481,8 @@ export default function TelaQuantitativos({ model, quant, armadura, revisao, ofi
             </button>
           </div>
         )}
+        </div>
+        {botaoEnviar}
       </div>
 
       <TabsBar tabs={abas} value={aba} onChange={setAba}>

@@ -125,11 +125,32 @@ Garden têm parede — registrar, não inventar andares).
   VINCULADO / CONFIRMAR / ESCOLHER / CRIAR_ORCAMENTO / SEM_OBRA / SEM_EMPREENDIMENTO; vínculo legado com a OBRA marcado.
 - [x] F1.2 — `services/orcamentoDaObraService.ts`: `herdarDaObra` (o hook do modal passou a usá-la) e `criarOrcamentoDaObra`
   (pelo `saveProject`, com código sequencial). ⚠️ Achado: no MODAL a EAP do template do tipo de obra nunca entra, porque
-  `INITIAL_PROJECT_SETTINGS` já traz a EAP padrão "01. Execução da Obra" (defeito anterior, não mexido — perguntar ao
-  usuário). Na Planta o orçamento novo nasce com a EAP do template; sem template, a padrão.
+  `INITIAL_PROJECT_SETTINGS` já traz a EAP padrão "01. Execução da Obra" (defeito anterior). Decisão do usuário (13/12):
+  corrigir no modal, num PR pequeno à parte. Na Planta o orçamento novo nasce com a EAP do template; sem template, a padrão.
+- F0 no ar pelo #1073; F1 entrou no `main` pelo #1075 (722f567).
 - [x] F1.3 (código) — o painel grava a escolha em `blueprint_studies.project_id`; as Medições leem o destino do banco e só
   enviam com orçamento confirmado. A conferência do Garden fica na F5.
-- [ ] F2.1 · [ ] F2.2 · [ ] F2.3
+- F2.1 — **o drawer já existia**: o item "Orçamento" do ribbon abre `PainelOrcamento` no Sheet genérico de relatórios
+  (`relatorioNoDrawer === 'orcamento'`); não há painel de dock para tirar. Por isso não nasceu `PlantaParaOrcamentoSheet.tsx`
+  nem a prop `aplicar`: elas só têm uso quando o drawer abrir também no orçamento, e entram com a **F4.2** (que fecha a
+  F2.1). Cobertura e prévia continuam no mesmo drawer; sugestões entram na F3. Campos do painel passaram a `h-9`, título
+  "Medidas mapeadas" sem caixa alta (saiu do baseline da trava).
+- [x] F2.2 — `linhasQueSaem` (pura, `utils/blueprintBudget.ts`) + `linhasQueSaemComVinculo` (`blueprintBudgetService`):
+  das linhas `bp:` do escopo que a nova versão não gera mais, lista as que estão em `contract_items.budget_item_id`,
+  `procurement_plan_items.source_budget_item_id` (lotes de 100 ids) ou no cronograma (do orçamento e dos PLANEJAMENTO
+  filhos: atividade, data ou distribuição > 0). O painel mostra o bloco âmbar e Aplicar pede confirmação; se a conferência
+  falhar, avisa e também pede confirmação; enquanto confere, Aplicar fica desligado dizendo por quê. Testes:
+  `blueprintBudgetVinculos.test.ts` (10) e `PainelOrcamento.test.tsx` (+5).
+- [x] F2.3 — "Enviar ao orçamento" no cartão do quantitativo oficial da `TelaQuantitativos` (topo, nunca abaixo da tabela),
+  abre o mesmo drawer do ribbon; desligado com motivo sem versão publicada ou com o desenho mudado depois dela. Testes
+  `TelaQuantitativosEnviar.test.tsx` (5) e `check-ui-standard.sh` limpo. O roteiro de tela
+  (`c:/tmp/pwtest/conferencia-planta-orcamento.cjs`, avulso, porta 3189, fora do `conferencias.json`) **achou um defeito**:
+  com tela aberta a raiz do editor fica `hidden` e o drawer nascia dentro dela, invisível. Agora o botão fecha a tela (e
+  volta à planta baixa) e abre o drawer sobre o editor; teste no `BlueprintEditor.test.tsx`. Roteiro: 9/9 portões, 0 erro
+  no console, planta descartável arquivada (13/12, rodado com a conta do usuário, por OK dele — a sessão de conferência
+  estava vencida).
+  Atalho "reabrir" do orçamento Fechado: **não feito** — não existe link direto para um orçamento no app; o caminho vira
+  a F4.2 (o drawer aberto no próprio orçamento).
 - [ ] F3.1 · [ ] F3.2
 - [ ] F4.1 · [ ] F4.2 · [ ] F4.3
 - [ ] F5

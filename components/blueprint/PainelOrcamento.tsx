@@ -13,13 +13,17 @@ import {
 import {
   aplicarNoProjeto,
   deleteMapping,
+  linhasQueSaemComVinculo,
   listMappings,
   orcamentoFechado,
   preverLancamentos,
   referenciaDoOrcamento,
   saveMapping,
+  type LinhaQueSaiComVinculo,
   type PreviaOrcamento,
+  type VinculoDaLinha,
 } from '../../services/blueprintBudgetService';
+import { useConfirm } from '../ui/confirm';
 import { carregarDestinoDaPlanta, type DestinoDaPlanta } from '../../services/blueprintDestinoDoOrcamento';
 import { criarOrcamentoDaObra } from '../../services/orcamentoDaObraService';
 
@@ -86,6 +90,14 @@ export default function PainelOrcamento({
    * pessoa montar o de-para, conferir a prévia, clicar e só então descobrir.
    */
   const [destinoFechado, setDestinoFechado] = useState<boolean | null>(null);
+  /**
+   * As linhas que este envio TIRA do orçamento e já têm contrato, compra ou cronograma pendurados.
+   * `null` = conferindo. Se a conferência cair, `erroVinculos` — e aplicar passa a pedir confirmação,
+   * em vez de afirmar "nada pendurado" com base numa leitura que não aconteceu.
+   */
+  const [saemComVinculo, setSaemComVinculo] = useState<LinhaQueSaiComVinculo[] | null>(null);
+  const [erroVinculos, setErroVinculos] = useState<string | null>(null);
+  const confirmar = useConfirm();
   const [escolhida, setEscolhida] = useState('');
   /** E9.2: quantas composições por peça a organização tem — elas também geram linhas sem de-para. */
   const [composicoes, setComposicoes] = useState(0);
@@ -266,10 +278,25 @@ export default function PainelOrcamento({
 
   async function aplicar() {
     if (!previa || !orcamentoId) return;
+    if (erroVinculos || (saemComVinculo && saemComVinculo.length > 0)) {
+      const ok = await confirmar({
+        title: 'Aplicar no orçamento?',
+        message: erroVinculos
+          ? 'Não foi possível conferir se as linhas que saem do orçamento têm contrato, compra ou cronograma. Aplicar mesmo assim?'
+          : `${saemComVinculo!.length} linha(s) que este envio tira do orçamento já têm vínculo: ${resumoDosVinculos(saemComVinculo!)}. ` +
+            'A linha sai e o vínculo fica apontando para ela.',
+        variant: 'warning',
+        confirmLabel: 'Aplicar no orçamento',
+      });
+      if (!ok) return;
+    }
     setOcupado(true);
     setErro(null);
     try {
       const r = await aplicarNoProjeto(orcamentoId, previa.entries, previa.contexto, 'DERIVADO');
+      // As que saíram já saíram: reaplicar esta mesma prévia não tira mais nada.
+      setSaemComVinculo([]);
+      setErroVinculos(null);
       setAviso(
         `${r.adicionadas} linha(s) no orçamento` +
           (r.removidas > 0
@@ -301,6 +328,21 @@ export default function PainelOrcamento({
       vivo = false;
     };
   }, [orcamentoId]);
+
+  // A cada prévia (ou troca de destino), conferir o que sai com vínculo — antes do clique em Aplicar.
+  useEffect(() => {
+    setSaemComVinculo(null);
+    setErroVinculos(null);
+    if (!previa || !orcamentoId) return;
+    let vivo = true;
+    linhasQueSaemComVinculo(orcamentoId, previa.entries, study.id, 'DERIVADO')
+      .then((l) => vivo && setSaemComVinculo(l))
+      .catch((e) => vivo && setErroVinculos(e instanceof Error ? e.message : 'falha ao conferir os vínculos'));
+    return () => {
+      vivo = false;
+    };
+  }, [previa, orcamentoId, study.id]);
+  const conferindoVinculos = !!previa && !!orcamentoId && saemComVinculo === null && !erroVinculos;
 
   const definicao = MEDIDA_POR_ID.get(novaMedida);
 
@@ -345,9 +387,7 @@ export default function PainelOrcamento({
 
       {/* ── De-para ────────────────────────────────────────────────────────── */}
       <div className="border-b border-slate-200 px-6 py-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Medidas mapeadas
-        </h3>
+        <h3 className="text-sm font-semibold text-slate-700">Medidas mapeadas</h3>
 
         {carregando ? (
           <p className="mt-2 text-xs text-slate-500">Carregando…</p>
@@ -390,7 +430,7 @@ export default function PainelOrcamento({
             value={novaMedida}
             onChange={(e) => setNovaMedida(e.target.value)}
             aria-label="Medida"
-            className="w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
+            className="h-9 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400"
           >
             {MEDIDAS.map((m) => (
               <option key={m.id} value={m.id}>
@@ -406,16 +446,18 @@ export default function PainelOrcamento({
               onChange={(e) => setNovoCodigo(e.target.value)}
               placeholder="Código do item"
               aria-label="Código do item no catálogo"
-              className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
+              className={CAMPO}
             />
-            <button
-              type="button"
-              onClick={() => void adicionar()}
-              disabled={ocupado || !novoCodigo.trim()}
-              className="shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-            >
-              Adicionar
-            </button>
+            <span title={novoCodigo.trim() ? undefined : 'Digite o código do item'}>
+              <button
+                type="button"
+                onClick={() => void adicionar()}
+                disabled={ocupado || !novoCodigo.trim()}
+                className="h-9 shrink-0 rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+              >
+                Adicionar
+              </button>
+            </span>
           </div>
         </div>
       </div>
@@ -425,15 +467,19 @@ export default function PainelOrcamento({
 
       {/* ── Prévia ─────────────────────────────────────────────────────────── */}
       <div className="px-6 py-3">
-        <button
-          type="button"
-          onClick={() => void prever()}
-          disabled={ocupado || (mapeamentos.length === 0 && composicoes === 0)}
+        <span
+          className="block"
           title={ocupado ? 'Aguarde: calculando' : mapeamentos.length === 0 && composicoes === 0 ? 'Sem de-para nem composição por peça, não há o que prever' : undefined}
-          className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
         >
-          {ocupado ? 'Calculando…' : 'Ver prévia da versão publicada'}
-        </button>
+          <button
+            type="button"
+            onClick={() => void prever()}
+            disabled={ocupado || (mapeamentos.length === 0 && composicoes === 0)}
+            className="h-9 w-full rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+          >
+            {ocupado ? 'Calculando…' : 'Ver prévia da versão publicada'}
+          </button>
+        </span>
 
         {erro && <p className="mt-2 text-xs text-red-600">{erro}</p>}
         {aviso && <p className="mt-2 text-xs text-emerald-700">{aviso}</p>}
@@ -601,21 +647,53 @@ export default function PainelOrcamento({
                   </p>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => void aplicar()}
-                  disabled={ocupado || !orcamentoId || destinoFechado === true}
+                {saemComVinculo && saemComVinculo.length > 0 && (
+                  <div className="mt-2 rounded-[6px] border border-amber-200 bg-amber-50 p-2" data-testid="saem-com-vinculo">
+                    <p className="text-xs font-semibold text-amber-800">
+                      {saemComVinculo.length} linha(s) saem do orçamento com vínculo: {resumoDosVinculos(saemComVinculo)}
+                    </p>
+                    <ul className="mt-1 space-y-0.5">
+                      {saemComVinculo.slice(0, 8).map((l) => (
+                        <li key={l.id} className="text-[11px] text-amber-800">
+                          {l.descricao} · {l.vinculos.map((v) => ROTULO_CURTO_DO_VINCULO[v]).join(', ')}
+                        </li>
+                      ))}
+                    </ul>
+                    {saemComVinculo.length > 8 && (
+                      <p className="mt-1 text-[11px] text-amber-800">e mais {saemComVinculo.length - 8} linha(s).</p>
+                    )}
+                    <p className="mt-1 text-[11px] text-amber-800">
+                      Esta planta as gerou antes e esta versão não as gera mais. Aplicar pede confirmação.
+                    </p>
+                  </div>
+                )}
+                {erroVinculos && (
+                  <p className="mt-2 text-[11px] text-amber-800">
+                    Não deu para conferir o que sai do orçamento ({erroVinculos}). Aplicar pede confirmação.
+                  </p>
+                )}
+
+                <span
+                  className="mt-2 block"
                   title={
                     destinoFechado
                       ? 'O orçamento está fechado'
-                      : orcamentoId
-                        ? 'Substitui as linhas que esta planta já havia gerado'
-                        : 'A planta precisa estar vinculada a um orçamento'
+                      : !orcamentoId
+                        ? 'A planta precisa estar vinculada a um orçamento'
+                        : conferindoVinculos
+                          ? 'Aguarde: conferindo o que sai do orçamento'
+                          : 'Substitui as linhas que esta planta já havia gerado'
                   }
-                  className="mt-2 w-full rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
                 >
-                  Aplicar no orçamento
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => void aplicar()}
+                    disabled={ocupado || !orcamentoId || destinoFechado === true || conferindoVinculos}
+                    className="h-9 w-full rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40"
+                  >
+                    Aplicar no orçamento
+                  </button>
+                </span>
                 <p className="mt-1 text-[11px] text-slate-500">
                   Substitui o que esta planta já havia gerado. Linha digitada à mão não é
                   tocada.
@@ -644,7 +722,27 @@ export default function PainelOrcamento({
   );
 }
 
-const CAMPO = 'h-9 min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 text-sm';
+const ROTULO_DO_VINCULO: Record<VinculoDaLinha, string> = {
+  contrato: 'em contrato',
+  compras: 'no plano de compras',
+  cronograma: 'no cronograma',
+};
+const ROTULO_CURTO_DO_VINCULO: Record<VinculoDaLinha, string> = {
+  contrato: 'contrato',
+  compras: 'compras',
+  cronograma: 'cronograma',
+};
+
+/** "2 em contrato, 1 no cronograma" — uma linha pode contar em mais de um. */
+function resumoDosVinculos(linhas: LinhaQueSaiComVinculo[]): string {
+  return (Object.keys(ROTULO_DO_VINCULO) as VinculoDaLinha[])
+    .map((v) => [v, linhas.filter((l) => l.vinculos.includes(v)).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([v, n]) => `${n} ${ROTULO_DO_VINCULO[v]}`)
+    .join(', ');
+}
+
+const CAMPO = 'h-9 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400';
 const BOTAO =
   'h-9 shrink-0 rounded-md border border-amber-400 bg-white px-3 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-40';
 

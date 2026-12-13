@@ -606,6 +606,7 @@ import PainelMedicoes from './PainelMedicoes';
 import PainelUnifilar from './PainelUnifilar';
 import PainelParedeSelecionada from './PainelParedeSelecionada';
 import PainelCamadasParede from './PainelCamadasParede';
+import PainelRevestimentoSelecionado from './PainelRevestimentoSelecionado';
 import PainelSelecaoMultipla from './PainelSelecaoMultipla';
 import PainelGrupoDeFundacao from './PainelGrupoDeFundacao';
 import { grupoDaSelecao, grupoDeFundacao, idsDoGrupo, planejarEstacasDoBloco } from '../../utils/blueprintGrupoDeFundacao';
@@ -5045,6 +5046,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const quadroDeLodDoNivel = useMemo(() => quadroDeLod(lodDoNivel, { ...ALVO_DE_LOD_PADRAO, ...alvoDeLod }), [lodDoNivel, alvoDeLod]);
   const pendenciasDeLodDoNivel = useMemo(() => pendenciasDeLod(lodDoNivel, { ...ALVO_DE_LOD_PADRAO, ...alvoDeLod }), [lodDoNivel, alvoDeLod]);
   const rodapeSel = (editor.model.rodapes ?? []).find((r) => r.id === editor.selectedId) ?? null;
+  const revestimentoSel = (editor.model.revestimentos ?? []).find((r) => r.id === editor.selectedId) ?? null;
   const componentesDoNivelAtivo = useMemo(() => (editor.model.componentes ?? []).filter((c) => !levelId || c.levelId === levelId), [editor.model.componentes, levelId]);
   const vagasDoNivelAtivo = useMemo(() => (editor.model.vagas ?? []).filter((v) => !levelId || v.levelId === levelId), [editor.model.vagas, levelId]);
   const vagasSugeridasNoNivel = vagasDoNivelAtivo.filter((v) => v.sugerida).length;
@@ -9293,6 +9295,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const guardaCorposSel = ids.filter((id) => (editor.model.guardaCorpos ?? []).some((g) => g.id === id));
     const murosSel = ids.filter((id) => (editor.model.muros ?? []).some((m) => m.id === id));
     const rodapesSel = ids.filter((id) => (editor.model.rodapes ?? []).some((r) => r.id === id));
+    const revestimentosSel = ids.filter((id) => (editor.model.revestimentos ?? []).some((r) => r.id === id));
     const anotacoesSel = ids.filter((id) => (editor.model.anotacoes ?? []).some((a) => a.id === id));
     // Instalações. ⚠️ O QUADRO sai por último no lote e leva os circuitos dele
     // junto (ver `DeleteQuadro`); os pontos que os citavam ficam sem circuito,
@@ -9328,6 +9331,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       ...guardaCorposSel.map((guardaCorpoId) => ({ type: 'DeleteGuardaCorpo', guardaCorpoId }) as const),
       ...murosSel.map((muroId) => ({ type: 'DeleteMuro', muroId }) as const),
       ...rodapesSel.map((rodapeId) => ({ type: 'DeleteRodape', rodapeId }) as const),
+      ...revestimentosSel.map((revestimentoId) => ({ type: 'DeleteRevestimento', revestimentoId }) as const),
       ...anotacoesSel.map((anotacaoId) => ({ type: 'DeleteAnotacao', anotacaoId }) as const),
       ...trechos.map((trechoId) => ({ type: 'DeleteTrecho', trechoId }) as const),
       ...terminais.map((terminalId) => ({ type: 'DeleteTerminal', terminalId }) as const),
@@ -13288,6 +13292,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       <PainelRodapeSelecionado
         rodape={rodapeSel}
         onProps={(campos) => rodapeSel && editor.run({ type: 'SetRodapeProps', rodapeId: rodapeSel.id, ...campos })}
+        onExcluir={removerSelecionada}
+        materiais={biblioteca.materiais}
+      />
+      {/* TRECHO DE REVESTIMENTO (13/12/2026): editável e excluível trecho a trecho. */}
+      <PainelRevestimentoSelecionado
+        revestimento={revestimentoSel}
+        medida={revestimentoSel ? quant.revestimentos.find((q) => q.revestimentoId === revestimentoSel.id) ?? null : null}
+        onProps={(campos) => revestimentoSel && editor.run({ type: 'SetRevestimentoProps', revestimentoId: revestimentoSel.id, ...campos })}
         onExcluir={removerSelecionada}
         materiais={biblioteca.materiais}
       />

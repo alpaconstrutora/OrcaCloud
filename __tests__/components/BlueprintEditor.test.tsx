@@ -3378,6 +3378,32 @@ describe('BlueprintEditor · quantitativos', () => {
     useStore.setState({ organizations: orgsAntes });
   }, 60000);
 
+  // REVESTIMENTO DE PAREDE (13/12/2026): o ambiente declara o revestimento; "Gerar trechos" vira a declaração em um
+  // trecho por parede, num lote só (um Ctrl+Z), e o botão desliga dizendo quantos já existem.
+  it('Piso, forro e paredes: "Gerar trechos" cria um trecho por parede num lote; com trechos o botão desliga; Desfazer tira', async () => {
+    const k = await import('../../utils/blueprintKernel');
+    let m = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const t = m.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number) =>
+      ({ type: 'AddWall', levelId: t, a: k.point(ax, ay), b: k.point(bx, by), thicknessMm: 150, heightMm: 2800 }) as const;
+    m = k.applyBatch(m, [w(0, 0, 2000, 0), w(2000, 0, 2000, 3000), w(2000, 3000, 0, 3000), w(0, 3000, 0, 0)]).model;
+    m = k.applyCommand(m, { type: 'NameSpace', spaceId: m.spaces[0].id, name: 'Banheiro', acabamentos: { parede: { camadas: [{ espessuraMm: 8, itemCode: '', descricao: 'Cerâmica', funcao: 'ACABAMENTO' }], baseMm: 0, topoMm: null, modelo: 'Cerâmica até o teto' } } }).model;
+    loadBranchModel.mockResolvedValue(m);
+    await montar();
+    const user = userEvent.setup();
+    const detalhe = await abrirDetalheDoAmbiente('Banheiro');
+    await user.click(within(detalhe).getByRole('button', { name: 'Acabamentos de Banheiro' }));
+    const gaveta = await screen.findByTestId('tarefa-acabamentos');
+    const gerar = () => within(screen.getByTestId('tarefa-acabamentos')).getByRole('button', { name: /gerar trechos/i });
+    expect(within(gaveta).getByRole('row', { name: 'Ambiente Banheiro' })).toHaveTextContent(/Cerâmica até o teto · até o teto/);
+    await user.click(gerar());
+    await waitFor(() => expect(within(screen.getByTestId('tarefa-acabamentos')).getByRole('row', { name: 'Ambiente Banheiro' })).toHaveTextContent(/4 trecho\(s\)/));
+    expect(gerar()).toBeDisabled();
+    expect(gerar()).toHaveAttribute('title', expect.stringMatching(/já tem 4 trechos/));
+    await user.click(within(screen.getByRole('toolbar')).getByRole('button', { name: /^desfazer/i }));
+    await waitFor(() => expect(within(screen.getByTestId('tarefa-acabamentos')).getByRole('row', { name: 'Ambiente Banheiro' })).not.toHaveTextContent(/trecho/));
+  }, 60000);
+
   it('anotações (E8.1): os botões de Inserir contam por tipo (planta e corte), armam a ferramenta e desarmam no segundo clique', async () => {
     const k = await import('../../utils/blueprintKernel');
     let m = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;

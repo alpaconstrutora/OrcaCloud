@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   type TrechoDeRodape,
+  type TrechoDeRevestimento,
   FICHA_DO_MATERIAL_DE_SUB_REGIAO,
   FICHA_DA_AREA_PUBLICA,
   polygonArea,
@@ -523,6 +524,8 @@ const COR_GUARDA_CORPO = '#0f766e';
 const COR_MURO_DE_DIVISA = '#57534e';
 const COR_GRADE_DO_MURO = '#334155';
 const COR_RODAPE = '#92400e';
+/** TRECHO DE REVESTIMENTO DE PAREDE (13/12/2026): faixa translúcida ao longo da face, por baixo do rodapé. */
+const COR_REVESTIMENTO = '#0f766e';
 /** Anotação (E8.1): âmbar escuro — nem parede nem instalação. */
 const COR_ANOTACAO = '#b45309';
 
@@ -2418,6 +2421,10 @@ export default function BlueprintCanvas({
   /** F12: as CÂMERAS do pavimento ativo. */
   const cameras = useMemo(() => (model.cameras ?? []).filter((c) => (!levelId || c.levelId === levelId) && !ocultos.has(c.id)), [model.cameras, levelId, ocultos]);
   const rodapes = useMemo(() => rodapesReais.filter((r) => (!levelId || r.levelId === levelId) && !ocultos.has(r.id)), [rodapesReais, levelId, ocultos]);
+  const revestimentos = useMemo<TrechoDeRevestimento[]>(
+    () => (model.revestimentos ?? []).filter((r) => (!levelId || r.levelId === levelId) && !ocultos.has(r.id)),
+    [model.revestimentos, levelId, ocultos],
+  );
 
   // ── Seleção ───────────────────────────────────────────────────────────────
   //
@@ -3610,6 +3617,21 @@ export default function BlueprintCanvas({
       return null;
     },
     [rodapes, vista.escala, atenuados],
+  );
+  /** Qual TRECHO DE REVESTIMENTO está sob o cursor (13/12/2026) — depois do rodapé, que fica por cima dele. */
+  const revestimentoSob = useCallback(
+    (mundo: { x: number; y: number }): TrechoDeRevestimento | null => {
+      const folga = HIT_PX / vista.escala;
+      for (let i = revestimentos.length - 1; i >= 0; i--) {
+        const r = revestimentos[i];
+        if (atenuados.has(r.id)) continue;
+        for (let k = 1; k < r.pontos.length; k++) {
+          if (distanciaAoSegmento(r.pontos[k - 1], r.pontos[k], mundo) <= folga) return r;
+        }
+      }
+      return null;
+    },
+    [revestimentos, vista.escala, atenuados],
   );
   const guardaCorpoSob = useCallback(
     (mundo: { x: number; y: number }): GuardaCorpo | null => {
@@ -9046,6 +9068,26 @@ export default function BlueprintCanvas({
       }
     }
     meioTom(false);
+    // TRECHOS DE REVESTIMENTO DE PAREDE (13/12/2026): faixa larga e translúcida ao longo da face, desenhada ANTES do
+    // rodapé (que fica por cima); sugerido tracejado. Selecionado, mais grosso e na cor da seleção.
+    for (const r of revestimentos) {
+      if (r.pontos.length < 2) continue;
+      meioTom(atenuados.has(r.id));
+      const selecionado = selecao.has(r.id);
+      ctx.save();
+      ctx.globalAlpha *= selecionado ? 0.9 : 0.5;
+      ctx.strokeStyle = selecionado ? COR_SELECIONADA : COR_REVESTIMENTO;
+      ctx.lineWidth = selecionado ? 6 : 4;
+      ctx.lineCap = 'butt';
+      ctx.setLineDash(r.sugerido ? [6, 4] : []);
+      const tela = r.pontos.map(paraTela);
+      ctx.beginPath();
+      ctx.moveTo(tela[0].x, tela[0].y);
+      for (const q of tela.slice(1)) ctx.lineTo(q.x, q.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+    meioTom(false);
     // TRECHOS DE RODAPÉ (P2.21): linha fina castanha ao pé da parede; sugerido tracejado.
     const desenharRodape = (pontos: Point[], cor: string, tracejado: boolean, largura: number) => {
       if (pontos.length < 2) return;
@@ -10571,6 +10613,7 @@ export default function BlueprintCanvas({
     materiaisPorCodigo,
     muros,
     rodapes,
+    revestimentos,
     pontoRodape,
     pontoGuardaCorpo,
     pontoMuro,
@@ -11977,6 +12020,7 @@ export default function BlueprintCanvas({
         aberturaClicada?.id ??
         guardaCorpoClicado?.id ??
         rodapeSob(mundo)?.id ??
+        revestimentoSob(mundo)?.id ??
         // MURO (0.104.0): a linha da divisa — depois do que fica sobre ela e antes das peças de corpo.
         muroSob(mundo)?.id ??
         quadroClicado?.id ??
@@ -12242,7 +12286,8 @@ export default function BlueprintCanvas({
         !!cameraSob(mundo) ||
         (estruturaSob(mundo)?.kind ?? 'LAJE') !== 'LAJE' ||
         !!muroSob(mundo) ||
-        !!rodapeSob(mundo);
+        !!rodapeSob(mundo) ||
+        !!revestimentoSob(mundo);
       if (s && !temPecaPorCima) {
         onAbrirAmbiente(s.id);
         return;

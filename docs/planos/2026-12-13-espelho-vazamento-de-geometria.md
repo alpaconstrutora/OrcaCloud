@@ -34,4 +34,5 @@ cada `dispose()` e cada registro do renderer (`addEventListener('dispose')`).
   - **Feito (13/12):** inicio 5 · luz 5, 5, 8, 5 · seleção 7, 7, 7, 7. O harness
     `docs/spikes/espelho-vendas-3d/passeio.mjs`, com servidor novo, passou nos 40 itens, sem erro de console. tsc
     limpo; Espelho 35 arquivos / 462 testes.
-- [ ] **2. PR, CI todo verde, merge, `conferir-producao.sh`.**
+- [x] **2. PR, CI todo verde, merge, `conferir-producao.sh`.** Feito: PR #1067, CI verde, squash cdb6dc6 em 13/12/2026;
+  o domínio serve cdb6dc6.

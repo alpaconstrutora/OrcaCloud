@@ -5,18 +5,19 @@
  * às N peças deste tipo sem modelo", desligado com o motivo quando não há o que aplicar.
  */
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 const vaso = (larguraMm: number) => ({ familia: 'COMPONENTE', tipoId: 'VASO', familiaDoComponente: 'LOUCA', larguraMm, profundidadeMm: 650, alturaMm: 400, grupo: 'Vaso R' }) as const;
 const LAV = { familia: 'COMPONENTE', tipoId: 'LAVATORIO', familiaDoComponente: 'LOUCA', larguraMm: 500, profundidadeMm: 450, alturaMm: 850 } as const;
 vi.mock('../../services/blueprintElementTypeService', () => ({
-  listElementTypes: vi.fn(async () => [
+  // O cadastro chega DEPOIS do botão aparecer ("Carregando o cadastro de modelos…"), como no CI carregado (12/12/2026).
+  listElementTypes: vi.fn(async () => (await new Promise((r) => setTimeout(r, 50)), [
     { id: 'v40', organizationId: 'o1', familia: 'COMPONENTE', nome: 'Vaso R · 40', propriedades: vaso(400), active: true },
     { id: 'v45', organizationId: 'o1', familia: 'COMPONENTE', nome: 'Vaso R · 45', propriedades: vaso(450), active: true },
     { id: 'l1', organizationId: 'o1', familia: 'COMPONENTE', nome: 'Lavatório 50', propriedades: LAV, active: true },
-  ]),
+  ])),
   saveElementType: vi.fn(),
 }));
 vi.mock('../../hooks/useOrgContext', () => ({
@@ -55,6 +56,7 @@ describe('SeletorDeTipo com filtro e lote', () => {
   it('com N = 2: "Aplicar <modelo> às 2 peças deste tipo sem modelo" aplica o modelo da peça', async () => {
     const { onLote, user } = montar('Vaso R · 40', 2);
     const b = await screen.findByRole('button', { name: 'Aplicar Vaso R · 40 às 2 peças deste tipo sem modelo' });
+    await waitFor(() => expect((b as HTMLButtonElement).disabled).toBe(false));
     await user.click(b);
     expect(onLote).toHaveBeenCalledWith(vaso(400), 'Vaso R · 40');
   });
@@ -63,7 +65,7 @@ describe('SeletorDeTipo com filtro e lote', () => {
     montar('Vaso R · 40', 0);
     const b = (await screen.findByRole('button', { name: /Aplicar Vaso R · 40 às/ })) as HTMLButtonElement;
     expect(b.disabled).toBe(true);
-    expect(screen.getByText('Nenhuma outra peça deste tipo sem modelo')).toBeTruthy();
+    expect(await screen.findByText('Nenhuma outra peça deste tipo sem modelo')).toBeTruthy();
   });
 
   it('Review Focus 3: o modelo da peça não está mais no cadastro → desligado com o motivo', async () => {

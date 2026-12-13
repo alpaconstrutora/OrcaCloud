@@ -68,7 +68,7 @@ function abrir() {
 const botaoAssinar = () => screen.getAllByRole('button', { name: /^Assinar$/ }).at(-1) as HTMLButtonElement;
 
 async function preencherConfirmacao() {
-    fireEvent.change(screen.getByLabelText('Seu CPF'), { target: { value: '529.982.247-25' } });
+    fireEvent.change(await screen.findByLabelText('Seu CPF'), { target: { value: '529.982.247-25' } });
     fireEvent.click(screen.getByRole('button', { name: /Enviar código para t\*\*\*@gmail.com/ }));
     await screen.findByText(/Enviamos o código/);
     fireEvent.change(screen.getByLabelText('Código recebido por e-mail'), { target: { value: '123456' } });
@@ -77,7 +77,8 @@ async function preencherConfirmacao() {
 
 beforeEach(() => {
     ver.mockReset(); pedirCodigo.mockReset(); assinar.mockReset();
-    ver.mockResolvedValue(VISAO);
+    // A visão chega DEPOIS do diálogo abrir ("Abrindo o documento…"), como no CI carregado (12/12/2026, 2 falhas).
+    ver.mockImplementation(async () => { await new Promise((r) => setTimeout(r, 50)); return VISAO; });
     pedirCodigo.mockResolvedValue({ email_mascarado: 't***@gmail.com' });
     assinar.mockResolvedValue({ concluido: false, faltam: 1 });
 });
@@ -87,7 +88,7 @@ describe('Tela de assinatura', () => {
         abrir();
         const tela = await screen.findByRole('dialog');
         expect(tela.parentElement).toBe(document.body);
-        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Contrato CTL-014 — Minuta (v1)');
+        expect(await screen.findByRole('heading', { level: 1, name: 'Contrato CTL-014 — Minuta (v1)' })).toBeTruthy();
 
         await preencherConfirmacao();
         fireEvent.click(screen.getByText('rolar um pouco'));

@@ -41,7 +41,8 @@ const aplicarNoProjeto = vi.fn();
 const saveMapping = vi.fn(async () => ({}) as never);
 const deleteMapping = vi.fn(async () => {});
 const listSnapshots = vi.fn();
-const listObrasDaOrganizacao = vi.fn();
+const listOrcamentosDaOrganizacao = vi.fn();
+const referenciaDoOrcamento = vi.fn(async () => ({ state: 'MG', chargeType: 'DESONERADO', referenceDate: '2026-10-01' }));
 const setStudyProject = vi.fn();
 const orcamentoFechado = vi.fn();
 
@@ -52,6 +53,7 @@ vi.mock('../../services/blueprintBudgetService', () => ({
   preverLancamentos: (...a: unknown[]) => preverLancamentos(...a),
   aplicarNoProjeto: (...a: unknown[]) => aplicarNoProjeto(...a),
   orcamentoFechado: (...a: unknown[]) => orcamentoFechado(...a),
+  referenciaDoOrcamento: (...a: unknown[]) => referenciaDoOrcamento(...a),
 }));
 
 // E9.2: o cadastro de composição por peça mora no painel; aqui ele começa vazio.
@@ -63,7 +65,7 @@ vi.mock('../../services/blueprintComposicaoService', () => ({
 
 vi.mock('../../services/blueprintService', () => ({
   listSnapshots: (...a: unknown[]) => listSnapshots(...a),
-  listObrasDaOrganizacao: (...a: unknown[]) => listObrasDaOrganizacao(...a),
+  listOrcamentosDaOrganizacao: (...a: unknown[]) => listOrcamentosDaOrganizacao(...a),
   setStudyProject: (...a: unknown[]) => setStudyProject(...a),
 }));
 
@@ -104,7 +106,7 @@ beforeEach(() => {
   listMappings.mockResolvedValue([MAPEAMENTO]);
   listSnapshots.mockResolvedValue([{ id: 'snap_1' }]);
   aplicarNoProjeto.mockResolvedValue({ removidas: 0, adicionadas: 1, total: 1 });
-  listObrasDaOrganizacao.mockResolvedValue([{ id: 'prj_1', name: 'Residencial Alfa' }]);
+  listOrcamentosDaOrganizacao.mockResolvedValue([{ id: 'prj_1', name: 'Residencial Alfa' }]);
   setStudyProject.mockResolvedValue({ ...study, project_id: 'prj_1' });
   orcamentoFechado.mockResolvedValue(false);
 });
@@ -191,7 +193,7 @@ describe('PainelOrcamento · o que o painel oferece', () => {
 
     const aplicar = await screen.findByRole('button', { name: /aplicar no orçamento/i });
     expect(aplicar).toBeDisabled();
-    expect(screen.getByText(/não está vinculada a uma obra/i)).toBeInTheDocument();
+    expect(screen.getByText(/não está vinculada a um orçamento/i)).toBeInTheDocument();
   });
 
   it('com obra vinculada, Aplicar chama o serviço e relata a substituição', async () => {
@@ -216,9 +218,31 @@ describe('PainelOrcamento · o que o painel oferece', () => {
     await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
     await userEvent.click(await screen.findByRole('button', { name: /aplicar no orçamento/i }));
 
-    await waitFor(() => expect(aplicarNoProjeto).toHaveBeenCalledWith('prj_1', expect.any(Array), CONTEXTO));
+    await waitFor(() => expect(aplicarNoProjeto).toHaveBeenCalledWith('prj_1', expect.any(Array), CONTEXTO, 'DERIVADO'));
     // Substituir 3 linhas é informação que o usuário precisa VER, não deduzir.
     expect(await screen.findByText(/substituindo 3/i)).toBeInTheDocument();
+  });
+
+  it('com destino, a prévia orça pela UF/encargos/competência DO ORÇAMENTO', async () => {
+    // Até 13/12/2026 a prévia usava o preço padrão do catálogo e a linha chegava
+    // ao orçamento com um valor diferente do que o BudgetEditor mostra.
+    preverLancamentos.mockResolvedValue({ entries: [], divergencias: [], contexto: CONTEXTO, totalEstimado: 0, cobertura: COBERTURA });
+    await montar({ project_id: 'prj_1' });
+    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
+
+    await waitFor(() =>
+      expect(preverLancamentos).toHaveBeenCalledWith('snap_1', undefined, { state: 'MG', chargeType: 'DESONERADO', referenceDate: '2026-10-01' }),
+    );
+    expect(referenciaDoOrcamento).toHaveBeenCalledWith('prj_1');
+  });
+
+  it('sem destino, a prévia usa o padrão do catálogo (não inventa UF)', async () => {
+    preverLancamentos.mockResolvedValue({ entries: [], divergencias: [], contexto: CONTEXTO, totalEstimado: 0, cobertura: COBERTURA });
+    await montar();
+    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
+
+    await waitFor(() => expect(preverLancamentos).toHaveBeenCalledWith('snap_1', undefined, {}));
+    expect(referenciaDoOrcamento).not.toHaveBeenCalled();
   });
 
   it('sem versão publicada, a prévia explica por quê', async () => {
@@ -278,7 +302,7 @@ describe('PainelOrcamento · vincular a obra', () => {
     // uma ação que não havia onde executar.
     await montar();
 
-    const seletor = await screen.findByLabelText(/obra a vincular/i);
+    const seletor = await screen.findByLabelText(/orçamento a vincular/i);
     expect(seletor).toBeInTheDocument();
     expect(await screen.findByRole('option', { name: 'Residencial Alfa' })).toBeInTheDocument();
   });
@@ -303,23 +327,23 @@ describe('PainelOrcamento · vincular a obra', () => {
     await montar();
     const user = userEvent.setup();
 
-    await user.selectOptions(await screen.findByLabelText(/obra a vincular/i), 'prj_1');
+    await user.selectOptions(await screen.findByLabelText(/orçamento a vincular/i), 'prj_1');
     await user.click(screen.getByRole('button', { name: /^vincular$/i }));
 
     await waitFor(() => expect(setStudyProject).toHaveBeenCalledWith('std_1', 'prj_1'));
     // O aviso some sem o módulo pai precisar recarregar a lista de estudos (§22).
     await waitFor(() =>
-      expect(screen.queryByLabelText(/obra a vincular/i)).not.toBeInTheDocument(),
+      expect(screen.queryByLabelText(/orçamento a vincular/i)).not.toBeInTheDocument(),
     );
 
     await user.click(screen.getByRole('button', { name: /prévia/i }));
     expect(await screen.findByRole('button', { name: /aplicar no orçamento/i })).toBeEnabled();
   });
 
-  it('sem obra na organização, diz o que fazer em vez de só listar vazio', async () => {
-    listObrasDaOrganizacao.mockResolvedValue([]);
+  it('sem orçamento na organização, diz o que fazer em vez de só listar vazio', async () => {
+    listOrcamentosDaOrganizacao.mockResolvedValue([]);
     await montar();
-    expect(await screen.findByText(/Crie a obra primeiro/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Crie o orçamento primeiro/i)).toBeInTheDocument();
   });
 
   it('REVISÃO 0 NÃO É "A VERSÃO 0" — é a ausência de versão', async () => {

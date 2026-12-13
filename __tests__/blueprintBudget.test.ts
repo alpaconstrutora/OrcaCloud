@@ -454,6 +454,67 @@ describe('de-para · procedência (RF-121 → §22.1)', () => {
   });
 });
 
+describe('de-para · medições e derivado convivem (escopo)', () => {
+  // Até 13/12/2026 os dois usavam o mesmo prefixo `bp:{estudo}:` e
+  // `aplicarNoOrcamento` cortava o prefixo inteiro: enviar as Medições apagava
+  // as linhas derivadas da geometria, e aplicar o orçamento apagava as medidas
+  // à mão — que NÃO se recalculam sem retraçar.
+  const derivada: BudgetEntry = {
+    id: `bp:${CTX.studyId}:map-1:total`,
+    sinapiItem: item('87251', 'M2'),
+    quantity: 10,
+    phase: '',
+    group: 'Planta Inteligente',
+  };
+  const medida: BudgetEntry = {
+    id: `bp:${CTX.studyId}:med:forma-1`,
+    sinapiItem: item('REB', 'M2'),
+    quantity: 3,
+    phase: '',
+    group: 'Medido na planta',
+  };
+  const manual: BudgetEntry = {
+    id: 'digitado-a-mao',
+    sinapiItem: item('99999', 'M2'),
+    quantity: 5,
+    phase: 'Fundação',
+    group: 'Estrutura',
+  };
+
+  it('aplicar o derivado mantém as medições', () => {
+    const r = aplicarNoOrcamento([manual, medida, derivada], [{ ...derivada, quantity: 12 }], CTX.studyId, 'DERIVADO');
+    expect(r.budget.map((e) => e.id).sort()).toEqual([derivada.id, medida.id, 'digitado-a-mao'].sort());
+    expect(r.budget.find((e) => e.id === medida.id)).toEqual(medida);
+    expect(r.removidas).toBe(1);
+  });
+
+  it('enviar as medições mantém o derivado', () => {
+    const r = aplicarNoOrcamento([manual, medida, derivada], [{ ...medida, quantity: 4 }], CTX.studyId, 'MEDIDO');
+    expect(r.budget.find((e) => e.id === derivada.id)).toEqual(derivada);
+    expect(r.budget.find((e) => e.id === medida.id)?.quantity).toBe(4);
+    expect(r.removidas).toBe(1);
+  });
+
+  it('medição que deixou de existir sai; derivado e manual ficam', () => {
+    const r = aplicarNoOrcamento([manual, medida, derivada], [], CTX.studyId, 'MEDIDO');
+    expect(r.budget.map((e) => e.id).sort()).toEqual([derivada.id, 'digitado-a-mao'].sort());
+  });
+
+  it('linha nova fora do escopo é recusada — não pode escapar da substituição', () => {
+    // Uma linha de medição entregue como DERIVADO nunca seria removida por um
+    // reenvio de medições: duplicaria em silêncio na rodada seguinte.
+    expect(() => aplicarNoOrcamento([], [medida], CTX.studyId, 'DERIVADO')).toThrow(/escopo/);
+    expect(() => aplicarNoOrcamento([], [derivada], CTX.studyId, 'MEDIDO')).toThrow(/escopo/);
+    expect(() => aplicarNoOrcamento([], [manual], CTX.studyId, 'DERIVADO')).toThrow(/escopo/);
+  });
+
+  it('o escopo é só desta planta: outra planta não é tocada', () => {
+    const outra: BudgetEntry = { ...medida, id: 'bp:estudo-2:med:forma-9' };
+    const r = aplicarNoOrcamento([outra, medida], [], CTX.studyId, 'MEDIDO');
+    expect(r.budget).toEqual([outra]);
+  });
+});
+
 describe('de-para · reenviar não pode duplicar', () => {
   const manual: BudgetEntry = {
     id: 'digitado-a-mao',
@@ -470,11 +531,11 @@ describe('de-para · reenviar não pode duplicar', () => {
     const q = quantSala();
     const primeira = gerarLancamentos(q, resolvido(mapa(), item('87251', 'M2')), CTX).entries;
 
-    const passo1 = aplicarNoOrcamento([manual], primeira, CTX.studyId);
+    const passo1 = aplicarNoOrcamento([manual], primeira, CTX.studyId, 'DERIVADO');
     expect(passo1.budget).toHaveLength(2);
 
     const segunda = gerarLancamentos(q, resolvido(mapa(), item('87251', 'M2')), CTX).entries;
-    const passo2 = aplicarNoOrcamento(passo1.budget, segunda, CTX.studyId);
+    const passo2 = aplicarNoOrcamento(passo1.budget, segunda, CTX.studyId, 'DERIVADO');
 
     expect(passo2.budget).toHaveLength(2);
     expect(passo2.removidas).toBe(1);
@@ -484,7 +545,7 @@ describe('de-para · reenviar não pode duplicar', () => {
   it('linha digitada à mão nunca é tocada', () => {
     const q = quantSala();
     const geradas = gerarLancamentos(q, resolvido(mapa(), item('87251', 'M2')), CTX).entries;
-    const { budget } = aplicarNoOrcamento([manual], geradas, CTX.studyId);
+    const { budget } = aplicarNoOrcamento([manual], geradas, CTX.studyId, 'DERIVADO');
 
     expect(budget.find((e) => e.id === 'digitado-a-mao')).toEqual(manual);
   });
@@ -500,12 +561,12 @@ describe('de-para · reenviar não pode duplicar', () => {
       { ...CTX, studyId: 'estudo-2' },
     ).entries;
 
-    const a = aplicarNoOrcamento([], terreo, CTX.studyId);
-    const b = aplicarNoOrcamento(a.budget, tipo, 'estudo-2');
+    const a = aplicarNoOrcamento([], terreo, CTX.studyId, 'DERIVADO');
+    const b = aplicarNoOrcamento(a.budget, tipo, 'estudo-2', 'DERIVADO');
     expect(b.budget).toHaveLength(2);
 
     // Regerar só o térreo mantém o pavimento tipo.
-    const c = aplicarNoOrcamento(b.budget, terreo, CTX.studyId);
+    const c = aplicarNoOrcamento(b.budget, terreo, CTX.studyId, 'DERIVADO');
     expect(c.budget).toHaveLength(2);
     expect(c.budget.some((e) => String(e.id).startsWith('bp:estudo-2:'))).toBe(true);
   });
@@ -891,8 +952,8 @@ describe('camadas de parede · geração direta', () => {
     }
 
     // E aplicar duas vezes não dobra o orçamento.
-    const primeira = aplicarNoOrcamento([], a.entries, CTX.studyId);
-    const segunda = aplicarNoOrcamento(primeira.budget, b.entries, CTX.studyId);
+    const primeira = aplicarNoOrcamento([], a.entries, CTX.studyId, 'DERIVADO');
+    const segunda = aplicarNoOrcamento(primeira.budget, b.entries, CTX.studyId, 'DERIVADO');
     expect(segunda.budget).toHaveLength(2);
   });
 

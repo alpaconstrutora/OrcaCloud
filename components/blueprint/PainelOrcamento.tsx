@@ -6,7 +6,7 @@ import { ROTULO_DO_ESTADO, termoDeBuscaDaMedida } from '../../utils/blueprintCob
 import DatabasePickerModal from '../DatabasePickerModal';
 import PainelComposicoesDePeca from './PainelComposicoesDePeca';
 import {
-  listObrasDaOrganizacao,
+  listOrcamentosDaOrganizacao,
   listSnapshots,
   setStudyProject,
 } from '../../services/blueprintService';
@@ -16,6 +16,7 @@ import {
   listMappings,
   orcamentoFechado,
   preverLancamentos,
+  referenciaDoOrcamento,
   saveMapping,
   type PreviaOrcamento,
 } from '../../services/blueprintBudgetService';
@@ -103,9 +104,9 @@ export default function PainelOrcamento({
   // vinculado, e aí a lista não serve para nada.
   useEffect(() => {
     if (obraId) return;
-    listObrasDaOrganizacao(study.organization_id)
+    listOrcamentosDaOrganizacao(study.organization_id)
       .then(setObras)
-      .catch((e) => setErro(e instanceof Error ? e.message : 'falha ao listar obras'));
+      .catch((e) => setErro(e instanceof Error ? e.message : 'falha ao listar orçamentos'));
   }, [obraId, study.organization_id]);
 
   async function vincular() {
@@ -115,7 +116,9 @@ export default function PainelOrcamento({
     try {
       const atualizado = await setStudyProject(study.id, escolhida);
       setObraId(atualizado.project_id);
-      setAviso(`Planta vinculada a "${obras.find((o) => o.id === escolhida)?.name ?? 'obra'}".`);
+      // A prévia foi feita sem destino (preço padrão do catálogo): refazer com o do orçamento.
+      invalidarPrevia();
+      setAviso(`Planta vinculada a "${obras.find((o) => o.id === escolhida)?.name ?? 'orçamento'}".`);
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'falha ao vincular');
     } finally {
@@ -210,7 +213,9 @@ export default function PainelOrcamento({
         setErro('Publique uma versão antes — quantitativo não sai de rascunho.');
         return;
       }
-      const p = await preverLancamentos(snaps[0].id);
+      // Com destino, o preço sai da UF/competência DELE — o mesmo que o BudgetEditor mostra.
+      const ref = obraId ? await referenciaDoOrcamento(obraId) : {};
+      const p = await preverLancamentos(snaps[0].id, undefined, ref);
       setPrevia(p);
       onPrevia?.(p);
     } catch (e) {
@@ -225,7 +230,7 @@ export default function PainelOrcamento({
     setOcupado(true);
     setErro(null);
     try {
-      const r = await aplicarNoProjeto(obraId, previa.entries, previa.contexto);
+      const r = await aplicarNoProjeto(obraId, previa.entries, previa.contexto, 'DERIVADO');
       setAviso(
         `${r.adicionadas} linha(s) no orçamento` +
           (r.removidas > 0
@@ -273,14 +278,14 @@ export default function PainelOrcamento({
       {!obraId && (
         <div className="border-b border-amber-200 bg-amber-50 px-6 py-3">
           <p className="text-xs text-amber-800">
-            Esta planta não está vinculada a uma obra — não há orçamento onde aplicar.
-            Escolha a obra:
+            Esta planta não está vinculada a um orçamento — não há onde aplicar.
+            Escolha o orçamento:
           </p>
           <div className="mt-2 flex gap-1.5">
             <select
               value={escolhida}
               onChange={(e) => setEscolhida(e.target.value)}
-              aria-label="Obra a vincular"
+              aria-label="Orçamento a vincular"
               className="min-w-0 flex-1 rounded-md border border-amber-300 px-2 py-1 text-xs bg-white"
             >
               <option value="">Selecione…</option>
@@ -301,8 +306,8 @@ export default function PainelOrcamento({
           </div>
           {obras.length === 0 && (
             <p className="mt-1 text-[11px] text-amber-700">
-              Nenhuma obra nesta organização. Crie a obra primeiro, no módulo de
-              Orçamento.
+              Nenhum orçamento nesta organização. Crie o orçamento primeiro, em
+              Engenharia › Orçamentos.
             </p>
           )}
         </div>
@@ -577,7 +582,7 @@ export default function PainelOrcamento({
 
                 {destinoFechado && (
                   <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">
-                    O orçamento desta obra está <strong>fechado</strong>. Para aplicar,
+                    O orçamento está <strong>fechado</strong>. Para aplicar,
                     reabra-o na tela de Orçamento (&quot;Em Andamento&quot;). Nada daqui o
                     altera enquanto estiver assim.
                   </p>
@@ -589,14 +594,14 @@ export default function PainelOrcamento({
                   disabled={ocupado || !obraId || destinoFechado === true}
                   title={
                     destinoFechado
-                      ? 'O orçamento da obra está fechado'
+                      ? 'O orçamento está fechado'
                       : obraId
                         ? 'Substitui as linhas que esta planta já havia gerado'
-                        : 'A planta precisa estar vinculada a uma obra'
+                        : 'A planta precisa estar vinculada a um orçamento'
                   }
                   className="mt-2 w-full rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
                 >
-                  Aplicar no orçamento da obra
+                  Aplicar no orçamento
                 </button>
                 <p className="mt-1 text-[11px] text-slate-500">
                   Substitui o que esta planta já havia gerado. Linha digitada à mão não é

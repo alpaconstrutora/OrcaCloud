@@ -3,6 +3,7 @@ import { projectService } from '../services/projectService';
 import { carregarProjeto } from '../services/carregarProjeto';
 import { BudgetEntry, ProjectSettings } from '../types';
 import { INITIAL_BUDGET, INITIAL_PROJECT_SETTINGS } from '../constants';
+import { espelharNaVersaoAtiva } from '../utils/orcamentoVersaoAtiva';
 import { marcarErroGravacao, marcarGravacao, marcarGravando, marcarPendente, precisaGravar, registrarPersistido, zerarUltimaGravacao } from '../utils/projetoPersistido';
 
 interface UsePersistenceSyncProps {
@@ -183,20 +184,8 @@ export const usePersistenceSync = ({
     // Topo da tela: "Alterações não salvas" enquanto o debounce corre.
     if (precisaGravar(savedProjectId, capturedSettings, capturedBudget)) marcarPendente();
 
-    const buildSettingsToSave = (settings: ProjectSettings, bgt: BudgetEntry[]) => {
-      if (settings.activeVersionId && (settings.versions?.length ?? 0) > 0) {
-        const updatedVersions = settings.versions!.map(v =>
-          v.id === settings.activeVersionId
-            ? { ...v, budget: JSON.parse(JSON.stringify(bgt)) }
-            : v
-        );
-        return { ...settings, versions: updatedVersions };
-      }
-      return settings;
-    };
-
     const doSave = async (id: string, settings: ProjectSettings, bgt: BudgetEntry[]) => {
-      const settingsToSave = buildSettingsToSave(settings, bgt);
+      const settingsToSave = espelharNaVersaoAtiva(settings, bgt);
       await projectService.saveProject({
         id,
         name: settingsToSave.name,

@@ -2698,22 +2698,55 @@ export function gerarLancamentosDeComponentes(
 }
 
 /**
+ * As duas famílias de linha que uma planta manda ao orçamento.
+ *
+ * - `DERIVADO`: calculado da geometria publicada (de-para, camadas, esquadrias,
+ *   instalações…). Regerar recalcula tudo.
+ * - `MEDIDO`: traçado à mão sobre a planta de fundo (`bp:{estudo}:med:{forma}`).
+ *   NÃO se recalcula sem retraçar.
+ *
+ * Cada envio substitui só a sua família. Até 13/12/2026 o corte era pelo prefixo
+ * inteiro do estudo, e um envio apagava as linhas do outro.
+ */
+export type EscopoDaPlanta = 'DERIVADO' | 'MEDIDO';
+
+/** Prefixo das linhas medidas à mão desta planta. */
+export function prefixoDasMedicoes(studyId: string): string {
+  return `${prefixoDoEstudo(studyId)}med:`;
+}
+
+/** A linha pertence a esta planta e a este escopo? */
+export function linhaDoEscopo(id: string, studyId: string, escopo: EscopoDaPlanta): boolean {
+  if (!id.startsWith(prefixoDoEstudo(studyId))) return false;
+  const medida = id.startsWith(prefixoDasMedicoes(studyId));
+  return escopo === 'MEDIDO' ? medida : !medida;
+}
+
+/**
  * Aplica as linhas geradas sobre um orçamento existente.
  *
- * SUBSTITUI as linhas da mesma planta em vez de empilhar. Regerar depois de
- * publicar uma versão nova é a operação normal — se ela duplicasse, o orçamento
- * dobraria em silêncio a cada revisão, que é o pior desfecho possível para um
- * módulo cujo propósito é dar confiança no número.
+ * SUBSTITUI as linhas da mesma planta E DO MESMO ESCOPO em vez de empilhar.
+ * Regerar depois de publicar uma versão nova é a operação normal — se ela
+ * duplicasse, o orçamento dobraria em silêncio a cada revisão, que é o pior
+ * desfecho possível para um módulo cujo propósito é dar confiança no número.
  *
- * Linha de outra origem (digitada à mão, importada de outro lugar) não é tocada.
+ * Linha de outra origem (digitada à mão, outra planta, ou o outro escopo desta
+ * planta) não é tocada. Linha NOVA fora do escopo é recusada: escaparia da
+ * substituição do próximo envio e duplicaria em silêncio.
  */
 export function aplicarNoOrcamento(
   orcamentoAtual: BudgetEntry[],
   novas: BudgetEntry[],
   studyId: string,
+  escopo: EscopoDaPlanta,
 ): { budget: BudgetEntry[]; removidas: number; adicionadas: number } {
-  const prefixo = prefixoDoEstudo(studyId);
-  const preservadas = orcamentoAtual.filter((e) => !String(e.id).startsWith(prefixo));
+  const fora = novas.find((e) => !linhaDoEscopo(String(e.id), studyId, escopo));
+  if (fora) {
+    throw new Error(
+      `Linha "${String(fora.id)}" fora do escopo ${escopo} da planta ${studyId} — não seria substituída no próximo envio.`,
+    );
+  }
+  const preservadas = orcamentoAtual.filter((e) => !linhaDoEscopo(String(e.id), studyId, escopo));
 
   return {
     budget: [...preservadas, ...novas],

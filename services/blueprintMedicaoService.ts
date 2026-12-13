@@ -152,9 +152,10 @@ export interface ContextoMedicao {
  * alguém. Hoje, no Medição Inteligente, essa informação não existe em lugar
  * nenhum.
  *
- * O id é determinístico e usa o mesmo prefixo por estudo do quantitativo
- * derivado, então `aplicarNoOrcamento` substitui os dois de uma vez e regerar
- * nunca duplica.
+ * O id é determinístico (`bp:{estudo}:med:{forma}`), sob o prefixo do estudo
+ * mas no escopo MEDIDO: `aplicarNoOrcamento(…, 'MEDIDO')` substitui só estas
+ * linhas e regerar nunca duplica. O orçamento derivado (escopo DERIVADO) não as
+ * toca, e vice-versa — até 13/12/2026 um envio apagava as linhas do outro.
  */
 export function lancamentosDeMedicao(
   formas: FormaMedida[],

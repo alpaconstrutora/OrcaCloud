@@ -27,6 +27,7 @@ import MarketBairroDna from './market/MarketBairroDna';
 import MarketHipotesesIndicadores from './market/MarketHipotesesIndicadores';
 import MarketOfertasPanel from './market/MarketOfertasPanel';
 import MarketTabelaOcorrencias, { textoDeBusca, PADROES_CONSTRUTIVOS } from './market/MarketTabelaOcorrencias';
+import MarketPainelMercado from './market/MarketPainelMercado';
 import MarketFeedPanel from './market/MarketFeedPanel';
 import MarketEstudosPanel from './market/MarketEstudosPanel';
 import MarketAnuncioDetalhe from './market/MarketAnuncioDetalhe';
@@ -34,9 +35,9 @@ import Button from './ui/Button';
 import { TabsBar } from './ui/TabsBar';
 import { useConfirm } from './ui/confirm';
 import { usePersistedState } from './ui/TableUtils';
-
-/** Valor do filtro de padrão para "sem padrão" (anúncio ainda não classificado). */
-const SEM_PADRAO = '__sem_padrao__';
+// Valor do filtro de padrão para "sem padrão" (anúncio ainda não classificado): o
+// mesmo na Tabela e no Painel, que leva à Tabela já filtrada.
+import { SEM_PADRAO } from '../utils/opuraMarketPainel';
 
 /**
  * ÒPURA Market Intelligence — orquestrador. Até a Fase 5 do plano
@@ -55,11 +56,12 @@ interface OpuraMarketModuleProps {
   setActiveView?: (view: string) => void;
 }
 
-type Aba = 'map' | 'table' | 'feed' | 'studies';
+type Aba = 'map' | 'table' | 'panel' | 'feed' | 'studies';
 
 const ABAS: { id: Aba; label: string }[] = [
   { id: 'map', label: '🗺️ Mapa de Inteligência' },
   { id: 'table', label: '📋 Tabela de Ocorrências' },
+  { id: 'panel', label: '📈 Painel do mercado' },
   { id: 'feed', label: '📡 Fontes' },
   { id: 'studies', label: '📊 Estudos & Análise' },
 ];
@@ -505,6 +507,23 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
               }
               onVerNoMapa={(l) => focarAnuncio(l, true)}
               onDetalhes={setDetalhe}
+            />
+          )}
+
+          {aba === 'panel' && (
+            <MarketPainelMercado
+              listings={daFonte}
+              neighborhoods={neighborhoods}
+              cityId={selectedCityId}
+              uf={cidadeAtual?.state ?? null}
+              filtroFonte={seletorFonte('h-9 px-3 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none')}
+              onDetalhes={setDetalhe}
+              onVerNaTabela={(f) => {
+                setFiltroTipo(f.tipo);
+                setFiltroPadrao(f.padrao);
+                setSoSemBairro(f.soSemBairro);
+                setAba('table');
+              }}
             />
           )}
 

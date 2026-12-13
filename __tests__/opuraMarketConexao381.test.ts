@@ -12,6 +12,7 @@ import {
   fonteEhConexao381,
   fonteTemColetaDiaria,
   FONTES_SO_SOB_COMANDO,
+  tipoEAreasDaFonte,
 } from '../supabase/functions/opura-market-import/logica';
 
 /**
@@ -133,3 +134,28 @@ describe('Conexão 381 só sob comando (decisão de 10/10/2026)', () => {
     expect(fn).toMatch(/if \(!fonteTemColetaDiaria\(fonte\.tipo\)\)/);
   });
 });
+
+describe('tipo e áreas da fonte corrigem o anúncio já gravado (13/12/2026)', () => {
+  // Reduções reais da API em 13/12/2026: o id-494 gravado em 07/2026 como "casa de 84.700 m²".
+  const SITIO = { code: '494', title: 'Sítio à venda em Cambuí, MG', purpose: 'Venda', type: 'Sítio', salePrice: 600000, city: 'Cambuí', neighborhood: 'Colinas do Itaim', state: 'MG', bedrooms: 0, usableArea: null, landArea: 84700 };
+  const CASA = { code: '01018', title: 'Casa residencial à venda no bairro Novo Horizonte, em Cambuí/MG', purpose: 'Venda', type: 'Casa', salePrice: 400000, city: 'Cambuí', neighborhood: 'Novo Horizonte', state: 'MG', bedrooms: 3, usableArea: 120, landArea: 154 };
+
+  it('sítio vira terreno com o terreno na área total (o R$/m² do terreno sai dela)', () => {
+    const [a] = lerListaConexao381({ pages: 1, total: 1, items: [SITIO] }).anuncios;
+    expect(a.url).toBe('https://conexao381.com.br/imoveis/494');
+    expect(tipoEAreasDaFonte(a)).toEqual({ property_type: 'Terreno', area_private: null, area_total: 84700 });
+  });
+
+  it('casa: construída na privativa e terreno na total, nunca o terreno no lugar da construída', () => {
+    const [a] = lerListaConexao381({ pages: 1, total: 1, items: [CASA] }).anuncios;
+    expect(tipoEAreasDaFonte(a)).toEqual({ property_type: 'Casa', area_private: 120, area_total: 154 });
+    const [semUtil] = lerListaConexao381({ pages: 1, total: 1, items: [{ ...CASA, usableArea: null }] }).anuncios;
+    expect(tipoEAreasDaFonte(semUtil)).toEqual({ property_type: 'Casa', area_private: null, area_total: 154 });
+  });
+
+  it('fonte sem área nenhuma não apaga o que já está gravado', () => {
+    const [a] = lerListaConexao381({ pages: 1, total: 1, items: [{ ...CASA, usableArea: null, landArea: null }] }).anuncios;
+    expect(tipoEAreasDaFonte(a)).toEqual({});
+  });
+});
+

@@ -18,7 +18,7 @@ import { cubDoPadrao, type CubDoPadrao } from '../../services/cubService';
 import {
   filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios, produtoPorAreaDeTerreno,
   porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr, velocidade, porFonte,
-  comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro, tipoDoPainel, CASA_AREA_GRANDE, AREA_DE_CASA_GRANDE, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, SEM_BAIRRO, SEM_PADRAO, TODOS,
+  comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro, tipoDoPainel, areaDo, CASA_AREA_GRANDE, AREA_DE_CASA_GRANDE, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, SEM_BAIRRO, SEM_PADRAO, TODOS,
   type LinhaDeProduto, type GrupoRepetido, type MesDoHistorico,
 } from '../../utils/opuraMarketPainel';
 
@@ -166,7 +166,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
   const repetidos = React.useMemo(() => anunciosRepetidos(recorte), [recorte]);
 
   const doTipo = todosOsTipos ? 'todos os tipos' : tipo.toLowerCase();
-  // A Tabela filtra pelo tipo gravado: "Casa acima de 1.000 m²" é casa lá.
+  // A Tabela filtra pelo tipo gravado: "Casa com terreno acima de 1.000 m²" é casa lá.
   const tipoNaTabela = tipo === CASA_AREA_GRANDE ? 'Casa' : tipo;
   const m2DosTipos = todosOsTipos ? produto.filter(p => p.m2Mediano != null) : [];
 
@@ -191,7 +191,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         </select>
         <p className="text-xs text-gray-500">
           {plural(recorte.length, 'anúncio ativo', 'anúncios ativos')}. Preços pela mediana, nunca pela média; grupo com menos de {AMOSTRA_MINIMA} anúncios não vira número.
-          {(tipo === 'Casa' || tipo === CASA_AREA_GRANDE) && ` Casa com mais de ${decimalBR(AREA_DE_CASA_GRANDE, 0)} m² (chácara, sítio) fica num tipo à parte, porque o R$/m² dela é sobre o terreno.`}
+          {(tipo === 'Casa' || tipo === CASA_AREA_GRANDE) && ` Casa em terreno de mais de ${decimalBR(AREA_DE_CASA_GRANDE, 0)} m² (chácara, sítio) fica num tipo à parte: o preço dela é sobretudo terra.`}
         </p>
       </div>
 
@@ -400,7 +400,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
                     <span className="min-w-0">
                       <span className="block text-sm text-gray-800 truncate">
                         {nomes.get(o.anuncio.neighborhoodId!) ?? 'Bairro sem nome'} · {moneyBRL(o.anuncio.price)}
-                        {o.anuncio.areaPrivate || o.anuncio.areaTotal ? ` · ${areaBR((o.anuncio.areaPrivate || o.anuncio.areaTotal)!)}` : ''}
+                        {areaDo(o.anuncio) != null ? ` · ${areaBR(areaDo(o.anuncio)!)}` : ''}
                       </span>
                       <span className="block text-xs text-gray-500 truncate">{nomeDaFonte(o.anuncio.source)}{o.anuncio.sourceCode ? ` · código ${o.anuncio.sourceCode}` : ''}</span>
                     </span>

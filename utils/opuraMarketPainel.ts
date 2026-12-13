@@ -133,6 +133,14 @@ export interface LinhaDeBairro {
  * R$/m² mediano por bairro, do mais caro ao mais barato. Só bairros com amostra
  * (AMOSTRA_MINIMA anúncios com R$/m²); os outros vão contados em `pequenos`.
  */
+/** Quantos anúncios cada bairro tem (sem preço: serve para "Todos os tipos"). Sem bairro fica fora. */
+export function ofertaPorBairro(ls: readonly OpuraMarketListing[], nomes: ReadonlyMap<string, string>): { bairroId: string; nome: string; n: number }[] {
+  const n = new Map<string, number>();
+  for (const l of ls) if (l.neighborhoodId) n.set(l.neighborhoodId, (n.get(l.neighborhoodId) ?? 0) + 1);
+  return [...n].map(([bairroId, q]) => ({ bairroId, nome: nomes.get(bairroId) ?? 'Bairro sem nome', n: q }))
+    .sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
 export function porBairro(ls: readonly OpuraMarketListing[], nomes: ReadonlyMap<string, string>): { linhas: LinhaDeBairro[]; pequenos: number } {
   const grupos = new Map<string, number[]>();
   for (const l of ls) {
@@ -223,6 +231,21 @@ export function produtoPorDormitorios(ls: readonly OpuraMarketListing[]): LinhaD
   return grupos
     .map(([rotulo, casa]) => linhaDeProduto(rotulo, ls.filter(l => casa(l.bedrooms))))
     .filter(g => g.n > 0);
+}
+
+/**
+ * "Todos os tipos": uma linha por tipo de imóvel, do mais ofertado ao menos. É
+ * assim que os tipos aparecem juntos sem misturar o R$/m² (terreno ≈ R$ 320,
+ * apartamento ≈ R$ 5.700 em 12/2026).
+ */
+export function produtoPorTipo(ls: readonly OpuraMarketListing[]): LinhaDeProduto[] {
+  const grupos = new Map<string, OpuraMarketListing[]>();
+  for (const l of ls) {
+    const tipo = l.propertyType || 'Sem tipo';
+    grupos.set(tipo, [...(grupos.get(tipo) ?? []), l]);
+  }
+  return [...grupos].map(([tipo, g]) => linhaDeProduto(tipo, g))
+    .sort((a, b) => b.n - a.n || a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
 }
 
 /** Lote urbano, lote grande, chácara, gleba: o R$/m² cai muito a cada degrau. */

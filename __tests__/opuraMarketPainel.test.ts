@@ -7,7 +7,7 @@ import {
   mediana, percentil, filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios,
   produtoPorAreaDeTerreno, porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr,
   velocidade, porFonte, comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, idsParaRemover,
-  reducoesDePreco, variacaoMensal,
+  reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro,
   SEM_BAIRRO, SEM_PADRAO, TODOS,
 } from '../utils/opuraMarketPainel';
 import type { OpuraMarketListing, PrecoObservado } from '../types';
@@ -296,5 +296,23 @@ describe('histórico de preço', () => {
     const m = variacaoMensal(ls, fotos, agora);
     expect(m.map(x => [x.n, x.m2Mediano])).toEqual([[5, 5000], [4, null]]);
     expect(variacaoMensal(ls, [], agora)).toEqual([]);
+  });
+});
+
+describe('todos os tipos', () => {
+  it('produto por tipo: cada tipo com a sua mediana, do mais ofertado ao menos; amostra pequena sem número', () => {
+    const ls = [
+      ...varios(6, { propertyType: 'Terreno', pricePerM2: 320, areaPrivate: null, areaTotal: 400 }),
+      ...varios(5, { propertyType: 'Apartamento', pricePerM2: 5700 }),
+      ...varios(2, { propertyType: 'Casa', pricePerM2: 3200 }),
+    ];
+    const p = produtoPorTipo(ls);
+    expect(p.map(x => [x.rotulo, x.n, x.m2Mediano])).toEqual([['Terreno', 6, 320], ['Apartamento', 5, 5700], ['Casa', 2, null]]);
+    expect(p[2].amostraPequena).toBe(true);
+  });
+
+  it('oferta por bairro conta anúncios (sem preço) e deixa de fora quem não tem bairro', () => {
+    const ls = [...varios(3, { neighborhoodId: 'b2' }), ...varios(2, { neighborhoodId: 'b1', propertyType: 'Terreno' }), anuncio({ neighborhoodId: null })];
+    expect(ofertaPorBairro(ls, NOMES)).toEqual([{ bairroId: 'b2', nome: 'Jardim', n: 3 }, { bairroId: 'b1', nome: 'Centro', n: 2 }]);
   });
 });

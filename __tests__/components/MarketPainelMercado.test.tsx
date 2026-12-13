@@ -153,4 +153,20 @@ describe('Painel do mercado', () => {
     fireEvent.click(screen.getAllByText('Tentar de novo')[0]);
     expect(await screen.findAllByText(/deste recorte tem histórico de preço ainda/)).toHaveLength(2);
   });
+
+  it('"Todos os tipos": soma a oferta, mas o R$/m² vem por tipo e nunca misturado', async () => {
+    await abrir([
+      ...Array.from({ length: 5 }, () => anuncio({ propertyType: 'Terreno', pricePerM2: 320, price: 128000, areaPrivate: null, areaTotal: 400 })),
+      ...Array.from({ length: 5 }, () => anuncio({ pricePerM2: 5700, price: 570000 })),
+    ]);
+    fireEvent.change(screen.getByLabelText('Tipo de imóvel'), { target: { value: 'Todos' } });
+    expect(cartao('Anúncios ativos', '10')).toContain('10');
+    const m2 = cartao('R$/m² mediano', 'por tipo');
+    expect(m2).toMatch(/Terreno R\$\s320/);
+    expect(m2).toMatch(/Apartamento R\$\s5\.700/);
+    expect(screen.getByText('Anúncios por bairro')).toBeTruthy();
+    expect(screen.queryByText('R$/m² por bairro')).toBeNull();
+    expect(screen.getByText('Produto típico por tipo')).toBeTruthy();
+    expect(screen.getByText(/Escolha um tipo de imóvel\. Com todos juntos/)).toBeTruthy();
+  });
 });

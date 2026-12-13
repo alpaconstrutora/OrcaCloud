@@ -51,7 +51,7 @@ async function abrir({ viewport, tipo }) {
     return { ctx, page, erros };
 }
 
-for (const tipo of ['Apartamento', 'Casa', 'Terreno', 'Todos']) {
+for (const tipo of ['Apartamento', 'Casa', 'Casa acima de 1.000 m²', 'Terreno', 'Todos']) {
     // 1600 de janela − 260 da barra lateral = a largura útil do app.
     // Altura grande: o painel rola dentro do <main>, e o print de página inteira não vê essa rolagem.
     const { ctx, page, erros } = await abrir({ viewport: { width: 1600, height: 4200 }, tipo });
@@ -61,6 +61,8 @@ for (const tipo of ['Apartamento', 'Casa', 'Terreno', 'Todos']) {
     exigir(estouros === 0, `${tipo}: nenhum card estoura na horizontal (${estouros})`);
     exigir(erros.length === 0, `${tipo}: sem erro no console${erros.length ? ' — ' + erros.join(' | ') : ''}`);
     const kpi = await page.locator('text=R$/m² mediano').first().locator(`xpath=ancestor::div[contains(., "${tipo === 'Todos' ? 'por tipo' : 'metade entre'}")][1]`).innerText().catch(() => '');
+    const ops = await page.locator('text=Oportunidades').first().locator('xpath=ancestor::div[contains(@class,"rounded-[10px]")][1]').innerText().catch(() => '');
+    portoes.push(`info  ${tipo}: 1ª oportunidade: ${(ops.split(/\n/).slice(2, 6).join(' | '))}`);
     if (tipo === 'Todos') {
         exigir(await page.getByText('Anúncios por bairro', { exact: true }).count() === 1 && await page.getByText('R$/m² por bairro', { exact: true }).count() === 0, 'Todos: oferta por bairro no lugar do R$/m² por bairro');
         exigir(await page.getByText('Produto típico por tipo', { exact: true }).count() === 1, 'Todos: produto típico por tipo');

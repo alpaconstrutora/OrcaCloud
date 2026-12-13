@@ -7,7 +7,7 @@ import {
   mediana, percentil, filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios,
   produtoPorAreaDeTerreno, porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr,
   velocidade, porFonte, comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, idsParaRemover,
-  reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro,
+  reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro, tipoDoPainel, CASA_AREA_GRANDE,
   SEM_BAIRRO, SEM_PADRAO, TODOS,
 } from '../utils/opuraMarketPainel';
 import type { OpuraMarketListing, PrecoObservado } from '../types';
@@ -314,5 +314,30 @@ describe('todos os tipos', () => {
   it('oferta por bairro conta anúncios (sem preço) e deixa de fora quem não tem bairro', () => {
     const ls = [...varios(3, { neighborhoodId: 'b2' }), ...varios(2, { neighborhoodId: 'b1', propertyType: 'Terreno' }), anuncio({ neighborhoodId: null })];
     expect(ofertaPorBairro(ls, NOMES)).toEqual([{ bairroId: 'b2', nome: 'Jardim', n: 3 }, { bairroId: 'b1', nome: 'Centro', n: 2 }]);
+  });
+});
+
+describe('casa acima de 1.000 m² é outro tipo no painel', () => {
+  // Conexão 381 grava o terreno como área privativa: sítio de 84.700 m² a R$ 7/m².
+  const chacara = (o: Partial<OpuraMarketListing> = {}) =>
+    anuncio({ propertyType: 'Casa', areaPrivate: 84700, areaTotal: 84700, price: 600000, pricePerM2: 7, ...o });
+
+  it('tipo do painel: só casa, só acima de 1.000 m² (privativa, ou total sem privativa)', () => {
+    expect(tipoDoPainel(chacara())).toBe(CASA_AREA_GRANDE);
+    expect(tipoDoPainel(anuncio({ propertyType: 'Casa', areaPrivate: 1000, areaTotal: 1000 }))).toBe('Casa');
+    expect(tipoDoPainel(anuncio({ propertyType: 'Casa', areaPrivate: null, areaTotal: 1200 }))).toBe(CASA_AREA_GRANDE);
+    expect(tipoDoPainel(anuncio({ propertyType: 'Terreno', areaPrivate: null, areaTotal: 84700 }))).toBe('Terreno');
+  });
+
+  it('filtro "Casa" e a mediana da casa não levam a chácara', () => {
+    const ls = [...varios(5, { propertyType: 'Casa', pricePerM2: 4200 }), chacara()];
+    expect(filtrarParaPainel(ls, { tipo: 'Casa', padrao: TODOS, bairroId: TODOS })).toHaveLength(5);
+    expect(filtrarParaPainel(ls, { tipo: CASA_AREA_GRANDE, padrao: TODOS, bairroId: TODOS })).toHaveLength(1);
+    expect(viabilidadePorBairro(ls, NOMES, null)[0]).toMatchObject({ casaM2: 4200, nCasa: 5 });
+  });
+
+  it('chácara não é "oportunidade" diante da casa urbana do bairro', () => {
+    const ls = [...varios(5, { propertyType: 'Casa', pricePerM2: 4200 }), anuncio({ propertyType: 'Casa', pricePerM2: 3000 }), chacara()];
+    expect(oportunidades(ls).map(o => o.m2)).toEqual([3000]);
   });
 });

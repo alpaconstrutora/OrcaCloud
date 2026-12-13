@@ -18,7 +18,7 @@ import { cubDoPadrao, type CubDoPadrao } from '../../services/cubService';
 import {
   filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios, produtoPorAreaDeTerreno,
   porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr, velocidade, porFonte,
-  comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, SEM_BAIRRO, SEM_PADRAO, TODOS,
+  comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro, tipoDoPainel, CASA_AREA_GRANDE, AREA_DE_CASA_GRANDE, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, SEM_BAIRRO, SEM_PADRAO, TODOS,
   type LinhaDeProduto, type GrupoRepetido, type MesDoHistorico,
 } from '../../utils/opuraMarketPainel';
 
@@ -73,7 +73,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
 
   const nomes = React.useMemo(() => new Map(neighborhoods.map(n => [n.id, n.name])), [neighborhoods]);
   const tipos = React.useMemo(
-    () => [...new Set([...listings.map(l => l.propertyType).filter(Boolean), tipo])].filter(t => t !== TODOS).sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    () => [...new Set([...listings.map(tipoDoPainel), tipo])].filter(t => t !== TODOS && t !== 'Sem tipo').sort((a, b) => a.localeCompare(b, 'pt-BR')),
     [listings, tipo],
   );
   const bairrosComAnuncio = React.useMemo(() => {
@@ -166,6 +166,8 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
   const repetidos = React.useMemo(() => anunciosRepetidos(recorte), [recorte]);
 
   const doTipo = todosOsTipos ? 'todos os tipos' : tipo.toLowerCase();
+  // A Tabela filtra pelo tipo gravado: "Casa acima de 1.000 m²" é casa lá.
+  const tipoNaTabela = tipo === CASA_AREA_GRANDE ? 'Casa' : tipo;
   const m2DosTipos = todosOsTipos ? produto.filter(p => p.m2Mediano != null) : [];
 
   return (
@@ -189,6 +191,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         </select>
         <p className="text-xs text-gray-500">
           {plural(recorte.length, 'anúncio ativo', 'anúncios ativos')}. Preços pela mediana, nunca pela média; grupo com menos de {AMOSTRA_MINIMA} anúncios não vira número.
+          {(tipo === 'Casa' || tipo === CASA_AREA_GRANDE) && ` Casa com mais de ${decimalBR(AREA_DE_CASA_GRANDE, 0)} m² (chácara, sítio) fica num tipo à parte, porque o R$/m² dela é sobre o terreno.`}
         </p>
       </div>
 
@@ -623,10 +626,10 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
               )}
               <LinhaDeQualidade n={qualidade.semBairro} total={qualidade.total} rotulo="sem bairro"
                 efeito="ficam fora do R$/m² por bairro, da viabilidade e das oportunidades"
-                acao={qualidade.semBairro > 0 ? { label: 'Preencher na tabela', onClick: () => onVerNaTabela({ tipo, padrao, soSemBairro: true }) } : undefined} />
+                acao={qualidade.semBairro > 0 ? { label: 'Preencher na tabela', onClick: () => onVerNaTabela({ tipo: tipoNaTabela, padrao, soSemBairro: true }) } : undefined} />
               <LinhaDeQualidade n={qualidade.semPadrao} total={qualidade.total} rotulo="sem padrão construtivo"
                 efeito="ficam fora do card de padrão e do filtro por padrão"
-                acao={qualidade.semPadrao > 0 ? { label: 'Ver na tabela', onClick: () => onVerNaTabela({ tipo, padrao: SEM_PADRAO, soSemBairro: false }) } : undefined} />
+                acao={qualidade.semPadrao > 0 ? { label: 'Ver na tabela', onClick: () => onVerNaTabela({ tipo: tipoNaTabela, padrao: SEM_PADRAO, soSemBairro: false }) } : undefined} />
               <LinhaDeQualidade n={qualidade.semM2} total={qualidade.total} rotulo="sem R$/m² (falta área)" efeito="entram na contagem e no preço, não no R$/m²" />
               {!ehTerreno && (
                 <LinhaDeQualidade n={qualidade.semDormitorios} total={qualidade.total} rotulo="sem dormitórios informados" efeito="ficam fora do produto típico" />

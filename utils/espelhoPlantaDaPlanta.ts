@@ -33,7 +33,7 @@ import { ROTULO_DO_USO_DO_APP, type RotuloDoUsoNoDesenho } from './blueprintUsos
 import type { UsoDoAmbiente } from './blueprintKernel/model';
 
 import { ESTILOS_DA_PLANTA, ROTULO_DO_ESTILO, type EstiloDaPlanta, type PinoDoComodo } from './espelhoPlantaDaTipologia';
-import { contornosDaUniao } from './espelhoContornoDaUnidade';
+import { contornoDaUnidade, contornosDaUniao } from './espelhoContornoDaUnidade';
 
 // Os tipos moram no módulo LEVE (os portais o carregam sem o desenho da Planta).
 export { ESTILOS_DA_PLANTA, ROTULO_DO_ESTILO };
@@ -902,12 +902,12 @@ export function desenharPavimentoNoEspelho(model: BlueprintModel, pav: Pavimento
   return {
     desenhos,
     unidades: pav.unidades.map((u) => {
-      const contorno = contornosDaUniao(u.aneis);
+      const contorno = contornoDaUnidade(u.aneis);
       return {
         unit_id: u.unitId,
         andar: u.andar,
         poligonos: u.aneis.filter((a) => a.length >= 3).map(naImagem),
-        ...(contorno.length === 1 ? { anelMm: emMm(contorno[0]) } : {}),
+        ...(contorno ? { anelMm: emMm(contorno) } : {}),
       };
     }),
     comunsMm: contornosDaUniao(modelo.spaces.filter((s) => s.ring.length >= 3 && !dasEnviadas.has(chaveDoAnel(s.ring))).map((s) => s.ring)).map(emMm),

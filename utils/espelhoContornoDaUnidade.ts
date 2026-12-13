@@ -133,3 +133,20 @@ export function contornosDaUniao(aneis: readonly (readonly Ponto[])[]): Ponto[][
   }
   return contornos;
 }
+
+/**
+ * Pedaço da união abaixo disto (1 m²) não é parte visível da unidade no 3D do Espelho: shaft, nicho, duto. No Garden
+ * (13/12/2026) eram cômodos de 0,19–0,29 m² da unidade sem lado comum com os outros — davam DOIS pedaços na união, e
+ * a forma exata era descartada (o andar inteiro caía no simplificado).
+ */
+export const AREA_MINIMA_DO_PEDACO_MM2 = 1_000_000;
+
+/**
+ * O contorno ÚNICO da unidade para o prédio exato: a união dos cômodos, sem os pedaços soltos abaixo de
+ * `AREA_MINIMA_DO_PEDACO_MM2`. `null` = não sobra pedaço, ou sobram dois ou mais de verdade (a unidade em duas partes
+ * não tem um anel só — o andar cai no simplificado, com o aviso).
+ */
+export function contornoDaUnidade(aneis: readonly (readonly Ponto[])[]): Ponto[] | null {
+  const pedacos = contornosDaUniao(aneis).filter((a) => areaAssinada(a) >= AREA_MINIMA_DO_PEDACO_MM2);
+  return pedacos.length === 1 ? pedacos[0] : null;
+}

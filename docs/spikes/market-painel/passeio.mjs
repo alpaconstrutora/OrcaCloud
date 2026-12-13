@@ -42,7 +42,7 @@ async function abrir({ viewport, tipo }) {
     await page.route('**/rest/v1/opura_market_listings**', (r) => r.fulfill(json([])));
     await page.route('**/rest/v1/cub_parametric_data**', (r) => r.fulfill(json(CUB)));
     await page.goto(`${urlBase}/docs/spikes/market-painel/index.html`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('text=R$/m² por bairro', { timeout: 60000 });
+    await page.waitForSelector('text=Viabilidade por bairro', { timeout: 60000 });
     // moneyBRL separa "R$" do número com espaço NÃO separável: \s cobre os dois.
     const cubDaTabela = await page.getByText(/CUB R8-N de R\$\s[\d.]+\/m² \(12\/2025/).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
     if (!cubDaTabela) portoes.push('info  subtítulo da viabilidade: ' + (await page.locator('text=/Venda ÷ CUB =/').first().innerText().catch(() => '?')));
@@ -51,7 +51,7 @@ async function abrir({ viewport, tipo }) {
     return { ctx, page, erros };
 }
 
-for (const tipo of ['Apartamento', 'Casa', 'Terreno']) {
+for (const tipo of ['Apartamento', 'Casa', 'Terreno', 'Todos']) {
     // 1600 de janela − 260 da barra lateral = a largura útil do app.
     // Altura grande: o painel rola dentro do <main>, e o print de página inteira não vê essa rolagem.
     const { ctx, page, erros } = await abrir({ viewport: { width: 1600, height: 4200 }, tipo });
@@ -60,7 +60,11 @@ for (const tipo of ['Apartamento', 'Casa', 'Terreno']) {
     const estouros = await page.$$eval('main .rounded-\\[10px\\]', (cs) => cs.filter((c) => c.scrollWidth > c.clientWidth + 1).length);
     exigir(estouros === 0, `${tipo}: nenhum card estoura na horizontal (${estouros})`);
     exigir(erros.length === 0, `${tipo}: sem erro no console${erros.length ? ' — ' + erros.join(' | ') : ''}`);
-    const kpi = await page.locator('text=R$/m² mediano').first().locator('xpath=ancestor::div[contains(., "metade entre")][1]').innerText().catch(() => '');
+    const kpi = await page.locator('text=R$/m² mediano').first().locator(`xpath=ancestor::div[contains(., "${tipo === 'Todos' ? 'por tipo' : 'metade entre'}")][1]`).innerText().catch(() => '');
+    if (tipo === 'Todos') {
+        exigir(await page.getByText('Anúncios por bairro', { exact: true }).count() === 1 && await page.getByText('R$/m² por bairro', { exact: true }).count() === 0, 'Todos: oferta por bairro no lugar do R$/m² por bairro');
+        exigir(await page.getByText('Produto típico por tipo', { exact: true }).count() === 1, 'Todos: produto típico por tipo');
+    }
     portoes.push(`info  ${tipo}: ${kpi.replace(/\s+/g, ' ')}`);
     await ctx.close();
 }

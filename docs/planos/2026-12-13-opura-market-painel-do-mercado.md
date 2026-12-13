@@ -170,3 +170,20 @@ de gravar. A foto mensal vira conta na leitura: o último preço visto até o fi
 - [ ] **No ar:** o usuário aplica a migration e faz o deploy da função; conferir 401 sem header,
   a semeadura e uma importação gravando a mudança de preço.
 - O aluguel continua fora enquanto não houver fonte de locação.
+
+## Pedido posterior 2 (13/12/2026): "Todos os tipos" no filtro
+
+> no painel do mercado : o dropdown de tipo de imovel (apartamento, casa, comercial, terreno, outro), deve ter também todos os tipos
+
+A regra "nunca misturar tipos no R$/m²" continua valendo (terreno ≈ R$ 320, apartamento ≈ R$ 5.700).
+Com "Todos os tipos", o que é contagem soma tudo, e o que é R$/m² aparece por tipo ou pede um tipo:
+
+- [x] KPI R$/m²: o valor é "por tipo", e embaixo vem a mediana de cada tipo. Preço mediano: o ticket da oferta inteira.
+- [x] "R$/m² por bairro" vira "Anúncios por bairro" (`ofertaPorBairro`), e o clique na barra continua recortando pelo bairro.
+- [x] Produto típico: uma linha por tipo (`produtoPorTipo`), cada um com a sua mediana.
+- [x] Padrão construtivo: quantidade por padrão. Participação por fonte: sem o R$/m² no tooltip.
+- [x] "R$/m² mês a mês": pede um tipo, porque a mediana mudaria só com a proporção de terrenos e apartamentos.
+- [x] Oportunidades, viabilidade, tempo no ar, velocidade, reduções, comodidades e qualidade já
+  comparavam por tipo ou são contagem: seguem iguais.
+- [x] Conferido no harness com os 810 anúncios reais (`passeio.mjs` ganhou "Todos" e portões exatos).
+

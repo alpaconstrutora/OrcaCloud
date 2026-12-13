@@ -56,7 +56,7 @@ import {
 } from './blueprintKernel';
 import { materiaisDasPartes } from './blueprintPartesDoComponente';
 
-export type FamiliaDeTipo = 'ESTRUTURA' | 'TERMINAL' | 'ESCADA' | 'TELHADO' | 'COMPONENTE' | 'PISO' | 'FORRO' | 'GUARDA_CORPO' | 'MURO' | 'VAGA';
+export type FamiliaDeTipo = 'ESTRUTURA' | 'TERMINAL' | 'ESCADA' | 'TELHADO' | 'COMPONENTE' | 'PISO' | 'FORRO' | 'GUARDA_CORPO' | 'MURO' | 'VAGA' | 'PAREDE' | 'REVESTIMENTO';
 
 export const ROTULO_DA_FAMILIA_DE_TIPO: Record<FamiliaDeTipo, string> = {
   ESTRUTURA: 'estrutura',
@@ -69,6 +69,8 @@ export const ROTULO_DA_FAMILIA_DE_TIPO: Record<FamiliaDeTipo, string> = {
   GUARDA_CORPO: 'guarda-corpo / corrimão',
   MURO: 'muro / grade',
   VAGA: 'vaga',
+  PAREDE: 'parede (camadas)',
+  REVESTIMENTO: 'revestimento de parede',
 };
 
 export interface PropriedadesDeEstrutura {
@@ -79,6 +81,13 @@ export interface PropriedadesDeEstrutura {
   alturaMm: number;
   baseMm: number;
   circular: boolean;
+  /** MODELOS DE COMPOSIÇÃO (13/12/2026): só na LAJE, de cima para baixo. Ausente = o modelo não declara. */
+  camadas?: CamadaParede[];
+  /** O material da peça ("Concreto fck 30"): item de orçamento e descrição. Ausente = o de-para de sempre. */
+  itemCode?: string;
+  descricao?: string;
+  /** VARIAÇÕES: os modelos de mesma família e mesmo `grupo` são as variações de um modelo. */
+  grupo?: string;
 }
 export interface PropriedadesDeTerminal {
   familia: 'TERMINAL';
@@ -125,6 +134,9 @@ export interface PropriedadesDeTelhado {
   inclinacaoPct: number;
   baseMm: number;
   espessuraMm: number;
+  /** MODELOS DE COMPOSIÇÃO (13/12/2026): a composição de cima para baixo; a soma é a espessura. */
+  camadas?: CamadaParede[];
+  grupo?: string;
 }
 export interface PropriedadesDeComponente {
   familia: 'COMPONENTE';
@@ -159,11 +171,46 @@ export interface PropriedadesDePiso {
   familia: 'PISO';
   camadas: CamadaParede[];
   rodape?: Rodape | null;
+  grupo?: string;
 }
 export interface PropriedadesDeForro {
   familia: 'FORRO';
   camadas: CamadaParede[];
   rebaixoMm: number;
+  grupo?: string;
+}
+/**
+ * MODELO DE PAREDE (13/12/2026, `docs/planos/2026-12-13-modelos-de-parede-e-composicoes.md`): a "família de sistema"
+ * do Revit — a composição em camadas da FACE EXTERNA para a INTERNA (bloco, chapisco, reboco…). Aplicar põe a face
+ * externa do lado de fora do prédio (`camadasOrientadas`); a parede guarda o NOME em `modelo` (kernel 0.125.0).
+ * `camadaQueVaria` (índice) é a camada cuja espessura muda de variação para variação (bloco 9/14/19 na mesma família).
+ */
+export type FuncaoDaParede = 'EXTERNA' | 'INTERNA' | 'FUNDACAO' | 'ARRIMO' | 'SHAFT';
+export const FUNCOES_DA_PAREDE: readonly FuncaoDaParede[] = ['EXTERNA', 'INTERNA', 'FUNDACAO', 'ARRIMO', 'SHAFT'];
+export const ROTULO_DA_FUNCAO_DA_PAREDE: Record<FuncaoDaParede, string> = {
+  EXTERNA: 'Externa',
+  INTERNA: 'Interna',
+  FUNDACAO: 'Fundação',
+  ARRIMO: 'Arrimo',
+  SHAFT: 'Shaft',
+};
+export interface PropriedadesDeParede {
+  familia: 'PAREDE';
+  funcaoDaParede: FuncaoDaParede;
+  camadas: CamadaParede[];
+  marca?: string;
+  camadaQueVaria?: number;
+  grupo?: string;
+}
+/**
+ * MODELO DE REVESTIMENTO DE PAREDE (13/12/2026): o acabamento que o AMBIENTE declara (pintura, cerâmica até o teto,
+ * barrado de 1,50) — da parede para fora. `alturaMm` null = até o forro/teto; número = barrado a partir do piso.
+ */
+export interface PropriedadesDeRevestimento {
+  familia: 'REVESTIMENTO';
+  camadas: CamadaParede[];
+  alturaMm: number | null;
+  grupo?: string;
 }
 /**
  * GUARDA-CORPO, MURO e VAGA (Modelos de componentes, 09/12/2026): até aqui eram enums fixos; agora o modelo é tipo da
@@ -215,7 +262,9 @@ export type PropriedadesDoTipo =
   | PropriedadesDeForro
   | PropriedadesDeGuardaCorpo
   | PropriedadesDeMuro
-  | PropriedadesDeVaga;
+  | PropriedadesDeVaga
+  | PropriedadesDeParede
+  | PropriedadesDeRevestimento;
 
 // ─── Extrair da instância ────────────────────────────────────────────────────
 
@@ -228,6 +277,9 @@ export function propriedadesDaEstrutura(s: Structural): PropriedadesDeEstrutura 
     alturaMm: s.alturaMm,
     baseMm: s.baseMm,
     circular: !!s.circular,
+    ...(s.camadas?.length ? { camadas: s.camadas.map((c) => ({ ...c })) } : {}),
+    ...(s.itemCode ? { itemCode: s.itemCode } : {}),
+    ...(s.descricao ? { descricao: s.descricao } : {}),
   };
 }
 export function propriedadesDoTerminal(t: Terminal): PropriedadesDeTerminal {
@@ -255,7 +307,7 @@ export function propriedadesDaEscada(e: Escada): PropriedadesDeEscada {
   return { familia: 'ESCADA', tipo: e.tipo, larguraMm: e.larguraMm, alvoEspelhoMm: e.alvoEspelhoMm, ...(e.materiais ? { materiais: { ...e.materiais } } : {}) };
 }
 export function propriedadesDoTelhado(a: Agua): PropriedadesDeTelhado {
-  return { familia: 'TELHADO', inclinacaoPct: a.inclinacaoPct, baseMm: a.baseMm, espessuraMm: a.espessuraMm };
+  return { familia: 'TELHADO', inclinacaoPct: a.inclinacaoPct, baseMm: a.baseMm, espessuraMm: a.espessuraMm, ...(a.camadas?.length ? { camadas: a.camadas.map((c) => ({ ...c })) } : {}) };
 }
 
 // ─── Assinatura e rótulo ─────────────────────────────────────────────────────
@@ -272,7 +324,8 @@ export function assinaturaDoTipo(p: PropriedadesDoTipo): string {
   return Object.keys(plano)
     // `pecas` (guarda-corpo) fica fora: é detalhe do modelo, não o que diz "esta peça é deste modelo". `grupo` (3c) é
     // do cadastro — a peça não o tem.
-    .filter((k) => plano[k] !== undefined && k !== 'pecas' && k !== 'grupo')
+    // `marca` e `camadaQueVaria` (paredes) também: são do cadastro.
+    .filter((k) => plano[k] !== undefined && k !== 'pecas' && k !== 'grupo' && k !== 'marca' && k !== 'camadaQueVaria')
     .sort()
     // Composições (piso/forro) são arrays de objetos: `String()` daria
     // "[object Object]" e todo piso teria a mesma assinatura. JSON com as
@@ -310,6 +363,10 @@ export function resumoDoTipo(p: PropriedadesDoTipo): string {
       return `${ROTULO_DO_TIPO_DE_MURO[p.tipo]} · h ${m(p.alturaMm)} m · esp. ${cm(p.espessuraMm)} cm${p.alturaDaMuretaMm ? ` · mureta ${m(p.alturaDaMuretaMm)} m` : ''}`;
     case 'VAGA':
       return `${ROTULO_DO_TIPO_DE_VAGA[p.tipo]} · ${m(p.larguraMm)} × ${m(p.comprimentoMm)} m`;
+    case 'PAREDE':
+      return `${ROTULO_DA_FUNCAO_DA_PAREDE[p.funcaoDaParede] ?? p.funcaoDaParede} · ${resumoDasCamadas(p.camadas)}`;
+    case 'REVESTIMENTO':
+      return `${resumoDasCamadas(p.camadas)} · ${p.alturaMm === null ? 'até o teto' : `barrado ${m(p.alturaMm)} m`}`;
   }
 }
 
@@ -333,6 +390,9 @@ export function camposDaEstrutura(p: PropriedadesDeEstrutura) {
     alturaMm: p.alturaMm,
     baseMm: p.baseMm,
     circular: p.circular,
+    // O material vai só quando o modelo declara (modelo antigo não apaga o da peça); as camadas, só na laje.
+    ...(p.itemCode ? { itemCode: p.itemCode, descricao: p.descricao ?? null } : {}),
+    ...(p.camadas?.length ? { camadas: p.camadas.map((c) => ({ ...c })) } : {}),
   };
 }
 export function camposDoTerminal(p: PropriedadesDeTerminal) {
@@ -362,7 +422,7 @@ export function camposDaEscada(p: PropriedadesDeEscada) {
   return { tipo: p.tipo, larguraMm: p.larguraMm, alvoEspelhoMm: p.alvoEspelhoMm, materiais: materiaisDasPartes(p.materiais, PARTES_DA_ESCADA) ?? null };
 }
 export function camposDoTelhado(p: PropriedadesDeTelhado) {
-  return { inclinacaoPct: p.inclinacaoPct, baseMm: p.baseMm, espessuraMm: p.espessuraMm };
+  return { inclinacaoPct: p.inclinacaoPct, baseMm: p.baseMm, espessuraMm: p.espessuraMm, ...(p.camadas?.length ? { camadas: p.camadas.map((c) => ({ ...c })) } : {}) };
 }
 export function propriedadesDoComponente(c: Componente): PropriedadesDeComponente {
   return {

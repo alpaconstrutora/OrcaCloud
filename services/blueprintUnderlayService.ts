@@ -633,6 +633,25 @@ export async function listarUnderlays(
   return (data ?? []) as unknown as UnderlayRow[];
 }
 
+/**
+ * As pranchas do ESTUDO INTEIRO, numa consulta só (12/12/2026).
+ *
+ * O painel Pavimentos lista as pranchas de cada pavimento, então o editor
+ * precisa de todas — e trocar de pavimento deixa de ir ao banco. Só metadados:
+ * a imagem continua sendo baixada (`urlAssinada`) apenas para a prancha que
+ * aparece na tela.
+ */
+export async function listarUnderlaysDoEstudo(studyId: string): Promise<UnderlayRow[]> {
+  const { data, error } = await supabase
+    .from('blueprint_underlays')
+    .select(COLS)
+    .eq('study_id', studyId)
+    .order('ordem', { ascending: true })
+    .order('created_at', { ascending: true });
+  if (error) fail('listarUnderlaysDoEstudo', error);
+  return (data ?? []) as unknown as UnderlayRow[];
+}
+
 export interface SalvarUnderlay {
   /** Presente = atualiza a prancha. Ausente = ACRESCENTA uma nova. */
   id?: string;
@@ -753,5 +772,7 @@ export async function removerUnderlay(id: string): Promise<void> {
   // Best-effort: a linha já foi. Um erro aqui volta ao estado antigo (órfão),
   // e derrubar a operação faria a pessoa achar que a prancha não foi apagada
   // quando ela foi.
-  await supabase.storage.from(BUCKET).remove([caminho, caminhoDoVetor(caminho)]);
+  // O desenho DWG/DXF guardado (P2.38) vai junto: até 12/12/2026 ficava órfão
+  // no bucket, e a confirmação de remover passou a prometer que ele sai.
+  await supabase.storage.from(BUCKET).remove([caminho, caminhoDoVetor(caminho), caminhoDoDesenho(caminho)]);
 }

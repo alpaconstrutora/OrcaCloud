@@ -50,122 +50,70 @@ function linha(over: Partial<UnderlayRow> = {}): UnderlayRow {
 
 function montar(over: Partial<React.ComponentProps<typeof ControlesDeFundo>> = {}) {
   const props = {
-    // `linhas` acompanha `linha` por padrão: quem não está exercitando o seletor
-    // de prancha não deveria ter de montar a lista à mão.
-    linhas: over.linha ? [over.linha] : [],
     linha: null,
-    underlay: null,
-    opacidade: 0.55,
-    calibrando: false,
     ocupado: false,
     totalPaginas: 1,
-    onSelecionar: vi.fn(),
     onImportar: vi.fn(),
-    onCalibrar: vi.fn(),
-    onOpacidade: vi.fn(),
-    onRemover: vi.fn(),
     ...over,
   };
   render(<ControlesDeFundo {...props} />);
   return props;
 }
 
-describe('ControlesDeFundo · o que aparece quando', () => {
-  it('sem fundo, NÃO oferece aferir nem opacidade', () => {
-    // Aferir escala de uma imagem que não existe é ação sem objeto.
+/**
+ * PLANTA DE FUNDO NOS PAVIMENTOS (12/12/2026): o ribbon Inserir › Referência
+ * fica SÓ com importar. Escolher a prancha, escala, aferir, opacidade, ocultar
+ * e remover passaram para o painel Pavimentos (guia §18.1, "uma operação, um
+ * lugar") — ver `PainelPavimentosFundo.test.tsx`.
+ */
+describe('ControlesDeFundo · o ribbon só importa', () => {
+  it('sem fundo: o botão de importar', () => {
     montar();
     expect(screen.getByRole('button', { name: /planta de fundo/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /aferir escala/i })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/opacidade/i)).not.toBeInTheDocument();
   });
 
-  it('com fundo, oferece aferir, opacidade e remover', () => {
-    montar({ linha: linha(), underlay: UNDERLAY });
-    expect(screen.getByRole('button', { name: /aferir escala/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/opacidade/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /remover esta prancha/i })).toBeInTheDocument();
-    // E o botão de importar muda de rótulo: importar de novo ACRESCENTA.
-    expect(screen.getByRole('button', { name: /acrescentar prancha/i })).toBeInTheDocument();
+  it('COM fundo: nem lixeira, nem opacidade, nem aferir, nem seletor, nem escala', () => {
+    const l = linha();
+    montar({ linha: l });
+    expect(screen.queryByRole('button', { name: /remover/i })).toBeNull();
+    expect(screen.queryByLabelText(/opacidade/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /aferir/i })).toBeNull();
+    expect(screen.queryByLabelText(/prancha ativa/i)).toBeNull();
+    expect(screen.queryByLabelText(/escala do desenho/i)).toBeNull();
   });
 
   it('IMPORTAR ACRESCENTA, e não substitui', () => {
     // O rótulo é a única coisa na tela que diz o que o botão faz com a prancha
     // que já existe. Enquanto ele dizia "Trocar fundo", a promessa era a de
     // SUBSTITUIR — e a aferição da primeira, que é trabalho manual, ia junto.
-    montar({ linha: linha(), underlay: UNDERLAY });
+    montar({ linha: linha() });
+    expect(screen.getByRole('button', { name: /acrescentar prancha/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /trocar fundo/i })).not.toBeInTheDocument();
   });
 
+  it('o botão diz onde a prancha entra e onde ela se gerencia', () => {
+    montar({ linha: linha() });
+    expect(screen.getByRole('button', { name: /acrescentar prancha/i }).title).toMatch(/pavimento ativo.*painel Pavimentos/);
+  });
+
   it('a escolha de página só aparece em PDF de mais de uma página', () => {
-    montar({ linha: linha(), underlay: UNDERLAY, totalPaginas: 1 });
+    montar({ linha: linha(), totalPaginas: 1 });
     expect(screen.queryByLabelText(/página do pdf/i)).not.toBeInTheDocument();
   });
 
   it('com várias páginas, a escolha aparece e é limitada ao total', () => {
-    montar({ linha: linha(), underlay: UNDERLAY, totalPaginas: 12 });
+    montar({ linha: linha(), totalPaginas: 12 });
     const campo = screen.getByLabelText(/página do pdf/i);
     expect(campo).toHaveAttribute('max', '12');
     expect(screen.getByText(/de 12/)).toBeInTheDocument();
   });
 
-  it('em calibração, o botão diz o que fazer em vez de repetir o nome', async () => {
-    const props = montar({ linha: linha(), underlay: UNDERLAY, calibrando: true });
-    const botao = screen.getByRole('button', { name: /clique 2 pontos/i });
-    expect(botao).toHaveAttribute('aria-pressed', 'true');
-
-    await userEvent.click(botao);
-    expect(props.onCalibrar).toHaveBeenCalled();
-  });
-
-  it('a opacidade EXIBE porcento e DEVOLVE fração', () => {
-    // O controle mostra 0–100 porque é assim que se pensa em opacidade, e o
-    // canvas quer 0–1. Devolver 80 em vez de 0,8 faria o `globalAlpha` saturar:
-    // o fundo ficaria sólido e esconderia o desenho por baixo.
-    const props = montar({ linha: linha(), underlay: UNDERLAY, opacidade: 0.55 });
-    const campo = screen.getByLabelText(/opacidade/i) as HTMLInputElement;
-
-    expect(campo.value).toBe('55');
-
-    fireEvent.change(campo, { target: { value: '80' } });
-    expect(props.onOpacidade).toHaveBeenCalledWith(0.8);
-  });
-});
-
-describe('ControlesDeFundo · seletor de prancha', () => {
-  const A = linha({ id: 'und_1', nome: 'Térreo', ordem: 0 });
-  const B = linha({ id: 'und_2', nome: 'Cobertura', ordem: 1 });
-
-  it('COM UMA SÓ PRANCHA NÃO OFERECE ESCOLHA', () => {
-    // Um seletor de opção única é um controle que não controla nada: ocupa a
-    // barra e sugere que existe outra prancha para escolher.
-    montar({ linhas: [A], linha: A, underlay: UNDERLAY });
-    expect(screen.queryByLabelText(/prancha ativa/i)).not.toBeInTheDocument();
-  });
-
-  it('a partir da segunda, lista as pranchas pelo nome', () => {
-    montar({ linhas: [A, B], linha: A, underlay: UNDERLAY });
-    const seletor = screen.getByLabelText(/prancha ativa/i);
-    expect(seletor).toHaveValue('und_1');
-    expect(screen.getByRole('option', { name: 'Térreo' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Cobertura' })).toBeInTheDocument();
-  });
-
-  it('O NOME COMPLETO FICA NO TOOLTIP, porque o campo trunca', () => {
-    // Nome de prancha é longo por natureza — vem de nome de arquivo de projeto.
-    // Sem o tooltip, ler o nome inteiro exigiria abrir o menu.
-    montar({ linhas: [A, B], linha: A, underlay: UNDERLAY });
-    expect(screen.getByLabelText(/prancha ativa/i)).toHaveAttribute(
-      'title',
-      expect.stringContaining('Térreo'),
-    );
-  });
-
-  it('trocar de prancha chega ao pai', () => {
-    const props = montar({ linhas: [A, B], linha: A, underlay: UNDERLAY });
-    fireEvent.change(screen.getByLabelText(/prancha ativa/i), {
-      target: { value: 'und_2' },
-    });
-    expect(props.onSelecionar).toHaveBeenCalledWith('und_2');
+  it('o arquivo escolhido vai ao pai com a página', () => {
+    const props = montar({ totalPaginas: 3 });
+    fireEvent.change(screen.getByLabelText(/página do pdf/i), { target: { value: '2' } });
+    const arq = new File(['x'], 'planta.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText('Arquivo da planta de fundo'), { target: { files: [arq] } });
+    expect(props.onImportar).toHaveBeenCalledWith(arq, 2);
   });
 });
 

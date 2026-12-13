@@ -633,6 +633,18 @@ import { bloqueioDasTravas, idsTravados, type TravaExplicita } from '../../utils
 import TelaAntesDepois from './TelaAntesDepois';
 import { contagemPorFase, faseDaSelecao, fasePorId, idsOcultosPelaFase, type FiltroDeFase } from '../../utils/blueprintFases';
 import { FONTES_DO_MAPA, MAPA_OCULTO, OPACIDADE_DO_MAPA, motivoDaFonteIndisponivel, planoDaTexturaDoMapa, sanearEstadosDoMapa, type EstadosDoMapa } from '../../utils/blueprintMapaDeFundo';
+import {
+  CHAVE_DOS_ESTADOS_DAS_PRANCHAS,
+  algumaPranchaAVista,
+  esquecerPrancha,
+  estadoDaPrancha,
+  mostrarTodasAsPranchas,
+  ocultarPranchas,
+  opacidadeNaTela,
+  sanearEstadosDasPranchas,
+  todasAsPranchasVisiveis,
+  type EstadosDasPranchas,
+} from '../../utils/blueprintPranchasDeFundo';
 import { ESTADOS_PADRAO as CAMADAS_TODAS_VISIVEIS, classificarPecas, comTerrenoAVista, conflitoVisivel, contagemPorCamada, estadoDoOverlay, estadosDasChavesAntigas, estadosIguais, idsPorEstado, isolar, sanearEstados, type AlvoDeCamada, type EstadosDasCamadas } from '../../utils/blueprintCamadasPorDisciplina';
 import { useBlueprintColaboracao, type UsoDaColaboracao } from '../../hooks/useBlueprintColaboracao';
 import { blueprintStudyPermissionService, type PermissaoGravada } from '../../services/blueprintStudyPermissionService';
@@ -3416,7 +3428,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   );
   const recuos = recuosEfetivosDaZona.recuos;
 
-  const fundo = useBlueprintUnderlay(study.id, study.organization_id, levelId);
+  // A cópia viva de pavimento tipo sem prancha própria usa as do tipo (12/12/2026).
+  const tipoDoNivelAtivo = editor.model.levels.find((l) => l.id === levelId)?.tipoDeId ?? null;
+  const fundo = useBlueprintUnderlay(study.id, study.organization_id, levelId, tipoDoNivelAtivo);
   /**
    * FUNDO VETORIAL (E10.4c, 08/10/2026): a prancha que veio de DXF traz o desenho
    * de origem; quando o plano refeito bate com a imagem, o canvas traça as linhas
@@ -3441,6 +3455,30 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       vivo = false;
     };
   }, [desenhoDaPranchaAtiva, imagemDoFundo]);
+  /**
+   * PLANTA DE FUNDO NOS PAVIMENTOS (12/12/2026): visível / meio-tom / oculta por
+   * prancha, no painel Pavimentos. Preferência de quem olha — no navegador, como
+   * as camadas e o mapa de fundo, NUNCA no banco. Oculta só tira o desenho do
+   * fundo da tela (e do PNG exportado): as medições traçadas nela continuam.
+   */
+  const [pranchasSalvas, setPranchasSalvas] = usePersistedState<EstadosDasPranchas>(CHAVE_DOS_ESTADOS_DAS_PRANCHAS, {});
+  const estadosDasPranchas = useMemo(() => sanearEstadosDasPranchas(pranchasSalvas), [pranchasSalvas]);
+  const idsDasPranchas = useMemo(() => fundo.todas.map((l) => l.id), [fundo.todas]);
+  const opacidadeDoFundoNaTela = fundo.ativaId
+    ? opacidadeNaTela(fundo.opacidade, estadoDaPrancha(estadosDasPranchas, fundo.ativaId))
+    : null;
+  const fundoNaTela = useMemo(
+    () =>
+      fundo.imagem && fundo.underlay && opacidadeDoFundoNaTela !== null
+        ? { imagem: fundo.imagem, underlay: fundo.underlay, opacidade: opacidadeDoFundoNaTela, vetor: fundoVetorial }
+        : null,
+    [fundo.imagem, fundo.underlay, opacidadeDoFundoNaTela, fundoVetorial],
+  );
+  /** Aferir a prancha da tela: arma (ou desarma) a ferramenta de dois cliques. */
+  const alternarAfericaoDoFundo = () => {
+    setAfericao(null);
+    editor.setTool(editor.tool === 'calibrar' ? 'selecionar' : 'calibrar');
+  };
   const [camadaAtiva, setCamadaAtiva] = useState('Geral');
   /** Camadas desligadas. Estado de TELA — preferência de quem olha, não do dado. */
   const [camadasOcultas, setCamadasOcultas] = useState<Set<string>>(new Set());
@@ -14930,7 +14968,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               vagas: vagasDoNivelAtivo,
               componentes: componentesDoNivelAtivo,
               anotacoes: anotacoesDoNivelAtivo,
-              fundo: fundo.imagem && fundo.underlay ? { imagem: fundo.imagem, underlay: fundo.underlay, opacidade: fundo.opacidade, vetor: fundoVetorial } : null,
+              fundo: fundoNaTela,
             }}
           />
         </div>
@@ -16534,27 +16572,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             />
           </GrupoDoRibbon>
           <GrupoDoRibbon rotulo="Referência">
+            {/* SÓ IMPORTAR (12/12/2026): escolher a prancha, escala, aferir, opacidade,
+                ocultar e remover moram no painel lateral › Pavimentos (§18.1). */}
             <ControlesDeFundo
-              linhas={fundo.linhas}
               linha={fundo.linha}
-              underlay={fundo.underlay}
-              opacidade={fundo.opacidade}
-              calibrando={editor.tool === 'calibrar'}
               ocupado={fundo.ocupado}
               totalPaginas={fundo.totalPaginas}
-              onSelecionar={fundo.selecionar}
               onImportar={(arquivo, pagina) => void fundo.importar(arquivo, pagina)}
-              // A escala declarada NÃO passa por `reposicionar` das medições como a
-              // recalibração passa: quem declara a escala está corrigindo o número,
-              // e as formas devem acompanhar. `declararEscala` pivota no mesmo
-              // ponto de referência da aferição anterior, então o traçado fica.
-              onDeclararEscala={(n) => void fundo.declararEscala(n)}
-              onCalibrar={() => {
-                setAfericao(null);
-                editor.setTool(editor.tool === 'calibrar' ? 'selecionar' : 'calibrar');
-              }}
-              onOpacidade={fundo.setOpacidade}
-              onRemover={() => void fundo.remover()}
               onImportarOrtofoto={(fs) => void importarOrtofoto(fs)}
             />
           </GrupoDoRibbon>
@@ -18968,16 +18992,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   onAddTerminal={adicionarTerminal}
                   onAddQuadro={adicionarQuadro}
                   onMoveEscadaVertex={moverPontaEscada}
-                  fundo={
-                    fundo.imagem && fundo.underlay
-                      ? {
-                          imagem: fundo.imagem,
-                          underlay: fundo.underlay,
-                          opacidade: fundo.opacidade,
-                          vetor: fundoVetorial,
-                        }
-                      : null
-                  }
+                  // Oculta no painel Pavimentos = não vai ao canvas; meio-tom = mais clara.
+                  fundo={fundoNaTela}
                   // O id da prancha ATIVA, e não um gatilho de "enquadre agora":
                   // importar e trocar de prancha mudam o id (e devem enquadrar),
                   // aferir a escala mantém o id (e não deve — recalibrar pivota
@@ -19218,6 +19234,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 onReexibir={reexibirCamadas}
                 // As opções do Exibir que são de uma disciplina (25/11/2026): os MESMOS itens do menu.
                 exibicao={{ TERRENO: [...itensDoTerrenoNoExibir, ...itensDaMaqueteNoExibir], ESTRUTURA: [itemDosEixosNoExibir] }}
+                // A planta de fundo também entra no "Ocultar todas" (e volta no "Mostrar todas").
+                pranchas={
+                  idsDasPranchas.length > 0
+                    ? {
+                        algumaAVista: algumaPranchaAVista(estadosDasPranchas, idsDasPranchas),
+                        todasVisiveis: todasAsPranchasVisiveis(estadosDasPranchas, idsDasPranchas),
+                        onOcultarTodas: () => setPranchasSalvas((e) => ocultarPranchas(sanearEstadosDasPranchas(e), idsDasPranchas)),
+                        onMostrarTodas: () => setPranchasSalvas((e) => mostrarTodasAsPranchas(sanearEstadosDasPranchas(e), idsDasPranchas)),
+                      }
+                    : undefined
+                }
                 mapa={{
                   estados: estadosDoMapa,
                   onMudar: setMapaSalvo,
@@ -19274,6 +19301,29 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               run={editor.run}
               adicionando={adicionandoPavimento}
               onAdicionando={setAdicionandoPavimento}
+              // PLANTA DE FUNDO NOS PAVIMENTOS (12/12/2026): o único lugar das operações da prancha.
+              fundo={{
+                pranchas: fundo.todas,
+                ativaDoNivel: fundo.ativaDoNivel,
+                naTelaId: fundo.ativaId,
+                estados: estadosDasPranchas,
+                onEstados: setPranchasSalvas,
+                opacidadeDe: fundo.opacidadeDe,
+                onOpacidade: fundo.definirOpacidade,
+                onTornarAtiva: fundo.selecionar,
+                calibrando: editor.tool === 'calibrar',
+                onAferir: alternarAfericaoDoFundo,
+                // A escala declarada NÃO passa por `reposicionar` das medições como a
+                // recalibração passa: quem declara a escala está corrigindo o número,
+                // e as formas devem acompanhar. `declararEscala` pivota no mesmo
+                // ponto de referência da aferição anterior, então o traçado fica.
+                onDeclararEscala: (n) => void fundo.declararEscala(n),
+                onRemover: (id) =>
+                  void fundo.remover(id).then((ok) => {
+                    if (ok) setPranchasSalvas((e) => esquecerPrancha(sanearEstadosDasPranchas(e), id));
+                  }),
+                ocupado: fundo.ocupado,
+              }}
             />
             <ImportarPavimentosDoEmpreendimento
               aberto={importandoPavimentos}

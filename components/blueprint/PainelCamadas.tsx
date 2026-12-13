@@ -77,6 +77,20 @@ interface Props {
    * meio-tom nem Isolar). O olho do grupo continua escondendo tudo dele de uma vez.
    */
   exibicao?: Partial<Record<GrupoDeCamadas, ItemDeExibicao[]>>;
+  /**
+   * 12/12/2026: a PLANTA DE FUNDO. O olho de cada prancha mora no painel
+   * Pavimentos, mas "Ocultar todas" é tudo o que está na tela — ocultar tudo e a
+   * planta de fundo ficar seria defeito, como era com o mapa. E "Mostrar todas"
+   * a devolve: ao contrário do mapa, ela não baixa nada da internet.
+   */
+  pranchas?: {
+    /** Alguma prancha do estudo está visível ou em meio-tom. */
+    algumaAVista: boolean;
+    /** Todas as pranchas do estudo estão visíveis (nenhuma oculta nem em meio-tom). */
+    todasVisiveis: boolean;
+    onOcultarTodas: () => void;
+    onMostrarTodas: () => void;
+  };
 }
 
 const TEXTO_DO_ESTADO: Record<EstadoDaCamada | 'MISTO', string> = {
@@ -93,7 +107,8 @@ const ROTULO_DO_ESTADO: Record<EstadoDaCamada | 'MISTO', string> = {
   MISTO: 'parcial',
 };
 
-function BotaoDaLinha({
+/** O botão plano das linhas (olho, meio-tom, Isolar) — o painel Pavimentos usa o mesmo nas pranchas de fundo. */
+export function BotaoDaLinha({
   titulo,
   pressionado,
   onClick,
@@ -268,13 +283,14 @@ function LinhaDeExibicao({ item }: { item: ItemDeExibicao }) {
   );
 }
 
-export default function PainelCamadas({ estados, onMudar, contagem, baseAtenuada, onBaseAtenuada, onIsolar, onReexibir, mapa, exibicao }: Props) {
+export default function PainelCamadas({ estados, onMudar, contagem, baseAtenuada, onBaseAtenuada, onIsolar, onReexibir, mapa, exibicao, pranchas }: Props) {
   // Grupos expandidos: preferência de leitura, como o aberto/fechado das seções.
   const [expandidos, setExpandidos] = usePersistedState<Record<string, boolean>>('blueprint:camadasExpandidas', {});
   const isolado = alvoIsolado(estados, { baseAtenuada });
-  const tudoVisivel = estadosIguais(estados, ESTADOS_PADRAO);
-  // "Ocultar todas" também esconde o mapa: ocultar tudo e o mapa ficar seria defeito.
-  const tudoOculto = estadosIguais(estados, definirTodas('OCULTA')) && !(mapa && algumMapaAVista(mapa.estados));
+  const tudoVisivel = estadosIguais(estados, ESTADOS_PADRAO) && (pranchas?.todasVisiveis ?? true);
+  // "Ocultar todas" também esconde o mapa e a planta de fundo: ocultar tudo e um deles ficar seria defeito.
+  const tudoOculto =
+    estadosIguais(estados, definirTodas('OCULTA')) && !(mapa && algumMapaAVista(mapa.estados)) && !pranchas?.algumaAVista;
 
   const linhaDaCamada = (c: Camada, g: DefinicaoDoGrupo, nivel: 0 | 1, expansor?: LinhaProps['expansor']) => (
     <Linha
@@ -300,9 +316,16 @@ export default function PainelCamadas({ estados, onMudar, contagem, baseAtenuada
       <div className="flex flex-wrap items-center gap-1.5 px-1">
         <button
           type="button"
-          onClick={() => onMudar(ESTADOS_PADRAO)}
+          onClick={() => {
+            onMudar(ESTADOS_PADRAO);
+            if (pranchas && !pranchas.todasVisiveis) pranchas.onMostrarTodas();
+          }}
           disabled={tudoVisivel}
-          title={tudoVisivel ? 'Todas as camadas já estão visíveis' : 'Mostrar todas as camadas (o mapa de fundo não liga sozinho: ele baixa imagens da internet)'}
+          title={
+            tudoVisivel
+              ? 'Todas as camadas já estão visíveis'
+              : `Mostrar todas as camadas${pranchas ? ' e as plantas de fundo' : ''} (o mapa de fundo não liga sozinho: ele baixa imagens da internet)`
+          }
           className="inline-flex items-center gap-1 rounded-[6px] border border-slate-300 px-1.5 py-0.5 text-xs text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Eye className="h-3 w-3" /> Mostrar todas
@@ -312,9 +335,14 @@ export default function PainelCamadas({ estados, onMudar, contagem, baseAtenuada
           onClick={() => {
             onMudar(definirTodas('OCULTA'));
             if (mapa && algumMapaAVista(mapa.estados)) mapa.onMudar(MAPA_OCULTO);
+            if (pranchas?.algumaAVista) pranchas.onOcultarTodas();
           }}
           disabled={tudoOculto}
-          title={tudoOculto ? 'Todas as camadas já estão ocultas' : 'Ocultar todas as camadas (depois ligue só as que quer comparar)'}
+          title={
+            tudoOculto
+              ? 'Todas as camadas já estão ocultas'
+              : `Ocultar todas as camadas${pranchas ? ', o mapa e as plantas de fundo' : ''} (depois ligue só as que quer comparar)`
+          }
           className="inline-flex items-center gap-1 rounded-[6px] border border-slate-300 px-1.5 py-0.5 text-xs text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <EyeOff className="h-3 w-3" /> Ocultar todas

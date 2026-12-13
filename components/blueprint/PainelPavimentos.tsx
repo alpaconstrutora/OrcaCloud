@@ -9,12 +9,32 @@
  *
  * Cota e pé-direito são digitados em METROS — é como se fala de pavimento — e
  * convertidos para mm inteiro na borda.
+ *
+ * PLANTA DE FUNDO NOS PAVIMENTOS (12/12/2026, plano
+ * `docs/planos/2026-12-12-planta-de-fundo-nos-pavimentos.md`): *"cada pavimento
+ * teria sua planta de fundo, podendo ser ocultado / exbido assim como é feito
+ * com a sessao camadas"*. O pavimento com prancha ganha uma seta que abre as
+ * pranchas dele; cada uma tem olho e meio-tom (os mesmos de Camadas),
+ * opacidade, aferir/escala, qual aparece e remover com confirmação. É o ÚNICO
+ * lugar dessas operações — o ribbon Inserir › Referência só importa (§18.1).
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Copy, MoreVertical, Pencil, Trash2, Check, X, Layers, Link2, Unlink } from 'lucide-react';
+import { Copy, MoreVertical, Pencil, Trash2, Check, X, Layers, Link2, Unlink, ChevronRight, Contrast, Eye, EyeOff, Image as ImageIcon, Ruler } from 'lucide-react';
 import type { BlueprintModel, Command, Level } from '../../utils/blueprintKernel';
 import { useConfirm } from '../ui/confirm';
+import ActionIconButton from '../ui/ActionIconButton';
+import { BotaoDaLinha } from './PainelCamadas';
+import type { UnderlayRow } from '../../services/blueprintUnderlayService';
+import {
+  agruparPranchasPorPavimento,
+  alternarMeioTomDaPrancha,
+  alternarOlhoDaPrancha,
+  estadoDaPrancha,
+  nivelDoFundo,
+  pranchaTemDesenho,
+  type EstadosDasPranchas,
+} from '../../utils/blueprintPranchasDeFundo';
 
 /**
  * Menu de ações de UM pavimento — Editar, Duplicar, Remover num popover só, com
@@ -132,6 +152,196 @@ interface Props {
    */
   adicionando: boolean;
   onAdicionando: (v: boolean) => void;
+  /** As plantas de fundo do estudo, por pavimento (12/12/2026). Ausente = o painel de antes. */
+  fundo?: FundoDosPavimentos;
+}
+
+/** O que o painel precisa saber e fazer com as plantas de fundo — vem de `useBlueprintUnderlay` + estado salvo. */
+export interface FundoDosPavimentos {
+  /** Todas as pranchas do estudo (só metadados). */
+  pranchas: UnderlayRow[];
+  /** A prancha que aparece no pavimento (a escolhida, ou a primeira). */
+  ativaDoNivel: (nivelId: string) => string | null;
+  /** A prancha que está na tela agora (a ativa do pavimento ativo), ou `null`. */
+  naTelaId: string | null;
+  /** Visível / meio-tom / oculta por prancha — no navegador, nunca no banco. */
+  estados: EstadosDasPranchas;
+  onEstados: (e: EstadosDasPranchas) => void;
+  opacidadeDe: (id: string) => number;
+  onOpacidade: (id: string, v: number) => void;
+  onTornarAtiva: (id: string) => void;
+  /** A ferramenta de aferir está armada (na prancha da tela). */
+  calibrando: boolean;
+  onAferir: () => void;
+  /** Escala DECLARADA (1:N) da prancha da tela — só PDF. */
+  onDeclararEscala: (denominador: number) => void;
+  /** Já confirmado pelo painel. */
+  onRemover: (id: string) => void;
+  ocupado: boolean;
+}
+
+const AGUARDE = 'Aguarde: outra operação na planta de fundo está em andamento';
+
+const TEXTO_DO_ESTADO = { VISIVEL: 'text-slate-700', ATENUADA: 'text-slate-500', OCULTA: 'text-slate-400' } as const;
+
+/**
+ * Uma prancha de fundo, como sublinha do pavimento. Olho e meio-tom são os de
+ * Camadas (`BotaoDaLinha`); abaixo, opacidade, escala e Aferir. `soRemover` é a
+ * prancha SEM pavimento: não aparece em lugar nenhum, então só se remove.
+ */
+function LinhaDaPrancha({
+  prancha: p,
+  fundo,
+  multiplas,
+  ativa,
+  grupo,
+  motivoForaDaTela,
+  soRemover = false,
+  onRemover,
+}: {
+  prancha: UnderlayRow;
+  fundo: FundoDosPavimentos;
+  /** O pavimento tem mais de uma: aí se escolhe qual aparece. */
+  multiplas: boolean;
+  ativa: boolean;
+  /** `name` do grupo de rádios (um por pavimento). */
+  grupo: string;
+  /** Por que esta prancha não está na tela (`null` = está). */
+  motivoForaDaTela: string | null;
+  soRemover?: boolean;
+  onRemover: () => void;
+}) {
+  const [escala, setEscala] = useState('');
+  const nome = p.nome || p.nome_arquivo;
+  const estado = estadoDaPrancha(fundo.estados, p.id);
+  const oculta = estado === 'OCULTA';
+  const semEscala = p.calib_distancia_mm === null && (p.escala_desenho ?? null) === null;
+  const motivoDaEscala = fundo.ocupado ? AGUARDE : motivoForaDaTela;
+  const motivoDeAferir =
+    motivoDaEscala ?? (oculta ? 'Mostre a prancha (olho) para aferir: a aferição é por clique sobre ela, na tela' : null);
+  const calibrandoEsta = fundo.calibrando && fundo.naTelaId === p.id;
+
+  return (
+    <li data-prancha={p.id} data-estado={estado} className="space-y-1 py-1 pl-2 pr-1">
+      <div className="flex items-center gap-1">
+        {multiplas && (
+          <input
+            type="radio"
+            name={grupo}
+            checked={ativa}
+            onChange={() => fundo.onTornarAtiva(p.id)}
+            aria-label={`Mostrar ${nome} neste pavimento`}
+            title="A prancha que aparece neste pavimento. Cada uma tem a própria aferição, e mostra só as medições traçadas nela."
+            className="shrink-0"
+          />
+        )}
+        <span
+          className={`min-w-0 flex-1 truncate text-sm ${TEXTO_DO_ESTADO[estado]}`}
+          title={`${nome} — ${oculta ? 'oculta' : estado === 'ATENUADA' ? 'em meio-tom' : 'visível'}${soRemover ? '. Sem pavimento: não aparece em nenhum.' : ''}`}
+        >
+          {nome}
+        </span>
+        {semEscala && (
+          <span className="shrink-0 text-[11px] text-amber-700" title="Escala ainda não aferida nem declarada: o que for traçado sobre ela sai fora de escala">
+            sem escala
+          </span>
+        )}
+        {!soRemover && (
+          <>
+            <BotaoDaLinha
+              titulo={estado === 'ATENUADA' ? `Tirar ${nome} do meio-tom` : `${nome} em meio-tom (claro, por baixo do desenho)`}
+              pressionado={estado === 'ATENUADA'}
+              onClick={() => fundo.onEstados(alternarMeioTomDaPrancha(fundo.estados, p.id))}
+            >
+              <Contrast className={`h-3.5 w-3.5 ${estado === 'ATENUADA' ? 'text-blue-600' : 'text-slate-400'}`} />
+            </BotaoDaLinha>
+            <BotaoDaLinha
+              titulo={oculta ? `Exibir ${nome}` : `Ocultar ${nome}`}
+              pressionado={!oculta}
+              onClick={() => fundo.onEstados(alternarOlhoDaPrancha(fundo.estados, p.id))}
+            >
+              {oculta ? <EyeOff className="h-3.5 w-3.5 text-slate-400" /> : <Eye className="h-3.5 w-3.5 text-blue-600" />}
+            </BotaoDaLinha>
+          </>
+        )}
+        {/* Desligado: o motivo no invólucro — o botão desligado não recebe o mouse (§9.2). */}
+        <span className="inline-flex shrink-0" title={fundo.ocupado ? AGUARDE : undefined}>
+          <ActionIconButton kind="delete" size="sm" title={`Remover ${nome}`} disabled={fundo.ocupado} onClick={onRemover} />
+        </span>
+      </div>
+
+      {!soRemover && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-1">
+          <label className="flex items-center gap-1 text-[11px] text-slate-600">
+            Opacidade
+            <input
+              type="range"
+              min={5}
+              max={100}
+              value={Math.round(fundo.opacidadeDe(p.id) * 100)}
+              onChange={(e) => fundo.onOpacidade(p.id, Number(e.target.value) / 100)}
+              aria-label={`Opacidade de ${nome}`}
+              className="w-16"
+            />
+          </label>
+
+          {/* ESCALA DECLARADA — a via certa para prancha de PDF: o raster foi gerado
+              pelo app num dpi conhecido, então o denominador dá escala EXATA (ver
+              `declararEscala`). Vem antes de Aferir, que é o caminho de exceção. */}
+          {p.pdf_pagina !== null && (
+            <span className="inline-flex items-center gap-1 text-[11px] text-slate-600" title={motivoDaEscala ?? 'A escala impressa na prancha. Declarada, a escala é exata — não depende de acertar o pixel. Enter aplica.'}>
+              1:
+              <input
+                type="number"
+                min={2}
+                max={5000}
+                placeholder={p.escala_desenho ? String(p.escala_desenho) : '100'}
+                value={escala}
+                disabled={!!motivoDaEscala}
+                onChange={(e) => setEscala(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  const n = Number(escala);
+                  if (n >= 2 && n <= 5000) {
+                    fundo.onDeclararEscala(n);
+                    setEscala('');
+                  }
+                }}
+                aria-label={`Escala do desenho de ${nome}`}
+                title={motivoDaEscala ?? undefined}
+                className="h-7 w-16 rounded-[6px] border border-gray-300 bg-white px-1 text-xs text-gray-900 enabled:hover:border-gray-400 disabled:cursor-not-allowed disabled:bg-gray-50"
+              />
+              {p.escala_desenho ? <span className="text-emerald-700">exata</span> : null}
+            </span>
+          )}
+
+          <span className="inline-flex" title={motivoDeAferir ?? undefined}>
+            <button
+              type="button"
+              onClick={fundo.onAferir}
+              disabled={!!motivoDeAferir}
+              aria-pressed={calibrandoEsta}
+              aria-label={`Aferir a escala de ${nome}`}
+              title={
+                motivoDeAferir ??
+                (calibrandoEsta
+                  ? 'Clique dois pontos de distância conhecida — use a cota MAIS LONGA da planta'
+                  : 'Aferir a escala: dois cliques e a distância real entre eles. Prefira a cota mais longa: sobre 65 px um pixel de erro vale 1,5%; sobre 600 px, 0,17%')
+              }
+              className={`inline-flex h-7 items-center gap-1 rounded-[6px] border px-1.5 text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-40 ${
+                calibrandoEsta
+                  ? 'border-amber-500 bg-amber-50 text-amber-800'
+                  : 'border-slate-300 bg-white text-slate-700 enabled:hover:bg-slate-50'
+              }`}
+            >
+              <Ruler className="h-3 w-3" />
+              {calibrandoEsta ? 'Clique 2 pontos…' : 'Aferir'}
+            </button>
+          </span>
+        </div>
+      )}
+    </li>
+  );
 }
 
 const mmParaM = (mm: number) => (mm / 1000).toFixed(2);
@@ -224,9 +434,12 @@ export default function PainelPavimentos({
   run,
   adicionando,
   onAdicionando,
+  fundo,
 }: Props) {
   const confirmar = useConfirm();
   const [editando, setEditando] = useState<string | null>(null);
+  /** Pavimentos com as pranchas abertas — leitura da sessão, fechado por padrão. */
+  const [fundoAberto, setFundoAberto] = useState<Record<string, boolean>>({});
 
   // Do mais alto para o mais baixo — a ordem em que se pensa num prédio.
   const niveis = [...model.levels].sort((a, b) => b.elevationMm - a.elevationMm);
@@ -258,6 +471,82 @@ export default function PainelPavimentos({
     setVinculando(null);
   };
   const desvincular = (l: Level) => run({ type: 'SetLevelProps', levelId: l.id, tipoDeId: null });
+
+  // ── PLANTA DE FUNDO (12/12/2026) ─────────────────────────────────────────
+  // Nas VISTAS o fundo não é desenhado (só a planta o tem): nada dele aparece.
+  const comFundo = fundo && !modoVista ? fundo : null;
+  const grupos = comFundo ? agruparPranchasPorPavimento(comFundo.pranchas, model.levels) : null;
+  const pranchasDe = (id: string | undefined) => (id && grupos?.porNivel[id]) || [];
+  const tipoDoAtivo = model.levels.find((l) => l.id === nivelAtivoId)?.tipoDeId;
+  /** De qual pavimento vem o fundo que está na tela: o ativo, ou o tipo da cópia viva. */
+  const nivelDoFundoAtivo = comFundo ? nivelDoFundo(nivelAtivoId, tipoDoAtivo, comFundo.pranchas) : null;
+  const algumaSeta = !!grupos && (model.levels.some((l) => pranchasDe(l.id).length > 0) || grupos.semPavimento.length > 0);
+  const alternarFundo = (chave: string) => setFundoAberto((a) => ({ ...a, [chave]: !a[chave] }));
+
+  /** Por que a prancha não está na tela — `null` quando está. */
+  const motivoForaDaTela = (p: UnderlayRow): string | null => {
+    if (!comFundo) return null;
+    if (p.level_id !== nivelDoFundoAtivo) {
+      return `Abra o pavimento "${nomeDe(p.level_id ?? undefined)}" para mexer na escala desta prancha: ela vale para a prancha que está na tela`;
+    }
+    if (p.id !== comFundo.naTelaId) {
+      return 'Torne esta a prancha que aparece no pavimento para mexer na escala dela: ela vale para a prancha que está na tela';
+    }
+    return null;
+  };
+
+  const removerPrancha = async (p: UnderlayRow) => {
+    if (!comFundo) return;
+    const nome = p.nome || p.nome_arquivo;
+    const ok = await confirmar({
+      title: `Remover a planta de fundo "${nome}"?`,
+      message: pranchaTemDesenho(p)
+        ? 'A imagem e o desenho DWG/DXF guardado com ela saem junto — gerar paredes de novo a partir desta prancha deixa de ser possível. As medições traçadas nela continuam, sem o documento por baixo.'
+        : 'A imagem sai do estudo. As medições traçadas nela continuam, sem o documento por baixo.',
+      variant: 'danger',
+      confirmLabel: 'Remover',
+    });
+    if (!ok) return;
+    comFundo.onRemover(p.id);
+  };
+
+  /** A seta que abre as pranchas — mesma mecânica do expansor de Camadas. */
+  const setaDoFundo = (chave: string, rotulo: string) => {
+    const aberto = !!fundoAberto[chave];
+    const acao = `${aberto ? 'Recolher' : 'Expandir'} as plantas de fundo de ${rotulo}`;
+    return (
+      <button
+        type="button"
+        onClick={() => alternarFundo(chave)}
+        aria-expanded={aberto}
+        aria-controls={`fundo-${chave}`}
+        aria-label={acao}
+        title={acao}
+        className="shrink-0 rounded-[6px] p-0.5 pointer-coarse:p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+      >
+        <ChevronRight className={`h-3.5 w-3.5 transition-transform duration-200 ${aberto ? 'rotate-90' : ''}`} />
+      </button>
+    );
+  };
+
+  const listaDoFundo = (chave: string, rotulo: string, pranchas: UnderlayRow[], soRemover: boolean) =>
+    comFundo && fundoAberto[chave] ? (
+      <ul id={`fundo-${chave}`} aria-label={`Plantas de fundo de ${rotulo}`} className="mb-1 ml-5 border-l border-slate-200">
+        {pranchas.map((p) => (
+          <LinhaDaPrancha
+            key={p.id}
+            prancha={p}
+            fundo={comFundo}
+            multiplas={!soRemover && pranchas.length > 1}
+            ativa={!soRemover && comFundo.ativaDoNivel(chave) === p.id}
+            grupo={`prancha-ativa-${chave}`}
+            motivoForaDaTela={motivoForaDaTela(p)}
+            soRemover={soRemover}
+            onRemover={() => void removerPrancha(p)}
+          />
+        ))}
+      </ul>
+    ) : null;
 
   const alternarVisivel = (id: string) => {
     const tem = niveisVisiveis.includes(id);
@@ -350,10 +639,10 @@ export default function PainelPavimentos({
               />
             </li>
           ) : (
-            <li
-              key={l.id}
-              className="flex items-center gap-2 rounded-md border border-slate-100 px-2 py-1.5"
-            >
+            <li key={l.id} className="rounded-md border border-slate-100">
+            <div className="flex items-center gap-2 px-2 py-1.5">
+              {algumaSeta &&
+                (pranchasDe(l.id).length > 0 ? setaDoFundo(l.id, l.name) : <span className="w-[18px] shrink-0" aria-hidden="true" />)}
               <input
                 type={modoVista ? 'checkbox' : 'radio'}
                 name="nivel-blueprint"
@@ -363,7 +652,24 @@ export default function PainelPavimentos({
                 aria-label={`${modoVista ? 'Mostrar' : 'Editar'} ${l.name}`}
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-slate-800">{l.name}</p>
+                {/* O ícone de fundo vai DENTRO do <p>, depois do nome: o nome segue sendo o texto do <p> (quem
+                    procura o pavimento pelo texto acha) e o bloco de informações segue sendo o pai dele. */}
+                <p className="truncate text-sm font-medium text-slate-800">
+                  {l.name}
+                  {pranchasDe(l.id).length > 0 && comFundo && (() => {
+                    const ids = pranchasDe(l.id).map((p) => p.id);
+                    const todasOcultas = ids.every((id) => estadoDaPrancha(comFundo.estados, id) === 'OCULTA');
+                    return (
+                      <span
+                        data-testid={`tem-fundo-${l.id}`}
+                        className={`ml-1.5 inline-flex align-[-1px] ${todasOcultas ? 'text-slate-300' : 'text-slate-400'}`}
+                        title={`${ids.length} planta${ids.length === 1 ? '' : 's'} de fundo${todasOcultas ? (ids.length === 1 ? ' — oculta' : ' — todas ocultas') : ''}`}
+                      >
+                        <ImageIcon className="h-3 w-3" aria-hidden="true" />
+                      </span>
+                    );
+                  })()}
+                </p>
                 <p className="text-[11px] text-slate-500">
                   cota {mmParaM(l.elevationMm)} m · pé-direito {mmParaM(l.defaultHeightMm)} m ·{' '}
                   {paredesDe(l.id)} parede(s)
@@ -372,6 +678,12 @@ export default function PainelPavimentos({
                 {l.tipoDeId !== undefined && (
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] text-blue-700" data-testid={`vinculo-${l.id}`}>
                     <Link2 className="h-3 w-3" /> cópia de <strong>{nomeDe(l.tipoDeId)}</strong> — edite lá, propaga aqui
+                  </p>
+                )}
+                {/* A cópia viva sem prancha própria mostra a do tipo — sem repetir as sublinhas aqui. */}
+                {comFundo && l.tipoDeId !== undefined && pranchasDe(l.id).length === 0 && pranchasDe(l.tipoDeId).length > 0 && (
+                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-600" data-testid={`fundo-do-tipo-${l.id}`}>
+                    <ImageIcon className="h-3 w-3" aria-hidden="true" /> planta de fundo do tipo <strong>{nomeDe(l.tipoDeId)}</strong>
                   </p>
                 )}
                 {copiasDe(l.id) > 0 && (
@@ -449,8 +761,25 @@ export default function PainelPavimentos({
                   },
                 ]}
               />
+            </div>
+            {listaDoFundo(l.id, l.name, pranchasDe(l.id), false)}
             </li>
           ),
+        )}
+        {/* SEM PAVIMENTO: nível nulo, ou de pavimento removido. Só se remove — não aparecem em lugar nenhum. */}
+        {grupos && grupos.semPavimento.length > 0 && (
+          <li className="rounded-md border border-dashed border-slate-200">
+            <div className="flex items-center gap-2 px-2 py-1.5">
+              {setaDoFundo('sem-pavimento', 'Sem pavimento')}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-slate-800">Sem pavimento</p>
+                <p className="text-[11px] text-slate-600">
+                  {grupos.semPavimento.length} planta{grupos.semPavimento.length === 1 ? '' : 's'} de fundo que não aparece{grupos.semPavimento.length === 1 ? '' : 'm'} em nenhum pavimento
+                </p>
+              </div>
+            </div>
+            {listaDoFundo('sem-pavimento', 'Sem pavimento', grupos.semPavimento, true)}
+          </li>
         )}
       </ul>
     </div>

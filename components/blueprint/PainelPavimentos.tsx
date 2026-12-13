@@ -177,6 +177,8 @@ export interface FundoDosPavimentos {
   onDeclararEscala: (denominador: number) => void;
   /** Já confirmado pelo painel. */
   onRemover: (id: string) => void;
+  /** Leva a prancha (e as medições traçadas nela) para outro pavimento — 13/12/2026. */
+  onMover: (id: string, levelId: string) => void;
   ocupado: boolean;
 }
 
@@ -186,8 +188,14 @@ const TEXTO_DO_ESTADO = { VISIVEL: 'text-slate-700', ATENUADA: 'text-slate-500',
 
 /**
  * Uma prancha de fundo, como sublinha do pavimento. Olho e meio-tom são os de
- * Camadas (`BotaoDaLinha`); abaixo, opacidade, escala e Aferir. `soRemover` é a
- * prancha SEM pavimento: não aparece em lugar nenhum, então só se remove.
+ * Camadas (`BotaoDaLinha`); abaixo, o pavimento dela, opacidade, escala e
+ * Aferir. `soRemover` é a prancha SEM pavimento: não aparece em lugar nenhum,
+ * então só se remove — ou se leva a um pavimento.
+ *
+ * PAVIMENTO (13/12/2026): a prancha só ganhava pavimento ao ser importada (o
+ * ativo na hora). A do Garden, importada antes do painel por pavimento, ficou
+ * presa ao 1º da lista. O seletor a leva para outro, com as medições traçadas
+ * nela. Sem confirmação: escolher o pavimento de antes desfaz.
  */
 function LinhaDaPrancha({
   prancha: p,
@@ -197,6 +205,8 @@ function LinhaDaPrancha({
   grupo,
   motivoForaDaTela,
   soRemover = false,
+  destinos,
+  nomeDoAtual,
   onRemover,
 }: {
   prancha: UnderlayRow;
@@ -209,6 +219,10 @@ function LinhaDaPrancha({
   /** Por que esta prancha não está na tela (`null` = está). */
   motivoForaDaTela: string | null;
   soRemover?: boolean;
+  /** Os pavimentos para onde a prancha pode ir — de cima para baixo, sem as cópias do tipo. */
+  destinos: readonly { id: string; name: string }[];
+  /** Nome do pavimento atual, quando ele não está em `destinos` (cópia com prancha própria, legado). */
+  nomeDoAtual: string;
   onRemover: () => void;
 }) {
   const [escala, setEscala] = useState('');
@@ -270,76 +284,105 @@ function LinhaDaPrancha({
         </span>
       </div>
 
-      {!soRemover && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-1">
-          <label className="flex items-center gap-1 text-[11px] text-slate-600">
-            Opacidade
-            <input
-              type="range"
-              min={5}
-              max={100}
-              value={Math.round(fundo.opacidadeDe(p.id) * 100)}
-              onChange={(e) => fundo.onOpacidade(p.id, Number(e.target.value) / 100)}
-              aria-label={`Opacidade de ${nome}`}
-              className="w-16"
-            />
-          </label>
-
-          {/* ESCALA DECLARADA — a via certa para prancha de PDF: o raster foi gerado
-              pelo app num dpi conhecido, então o denominador dá escala EXATA (ver
-              `declararEscala`). Vem antes de Aferir, que é o caminho de exceção. */}
-          {p.pdf_pagina !== null && (
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-600" title={motivoDaEscala ?? 'A escala impressa na prancha. Declarada, a escala é exata — não depende de acertar o pixel. Enter aplica.'}>
-              1:
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-1">
+        {/* Desligado: o motivo no invólucro — o desligado não recebe o mouse (§9.2). */}
+        <span className="inline-flex items-center gap-1 text-[11px] text-slate-600" title={fundo.ocupado ? AGUARDE : 'O pavimento desta prancha. Trocar leva junto as medições traçadas nela.'}>
+          Pavimento
+          <select
+            value={soRemover ? '' : (p.level_id ?? '')}
+            disabled={fundo.ocupado}
+            onChange={(e) => e.target.value && fundo.onMover(p.id, e.target.value)}
+            aria-label={`Pavimento de ${nome}`}
+            className="h-7 max-w-[9rem] rounded-[6px] border border-gray-300 bg-white px-1 text-xs text-gray-900 enabled:hover:border-gray-400 disabled:cursor-not-allowed disabled:bg-gray-50"
+          >
+            {soRemover && (
+              <option value="" disabled>
+                Sem pavimento
+              </option>
+            )}
+            {!soRemover && p.level_id && !destinos.some((d) => d.id === p.level_id) && (
+              <option value={p.level_id} disabled>
+                {nomeDoAtual}
+              </option>
+            )}
+            {destinos.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </span>
+        {!soRemover && (
+          <>
+            <label className="flex items-center gap-1 text-[11px] text-slate-600">
+              Opacidade
               <input
-                type="number"
-                min={2}
-                max={5000}
-                placeholder={p.escala_desenho ? String(p.escala_desenho) : '100'}
-                value={escala}
-                disabled={!!motivoDaEscala}
-                onChange={(e) => setEscala(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Enter') return;
-                  const n = Number(escala);
-                  if (n >= 2 && n <= 5000) {
-                    fundo.onDeclararEscala(n);
-                    setEscala('');
-                  }
-                }}
-                aria-label={`Escala do desenho de ${nome}`}
-                title={motivoDaEscala ?? undefined}
-                className="h-7 w-16 rounded-[6px] border border-gray-300 bg-white px-1 text-xs text-gray-900 enabled:hover:border-gray-400 disabled:cursor-not-allowed disabled:bg-gray-50"
+                type="range"
+                min={5}
+                max={100}
+                value={Math.round(fundo.opacidadeDe(p.id) * 100)}
+                onChange={(e) => fundo.onOpacidade(p.id, Number(e.target.value) / 100)}
+                aria-label={`Opacidade de ${nome}`}
+                className="w-16"
               />
-              {p.escala_desenho ? <span className="text-emerald-700">exata</span> : null}
+            </label>
+  
+            {/* ESCALA DECLARADA — a via certa para prancha de PDF: o raster foi gerado
+                pelo app num dpi conhecido, então o denominador dá escala EXATA (ver
+                `declararEscala`). Vem antes de Aferir, que é o caminho de exceção. */}
+            {p.pdf_pagina !== null && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-600" title={motivoDaEscala ?? 'A escala impressa na prancha. Declarada, a escala é exata — não depende de acertar o pixel. Enter aplica.'}>
+                1:
+                <input
+                  type="number"
+                  min={2}
+                  max={5000}
+                  placeholder={p.escala_desenho ? String(p.escala_desenho) : '100'}
+                  value={escala}
+                  disabled={!!motivoDaEscala}
+                  onChange={(e) => setEscala(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    const n = Number(escala);
+                    if (n >= 2 && n <= 5000) {
+                      fundo.onDeclararEscala(n);
+                      setEscala('');
+                    }
+                  }}
+                  aria-label={`Escala do desenho de ${nome}`}
+                  title={motivoDaEscala ?? undefined}
+                  className="h-7 w-16 rounded-[6px] border border-gray-300 bg-white px-1 text-xs text-gray-900 enabled:hover:border-gray-400 disabled:cursor-not-allowed disabled:bg-gray-50"
+                />
+                {p.escala_desenho ? <span className="text-emerald-700">exata</span> : null}
+              </span>
+            )}
+  
+            <span className="inline-flex" title={motivoDeAferir ?? undefined}>
+              <button
+                type="button"
+                onClick={fundo.onAferir}
+                disabled={!!motivoDeAferir}
+                aria-pressed={calibrandoEsta}
+                aria-label={`Aferir a escala de ${nome}`}
+                title={
+                  motivoDeAferir ??
+                  (calibrandoEsta
+                    ? 'Clique dois pontos de distância conhecida — use a cota MAIS LONGA da planta'
+                    : 'Aferir a escala: dois cliques e a distância real entre eles. Prefira a cota mais longa: sobre 65 px um pixel de erro vale 1,5%; sobre 600 px, 0,17%')
+                }
+                className={`inline-flex h-7 items-center gap-1 rounded-[6px] border px-1.5 text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-40 ${
+                  calibrandoEsta
+                    ? 'border-amber-500 bg-amber-50 text-amber-800'
+                    : 'border-slate-300 bg-white text-slate-700 enabled:hover:bg-slate-50'
+                }`}
+              >
+                <Ruler className="h-3 w-3" />
+                {calibrandoEsta ? 'Clique 2 pontos…' : 'Aferir'}
+              </button>
             </span>
-          )}
-
-          <span className="inline-flex" title={motivoDeAferir ?? undefined}>
-            <button
-              type="button"
-              onClick={fundo.onAferir}
-              disabled={!!motivoDeAferir}
-              aria-pressed={calibrandoEsta}
-              aria-label={`Aferir a escala de ${nome}`}
-              title={
-                motivoDeAferir ??
-                (calibrandoEsta
-                  ? 'Clique dois pontos de distância conhecida — use a cota MAIS LONGA da planta'
-                  : 'Aferir a escala: dois cliques e a distância real entre eles. Prefira a cota mais longa: sobre 65 px um pixel de erro vale 1,5%; sobre 600 px, 0,17%')
-              }
-              className={`inline-flex h-7 items-center gap-1 rounded-[6px] border px-1.5 text-[11px] font-medium disabled:cursor-not-allowed disabled:opacity-40 ${
-                calibrandoEsta
-                  ? 'border-amber-500 bg-amber-50 text-amber-800'
-                  : 'border-slate-300 bg-white text-slate-700 enabled:hover:bg-slate-50'
-              }`}
-            >
-              <Ruler className="h-3 w-3" />
-              {calibrandoEsta ? 'Clique 2 pontos…' : 'Aferir'}
-            </button>
-          </span>
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </li>
   );
 }
@@ -480,6 +523,8 @@ export default function PainelPavimentos({
   const tipoDoAtivo = model.levels.find((l) => l.id === nivelAtivoId)?.tipoDeId;
   /** De qual pavimento vem o fundo que está na tela: o ativo, ou o tipo da cópia viva. */
   const nivelDoFundoAtivo = comFundo ? nivelDoFundo(nivelAtivoId, tipoDoAtivo, comFundo.pranchas) : null;
+  /** Para onde uma prancha pode ir: os pavimentos de cima para baixo, menos as cópias (usam a do tipo). */
+  const destinos = niveis.filter((l) => !l.tipoDeId).map((l) => ({ id: l.id, name: l.name }));
   const algumaSeta = !!grupos && (model.levels.some((l) => pranchasDe(l.id).length > 0) || grupos.semPavimento.length > 0);
   const alternarFundo = (chave: string) => setFundoAberto((a) => ({ ...a, [chave]: !a[chave] }));
 
@@ -542,6 +587,8 @@ export default function PainelPavimentos({
             grupo={`prancha-ativa-${chave}`}
             motivoForaDaTela={motivoForaDaTela(p)}
             soRemover={soRemover}
+            destinos={destinos}
+            nomeDoAtual={nomeDe(p.level_id ?? undefined)}
             onRemover={() => void removerPrancha(p)}
           />
         ))}

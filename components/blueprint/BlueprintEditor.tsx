@@ -19480,6 +19480,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   void fundo.remover(id).then((ok) => {
                     if (ok) setPranchasSalvas((e) => esquecerPrancha(sanearEstadosDasPranchas(e), id));
                   }),
+                // Mover leva as medições traçadas na prancha junto (13/12/2026): relê as
+                // do pavimento ativo, que pode ter perdido ou ganhado as dela.
+                onMover: (id, levelId) =>
+                  void fundo.moverParaPavimento(id, levelId).then((ok) => {
+                    if (ok) void medicoes.recarregar();
+                  }),
                 ocupado: fundo.ocupado,
               }}
             />

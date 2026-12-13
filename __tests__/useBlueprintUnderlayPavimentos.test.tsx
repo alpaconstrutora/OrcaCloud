@@ -18,6 +18,7 @@ const svc = vi.hoisted(() => ({
   listarUnderlays: vi.fn(),
   urlAssinada: vi.fn(async (p: string) => `https://exemplo.invalid/${p}`),
   removerUnderlay: vi.fn(async () => undefined),
+  moverUnderlay: vi.fn(),
 }));
 
 vi.mock('../services/blueprintUnderlayService', () => ({
@@ -180,5 +181,59 @@ describe('useBlueprintUnderlay · cópia de pavimento tipo', () => {
     await waitFor(() => expect(result.current.todas).toHaveLength(5));
     expect(result.current.nivelDoFundo).toBe('COPIA_3');
     expect(result.current.linhas.map((l) => l.id)).toEqual(['propria']);
+  });
+});
+
+describe('useBlueprintUnderlay · mover a prancha de pavimento (13/12/2026)', () => {
+  it('mover a ATIVA do Térreo para a Cobertura: serviço chamado, ela aparece lá e a ativa do Térreo cai para a próxima', async () => {
+    svc.moverUnderlay.mockImplementation(async (id: string, levelId: string, ordem: number) => ({
+      ...TODAS.find((l) => l.id === id)!,
+      level_id: levelId,
+      ordem,
+    }));
+    const { result } = montar({ levelId: 'TERREO' });
+    await waitFor(() => expect(result.current.todas).toHaveLength(4));
+    expect(result.current.ativaId).toBe('t1');
+    let moveu = false;
+    await act(async () => {
+      moveu = await result.current.moverParaPavimento('t1', 'COBERTURA');
+    });
+    expect(moveu).toBe(true);
+    // a Cobertura já tem c1 (ordem 0): a que chega entra depois dela
+    expect(svc.moverUnderlay).toHaveBeenCalledWith('t1', 'COBERTURA', 1);
+    expect(result.current.todas.find((l) => l.id === 't1')?.level_id).toBe('COBERTURA');
+    expect(result.current.ativaId).toBe('t2');
+    expect(result.current.linhas.map((l) => l.id)).toEqual(['t2']);
+  });
+
+  it('a escolhida como ativa que se muda deixa de valer no pavimento antigo; no novo, a que já estava continua', async () => {
+    svc.moverUnderlay.mockImplementation(async (id: string, levelId: string, ordem: number) => ({
+      ...TODAS.find((l) => l.id === id)!,
+      level_id: levelId,
+      ordem,
+    }));
+    const { result } = montar({ levelId: 'TERREO' });
+    await waitFor(() => expect(result.current.todas).toHaveLength(4));
+    act(() => result.current.selecionar('t2'));
+    expect(result.current.ativaId).toBe('t2');
+    await act(async () => {
+      await result.current.moverParaPavimento('t2', 'COBERTURA');
+    });
+    expect(result.current.ativaId).toBe('t1');
+    expect(result.current.ativaDoNivel('COBERTURA')).toBe('c1');
+  });
+
+  it('falha: nada muda na lista e o erro aparece', async () => {
+    svc.moverUnderlay.mockRejectedValue(new Error('sem permissão'));
+    const { result } = montar({ levelId: 'TERREO' });
+    await waitFor(() => expect(result.current.todas).toHaveLength(4));
+    let moveu = true;
+    await act(async () => {
+      moveu = await result.current.moverParaPavimento('t1', 'COBERTURA');
+    });
+    expect(moveu).toBe(false);
+    expect(result.current.todas.find((l) => l.id === 't1')?.level_id).toBe('TERREO');
+    expect(result.current.erro).toBe('sem permissão');
+    expect(result.current.ocupado).toBe(false);
   });
 });

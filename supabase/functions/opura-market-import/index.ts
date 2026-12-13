@@ -91,6 +91,7 @@ import {
   ehPaginaDeBusca,
   lerAnunciosDaLista,
   situacaoNoLote,
+  chaveDeRepeticao,
   nomeDoSite,
   MAX_ITENS_DO_LOTE,
   lerAnuncioConexao381,
@@ -289,6 +290,35 @@ const textoOuNulo = (v: unknown) => {
   const t = v == null ? '' : String(v).trim();
   return t === '' ? null : t;
 };
+
+/**
+ * Todas as linhas de uma consulta, de 1000 em 1000: o PostgREST corta em 1000
+ * sem erro. A consulta precisa de ordem estável (`.order('id')`).
+ */
+// deno-lint-ignore no-explicit-any
+async function lerTudo<T>(consulta: () => any, oQue: string): Promise<T[]> {
+  const todas: T[] = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await consulta().range(de, de + 999);
+    if (error) throw new Error(`Falha ao ler ${oQue}: ${error.message}`);
+    todas.push(...(data ?? []));
+    if (!data || data.length < 1000) return todas;
+  }
+}
+
+const COLUNAS_DE_REPETICAO =
+  'organization_id, source, source_url, source_code, property_type, price, area_private, area_total, address, description, bedrooms, suites, bathrooms, parking_spaces';
+
+/** Chave de repetição (`chaveDeRepeticao`) de uma linha do banco ou de um registro a gravar. */
+const chaveDaLinha = (r: Record<string, unknown>) => chaveDeRepeticao({
+  organizationId: r.organization_id as string | null, source: r.source as string | null,
+  sourceUrl: r.source_url as string | null, sourceCode: (r.source_code as string | null) ?? null,
+  propertyType: r.property_type as string | null, price: r.price as number | null,
+  areaPrivate: r.area_private as number | null, areaTotal: r.area_total as number | null,
+  address: r.address as string | null, description: r.description as string | null,
+  bedrooms: r.bedrooms as number | null, suites: r.suites as number | null,
+  bathrooms: r.bathrooms as number | null, parkingSpaces: r.parking_spaces as number | null,
+});
 
 // deno-lint-ignore no-explicit-any
 async function gravar(admin: any, registros: Record<string, unknown>[]) {
@@ -502,13 +532,15 @@ async function gravarFeed(admin: Admin, p: {
   let saidas = 0;
   let saidasIgnoradas: string | null = null;
   if (feedId) {
-    const { data: ativos, error } = await admin
+    // Paginado: um feed com mais de 1000 ativos perdia o resto em silêncio, e o
+    // que ficava de fora nunca era marcado como saído do ar.
+    const ativos = await lerTudo<{ id: string; source_url: string | null }>(() => admin
       .from('opura_market_listings').select('id, source_url')
       .eq('organization_id', organizationId).eq('city_id', cidade.id)
-      .eq('feed_id', feedId).eq('listing_status', 'active');
-    if (error) throw new Error(`Falha ao buscar anúncios do feed: ${error.message}`);
+      .eq('feed_id', feedId).eq('listing_status', 'active')
+      .order('id'), 'os anúncios do feed');
     const r = anunciosQueSairam(
-      (ativos ?? []).map((x: { id: string; source_url: string | null }) => ({ id: x.id, url: x.source_url })),
+      ativos.map((x: { id: string; source_url: string | null }) => ({ id: x.id, url: x.source_url })),
       [...daCidade.map((a) => a.url), ...presentes],
     );
     saidasIgnoradas = r.ignorado;
@@ -1086,17 +1118,25 @@ serve(async (req: Request) => {
       if (!linhas || linhas.length === 0) return json({ error: 'Nenhuma linha enviada.' }, 400);
       if (linhas.length > MAX_LINHAS) return json({ error: `No máximo ${MAX_LINHAS} linhas por importação.` }, 400);
 
+      // Linha igual a um anúncio já importado (ou a outra linha da mesma planilha)
+      // é pulada ANTES de localizar: em 13/06/2026 a mesma planilha foi importada
+      // 4 vezes e cada imóvel virou 4 anúncios.
+      const jaNaBase = new Set((await lerTudo<Record<string, unknown>>(() => admin
+        .from('opura_market_listings').select(COLUNAS_DE_REPETICAO)
+        .eq('organization_id', organizationId).eq('city_id', cidade.id)
+        .eq('source', 'Planilha Importada')
+        .order('id'), 'os anúncios já importados')).map(chaveDaLinha));
+
       const registros: Record<string, unknown>[] = [];
       let invalidas = 0;
+      let repetidas = 0;
       for (const l of linhas) {
         const endereco = textoOuNulo(l?.endereco);
         const preco = Number(l?.preco);
         const area = Number(l?.area);
         if (!endereco || !(preco > 0) || !(area > 0)) { invalidas++; continue; }
         const bairro = textoOuNulo(l?.bairro);
-        const partes = partesDoEndereco(endereco, bairro);
-        const loc = await geo.anuncio({ rua: partes.rua, numero: partes.numero, bairro });
-        registros.push({
+        const registro: Record<string, unknown> = {
           ...base,
           neighborhood_id: casarBairro(bairro, bairros),
           neighborhood_name_raw: bairro,
@@ -1113,11 +1153,16 @@ serve(async (req: Request) => {
           price: preco,
           description: textoOuNulo(l?.descricao),
           construction_standard: textoOuNulo(l?.padrao),
-          ...colunasDeLocalizacao(loc),
-        });
+        };
+        const chave = chaveDaLinha(registro);
+        if (jaNaBase.has(chave)) { repetidas++; continue; }
+        jaNaBase.add(chave);
+        const partes = partesDoEndereco(endereco, bairro);
+        const loc = await geo.anuncio({ rua: partes.rua, numero: partes.numero, bairro });
+        registros.push({ ...registro, ...colunasDeLocalizacao(loc) });
       }
       const gravacao = await gravar(admin, registros);
-      return json({ ...gravacao, ...contarLocalizacao(registros), invalidas, falhaGeocodificacao: geo.falha() });
+      return json({ ...gravacao, ...contarLocalizacao(registros), invalidas, repetidas, falhaGeocodificacao: geo.falha() });
     }
 
     // ── feed ───────────────────────────────────────────────────────────────

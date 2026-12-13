@@ -14,7 +14,8 @@ import {
   OpuraMarketNeighborhoodStats,
   OpuraMarketNeighborhoodSerie,
   OpuraMarketCityConfig,
-  OpuraMarketRadiusStats
+  OpuraMarketRadiusStats,
+  PrecoObservado
 } from '../types';
 
 const numOuNulo = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
@@ -92,6 +93,8 @@ export interface ResultadoImportacaoMercado {
   semLocalizacao: number;
   pendentes: number;
   invalidas?: number;
+  /** Planilha: linhas iguais a um anúncio já importado (ou repetidas na própria planilha), puladas. */
+  repetidas?: number;
   lidos?: number;
   ignorados?: Record<string, number>;
   /** Feed salvo: anúncios que tinham saído e voltaram. */
@@ -464,6 +467,27 @@ export const opuraMarketService = {
       .order('id'));
     if (error) throw new Error(`Falha ao ler os anúncios que saíram do ar: ${(error as { message?: string }).message ?? String(error)}`);
     return data.map(mapearAnuncio);
+  },
+
+  /**
+   * Fotos de preço dos anúncios da praça (opura_market_price_history): uma quando
+   * o anúncio nasce e uma a cada mudança de preço, gravadas por gatilho no banco.
+   * A RLS da tabela é a mesma dos anúncios.
+   */
+  async listarHistoricoDePreco(cityId: string): Promise<PrecoObservado[]> {
+    const { data, error } = await fetchAllPages(() => supabase
+      .from('opura_market_price_history')
+      .select('id, listing_id, price, price_per_m2, observed_at')
+      .eq('city_id', cityId)
+      .order('id'));
+    if (error) throw new Error(`Falha ao ler o histórico de preço: ${(error as { message?: string }).message ?? String(error)}`);
+    return data.map((r: Record<string, unknown>) => ({
+      id: Number(r.id),
+      listingId: r.listing_id as string,
+      price: Number(r.price),
+      pricePerM2: r.price_per_m2 == null ? null : Number(r.price_per_m2),
+      observedAt: r.observed_at as string,
+    }));
   },
 
   // ── Concorrentes monitorados (Fase 7.7 do plano 2026-11-21-imovib-oportunidades-consolidacao) ──

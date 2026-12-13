@@ -1,4 +1,5 @@
-import type { OpuraMarketListing } from '../types';
+import type { OpuraMarketListing, PrecoObservado } from '../types';
+import { chaveDeRepeticao } from '../supabase/functions/opura-market-import/logica';
 
 /**
  * Contas do "Painel do mercado" do ÒPURA Market (plano
@@ -420,6 +421,109 @@ export function velocidade(ativos: number, saidas: readonly OpuraMarketListing[]
   };
 }
 
+// ── Histórico de preço (opura_market_price_history) ──────────────────────────
+
+const rotuloDoMes = (ano: number, mes: number, comAno: boolean) => (comAno ? `${MESES[mes]}/${String(ano).slice(2)}` : MESES[mes]);
+
+/** Fotos de preço por anúncio, da mais antiga à mais nova (só dos anúncios dados). */
+function fotosPorAnuncio(ls: readonly OpuraMarketListing[], fotos: readonly PrecoObservado[]): Map<string, PrecoObservado[]> {
+  const ids = new Set(ls.map(l => l.id));
+  const por = new Map<string, PrecoObservado[]>();
+  for (const f of fotos) {
+    if (!ids.has(f.listingId)) continue;
+    por.set(f.listingId, [...(por.get(f.listingId) ?? []), f]);
+  }
+  for (const g of por.values()) g.sort((a, b) => Date.parse(a.observedAt) - Date.parse(b.observedAt) || a.id - b.id);
+  return por;
+}
+
+export interface ReducaoDePreco { anuncio: OpuraMarketListing; anterior: number; atual: number; queda: number; quando: string }
+export interface Reducoes {
+  /** Anúncios do recorte com ao menos uma foto de preço. */
+  acompanhados: number;
+  /** Anúncios cujo preço mudou desde que o histórico começou. */
+  mudaram: number;
+  subiram: number;
+  reduziram: number;
+  /** Mediana da queda (fração positiva) entre os que reduziram; null com menos de AMOSTRA_MINIMA. */
+  quedaMediana: number | null;
+  /** As maiores quedas, da maior para a menor. */
+  maiores: ReducaoDePreco[];
+}
+
+/**
+ * Redução do preço anunciado (o "desconto" que o FipeZap mede): para cada
+ * anúncio, o preço atual contra o preço anterior no histórico. Só existe a
+ * partir do histórico: antes dele o preço anterior não foi guardado.
+ */
+export function reducoesDePreco(ls: readonly OpuraMarketListing[], fotos: readonly PrecoObservado[], limite = 10): Reducoes {
+  const por = fotosPorAnuncio(ls, fotos);
+  const doId = new Map(ls.map(l => [l.id, l]));
+  const quedas: ReducaoDePreco[] = [];
+  let mudaram = 0;
+  let subiram = 0;
+  for (const [id, g] of por) {
+    if (g.length < 2) continue;
+    const anterior = g[g.length - 2].price;
+    const atual = g[g.length - 1].price;
+    if (!(anterior > 0) || atual === anterior) continue;
+    mudaram++;
+    if (atual > anterior) { subiram++; continue; }
+    quedas.push({ anuncio: doId.get(id)!, anterior, atual, queda: (anterior - atual) / anterior, quando: g[g.length - 1].observedAt });
+  }
+  quedas.sort((a, b) => b.queda - a.queda);
+  return {
+    acompanhados: por.size,
+    mudaram,
+    subiram,
+    reduziram: quedas.length,
+    quedaMediana: quedas.length >= AMOSTRA_MINIMA ? mediana(quedas.map(q => q.queda)) : null,
+    maiores: quedas.slice(0, limite),
+  };
+}
+
+export interface MesDoHistorico { rotulo: string; n: number; m2Mediano: number | null; variacao: number | null }
+
+/**
+ * R$/m² mediano de cada mês, do primeiro mês do histórico até o atual. Em cada
+ * mês entra o anúncio que já tinha sido capturado e ainda não tinha saído do ar,
+ * com o último preço visto até o fim do mês. Antes da primeira foto não há
+ * preço: a série começa ali, sem inventar meses. `variacao` compara com o mês
+ * anterior que tem número; mês com menos de AMOSTRA_MINIMA anúncios fica sem número.
+ */
+export function variacaoMensal(ls: readonly OpuraMarketListing[], fotos: readonly PrecoObservado[], agora: Date): MesDoHistorico[] {
+  const por = fotosPorAnuncio(ls, fotos);
+  // Datas comparadas em milissegundos: o banco devolve "+00:00" e o JS ".000Z".
+  const t = (iso: string) => Date.parse(iso);
+  const primeira = Math.min(...[...por.values()].map(g => t(g[0].observedAt)));
+  if (!Number.isFinite(primeira)) return [];
+  const inicio = new Date(primeira);
+  const meses: MesDoHistorico[] = [];
+  let ultimo: number | null = null;
+  for (let d = new Date(inicio.getFullYear(), inicio.getMonth(), 1); d <= agora; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+    const comeco = d.getTime();
+    const fim = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+    const m2: number[] = [];
+    for (const l of ls) {
+      if (t(l.capturedAt) >= fim || (l.removedAt && t(l.removedAt) < comeco)) continue;
+      const g = por.get(l.id);
+      if (!g) continue;
+      let vigente: PrecoObservado | null = null;
+      for (const f of g) if (t(f.observedAt) < fim) vigente = f;
+      if (vigente?.pricePerM2 && vigente.pricePerM2 > 0) m2.push(vigente.pricePerM2);
+    }
+    const valor = m2.length >= AMOSTRA_MINIMA ? mediana(m2) : null;
+    meses.push({
+      rotulo: rotuloDoMes(d.getFullYear(), d.getMonth(), meses.length === 0 || d.getMonth() === 0),
+      n: m2.length,
+      m2Mediano: valor,
+      variacao: valor != null && ultimo != null ? valor / ultimo - 1 : null,
+    });
+    if (valor != null) ultimo = valor;
+  }
+  return meses;
+}
+
 // ── Fontes e comodidades ─────────────────────────────────────────────────────
 
 export interface LinhaDeFonte { fonte: string; n: number; m2Mediano: number | null }
@@ -485,21 +589,15 @@ export interface GrupoRepetido {
 }
 
 /**
- * Cópias idênticas do mesmo anúncio na mesma fonte: todos os campos que vêm da
- * fonte iguais (link, código, tipo, preço, áreas, endereço, descrição, cômodos).
- * Nasceu da planilha importada 4 vezes em 13/06/2026 (19 imóveis × 4). Imóveis
+ * Cópias idênticas do mesmo anúncio na mesma fonte (`chaveDeRepeticao`, a mesma
+ * que a importação de planilha usa para pular a linha que já existe). Imóveis
  * parecidos com link ou descrição diferentes (unidades do mesmo prédio, lotes do
- * mesmo loteamento) NÃO são cópia. Bairro e posição ficam fora da chave: são
- * preenchidos depois, à mão, e não tornam a cópia outro imóvel.
+ * mesmo loteamento) NÃO são cópia.
  */
 export function anunciosRepetidos(ls: readonly OpuraMarketListing[]): GrupoRepetido[] {
   const grupos = new Map<string, OpuraMarketListing[]>();
   for (const l of ls) {
-    const chave = JSON.stringify([
-      l.organizationId ?? null, l.source, l.sourceUrl ?? null, l.sourceCode ?? null, l.propertyType, l.price,
-      l.areaPrivate, l.areaTotal, (l.address ?? '').trim(), (l.description ?? '').trim(),
-      l.bedrooms, l.suites, l.bathrooms, l.parkingSpaces,
-    ]);
+    const chave = chaveDeRepeticao(l);
     grupos.set(chave, [...(grupos.get(chave) ?? []), l]);
   }
   const pontos = (l: OpuraMarketListing) => (l.neighborhoodId ? 2 : 0) + (l.latitude != null ? 1 : 0);

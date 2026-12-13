@@ -2059,3 +2059,37 @@ export function situacaoNoLote(a: AnuncioLido, jaGravado: boolean, cidadeDaPraca
   if (jaGravado) return { gravavel: true, texto: 'Já na base: atualiza o preço' };
   return { gravavel: true, texto: a.bairro ? 'Novo' : 'Novo, sem bairro' };
 }
+
+/** Campos que vêm da fonte e, todos iguais, fazem de dois anúncios a mesma cópia. */
+export interface CamposDeRepeticao {
+  organizationId?: string | null;
+  source?: string | null;
+  sourceUrl?: string | null;
+  sourceCode?: string | null;
+  propertyType?: string | null;
+  price?: number | string | null;
+  areaPrivate?: number | string | null;
+  areaTotal?: number | string | null;
+  address?: string | null;
+  description?: string | null;
+  bedrooms?: number | null;
+  suites?: number | null;
+  bathrooms?: number | null;
+  parkingSpaces?: number | null;
+}
+
+/**
+ * Chave de "cópia repetida do mesmo anúncio" — UMA só para a tela (Painel ›
+ * Qualidade dos dados, que oferece apagar as cópias) e para a importação de
+ * planilha (que pula a linha que já existe). Nasceu da planilha importada 4
+ * vezes em 13/06/2026 (76 linhas = 18 imóveis). Bairro e posição ficam fora: são
+ * preenchidos depois, à mão, e não tornam a cópia outro imóvel.
+ */
+export function chaveDeRepeticao(c: CamposDeRepeticao): string {
+  const n = (v: number | string | null | undefined) => (v == null || v === '' ? null : Number(v));
+  return JSON.stringify([
+    c.organizationId ?? null, c.source ?? null, c.sourceUrl ?? null, c.sourceCode ?? null, c.propertyType ?? null,
+    n(c.price), n(c.areaPrivate), n(c.areaTotal), (c.address ?? '').trim(), (c.description ?? '').trim(),
+    n(c.bedrooms), n(c.suites), n(c.bathrooms), n(c.parkingSpaces),
+  ]);
+}

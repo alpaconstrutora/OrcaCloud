@@ -122,7 +122,7 @@ Cada item traz o que muda e, na linha "Pronto", como sei que terminou.
   - As leituras sem página da FUNÇÃO de importação (marcar saídas do ar etc.) vão na Fase 2,
     que já precisa de deploy dela.
 - [x] **Cópias repetidas**:
-  - **Causa:** a mesma planilha de 19 imóveis foi importada 4 vezes em 13/06/2026 (19:33, 19:40, 19:45 e
+  - **Causa:** a mesma planilha foi importada 4 vezes (76 linhas = 18 imóveis: 17 com 4 cópias e 1 com 8) em 13/06/2026 (19:33, 19:40, 19:45 e
     19:54), e a importação de planilha não confere o que já existe.
   - **Detecção:** `anunciosRepetidos` considera cópia o anúncio com todos os campos da fonte iguais,
     dentro da mesma organização. Os grupos parecidos da Conexão 381, da Sul Minas e da Yasmin têm link e
@@ -135,11 +135,38 @@ Cada item traz o que muda e, na linha "Pronto", como sei que terminou.
   - **A remoção:** `excluirAnuncios` conta o que o banco de fato apagou.
   - **Sem organização no topo:** o botão fica desligado e mostra o motivo.
   - Pronto: os testes de `anunciosRepetidos` e `idsParaRemover` e os do componente estão verdes.
-- [ ] **Causa raiz**: a importação de planilha passa a pular a linha que já existe (Fase 2, função).
+- [x] **Causa raiz**: a importação de planilha passa a pular a linha que já existe (Fase 2, função; ver abaixo).
 
 ## Fase 2: medir o que ainda não guardamos (PR separado, com migration e deploy da função)
 
-- [ ] **Preço anterior:** `previous_price` e `price_changed_at` gravados na importação. Daí
-  sai o card "Reduções de preço".
-- [ ] **Foto mensal:** o R$/m² mediano por bairro × tipo gravado em
-  `opura_market_neighborhood_history`. Daí sai o card "Variação em 12 meses".
+Pedido: o item 3 do "Pedido posterior" acima ("Segunda etapa, ainda não feita: iniciar").
+
+**Mudança de desenho em relação ao rascunho** (que previa `previous_price`/`price_changed_at`
+na importação e uma foto mensal em `opura_market_neighborhood_history`): uma tabela de
+**histórico de preço gravada por gatilho no banco** dá as duas coisas de uma vez e não depende
+de cada caminho de gravação (feed, link, lote, planilha, coleta diária, edição na tela) lembrar
+de gravar. A foto mensal vira conta na leitura: o último preço visto até o fim de cada mês.
+
+- [x] **Migration** `aplicar_20271213500000_opura_market_historico_de_preco.sql`:
+  - tabela `opura_market_price_history` (anúncio, cidade, preço, R$/m², quando), com
+    `ON DELETE CASCADE` (apagar a cópia repetida apaga o histórico dela);
+  - leitura = a do anúncio (a policy passa pela RLS de `opura_market_listings`); nenhuma
+    policy de escrita; anon sem acesso;
+  - gatilho `AFTER INSERT OR UPDATE OF price`: uma linha quando o anúncio nasce e uma a cada
+    mudança de preço; função `SECURITY DEFINER` com `REVOKE EXECUTE` de PUBLIC, anon e authenticated;
+  - semeadura: o preço atual de cada anúncio, datado do `last_seen_at`. A série começa aí; não
+    se inventa preço anterior.
+- [x] **Função de importação:**
+  - planilha pula a linha igual a um anúncio já importado da organização (ou repetida na própria
+    planilha) ANTES de localizar o endereço, e devolve `repetidas`; a tela de importação mostra
+    "Já importados antes (pulados)". Conferido com as 76 linhas reais: a chave as junta em 18
+    imóveis, e a reimportação da mesma planilha pularia 58;
+  - a chave é UMA só, `chaveDeRepeticao` em `logica.ts`, usada também pelo Painel;
+  - marcação de saídas do ar paginada (feed com mais de 1000 ativos perdia o resto).
+- [x] **Painel:** cards "Reduções de preço" (preço atual × anterior, queda mediana com 5+
+  reduções, as maiores quedas clicáveis) e "R$/m² mediano mês a mês" (lista até haver 4 meses
+  com número; depois colunas). Sem a tabela (migration ainda não aplicada) os dois cards
+  mostram "Não foi possível carregar" com "Tentar de novo"; o resto do painel segue.
+- [ ] **No ar:** o usuário aplica a migration e faz o deploy da função; conferir 401 sem header,
+  a semeadura e uma importação gravando a mudança de preço.
+- O aluguel continua fora enquanto não houver fonte de locação.

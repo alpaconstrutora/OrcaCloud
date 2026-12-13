@@ -48,6 +48,16 @@ describe('lista da API (properties-fast)', () => {
     expect(tipos).toEqual({ '190': 'Terreno', '80': 'Comercial', '01017': 'Apartamento', '3': 'Casa' });
   });
 
+  it('tipo que o conector não conhece: vale o título; sem pista no título, "Outro" (13/12/2026)', () => {
+    const item = (code: string, type: string | null, title: string) => ({ ...ITENS[0], code, type, title });
+    const r = lerListaConexao381({ ...PAGINA, items: [
+      item('473', 'Rural / Farm Ranch', 'Chácara à venda em Cambuí, MG'),
+      item('46', null, 'Casa de Alto Padrão à Venda em Cambuí/MG'),
+      item('111', 'Rural / Farm Ranch', 'Propriedade à venda no bairro Estrada Cambuí X Portão'),
+    ] });
+    expect(r.anuncios.map((a) => a.tipo)).toEqual(['Terreno', 'Casa', 'Outro']);
+  });
+
   it('área útil e terreno como no feed; preço escondido no site é usado e marcado (F1)', () => {
     const [terreno, , apto] = lerListaConexao381(PAGINA).anuncios;
     expect(terreno).toMatchObject({ preco: 600000, area: null, areaTotal: 10000, quartos: 0, bairro: 'Bairro Sao Miguel', uf: 'MG', precoOcultoNaFonte: false });

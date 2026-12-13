@@ -72,6 +72,7 @@ interface Opcoes {
   naTelaId?: string | null;
   modoVista?: boolean;
   estadosIniciais?: EstadosDasPranchas;
+  ocupado?: boolean;
 }
 
 function montar(o: Opcoes = {}) {
@@ -84,6 +85,7 @@ function montar(o: Opcoes = {}) {
     onAferir: vi.fn(),
     onDeclararEscala: vi.fn(),
     onRemover: vi.fn(),
+    onMover: vi.fn(),
   };
   function Controlado() {
     const [estados, setEstados] = useState<EstadosDasPranchas>(o.estadosIniciais ?? {});
@@ -103,7 +105,8 @@ function montar(o: Opcoes = {}) {
       onAferir: spies.onAferir,
       onDeclararEscala: spies.onDeclararEscala,
       onRemover: spies.onRemover,
-      ocupado: false,
+      onMover: spies.onMover,
+      ocupado: o.ocupado ?? false,
     };
     return (
       <PainelPavimentos
@@ -327,5 +330,44 @@ describe('PainelPavimentos · pavimento tipo e sem pavimento', () => {
   it('sem órfãs, não há a linha "Sem pavimento"', () => {
     montar();
     expect(screen.queryByText('Sem pavimento')).toBeNull();
+  });
+});
+
+describe('PainelPavimentos · mover a prancha de pavimento (13/12/2026)', () => {
+  it('o seletor Pavimento mostra o atual; escolher outro chama onMover', async () => {
+    const s = montar();
+    await expandir('Térreo');
+    const seletor = screen.getByRole('combobox', { name: 'Pavimento de Térreo aprovado' });
+    expect(seletor).toHaveValue('L0');
+    await userEvent.selectOptions(seletor, 'L1');
+    expect(s.onMover).toHaveBeenCalledWith('p1', 'L1');
+  });
+
+  it('as opções vão de cima para baixo e as CÓPIAS do tipo ficam fora (elas usam a prancha do tipo)', async () => {
+    const tipo = nivel('T', 'Tipo', 2800);
+    const copia = nivel('C', 'Tipo 2', 5600, { tipoDeId: 'T' });
+    montar({ levels: [TERREO, tipo, copia] });
+    await expandir('Térreo');
+    const seletor = screen.getByRole('combobox', { name: 'Pavimento de Térreo aprovado' });
+    const opcoes = within(seletor).getAllByRole('option').map((o) => o.textContent);
+    expect(opcoes).toEqual(['Tipo', 'Térreo']);
+  });
+
+  it('a ÓRFÃ (Sem pavimento) ganha o seletor e pode ir para um pavimento', async () => {
+    const s = montar({ pranchas: [prancha('p1', 'L0'), prancha('orfa', 'L_REMOVIDO', { nome: 'Corte AA' })] });
+    await userEvent.click(screen.getByRole('button', { name: 'Expandir as plantas de fundo de Sem pavimento' }));
+    const seletor = screen.getByRole('combobox', { name: 'Pavimento de Corte AA' });
+    expect(seletor).toHaveValue('');
+    expect(within(seletor).getByRole('option', { name: 'Sem pavimento' })).toBeDisabled();
+    await userEvent.selectOptions(seletor, 'L1');
+    expect(s.onMover).toHaveBeenCalledWith('orfa', 'L1');
+  });
+
+  it('com outra operação em andamento o seletor fica desligado e diz por quê', async () => {
+    montar({ ocupado: true });
+    await expandir('Térreo');
+    const seletor = screen.getByRole('combobox', { name: 'Pavimento de Térreo aprovado' });
+    expect(seletor).toBeDisabled();
+    expect(seletor.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/Aguarde/));
   });
 });

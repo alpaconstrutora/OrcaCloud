@@ -7,6 +7,7 @@ import {
   desachatarSegmentos,
   extrairSegmentosPdf,
   listarUnderlaysDoEstudo,
+  moverUnderlay,
   rasterizarPdf,
   removerUnderlay,
   carregarDesenho,
@@ -586,6 +587,40 @@ export function useBlueprintUnderlay(
   }, [todas, linha]);
 
   /**
+   * Leva a prancha `id` para o pavimento `levelId` (13/12/2026), com as medições
+   * traçadas nela (`moverUnderlay`). A escolha de "ativa" que apontava para ela
+   * é esquecida: no pavimento antigo a ativa cai para a próxima, e no novo vale
+   * a regra de sempre (a escolhida, ou a primeira). Devolve se moveu.
+   */
+  const moverParaPavimento = useCallback(
+    async (id: string, levelId: string): Promise<boolean> => {
+      const alvo = todas.find((l) => l.id === id);
+      if (!alvo || alvo.level_id === levelId) return false;
+      setOcupado(true);
+      setErro(null);
+      try {
+        const ordem = Math.max(-1, ...todas.filter((l) => l.level_id === levelId).map((l) => l.ordem)) + 1;
+        const salvo = await moverUnderlay(id, levelId, ordem);
+        // Vai para o FIM da lista, como viria do banco (por `ordem`): a ativa de
+        // cada pavimento é a escolhida ou a primeira, então a do pavimento novo não muda.
+        setTodas((atual) => [...atual.filter((l) => l.id !== salvo.id), salvo]);
+        setAtivaPorNivel((atual) => {
+          const saida = { ...atual };
+          for (const [nivel, ativa] of Object.entries(saida)) if (ativa === id) delete saida[nivel];
+          return saida;
+        });
+        return true;
+      } catch (e) {
+        setErro(e instanceof Error ? e.message : String(e));
+        return false;
+      } finally {
+        setOcupado(false);
+      }
+    },
+    [todas],
+  );
+
+  /**
    * O vetor guardado da prancha ativa, se houver.
    *
    * Sob demanda, e não num efeito: o arquivo tem centenas de kilobytes e só
@@ -676,6 +711,7 @@ export function useBlueprintUnderlay(
     declararEscala,
     declararMmPorPixel,
     remover,
+    moverParaPavimento,
     /**
      * `true` quando há fundo mas a escala não foi estabelecida por nenhuma das
      * duas vias — nem declarada, nem aferida. O traçado sairia fora de escala.

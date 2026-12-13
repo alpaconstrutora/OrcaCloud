@@ -723,6 +723,45 @@ export async function salvarUnderlay(e: SalvarUnderlay): Promise<UnderlayRow> {
 }
 
 /**
+ * Leva a prancha para outro pavimento (13/12/2026) — e as medições traçadas
+ * nela junto.
+ *
+ * Até aqui a prancha só ganhava pavimento ao ser importada (o ativo na hora):
+ * a do Garden, importada antes do painel por pavimento, ficou presa ao 1º da
+ * lista, e a órfã (pavimento removido) só podia ser apagada.
+ *
+ * As medições vão junto porque são listadas por pavimento e mostradas só com a
+ * prancha delas: deixadas para trás, sumiriam das duas telas.
+ *
+ * ORDEM: medições primeiro, prancha depois. Falhando a 2ª, a prancha segue no
+ * pavimento antigo — e é o que o seletor continua mostrando —, então escolher de
+ * novo refaz as duas (as duas escritas são idempotentes). Na ordem inversa a
+ * prancha já teria mudado, o seletor mostraria o pavimento novo e as medições
+ * ficariam para trás sem caminho de refazer.
+ *
+ * `ordem`: quem chama passa a seguinte à última do pavimento novo, para a
+ * prancha entrar por ÚLTIMO — a que já aparecia lá continua aparecendo, também
+ * depois de recarregar (a lista vem por `ordem`).
+ */
+export async function moverUnderlay(id: string, levelId: string, ordem: number): Promise<UnderlayRow> {
+  const agora = new Date().toISOString();
+  const { error: erroMedicoes } = await supabase
+    .from('blueprint_measurements')
+    .update({ level_id: levelId, updated_at: agora })
+    .eq('underlay_id', id);
+  if (erroMedicoes) fail('moverUnderlay (medições)', erroMedicoes);
+
+  const { data, error } = await supabase
+    .from('blueprint_underlays')
+    .update({ level_id: levelId, ordem, updated_at: agora })
+    .eq('id', id)
+    .select(COLS)
+    .single();
+  if (error) fail('moverUnderlay', error);
+  return data as unknown as UnderlayRow;
+}
+
+/**
  * Apaga a prancha — a linha E os arquivos dela.
  *
  * ─── O QUE FALTAVA ──────────────────────────────────────────────────────────

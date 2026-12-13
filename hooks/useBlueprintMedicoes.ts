@@ -311,5 +311,7 @@ export function useBlueprintMedicoes(
     reposicionar,
     deslocar,
     enviarAoOrcamento,
+    /** Relê as medições do pavimento — p.ex. depois de mover uma prancha (e as dela) de pavimento. */
+    recarregar,
   };
 }

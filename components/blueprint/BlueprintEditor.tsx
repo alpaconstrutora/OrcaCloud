@@ -14201,7 +14201,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               avaliacao={avaliacao}
               onAbrirAvaliacao={() => setTelaAberta('avaliacao')}
               rotuloDoUso={rotuloDoUsoNoDesenho}
-              onEnviarAoOrcamento={() => setRelatorio('orcamento')}
+              // O drawer mora na raiz do editor, que fica `hidden` com tela aberta: fecha a tela (e volta à planta
+              // baixa, onde o Orçamento existe) antes de abrir — senão o drawer nasce invisível.
+              onEnviarAoOrcamento={() => {
+                setTelaAberta(null);
+                setVista('planta');
+                setRelatorio('orcamento');
+              }}
             />
           </div>
         </div>

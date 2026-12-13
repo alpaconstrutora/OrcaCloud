@@ -1153,6 +1153,25 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent(/conflitos/i);
   });
 
+  it('Quantitativos › "Enviar ao orçamento" abre o drawer do Orçamento VISÍVEL (com tela aberta a raiz do editor fica hidden)', async () => {
+    // 13/12/2026 (F2.3 planta→orçamento): o botão só trocava o relatório, e o drawer nascia dentro da raiz escondida —
+    // o roteiro de tela clicou e nada apareceu. Agora a tela fecha e o drawer abre sobre o editor.
+    const { applyCommand, emptyModel, snapshotHash, KERNEL_VERSION } = await import('../../utils/blueprintKernel');
+    const modelo = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    loadBranchModel.mockResolvedValue(modelo);
+    getBranch.mockResolvedValue({ ...RAMO_LIMPO, parent_snapshot_id: 'snap_1', base_revision: 1 });
+    getSnapshotIdentity.mockResolvedValue({ hash: snapshotHash(modelo), kernel_version: KERNEL_VERSION });
+
+    await montar();
+    const tela = await abrirTelaDeQuantitativos();
+    const enviar = within(tela).getByRole('button', { name: /enviar ao orçamento/i });
+    await waitFor(() => expect(enviar).toBeEnabled());
+    await userEvent.setup().click(enviar);
+
+    const dialogo = await screen.findByRole('dialog', { name: /orçamento/i });
+    expect(dialogo).toBeVisible();
+  });
+
   it('tipo × instância (E1.1): o pilar mostra o seletor, conta as peças iguais, aplica um tipo do catálogo num lote e abre o nome para salvar como tipo', async () => {
     listElementTypes.mockResolvedValue([
       { id: 'tp_1', organizationId: 'org_1', familia: 'ESTRUTURA', nome: 'P-30', active: true, createdAt: '', updatedAt: '',

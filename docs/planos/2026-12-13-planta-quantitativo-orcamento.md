@@ -141,10 +141,14 @@ Garden têm parede — registrar, não inventar andares).
   filhos: atividade, data ou distribuição > 0). O painel mostra o bloco âmbar e Aplicar pede confirmação; se a conferência
   falhar, avisa e também pede confirmação; enquanto confere, Aplicar fica desligado dizendo por quê. Testes:
   `blueprintBudgetVinculos.test.ts` (10) e `PainelOrcamento.test.tsx` (+5).
-- [ ] F2.3 — "Enviar ao orçamento" no cartão do quantitativo oficial da `TelaQuantitativos` (topo, nunca abaixo da tabela),
+- [x] F2.3 — "Enviar ao orçamento" no cartão do quantitativo oficial da `TelaQuantitativos` (topo, nunca abaixo da tabela),
   abre o mesmo drawer do ribbon; desligado com motivo sem versão publicada ou com o desenho mudado depois dela. Testes
-  `TelaQuantitativosEnviar.test.tsx` (5) e `check-ui-standard.sh` limpo. **Falta o roteiro de tela**
-  (`c:/tmp/pwtest/conferencia-planta-orcamento.cjs`, avulso, porta 3189): escrito, não rodou — sessão de conferência vencida.
+  `TelaQuantitativosEnviar.test.tsx` (5) e `check-ui-standard.sh` limpo. O roteiro de tela
+  (`c:/tmp/pwtest/conferencia-planta-orcamento.cjs`, avulso, porta 3189, fora do `conferencias.json`) **achou um defeito**:
+  com tela aberta a raiz do editor fica `hidden` e o drawer nascia dentro dela, invisível. Agora o botão fecha a tela (e
+  volta à planta baixa) e abre o drawer sobre o editor; teste no `BlueprintEditor.test.tsx`. Roteiro: 9/9 portões, 0 erro
+  no console, planta descartável arquivada (13/12, rodado com a conta do usuário, por OK dele — a sessão de conferência
+  estava vencida).
   Atalho "reabrir" do orçamento Fechado: **não feito** — não existe link direto para um orçamento no app; o caminho vira
   a F4.2 (o drawer aberto no próprio orçamento).
 - [ ] F3.1 · [ ] F3.2

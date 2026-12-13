@@ -67,6 +67,7 @@ geometrias do Espelho 3D, que tem plano próprio.
   - Suíte completa: 8 falhas, nenhuma destas mudanças:
     - 7 passam sozinhas (instáveis na suíte cheia: blueprintSobreposicaoUI, ContasPagar, PainelVersoes);
     - `sindicoPortalDocumentosEdital` falha também na outra frente, que não toca o edital: já vinha da base.
-- [ ] **5. PR, CI todo verde, merge, `conferir-producao.sh`.**
+- [x] **5. PR, CI todo verde, merge, `conferir-producao.sh`.** Feito: PR #1068, CI verde, squash a9a23d9 em 13/12/2026;
+  o domínio serve `main` cdb6dc6, que o inclui.
 - [ ] **6. Caso real:** é o usuário quem move a prancha do Garden, porque é escrita no estudo real. Eu confiro por
   SELECT que o `level_id` mudou.

@@ -6936,7 +6936,7 @@ export function aplicarLote(model: BlueprintModel, commands: Command[]): { model
 
 // ─── PAVIMENTO TIPO (E2.1) ───────────────────────────────────────────────────
 
-const FAMILIAS_SINCRONIZADAS = ['wall', 'opening', 'structural', 'roof', 'label', 'boundary (só DIVISA)'] as const;
+const FAMILIAS_SINCRONIZADAS = ['wall', 'opening', 'structural', 'roof', 'label', 'boundary (só DIVISA)', 'guardaCorpo'] as const;
 
 // `uidDaCopia` mora em `model.ts` desde a E2.3: grupos e pavimento tipo usam a mesma função.
 
@@ -6950,9 +6950,9 @@ const FAMILIAS_SINCRONIZADAS = ['wall', 'opening', 'structural', 'roof', 'label'
  * (pavimento cópia, E2.1; instância de grupo, E2.3). Comando fora da lista não
  * toca peça nenhuma (pavimentos, eixos, unidades…).
  */
-function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string[]; openingIds: string[]; structuralIds: string[]; aguaIds: string[]; labelIds: string[]; spaceIds: string[]; boundaryIds: string[] } {
+function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string[]; openingIds: string[]; structuralIds: string[]; aguaIds: string[]; labelIds: string[]; spaceIds: string[]; boundaryIds: string[]; guardaCorpoIds: string[] } {
   const c = command as Record<string, unknown> & { type: string };
-  const a = { levelIds: [] as string[], wallIds: [] as string[], openingIds: [] as string[], structuralIds: [] as string[], aguaIds: [] as string[], labelIds: [] as string[], spaceIds: [] as string[], boundaryIds: [] as string[] };
+  const a = { levelIds: [] as string[], wallIds: [] as string[], openingIds: [] as string[], structuralIds: [] as string[], aguaIds: [] as string[], labelIds: [] as string[], spaceIds: [] as string[], boundaryIds: [] as string[], guardaCorpoIds: [] as string[] };
   const str = (v: unknown) => (typeof v === 'string' ? [v] : []);
   const lista = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
   switch (c.type) {
@@ -6960,6 +6960,8 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
     case 'AddCurvedWall':
     case 'AddStructural':
     case 'AddAgua':
+    // GUARDA-CORPO (13/12/2026): é do tipo, como a parede — traça-se no tipo e a cópia o recebe.
+    case 'AddGuardaCorpo':
     case 'AddRoofByExtrusion':
     case 'DuplicateEntities':
       a.levelIds = str(c.levelId);
@@ -7007,6 +7009,11 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
     case 'MoveAguaVertex':
     case 'DeleteAgua':
       a.aguaIds = str(c.aguaId);
+      break;
+    case 'SetGuardaCorpoProps':
+    case 'MoveGuardaCorpo':
+    case 'DeleteGuardaCorpo':
+      a.guardaCorpoIds = str(c.guardaCorpoId);
       break;
     case 'NameSpace':
       a.spaceIds = str(c.spaceId);
@@ -7101,7 +7108,7 @@ function tocouArquiteturaDeTipo(model: BlueprintModel, next: BlueprintModel, dif
       paredesDoTipo.add(w.id);
     }
     for (const o of m.openings) if (ids.has(o.id) && paredesDoTipo.has(o.wallId)) return true;
-    for (const x of [...m.structures, ...(m.roofs ?? []), ...m.labels]) if (ids.has(x.id) && tipos.has(x.levelId)) return true;
+    for (const x of [...m.structures, ...(m.roofs ?? []), ...m.labels, ...(m.guardaCorpos ?? [])]) if (ids.has(x.id) && tipos.has(x.levelId)) return true;
     // O separador do tipo também se copia (07/12/2026) — mover a ponta dele não toca etiqueta nem parede.
     for (const x of m.boundaries) if (x.kind === 'DIVISA' && ids.has(x.id) && tipos.has(x.levelId)) return true;
   }
@@ -7169,6 +7176,7 @@ function recusarEdicaoEmPavimentoVinculado(model: BlueprintModel, command: Comma
     ...al.structuralIds.map((id) => nivelDe(model.structures.find((s) => s.id === id)?.levelId)),
     ...al.aguaIds.map((id) => nivelDe((model.roofs ?? []).find((r) => r.id === id)?.levelId)),
     ...al.labelIds.map((id) => nivelDe((model.labels ?? []).find((l) => l.id === id)?.levelId)),
+    ...al.guardaCorpoIds.map((id) => nivelDe((model.guardaCorpos ?? []).find((g) => g.id === id)?.levelId)),
     ...al.spaceIds.map((id) => nivelDe(model.spaces.find((x) => x.id === id)?.levelId)),
     ...al.boundaryIds.map((id) => {
       const b = model.boundaries.find((x) => x.id === id);
@@ -7645,6 +7653,19 @@ export function sincronizarPavimentosVinculados(next: BlueprintModel, diff: Diff
       },
       (b) => b.kind === 'DIVISA',
     );
+    // GUARDA-CORPO (13/12/2026): desde o 0.111.0 ele FECHA a varanda — sem a cópia dele, a varanda do tipo sumia em cada
+    // andar cópia (no Garden, 8 varandas por andar, e a área de cada unidade junto). Só mexe na lista quando há algum.
+    if ((next.guardaCorpos ?? []).length > 0) {
+      next.guardaCorpos = sincronizarLista(next.guardaCorpos ?? [], 'grc', (g) => {
+        const { id: _i, uid: _u, levelId: _l, ...resto } = g;
+        return {
+          ...resto,
+          pontos: g.pontos.map((p) => ({ ...p })),
+          ...(g.parametros ? { parametros: { ...g.parametros } } : {}),
+          ...(g.pecas ? { pecas: g.pecas.map((p) => ({ ...p, de: { ...p.de }, ate: { ...p.ate } })) } : {}),
+        };
+      });
+    }
     // ── INSTALAÇÕES (0.106.0, prédio automático PA1): só com o tipo marcado (`copiaInstalacoes`) ──
     if (tipo.copiaInstalacoes && comInstalacoes) sincronizarInstalacoesDaCopia(next, tipo, nivel, dePara, sincronizarLista, tocar, diff);
   }

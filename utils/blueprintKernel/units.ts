@@ -895,7 +895,18 @@
  * tipo sem trazê-la a tira). Ausente = o padrão (a hipótese `aguaQuenteEm` dos pontos) e a chave não existe: o payload
  * é o de antes. Goldens, marcos e plantaApi passaram com a string em 0.122.0 (7 arquivos, 23 testes); depois, só hash.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.123.0';
+/**
+ * ─── 0.123.0 → 0.124.0 (13/12/2026) — GUARDA-CORPO NA CÓPIA DO PAVIMENTO TIPO ────────
+ *
+ * Achado no teste "prédio como o Garden" (P3 do Espelho): desde o 0.111.0 o guarda-corpo FECHA a varanda, mas
+ * `sincronizarPavimentosVinculados` não o copiava — a varanda do tipo sumia em cada andar cópia (no Garden, 8 varandas
+ * de 5,7–15,3 m² por andar, e a área de cada unidade junto). Agora o guarda-corpo é do tipo, como o separador (0.113.0):
+ * copiado com uid `uidDaCopia`, re-derivado quando muda no tipo (`tocouArquiteturaDeTipo`) e recusado na cópia
+ * (`AddGuardaCorpo`/`SetGuardaCorpoProps`/`MoveGuardaCorpo`/`DeleteGuardaCorpo` → `LEVEL_LINKED`). Modelo sem tipo com
+ * guarda-corpo: payload idêntico. Goldens, marcos e plantaApi passaram com a string em 0.123.0 (7 arquivos, 23 testes);
+ * os 599 arquivos da Planta também. Plano: `docs/planos/2026-12-13-guarda-corpo-na-copia-do-tipo.md`.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.124.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

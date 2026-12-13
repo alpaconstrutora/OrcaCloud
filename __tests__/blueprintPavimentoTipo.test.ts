@@ -190,6 +190,81 @@ describe('separador no pavimento tipo', () => {
 });
 
 /**
+ * GUARDA-CORPO NO PAVIMENTO TIPO (13/12/2026, plano `2026-12-13-guarda-corpo-na-copia-do-tipo.md`). Desde o 0.111.0 o
+ * guarda-corpo fecha a varanda, mas a cópia não o levava: no Garden, as 8 varandas do tipo sumiam em cada andar cópia
+ * (e a área de cada unidade caía junto). Agora propaga como a parede, e na cópia é recusado.
+ */
+describe('guarda-corpo no pavimento tipo', () => {
+  /** A sala 6×4 m do térreo ganha uma varanda em U (6 × 1,5 m): duas paredes e o guarda-corpo fechando a frente. */
+  function comVaranda(copiaAntes = false) {
+    const { m, t } = terreo();
+    let x = m;
+    if (copiaAntes) x = applyCommand(x, { type: 'AddLevel', name: '1º andar', elevationMm: 2800, defaultHeightMm: 2800, tipoDeId: t }).model;
+    x = applyBatch(x, [
+      { type: 'AddWall', levelId: t, a: point(0, 4000), b: point(0, 5500), thicknessMm: 150, heightMm: 2800 },
+      { type: 'AddWall', levelId: t, a: point(6000, 4000), b: point(6000, 5500), thicknessMm: 150, heightMm: 2800 },
+      { type: 'AddGuardaCorpo', levelId: t, tipo: 'GUARDA_CORPO', pontos: [point(0, 5500), point(6000, 5500)], alturaMm: 1100, pecas: [{ id: 'p1', nome: 'Vidro', arranjo: 'CONTINUA' as const, de: { ref: 'PISO', mm: 0 }, ate: { ref: 'TOPO', mm: 0 }, larguraMm: 10 }] },
+    ]).model;
+    if (!copiaAntes) x = applyCommand(x, { type: 'AddLevel', name: '1º andar', elevationMm: 2800, defaultHeightMm: 2800, tipoDeId: t }).model;
+    const p1 = x.levels.find((l) => l.name === '1º andar')!.id;
+    return { x, t, p1 };
+  }
+  const gcs = (m: BlueprintModel, id: string) => (m.guardaCorpos ?? []).filter((g) => g.levelId === id);
+  const areas = (m: BlueprintModel, id: string) => doNivel(m, id).spaces.map((s) => s.areaMm2).sort((a, b) => a - b);
+
+  it('a cópia leva o guarda-corpo, com uid próprio e estável, e a varanda fecha nela com a mesma área', () => {
+    const { x, t, p1 } = comVaranda();
+    expect(areas(x, t)).toHaveLength(2); // a sala e a varanda, no tipo
+    const [g] = gcs(x, p1);
+    expect(g).toBeDefined();
+    const [doTipo] = gcs(x, t);
+    expect({ ...g, id: '', uid: '', levelId: '' }).toEqual({ ...doTipo, id: '', uid: '', levelId: '' });
+    expect(g.uid).not.toBe(doTipo.uid);
+    expect(areas(x, p1)).toEqual(areas(x, t));
+    // Um comando qualquer depois não troca a identidade da cópia.
+    const depois = applyCommand(x, { type: 'SetLevelProps', levelId: p1, name: '1º andar' }).model;
+    expect(gcs(depois, p1)[0].uid).toBe(g.uid);
+    expect(gcs(depois, p1)[0].id).toBe(g.id);
+  });
+
+  it('o guarda-corpo traçado no tipo DEPOIS do vínculo nasce na cópia; mudar, mover e apagar no tipo acompanham', () => {
+    const { x, t, p1 } = comVaranda(true);
+    expect(gcs(x, p1)).toHaveLength(1);
+    expect(areas(x, p1)).toEqual(areas(x, t));
+    const id = gcs(x, t)[0].id;
+    const naCopia = gcs(x, p1)[0].id;
+    const mudado = applyCommand(x, { type: 'SetGuardaCorpoProps', guardaCorpoId: id, alturaMm: 1300 }).model;
+    expect(mudado.guardaCorpos!.find((g) => g.id === naCopia)!.alturaMm).toBe(1300);
+    const movido = applyCommand(x, { type: 'MoveGuardaCorpo', guardaCorpoId: id, dx: 0, dy: -500 }).model;
+    expect(movido.guardaCorpos!.find((g) => g.id === naCopia)!.pontos).toEqual([point(0, 5000), point(6000, 5000)]);
+    const apagado = applyCommand(x, { type: 'DeleteGuardaCorpo', guardaCorpoId: id }).model;
+    expect(gcs(apagado, p1)).toEqual([]);
+    expect(areas(apagado, p1)).toHaveLength(1); // sem o guarda-corpo, a varanda abre e some
+  });
+
+  it('na cópia, guarda-corpo não se traça, não se muda, não se move, não se apaga', () => {
+    const { x, p1 } = comVaranda();
+    const id = gcs(x, p1)[0].id;
+    const recusas: Command[] = [
+      { type: 'AddGuardaCorpo', levelId: p1, tipo: 'GUARDA_CORPO', pontos: [point(0, 6000), point(6000, 6000)] },
+      { type: 'SetGuardaCorpoProps', guardaCorpoId: id, alturaMm: 1300 },
+      { type: 'MoveGuardaCorpo', guardaCorpoId: id, dx: 100, dy: 0 },
+      { type: 'DeleteGuardaCorpo', guardaCorpoId: id },
+    ];
+    for (const c of recusas) expect(() => applyCommand(x, c), c.type).toThrow(/cópia do pavimento tipo "Térreo"/);
+  });
+
+  it('canônico: ida e volta byte a byte, e um comando depois não muda o hash', () => {
+    const { x } = comVaranda();
+    const json = canonicalPayload(x);
+    const volta = modelFromCanonicalPayload(parseCanonicalPayload(json));
+    expect(canonicalPayload(volta)).toBe(json);
+    const depois = applyCommand(volta, { type: 'SetLevelProps', levelId: volta.levels[1].id, name: '1º andar' }).model;
+    expect(snapshotHash(depois)).toBe(snapshotHash(volta));
+  });
+});
+
+/**
  * MANTER JUNÇÕES NÃO ATRAVESSA PAVIMENTO (revisão de 07/12/2026). A vizinhança de quem estica era procurada em TODOS os
  * pavimentos: deslocar um limite do 2º andar esticava a parede do térreo que tinha a ponta no mesmo ponto. Com o
  * separador copiado do tipo, isso virou caminho para uma edição na cópia vazar para o tipo.

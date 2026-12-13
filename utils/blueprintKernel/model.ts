@@ -54,7 +54,8 @@ export interface Level {
    * pavimentos · Editar pavimento tipo e propagar — P0"*).
    *
    * Presente = este pavimento é CÓPIA VIVA do pavimento `tipoDeId`: paredes,
-   * aberturas, estrutura, telhado e etiquetas dele são re-derivadas ao fim de
+   * aberturas, estrutura, telhado, etiquetas, separadores (0.113.0) e
+   * guarda-corpos (0.124.0) dele são re-derivados ao fim de
    * TODO comando (`sincronizarPavimentosVinculados`), com uid determinístico
    * por (pavimento, peça de origem) — o mesmo pilar do 3º andar é o mesmo GUID
    * no IFC da revisão seguinte. Editar essas peças aqui é recusado

@@ -313,9 +313,31 @@ Garden, por ordem:
       ao tipo, com a varanda. O celular foi medido sozinho, com CPU 4×: giro entre 57 e 61 quadros/s, 1º quadro em
       1,2 s. Na rodada junto do navegador do computador deu 5 quadros/s, mas era a disputa entre os dois navegadores,
       como na 1ª medida.
-    - Observado, sem conserto (anterior à P3): as geometrias da GPU do Espelho sobem a cada reconstrução da cena
-      (forma, luz, seleção), +2 a +10 por vez.
+    - [x] as geometrias da GPU do Espelho subiam a cada reconstrução da cena (forma, luz, seleção), +2 a +10 por
+      vez. O defeito era anterior à P3: a geometria antiga recebia `dispose()` fora do `<Canvas>` e um quadro ainda a
+      desenhava, então o renderer a registrava de novo. Consertado no PR #1067, no ar em 13/12 (cdb6dc6): criar e
+      liberar dentro do `<Canvas>` (`docs/planos/2026-12-13-espelho-vazamento-de-geometria.md`).
 - [ ] caso real
+
+### Pendências (atualizado em 13/12/2026, `main` cdb6dc6)
+
+As fases P0, P1, P1b, P2 e P3 estão no ar. O que falta é o caso real (Garden), e ele depende de trabalho no desenho
+real:
+- [ ] **Andares do Garden desenhados.** Só o Térreo e o Pavimento 1 têm paredes. Caminho mais curto: marcar o andar
+  das unidades como pavimento tipo dos demais. O teste "prédio como o Garden" (13/12) mostrou 128/128 unidades com a
+  forma nesse arranjo.
+- [ ] **Planta de fundo no pavimento certo.** A única prancha do Garden ("fundo · tipo limpa.dwg") está no
+  `lvl_0001` ("Torre B · Estacionamento 2"), conferido por SELECT em 13/12. Desde o #1068 (13/12) se move pelo
+  seletor "Pavimento" na linha da prancha (`docs/planos/2026-12-13-mover-prancha-de-pavimento.md`, item 6). Quem
+  move é o usuário; eu confiro por SELECT.
+- [ ] **Ligar as unidades e enviar.** Os passos 1 a 4 de "Depois das três fases: caso real": ligar as unidades,
+  enviar as 8 tipologias e o prédio, passar pelo link do geraldo no celular e conferir no banco.
+- [ ] **Entorno do Garden (fora destas fases):** norte, latitude e vizinhos, para ligar o "Sol do lugar". Nenhum
+  Empreendimento tem `espelho_entorno` hoje (SELECT, 13/12).
+
+Resolvidos depois de listados como pendência:
+- o texto de recusa do envio da planta falava "o corte…": corrigido no #1042;
+- os três testes instáveis (TelaDeAssinatura, SeletorDeTipoLote, EnviarPlantaDaUnidade): resolvidos no #1057.
 
 ### Decisões tomadas na P0 (para o usuário corrigir se discordar)
 

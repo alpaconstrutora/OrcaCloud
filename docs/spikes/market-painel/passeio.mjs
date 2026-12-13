@@ -44,7 +44,8 @@ async function abrir({ viewport, tipo }) {
     await page.goto(`${urlBase}/docs/spikes/market-painel/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('text=Viabilidade por bairro', { timeout: 60000 });
     // moneyBRL separa "R$" do número com espaço NÃO separável: \s cobre os dois.
-    const cubDaTabela = await page.getByText(/CUB R8-N de R\$\s[\d.]+\/m² \(12\/2025/).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+    // "Todos os padrões": cada bairro usa o CUB do padrão da régua; o subtítulo traz a referência da tabela.
+    const cubDaTabela = await page.getByText(/R8-B, R8-N ou R8-A.*referência 12\/2025/).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
     if (!cubDaTabela) portoes.push('info  subtítulo da viabilidade: ' + (await page.locator('text=/Venda ÷ CUB =/').first().innerText().catch(() => '?')));
     exigir(cubDaTabela, `${tipo}: CUB lido da tabela do Sinduscon (não o estimado)`);
     await page.waitForTimeout(1200);
@@ -68,6 +69,16 @@ for (const tipo of ['Apartamento', 'Casa', 'Casa com terreno acima de 1.000 m²'
         exigir(await page.getByText('Produto típico por tipo', { exact: true }).count() === 1, 'Todos: produto típico por tipo');
     }
     portoes.push(`info  ${tipo}: ${kpi.replace(/\s+/g, ' ')}`);
+    if (tipo === 'Apartamento' || tipo === 'Casa') {
+        const regua = await page.getByRole('table', { name: 'Oferta por padrão da régua' }).innerText().catch(() => '');
+        exigir(regua.includes('Econômico') && regua.includes('Luxo'), `${tipo}: card "Padrão pela régua da praça" com as 5 faixas`);
+        portoes.push(`info  ${tipo}: régua → ${regua.replace(/\s+/g, ' ').slice(0, 400)}`);
+        const viab = await page.getByRole('table', { name: 'Viabilidade por bairro' }).innerText().catch(() => '');
+        portoes.push(`info  ${tipo}: CUB por bairro → ${(viab.match(/\(R8-[BNA]\)/g) ?? []).join(' ')}`);
+    }
+    if (tipo === 'Apartamento') {
+        portoes.push(`info  mix → ${(await page.getByText(/Mix sugerido para/).first().locator('xpath=ancestor::p[1]').innerText().catch(() => 'sem mix')).replace(/\s+/g, ' ')}`);
+    }
     await ctx.close();
 }
 

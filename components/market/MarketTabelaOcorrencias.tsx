@@ -1,4 +1,5 @@
 import React from 'react';
+import { PADROES_DO_MARKET } from '../../supabase/functions/opura-market-import/logica';
 import type { OpuraMarketListing, OpuraMarketNeighborhood } from '../../types';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import { CHAVE_VAZIA, type ChaveDeGrupo } from '../../utils/agruparLinhas';
@@ -27,7 +28,8 @@ const COLUNAS: StandardTableColumn[] = [
 ];
 
 /** Escala do padrão construtivo, do mais simples ao mais alto (ordem dos grupos). */
-export const PADROES_CONSTRUTIVOS = ['Econômico', 'Médio', 'Médio-Alto', 'Alto Padrão', 'Luxo'] as const;
+// Uma lista só: a mesma das Regras da Praça e da importação (normalizarPadrao).
+export const PADROES_CONSTRUTIVOS = PADROES_DO_MARKET;
 
 /**
  * Data de publicação do anúncio: a da FONTE quando ela publica (Sul Minas); sem

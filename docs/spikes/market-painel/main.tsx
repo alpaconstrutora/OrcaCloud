@@ -15,13 +15,19 @@ import { createRoot } from 'react-dom/client';
 import '../../../index.css';
 import MarketPainelMercado from '../../../components/market/MarketPainelMercado';
 import type { OpuraMarketListing, OpuraMarketNeighborhood } from '../../../types';
+import { REGRAS_PADRAO, reguaComLimites, type LimitesDaRegua } from '../../../utils/opuraMarketVocacao';
 
 interface Fixture {
     cidade: { id: string; uf: string };
     bairros: OpuraMarketNeighborhood[];
     anuncios: OpuraMarketListing[];
+    /** Regras da Praça simuladas (limites de apartamento e de casa); ausente = nenhuma salva. */
+    limites?: { apartamento: LimitesDaRegua; casa: LimitesDaRegua | null };
 }
 const fx = (window as unknown as { __FIXTURE__: Fixture }).__FIXTURE__;
+const regras = fx.limites
+    ? { organizationId: 'harness', cityId: fx.cidade.id, rules: reguaComLimites(fx.limites.apartamento, REGRAS_PADRAO), rulesCasa: fx.limites.casa ? reguaComLimites(fx.limites.casa, []) : null }
+    : null;
 
 function Casca() {
     const [evento, setEvento] = React.useState('');
@@ -35,6 +41,7 @@ function Casca() {
                     neighborhoods={fx.bairros}
                     cityId={fx.cidade.id}
                     uf={fx.cidade.uf}
+                    cityConfig={regras}
                     filtroFonte={<select aria-label="Fonte" className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-xs font-semibold text-slate-600"><option>Todas as fontes</option></select>}
                     onDetalhes={(l) => setEvento(`detalhes:${l.id}`)}
                     onVerNaTabela={(f) => setEvento(`tabela:${JSON.stringify(f)}`)}

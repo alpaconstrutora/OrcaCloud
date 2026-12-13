@@ -21,7 +21,8 @@ vi.mock('../../services/cubService', () => ({
 }));
 
 import MarketPainelMercado from '../../components/market/MarketPainelMercado';
-import type { OpuraMarketListing } from '../../types';
+import type { OpuraMarketCityConfig, OpuraMarketListing } from '../../types';
+import { reguaComLimites } from '../../utils/opuraMarketVocacao';
 
 let seq = 0;
 const anuncio = (o: Partial<OpuraMarketListing> = {}): OpuraMarketListing => ({
@@ -34,13 +35,14 @@ const anuncio = (o: Partial<OpuraMarketListing> = {}): OpuraMarketListing => ({
 const bairros = [{ id: 'b1', name: 'Centro' }] as never;
 
 /** Monta e espera o CUB chegar (consulta própria do card de viabilidade). */
-async function abrir(listings: OpuraMarketListing[], motivo?: string) {
+async function abrir(listings: OpuraMarketListing[], motivo?: string, cityConfig: OpuraMarketCityConfig | null = null) {
   const onDetalhes = vi.fn();
   const onVerNaTabela = vi.fn();
   const onRemoverRepetidos = vi.fn();
-  render(<MarketPainelMercado listings={listings} neighborhoods={bairros} cityId="c1" uf="MG" filtroFonte={null}
+  render(<MarketPainelMercado listings={listings} neighborhoods={bairros} cityId="c1" uf="MG" cityConfig={cityConfig} filtroFonte={null}
     onDetalhes={onDetalhes} onVerNaTabela={onVerNaTabela} onRemoverRepetidos={onRemoverRepetidos} motivoSemRemover={motivo} />);
-  await screen.findByText(/CUB R8-N de R\$\s2\.000\/m²/);
+  // Em "Todos os padrões", cada bairro usa o CUB do padrão da régua: espera a referência chegar.
+  await screen.findByText(/R8-B, R8-N ou R8-A.*referência 11\/2026/);
   return { onDetalhes, onVerNaTabela, onRemoverRepetidos };
 }
 
@@ -168,5 +170,41 @@ describe('Painel do mercado', () => {
     expect(screen.queryByText('R$/m² por bairro')).toBeNull();
     expect(screen.getByText('Produto típico por tipo')).toBeTruthy();
     expect(screen.getByText(/Escolha um tipo de imóvel\. Com todos juntos/)).toBeTruthy();
+  });
+  it('padrão pela régua: apartamento usa a régua padrão (dita como tal), o mix sugerido e o CUB do bairro pela faixa', async () => {
+    await abrir(Array.from({ length: 5 }, () => anuncio({ pricePerM2: 6000, price: 600000 })));
+    expect(screen.getByText('Padrão pela régua da praça')).toBeTruthy();
+    expect(screen.getByText(/régua padrão do sistema \(nenhuma salva nas Regras da Praça/)).toBeTruthy();
+    // R$ 6.000/m² cai em Alto Padrão na régua padrão (5.500 a 7.500): CUB R8-A, mix das suítes.
+    expect(screen.getByRole('table', { name: 'Oferta por padrão da régua' }).textContent).toMatch(/Alto Padrão.*R\$\s5\.500 a 7\.500\/m²5100,0%/);
+    expect(screen.getByText(/Mix sugerido para Alto Padrão/).closest('p')?.textContent).toMatch(/3 Suítes Premium, 120 m² \(70%\)/);
+    expect(screen.getByRole('table', { name: 'Viabilidade por bairro' }).textContent).toMatch(/\(R8-A\)/);
+  });
+
+  it('casa com régua salva nas Regras da Praça: classifica pela régua da casa, sem ticket sugerido', async () => {
+    const rulesCasa = reguaComLimites([2400, 3600, 4900, 7000], []);
+    await abrir(Array.from({ length: 5 }, () => anuncio({ propertyType: 'Casa', pricePerM2: 3000, price: 450000, areaTotal: 300 })), undefined,
+      { organizationId: 'o1', cityId: 'c1', rules: [], rulesCasa });
+    fireEvent.change(screen.getByLabelText('Tipo de imóvel'), { target: { value: 'Casa' } });
+    const tabela = screen.getByRole('table', { name: 'Oferta por padrão da régua' }).textContent ?? '';
+    expect(tabela).toMatch(/MédioR\$\s2\.400 a 3\.600\/m²5100,0%/);
+    expect(tabela).not.toMatch(/sugerido/);
+    expect(screen.getByText(/régua salva nas Regras da Praça/)).toBeTruthy();
+  });
+
+  it('casa sem régua salva: o card diz como definir', async () => {
+    const casas = Array.from({ length: 5 }, () => anuncio({ propertyType: 'Casa', pricePerM2: 3000, price: 450000, areaTotal: 300 }));
+    await abrir(casas);
+    fireEvent.change(screen.getByLabelText('Tipo de imóvel'), { target: { value: 'Casa' } });
+    expect(screen.getByText(/A régua de casa ainda não foi definida/)).toBeTruthy();
+  });
+
+  it('padrão informado fora da faixa aparece em Qualidade dos dados e abre o anúncio', async () => {
+    const fora = anuncio({ pricePerM2: 6000, constructionStandard: 'Baixo' });
+    const { onDetalhes } = await abrir([fora, ...Array.from({ length: 4 }, () => anuncio({ pricePerM2: 6000 }))]);
+    expect(screen.getByText('com padrão informado fora da faixa de preço')).toBeTruthy();
+    fireEvent.click(screen.getByText('Ver quais →'));
+    fireEvent.click(screen.getByText(/informado Econômico · pelo preço Alto Padrão/));
+    expect(onDetalhes).toHaveBeenCalledWith(fora);
   });
 });

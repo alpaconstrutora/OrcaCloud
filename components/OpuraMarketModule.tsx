@@ -38,6 +38,7 @@ import { usePersistedState } from './ui/TableUtils';
 // Valor do filtro de padrão para "sem padrão" (anúncio ainda não classificado): o
 // mesmo na Tabela e no Painel, que leva à Tabela já filtrada.
 import { SEM_PADRAO, idsParaRemover, type GrupoRepetido } from '../utils/opuraMarketPainel';
+import { normalizarPadrao } from '../supabase/functions/opura-market-import/logica';
 
 /**
  * ÒPURA Market Intelligence — orquestrador. Até a Fase 5 do plano
@@ -460,7 +461,7 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
   );
   const daTabela = React.useMemo(() => daFonte.filter(l =>
     (filtroTipo === 'Todos' || l.propertyType === filtroTipo)
-    && (filtroPadrao === 'Todos' || (filtroPadrao === SEM_PADRAO ? !l.constructionStandard : l.constructionStandard === filtroPadrao))),
+    && (filtroPadrao === 'Todos' || (filtroPadrao === SEM_PADRAO ? !l.constructionStandard : normalizarPadrao(l.constructionStandard) === filtroPadrao))),
   [daFonte, filtroTipo, filtroPadrao]);
   const filtrados = React.useMemo(() => {
     const t = busca.trim().toLowerCase();
@@ -573,6 +574,7 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
               neighborhoods={neighborhoods}
               cityId={selectedCityId}
               uf={cidadeAtual?.state ?? null}
+              cityConfig={cityConfig}
               filtroFonte={seletorFonte('h-9 px-3 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none')}
               onDetalhes={setDetalhe}
               onRemoverRepetidos={removerRepetidos}
@@ -710,6 +712,7 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
           cityId={selectedCityId}
           cityName={cidadeAtual?.name ?? ''}
           initialConfig={cityConfig}
+          anuncios={listings}
         />
       )}
 

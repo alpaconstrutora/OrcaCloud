@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   mediana, percentil, filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios,
-  produtoPorAreaDeTerreno, porPadrao, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr,
+  produtoPorAreaDeTerreno, viabilidadePorBairro, codigoDoCub, oportunidades, tempoNoAr,
   velocidade, porFonte, comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, idsParaRemover,
   reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro, tipoDoPainel, CASA_AREA_GRANDE, areaDo,
   SEM_BAIRRO, SEM_PADRAO, TODOS,
@@ -91,11 +91,6 @@ describe('produto típico', () => {
   it('terreno por tamanho do lote usa a área total', () => {
     const ls = [anuncio({ propertyType: 'Terreno', areaPrivate: null, areaTotal: 300 }), anuncio({ propertyType: 'Terreno', areaPrivate: null, areaTotal: 1500 })];
     expect(produtoPorAreaDeTerreno(ls).map(x => [x.rotulo, x.n])).toEqual([['até 360 m²', 1], ['1.000 a 10.000 m²', 1]]);
-  });
-
-  it('padrão construtivo na ordem dada, com "Sem padrão" no fim', () => {
-    const ls = [anuncio({ constructionStandard: 'Luxo' }), anuncio({ constructionStandard: null })];
-    expect(porPadrao(ls, ['Médio', 'Luxo']).map(x => x.padrao)).toEqual(['Luxo', 'Sem padrão']);
   });
 });
 

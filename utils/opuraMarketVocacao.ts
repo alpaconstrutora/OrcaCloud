@@ -148,6 +148,36 @@ export const REGRAS_PADRAO: OpuraMarketRule[] = [
     tipologias: [{ tipo: '4 Suítes Mansão Suspensa', area: 250, mix: 80 }, { tipo: 'Cobertura Linear', area: 380, mix: 20 }] },
 ];
 
+/** Os 4 limites de transição da régua: Econômico→Médio, Médio→Médio-Alto, Médio-Alto→Alto Padrão, Alto Padrão→Luxo. */
+export type LimitesDaRegua = [number, number, number, number];
+
+const ORDEM_DA_REGUA: PadraoConstrutivo[] = ['Econômico', 'Médio', 'Médio-Alto', 'Alto Padrão', 'Luxo'];
+
+/** Os limites de uma régua (o teto de cada faixa, menos a última). */
+export function limitesDaRegua(regras: readonly OpuraMarketRule[]): LimitesDaRegua {
+  const teto = (p: PadraoConstrutivo, i: number) => regras.find(r => r.standard === p)?.maxPrice ?? REGRAS_PADRAO[i].maxPrice!;
+  return [teto('Econômico', 0), teto('Médio', 1), teto('Médio-Alto', 2), teto('Alto Padrão', 3)];
+}
+
+/**
+ * A régua com estes limites, faixas contíguas de 0 ao infinito. As tipologias de
+ * cada padrão vêm de `base` (a régua da casa não tem tipologias: base []).
+ */
+export function reguaComLimites(limites: LimitesDaRegua, base: readonly OpuraMarketRule[]): OpuraMarketRule[] {
+  const bordas = [0, ...limites, null];
+  return ORDEM_DA_REGUA.map((standard, i) => ({
+    standard,
+    minPrice: bordas[i]!,
+    maxPrice: bordas[i + 1],
+    tipologias: (base.find(r => r.standard === standard)?.tipologias ?? []).map(t => ({ ...t })),
+  }));
+}
+
+/** Os limites só valem crescentes: cada um maior que o anterior e o primeiro maior que zero. */
+export function limitesValidos(l: LimitesDaRegua): boolean {
+  return l[0] > 0 && l[1] > l[0] && l[2] > l[1] && l[3] > l[2];
+}
+
 /** A regra cuja faixa contém o preço: primeiro nas regras da praça, depois nas padrão. */
 export function regraDoPreco(precoM2: number, regrasDaPraca: OpuraMarketRule[] | null | undefined): OpuraMarketRule {
   const naFaixa = (r: OpuraMarketRule) => precoM2 >= r.minPrice && precoM2 < (r.maxPrice ?? Infinity);

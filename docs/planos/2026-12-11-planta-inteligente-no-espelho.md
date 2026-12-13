@@ -301,14 +301,18 @@ Garden, por ordem:
     Pixel 7 emulado num navegador próprio, CPU 4× mais lenta: 1º quadro ~0,85–1 s, giro a 60 quadros/s, toque na
     unidade 0,2 s. O harness `passeio.mjs` não foi rodado (o roteiro acima cobriu o mesmo caminho).
   - **Achados do teste do Garden (13/12):** só 37/128 unidades saíram com a forma. Causas e consertos:
-    - [ ] a cópia do pavimento tipo não levava os guarda-corpos e a varanda sumia nas cópias: kernel 0.124.0, PR #1061
-      (`docs/planos/2026-12-13-guarda-corpo-na-copia-do-tipo.md`);
+    - [x] a cópia do pavimento tipo não levava os guarda-corpos e a varanda sumia nas cópias: kernel 0.124.0, PR #1061
+      (`docs/planos/2026-12-13-guarda-corpo-na-copia-do-tipo.md`). O #1061 e o #1062 estão no ar em 13/12 (aefdd5e);
     - [x] o pedaço solto de 0,19–0,29 m² (shaft/nicho da unidade) dava dois pedaços na união e a forma era
       descartada. Agora `contornoDaUnidade` ignora o pedaço abaixo de 1 m² (`AREA_MINIMA_DO_PEDACO_MM2`); dois
       pedaços de verdade continuam sem contorno (andar simplificado, com o aviso). Testes: `contornoDaUnidade` (4) e
       a 101 com shaft solto no hall (`espelhoPredioExato.test.ts`). Pedido do usuário (13/12/2026), sobre
       *"Ataco o 1 primeiro, depois o 2?"*: **"sim"**.
-    - [ ] rodar de novo o teste do Garden com os dois consertos no ar: esperado 128/128 com a forma.
+    - [x] rodar de novo o teste do Garden com os dois consertos no ar (13/12, `main` aefdd5e): **128/128 com a
+      forma** (64 por torre). Cada posição de unidade tem a mesma área nos 16 andares, então a cópia agora é igual
+      ao tipo, com a varanda. O celular foi medido sozinho, com CPU 4×: giro entre 57 e 61 quadros/s, 1º quadro em
+      1,2 s. Na rodada junto do navegador do computador deu 5 quadros/s, mas era a disputa entre os dois navegadores,
+      como na 1ª medida.
     - Observado, sem conserto (anterior à P3): as geometrias da GPU do Espelho sobem a cada reconstrução da cena
       (forma, luz, seleção), +2 a +10 por vez.
 - [ ] caso real

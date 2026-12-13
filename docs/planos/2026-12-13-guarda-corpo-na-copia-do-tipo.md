@@ -76,4 +76,8 @@ O item 2 (pedaço < 1 m² na união do contorno da unidade) é outro PR, depois 
   **Pronto quando:** o número está aqui e no PR. Ao abrir um desses estudos, as cópias ganham os guarda-corpos e as
   varandas. Isso muda a área das unidades nas cópias e os metros de guarda-corpo no quantitativo, e é o certo.
 
-- [ ] **4. PR, CI todo verde, merge, `conferir-producao.sh`.**
+- [x] **4. PR, CI todo verde, merge, `conferir-producao.sh`.** Feito:
+  - PR #1061: 18 jobs verdes, squash 50eabc5 em 13/12/2026;
+  - o domínio serve `main` (aefdd5e, que inclui o #1062);
+  - no teste do Garden as cópias saem iguais ao tipo, com as varandas (128/128 unidades com a forma, mesma área nos
+    16 andares).

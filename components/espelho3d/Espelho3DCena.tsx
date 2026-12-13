@@ -108,8 +108,8 @@ interface MalhaDoGrupo {
   inicios: number[];
 }
 
-const Espelho3DCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, selecionada, onSelecionar, luz = LUZES_DO_DIA[LUZ_PADRAO], sol = null, vizinhos = null }) => {
-  const fracaoAcesa = luz.janelas.fracao;
+/** O centro, a altura e o tamanho da cena, em metros — o `<Canvas>` (câmera) e o corpo (luz, chão) leem os mesmos. */
+function medidasDaCena(cena: CenaDoEspelho) {
   const cx = (cena.caixa.minX + cena.caixa.maxX) / 2;
   const cy = (cena.caixa.minY + cena.caixa.maxY) / 2;
   const largura = (cena.caixa.maxX - cena.caixa.minX) * M;
@@ -118,10 +118,32 @@ const Espelho3DCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, s
   const fundo = Math.min(cena.caixa.baseMm, 0) * M;
   const topo = Math.max(cena.caixa.topoMm, 0) * M;
   const altura = topo - fundo;
-  const temSubsolo = fundo < 0;
-  const raio = Math.max(largura, profundidade, altura, 10);
-  /** A esfera que envolve as torres inteiras, com o subsolo — é ela que a câmera enquadra. */
-  const raioDaCena = Math.max(Math.hypot(largura, profundidade, altura) / 2, 5);
+  return {
+    cx,
+    cy,
+    fundo,
+    topo,
+    temSubsolo: fundo < 0,
+    raio: Math.max(largura, profundidade, altura, 10),
+    /** A esfera que envolve as torres inteiras, com o subsolo — é ela que a câmera enquadra. */
+    raioDaCena: Math.max(Math.hypot(largura, profundidade, altura) / 2, 5),
+  };
+}
+
+/**
+ * Tudo o que vai DENTRO do `<Canvas>` — e, com isso, as geometrias que a cena cria e libera.
+ *
+ * ⚠️ VAZAMENTO NA GPU (13/12/2026): até aqui as geometrias eram criadas e liberadas no componente que DESENHA o
+ * `<Canvas>`, ou seja, no React do DOM. As malhas vivem no reconciliador do próprio `<Canvas>`, que troca a geometria
+ * da malha DEPOIS. Daí a ordem: o efeito liberava a geometria antiga (`dispose`), um quadro ainda a desenhava (a
+ * malha não tinha trocado), o renderer a registrava DE NOVO, e ninguém mais a liberava. Medido: +2 geometrias por
+ * unidade escolhida, +4 a +7 por troca de luz com janelas acesas e por troca de forma, até recarregar a página.
+ * Aqui dentro, o efeito que libera roda no MESMO reconciliador das malhas, depois de elas trocarem.
+ * Sonda: c:/tmp/pwtest/sonda-vazamento-espelho.cjs (fora do repositório: o jsdom não tem WebGL).
+ */
+const CorpoDaCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, selecionada, onSelecionar, luz = LUZES_DO_DIA[LUZ_PADRAO], sol = null, vizinhos = null }) => {
+  const fracaoAcesa = luz.janelas.fracao;
+  const { cx, cy, fundo, topo, temSubsolo, raio, raioDaCena } = medidasDaCena(cena);
   const alvo = useMemo<[number, number, number]>(() => [0, (fundo + topo) / 2, 0], [fundo, topo]);
 
   // Os vizinhos (E4): um prisma cinza cada, do chão à altura dele. O chão cresce para caber o mais longe.
@@ -188,16 +210,7 @@ const Espelho3DCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, s
   const apagado = (chave: ChaveDoGrupo) => chave !== 'piso' && destaque != null && chave !== destaque;
 
   return (
-    // `flat`: sem o mapa de tons do three, que escurecia as cores — a cor do prédio tem de ser a da legenda.
-    <Canvas
-      flat
-      shadows={!!cena.entorno}
-      frameloop="demand"
-      dpr={[1, 1.5]}
-      camera={{ position: [raio, raio, raio * 2], fov: 40, near: 0.1, far: raio * 40 }}
-      onPointerMissed={() => onSelecionar(null)}
-      gl={{ antialias: true, alpha: true }}
-    >
+    <>
       <Enquadrar alvo={alvo} raioDaCena={raioDaCena} />
       {/* A luz do dia (F7): os números moram em `utils/espelhoDeVendas3dLuz.ts`, com a trava de que o status segue legível. */}
       <ambientLight color={luz.ambiente.cor} intensity={luz.ambiente.intensidade} />
@@ -323,6 +336,24 @@ const Espelho3DCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, s
         minDistance={raio * 0.35}
         maxDistance={raio * 5}
       />
+    </>
+  );
+};
+
+const Espelho3DCena: React.FC<Espelho3DCenaProps> = (props) => {
+  const { raio } = medidasDaCena(props.cena);
+  return (
+    // `flat`: sem o mapa de tons do three, que escurecia as cores — a cor do prédio tem de ser a da legenda.
+    <Canvas
+      flat
+      shadows={!!props.cena.entorno}
+      frameloop="demand"
+      dpr={[1, 1.5]}
+      camera={{ position: [raio, raio, raio * 2], fov: 40, near: 0.1, far: raio * 40 }}
+      onPointerMissed={() => props.onSelecionar(null)}
+      gl={{ antialias: true, alpha: true }}
+    >
+      <CorpoDaCena {...props} />
     </Canvas>
   );
 };

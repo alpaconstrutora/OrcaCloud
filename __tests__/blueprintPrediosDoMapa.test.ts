@@ -17,6 +17,7 @@ import {
   prediosNoRaio,
   prismasDosPrediosDoMapa,
   centroDoAnel,
+  corrigirAlturaDoPredio,
   type PredioDoMapa,
   type PrediosDoMapa,
 } from '../utils/blueprintPrediosDoMapa';
@@ -199,5 +200,55 @@ describe('no desenho do estudo (fase 2)', () => {
   it('prismasDosPrediosDoMapa: id com prefixo, anel ao mm e altura em mm', () => {
     const [p] = prismasDosPrediosDoMapa([{ id: 'x', chave: 'x', rotulo: 'r', anel: [{ x: 0.4, y: 0.6 }, { x: 10.2, y: 0 }, { x: 10, y: 9.7 }], alturaM: 6.25, origemDaAltura: 'ESTIMADA' }]);
     expect(p).toEqual({ id: 'mapa:x', rotulo: 'r', anel: [{ x: 0, y: 1 }, { x: 10, y: 0 }, { x: 10, y: 10 }], alturaMm: 6250 });
+  });
+});
+
+describe('altura à mão (fase 3)', () => {
+  const lista = (predios: PredioDoMapa[]) => montarPrediosDoMapa({ release: 'r', buscadoEm: '2026-12-13T00:00:00Z', centro: GARDEN, raioM: 250, predios });
+
+  it('corrige as DUAS peças do mesmo prédio, ao décimo, guardando a altura do mapa; os outros ficam', () => {
+    const d = lista([predio('w', quadrado(GARDEN, 10), { alturaM: 9, origemDaAltura: 'ANDARES' }), predio('w', quadrado(GARDEN, 8)), predio('x')]);
+    const r = corrigirAlturaDoPredio(d, 'w', 14.26);
+    expect(r.predios.filter((p) => p.id === 'w').map((p) => [p.alturaM, p.origemDaAltura, p.alturaDoMapa])).toEqual([
+      [14.3, 'MANUAL', { alturaM: 9, origem: 'ANDARES' }],
+      [14.3, 'MANUAL', { alturaM: 6, origem: 'ESTIMADA' }],
+    ]);
+    expect(r.predios.find((p) => p.id === 'x')).toEqual(predio('x'));
+    // Corrigir de novo mantém a do MAPA guardada (não a manual anterior).
+    expect(corrigirAlturaDoPredio(r, 'w', 20).predios[0].alturaDoMapa).toEqual({ alturaM: 9, origem: 'ANDARES' });
+  });
+
+  it('voltar à do mapa: a guardada; sem ela, a estimada pela área; o que não é manual fica igual', () => {
+    const d = lista([predio('w', quadrado(GARDEN, 10), { alturaM: 9, origemDaAltura: 'ANDARES' }), predio('sem', quadrado(GARDEN, 30), { alturaM: 15, origemDaAltura: 'MANUAL' })]);
+    const corrigido = corrigirAlturaDoPredio(d, 'w', 20);
+    const volta = corrigirAlturaDoPredio(corrigido, 'w', null).predios[0];
+    expect(volta).toEqual(predio('w', quadrado(GARDEN, 10), { alturaM: 9, origemDaAltura: 'ANDARES' }));
+    expect(volta).not.toHaveProperty('alturaDoMapa');
+    // 900 m² > 350 m²: a estimada dos grandes.
+    expect(corrigirAlturaDoPredio(d, 'sem', null).predios[1]).toMatchObject({ alturaM: 8.5, origemDaAltura: 'ESTIMADA' });
+    expect(corrigirAlturaDoPredio(d, 'w', null)).toEqual(d);
+  });
+
+  it('fora da faixa ou prédio sumido: a frase para a tela', () => {
+    const d = lista([predio('w')]);
+    expect(() => corrigirAlturaDoPredio(d, 'w', 0.5)).toThrow('a altura precisa estar entre 1 e 300 m');
+    expect(() => corrigirAlturaDoPredio(d, 'w', 301)).toThrow('a altura precisa estar entre 1 e 300 m');
+    expect(() => corrigirAlturaDoPredio(d, 'w', Number.NaN)).toThrow('a altura precisa estar entre 1 e 300 m');
+    expect(() => corrigirAlturaDoPredio(d, 'outro', 10)).toThrow('este prédio não está mais na lista gravada');
+  });
+
+  it('buscar de novo: a manual fica, e a do mapa guardada é a do mapa NOVO', () => {
+    const antes = corrigirAlturaDoPredio(lista([predio('w')]), 'w', 20);
+    const depois = montarPrediosDoMapa({ release: 'r2', buscadoEm: '2026-12-14T00:00:00Z', centro: GARDEN, raioM: 250, predios: [predio('w', undefined, { alturaM: 12, origemDaAltura: 'MAPA' })], anteriores: antes });
+    expect(depois.predios[0]).toMatchObject({ alturaM: 20, origemDaAltura: 'MANUAL', alturaDoMapa: { alturaM: 12, origem: 'MAPA' } });
+  });
+
+  it('do banco: guarda a altura do mapa só se é manual e está no formato', () => {
+    const base = lista([predio('w')]);
+    const ler = (p: object) => prediosDoMapaDaColuna({ ...base, predios: [{ ...predio('w'), ...p }] })!.predios[0];
+    expect(ler({ origemDaAltura: 'MANUAL', alturaM: 20, alturaDoMapa: { alturaM: 6, origem: 'ESTIMADA' } }).alturaDoMapa).toEqual({ alturaM: 6, origem: 'ESTIMADA' });
+    expect(ler({ origemDaAltura: 'MANUAL', alturaM: 20, alturaDoMapa: { alturaM: 6, origem: 'MANUAL' } })).not.toHaveProperty('alturaDoMapa');
+    expect(ler({ origemDaAltura: 'MANUAL', alturaM: 20, alturaDoMapa: { alturaM: -1, origem: 'MAPA' } })).not.toHaveProperty('alturaDoMapa');
+    expect(ler({ alturaDoMapa: { alturaM: 6, origem: 'MAPA' } })).not.toHaveProperty('alturaDoMapa');
   });
 });

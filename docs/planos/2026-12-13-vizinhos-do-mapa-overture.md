@@ -123,7 +123,18 @@ longe e de perto.
   - Conferência no app (`c:/tmp/pwtest/conferencia-vizinhos-do-mapa-f2.cjs`, conta de conferência, planta "ZZ TESTE"
     arquivada): lote 20 × 40 m no ponto do Garden, 519 prédios gravados em ~3 s, linha de uso na gaveta, 3D com os
     prédios do mapa em volta do lote, 0 erro no console.
-- [ ] Fase 3
+- [x] Fase 3 — 13/12. Sem migration (campo novo `alturaDoMapa` dentro do jsonb `predios_do_mapa`).
+  - Clicar num prédio do mapa no 3D da Planta (o da Maquete, ou o prisma do sol `mapa:<chave>`) abre o cartão
+    `CartaoDoPredioDoMapa` sobre o 3D: altura e de onde veio, campo "Altura (m)" (1 a 300 m, vírgula aceita), "Gravar
+    altura" e "Voltar à do mapa" (desligados com o motivo no título), Esc/X fecham. O prédio em foco fica âmbar. É o
+    único lugar onde se corrige a altura; a gaveta conta os corrigidos e diz "clique nele no 3D".
+  - `corrigirAlturaDoPredio` (pura) vale para TODAS as peças do prédio (mesmo id), guarda a do mapa em
+    `alturaDoMapa`; "voltar" usa a guardada (sem ela, a estimada pela área). Buscar de novo mantém a manual e troca a
+    guardada pela do mapa novo. O hook grava e relê do banco.
+  - Desenhando o platô, os prédios não recebem o mouse (o clique vai ao relevo, como antes).
+  - Conferência no app (`c:/tmp/pwtest/conferencia-vizinhos-do-mapa-f3.cjs`, planta "ZZ TESTE" arquivada): clique na
+    grade achou um prédio; 25 m gravados (banco: MANUAL 25 com a do mapa 6 m ESTIMADA guardada), o prédio cresce no
+    3D; "Voltar à do mapa" devolve 6 m ESTIMADA; Esc fecha; 0 erro no console.
 - [ ] Fase 4
 
 ## Riscos

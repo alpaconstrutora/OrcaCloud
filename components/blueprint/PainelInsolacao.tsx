@@ -198,7 +198,7 @@ function PrediosDoMapaNoEntornoBloco({ predios }: { predios: PrediosDoMapaNoEnto
             {c.MANUAL > 0 ? `, ${c.MANUAL} corrigido(s) à mão` : ''}. Overture {d.release}, buscados em {quandoFoi(d.buscadoEm)}.
           </p>
           <p className="mt-1 text-slate-600" data-testid="predios-do-mapa-uso">
-            Usados na Maquete (todos), no sol desta gaveta (até {RAIO_NO_SOL_DA_PLANTA_M} m do lote) e no Espelho 3D (até {RAIO_NO_ESPELHO_M} m, ao enviar o entorno). O prédio de dentro do lote fica de fora.
+            Usados na Maquete (todos), no sol desta gaveta (até {RAIO_NO_SOL_DA_PLANTA_M} m do lote) e no Espelho 3D (até {RAIO_NO_ESPELHO_M} m, ao enviar o entorno). O prédio de dentro do lote fica de fora. Para corrigir a altura de um, clique nele no 3D.
           </p>
         </>
       ) : (

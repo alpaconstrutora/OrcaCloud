@@ -730,7 +730,8 @@ import { useBlueprintZonaUrbanistica } from '../../hooks/useBlueprintZonaUrbanis
 import { useBlueprintTopografia } from '../../hooks/useBlueprintTopografia';
 import { useCoberturaDaMaquete } from '../../hooks/useCoberturaDaMaquete';
 import { caixaGeoDaGrade, prediosNoDesenho } from '../../utils/blueprintMaqueteOsm';
-import { centroDoAnel, prediosDoMapaNoDesenho, prediosNoRaio, prismasDosPrediosDoMapa, RAIO_NO_ESPELHO_M, RAIO_NO_SOL_DA_PLANTA_M } from '../../utils/blueprintPrediosDoMapa';
+import { areaM2DoAnel, centroDoAnel, prediosDoMapaNoDesenho, prediosNoRaio, prismasDosPrediosDoMapa, RAIO_NO_ESPELHO_M, RAIO_NO_SOL_DA_PLANTA_M } from '../../utils/blueprintPrediosDoMapa';
+import CartaoDoPredioDoMapa from './CartaoDoPredioDoMapa';
 import { arvoresDaCobertura } from '../../utils/blueprintMaqueteArvores';
 import { entornoAVista } from '../../utils/blueprintMaqueteEntorno';
 import { anelValido } from '../../utils/blueprintPlato3d';
@@ -5474,6 +5475,23 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   }, [editor.model.georreferencia, entornoDoEstudo.prediosDoMapa, anelDoLote]);
   /** O centro do lote (sem lote, a origem do desenho = o ponto da georreferência): de onde se mede o raio. */
   const centroDoLote = useMemo(() => (anelDoLote && anelDoLote.length >= 3 ? centroDoAnel(anelDoLote) : { x: 0, y: 0 }), [anelDoLote]);
+  /**
+   * O PRÉDIO DO MAPA EM FOCO (fase 3): o clique no 3D devolve a chave da PEÇA; o cartão é do PRÉDIO (o id — as peças do
+   * prédio cortado na divisa de dois ladrilhos acendem juntas e recebem a mesma altura).
+   */
+  const [predioDoMapaEmFocoId, setPredioDoMapaEmFocoId] = useState<string | null>(null);
+  const predioDoMapaEmFoco = useMemo(() => {
+    const pecas = predioDoMapaEmFocoId ? (entornoDoEstudo.prediosDoMapa?.predios ?? []).filter((p) => p.id === predioDoMapaEmFocoId) : [];
+    return pecas.length ? { predio: pecas[0], areaM2: pecas.reduce((s, p) => s + areaM2DoAnel(p.anel), 0) } : null;
+  }, [predioDoMapaEmFocoId, entornoDoEstudo.prediosDoMapa]);
+  const chavesDoPredioEmFoco = useMemo(
+    () => (predioDoMapaEmFoco ? new Set(prediosDoMapaNoDesenhoDoEstudo.filter((p) => p.id === predioDoMapaEmFoco.predio.id).map((p) => p.chave)) : null),
+    [predioDoMapaEmFoco, prediosDoMapaNoDesenhoDoEstudo],
+  );
+  const aoClicarPredioDoMapa = useCallback(
+    (chave: string) => setPredioDoMapaEmFocoId(prediosDoMapaNoDesenhoDoEstudo.find((p) => p.chave === chave)?.id ?? null),
+    [prediosDoMapaNoDesenhoDoEstudo],
+  );
   const prismasDoMapaNoSol = useMemo(
     () => prismasDosPrediosDoMapa(prediosNoRaio(prediosDoMapaNoDesenhoDoEstudo, centroDoLote, RAIO_NO_SOL_DA_PLANTA_M)),
     [prediosDoMapaNoDesenhoDoEstudo, centroDoLote],
@@ -13845,6 +13863,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       mapaNoRelevo={mostrarTerreno3d && terrenoAVista ? mapaNoRelevo3d : null}
       entornoDaMaquete={entornoDaMaquete}
       notasDaMaquete={notasDaMaquete}
+      onPredioDoMapa={aoClicarPredioDoMapa}
+      prediosDoMapaEmFoco={chavesDoPredioEmFoco}
+      cartaoDoPredioDoMapa={
+        predioDoMapaEmFoco && (
+          <CartaoDoPredioDoMapa
+            predio={predioDoMapaEmFoco.predio}
+            areaM2={predioDoMapaEmFoco.areaM2}
+            onCorrigir={(alturaM) => entornoDoEstudo.corrigirAlturaDoPredio(predioDoMapaEmFoco.predio.id, alturaM)}
+            onFechar={() => setPredioDoMapaEmFocoId(null)}
+          />
+        )
+      }
       extrasChave={extrasDoRelevoNo3dChave}
       ocultos={ocultosNo3d}
       atenuados={idsDasCamadas.atenuados}

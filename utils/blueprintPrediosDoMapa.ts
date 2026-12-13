@@ -54,6 +54,11 @@ export interface PredioDoMapa {
   nome: string | null;
   /** `class` do Overture (church, house, …), quando há. */
   classe: string | null;
+  /**
+   * Só na altura corrigida à mão (MANUAL, fase 3): a altura que o mapa dava, para "Voltar à do mapa". Buscar de novo
+   * a atualiza com a do mapa novo e mantém a corrigida.
+   */
+  alturaDoMapa?: { alturaM: number; origem: Exclude<OrigemDaAltura, 'MANUAL'> };
 }
 
 /** O que mora em `blueprint_study_entorno.predios_do_mapa`. */
@@ -167,9 +172,10 @@ export function montarPrediosDoMapa(e: {
   const manuais = new Map((e.anteriores?.predios ?? []).filter((p) => p.origemDaAltura === 'MANUAL').map((p) => [p.id, p.alturaM]));
   const predios = e.predios
     .filter((p) => p.anel.length >= 3 && distanciaAoCentroM(p.anel, e.centro) <= e.raioM)
-    .map((p) => {
+    .map((p): PredioDoMapa => {
       const manual = manuais.get(p.id);
-      return manual != null ? { ...p, alturaM: manual, origemDaAltura: 'MANUAL' as const } : p;
+      if (manual == null || p.origemDaAltura === 'MANUAL') return p;
+      return { ...p, alturaM: manual, origemDaAltura: 'MANUAL', alturaDoMapa: { alturaM: p.alturaM, origem: p.origemDaAltura } };
     });
   return {
     versao: 1,
@@ -181,6 +187,36 @@ export function montarPrediosDoMapa(e: {
     atribuicao: ATRIBUICAO_OVERTURE,
     predios,
   };
+}
+
+// ── Corrigir a altura à mão (fase 3) ────────────────────────────────────────
+
+export const ALTURA_MINIMA_M = 1;
+export const ALTURA_MAXIMA_M = 300;
+
+/**
+ * A altura corrigida à mão de UM prédio (todas as peças com o id — o prédio cortado na divisa de dois ladrilhos vem em
+ * duas): `alturaM` = a nova (MANUAL, ao décimo de metro); `null` = volta à do mapa (a guardada; sem ela, a estimada
+ * pela área). Lança com a frase para a tela quando a altura está fora da faixa ou o prédio não está na lista.
+ */
+export function corrigirAlturaDoPredio(d: PrediosDoMapa, id: string, alturaM: number | null): PrediosDoMapa {
+  if (alturaM != null && !(Number.isFinite(alturaM) && alturaM >= ALTURA_MINIMA_M && alturaM <= ALTURA_MAXIMA_M)) {
+    throw new Error(`a altura precisa estar entre ${ALTURA_MINIMA_M} e ${ALTURA_MAXIMA_M} m`);
+  }
+  if (!d.predios.some((p) => p.id === id)) throw new Error('este prédio não está mais na lista gravada (alguém buscou de novo?)');
+  const predios = d.predios.map((p): PredioDoMapa => {
+    if (p.id !== id) return p;
+    const { alturaDoMapa, ...resto } = p;
+    const doMapa = p.origemDaAltura === 'MANUAL' ? alturaDoMapa : { alturaM: p.alturaM, origem: p.origemDaAltura as Exclude<OrigemDaAltura, 'MANUAL'> };
+    if (alturaM == null) {
+      if (p.origemDaAltura !== 'MANUAL') return p;
+      if (doMapa) return { ...resto, alturaM: doMapa.alturaM, origemDaAltura: doMapa.origem };
+      const est = alturaDoPredio({}, areaM2DoAnel(p.anel));
+      return { ...resto, alturaM: est.alturaM, origemDaAltura: est.origem };
+    }
+    return { ...resto, alturaM: Math.round(alturaM * 10) / 10, origemDaAltura: 'MANUAL', ...(doMapa ? { alturaDoMapa: doMapa } : {}) };
+  });
+  return { ...d, predios };
 }
 
 // ── Ler do banco ────────────────────────────────────────────────────────────
@@ -200,13 +236,20 @@ export function prediosDoMapaDaColuna(raw: unknown): PrediosDoMapa | null {
     const p = v as Partial<PredioDoMapa> | null;
     const alturaM = Number(p?.alturaM);
     if (!p || typeof p.id !== 'string' || !Array.isArray(p.anel) || p.anel.length < 3 || !p.anel.every(ehLatLon) || !(alturaM > 0)) continue;
+    const origemDaAltura = ORIGENS.includes(p.origemDaAltura as OrigemDaAltura) ? (p.origemDaAltura as OrigemDaAltura) : 'ESTIMADA';
+    const doMapa = p.alturaDoMapa as { alturaM?: unknown; origem?: unknown } | undefined;
+    const alturaDoMapa =
+      origemDaAltura === 'MANUAL' && doMapa && Number(doMapa.alturaM) > 0 && ORIGENS.includes(doMapa.origem as OrigemDaAltura) && doMapa.origem !== 'MANUAL'
+        ? { alturaM: Number(doMapa.alturaM), origem: doMapa.origem as Exclude<OrigemDaAltura, 'MANUAL'> }
+        : undefined;
     predios.push({
       id: p.id,
       anel: p.anel.map((q) => ({ lat: q.lat, lon: q.lon })),
       alturaM,
-      origemDaAltura: ORIGENS.includes(p.origemDaAltura as OrigemDaAltura) ? (p.origemDaAltura as OrigemDaAltura) : 'ESTIMADA',
+      origemDaAltura,
       nome: typeof p.nome === 'string' ? p.nome : null,
       classe: typeof p.classe === 'string' ? p.classe : null,
+      ...(alturaDoMapa ? { alturaDoMapa } : {}),
     });
   }
   return {

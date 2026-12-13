@@ -89,6 +89,7 @@ export function validarMaterial(m: { codigo: string; nome: string; unidade: stri
   if (m.espessuraPadraoMm != null && !(Number.isInteger(m.espessuraPadraoMm) && m.espessuraPadraoMm > 0)) erros.push('espessura padrão tem de ser inteira e positiva');
   const p = m.propriedades ?? {};
   if (p.hachura !== undefined && hachuraValida(p.hachura) === null) erros.push('hachura inválida');
+  if (p.hachuraSuperficie !== undefined && hachuraValida(p.hachuraSuperficie) === null) erros.push('padrão de superfície inválido');
   if (p.opacidadePct !== undefined && opacidadePctValida(p.opacidadePct) === null) erros.push('opacidade tem de ser inteira entre 10 e 100 %');
   return erros;
 }
@@ -116,6 +117,14 @@ function opacidadePctValida(v: unknown): number | null {
 
 export function hachuraDoMaterial(m: Pick<Material, 'propriedades'>): HachuraDaCamada | null {
   return hachuraValida(m.propriedades?.hachura);
+}
+
+/**
+ * PADRÃO DE SUPERFÍCIE (13/12/2026, modelos de parede): o desenho da FACE na fachada/elevação — separado do padrão de
+ * CORTE (`hachura`, planta e corte), como no Revit. Mora em `propriedades.hachuraSuperficie`, mesma forma e mesma regra.
+ */
+export function hachuraDeSuperficieDoMaterial(m: Pick<Material, 'propriedades'>): HachuraDaCamada | null {
+  return hachuraValida(m.propriedades?.hachuraSuperficie);
 }
 
 /** A opacidade no 3D em 0–1; null = o material não declara. */

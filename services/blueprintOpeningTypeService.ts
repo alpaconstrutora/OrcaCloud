@@ -12,7 +12,8 @@
 // O tipo de uma abertura desenhada vive COPIADO dentro do payload canônico dela
 // (`Opening.esquadria`), não aqui. Esta tabela é só o molde: apagar um tipo não
 // mexe em nenhuma planta que já o usou, e editar um tipo não reescreve desenho
-// nenhum. Espelho de `blueprintWallTypeService.ts`, decisão por decisão.
+// nenhum. Nasceu espelho do antigo tipo de parede (hoje família PAREDE de
+// `blueprintElementTypeService`), decisão por decisão.
 //
 // ─── REGRA OBRIGATÓRIA #5 ──────────────────────────────────────────────────────
 //

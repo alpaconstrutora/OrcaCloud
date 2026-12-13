@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   DndContext,
   KeyboardSensor,
@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronDown, ChevronUp, GripVertical, Layers, Plus, Search } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, ChevronUp, GripVertical, Layers, Plus, Search } from 'lucide-react';
 import type { CamadaParede, FuncaoCamada, HachuraDaCamada, QuantidadeCamada, Wall } from '../../utils/blueprintKernel';
 import CampoDeHachura, { camadaComHachura } from './CampoDeHachura';
 import { somaDasCamadas } from '../../utils/blueprintKernel';
@@ -26,12 +26,9 @@ import DatabasePickerModal from '../DatabasePickerModal';
 import SeletorDeMaterial from './SeletorDeMaterial';
 import { desempenhoTermico, type Material } from '../../utils/blueprintMateriais';
 import { CampoMedida } from './PainelParedeSelecionada';
-import { useOrgContext, useOrgWriteTarget, forEachTargetOrg } from '../../hooks/useOrgContext';
-import {
-  listWallTypes,
-  saveWallType,
-  type TipoDeParede,
-} from '../../services/blueprintWallTypeService';
+import type { TipoDeElemento } from '../../services/blueprintElementTypeService';
+import { camadasDoModelo, paredeIgualAoModelo } from '../../utils/blueprintModelosDeComposicao';
+import { COR_DA_FUNCAO_DE_CAMADA } from '../../utils/blueprintAparenciaDaParte';
 
 /**
  * Editor da COMPOSIÇÃO da parede selecionada.
@@ -73,15 +70,8 @@ const FUNCOES: { valor: FuncaoCamada; rotulo: string; ajuda: string }[] = [
 
 const ROTULO_FUNCAO = new Map(FUNCOES.map((f) => [f.valor, f.rotulo]));
 
-/** As mesmas cores do desenho — a legenda tem de bater com o que está na tela. */
-const COR_FUNCAO: Record<FuncaoCamada, string> = {
-  ESTRUTURAL: '#94a3b8',
-  VEDACAO: '#cbd5e1',
-  REVESTIMENTO: '#e2e8f0',
-  ISOLAMENTO: '#fde68a',
-  ACABAMENTO: '#f1f5f9',
-  CAMARA_AR: '#ffffff',
-};
+/** As mesmas cores do desenho — a legenda tem de bater com o que está na tela (uma tabela só, a da aparência). */
+const COR_FUNCAO = COR_DA_FUNCAO_DE_CAMADA;
 
 /** Espessura de uma camada nova, em mm. Reboco é o caso mais comum. */
 const ESPESSURA_NOVA_MM = 25;
@@ -99,89 +89,46 @@ interface Props {
   aoMudar: (camadas: CamadaParede[] | null) => void;
   /** BIBLIOTECA (E7.4): materiais da organização para escolher sem abrir o catálogo. */
   materiais?: readonly Material[];
+  /**
+   * MODELOS DE PAREDE (13/12/2026): os modelos ativos da família PAREDE (Modelos › Paredes). Substituem o antigo
+   * "tipo de parede salvo": aplicar grava camadas + nome do modelo num comando, e o editor orienta a face externa.
+   */
+  modelos?: readonly TipoDeElemento[];
+  aoAplicarModelo?: (nome: string) => void;
+  /** Inverte a ordem das camadas (a face externa troca de lado). Só com camadas. */
+  aoVirarFaces?: () => void;
+  /** Abre Modelos › Paredes com um modelo novo semeado com a composição desta parede. */
+  aoCriarModelo?: () => void;
 }
 
-export default function PainelCamadasParede({ parede, medidas, aoMudar, materiais = [] }: Props) {
+export default function PainelCamadasParede({
+  parede,
+  medidas,
+  aoMudar,
+  materiais = [],
+  modelos = [],
+  aoAplicarModelo,
+  aoVirarFaces,
+  aoCriarModelo,
+}: Props) {
   const confirm = useConfirm();
   const [escolhendoItemDe, setEscolhendoItemDe] = useState<number | null>(null);
 
   const camadas = parede.camadas ?? null;
   const total = camadas ? somaDasCamadas(camadas) : parede.thicknessMm;
 
-  // ── Tipos de parede salvos ───────────────────────────────────────────────
+  // ── Modelo de parede ───────────────────────────────────────────────────────
   //
-  // ⚠️ REGRA #5: `orgId` vem do CONTEXTO, nunca de prop, e `null` ("Todas") NÃO
-  // bloqueia a leitura — a lista simplesmente traz o que a RLS deixar ver.
-  const { orgId } = useOrgContext();
-  const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
-  const [tipos, setTipos] = useState<TipoDeParede[]>([]);
-  const [avisoTipo, setAvisoTipo] = useState<string | null>(null);
-
-  // `vivo` fecha a resposta que chega DEPOIS de o painel sair de cena: o
-  // `setState` num componente desmontado era o "window is not defined" que
-  // derrubava o CI como unhandled rejection (15/09/2026), no mesmo molde do
-  // guardião de `useBlueprintMedicoes`.
-  const vivo = useRef(true);
-  useEffect(() => {
-    vivo.current = true;
-    return () => {
-      vivo.current = false;
-    };
-  }, []);
-  const carregarTipos = useCallback(() => {
-    listWallTypes(orgId)
-      .then((lista) => {
-        if (vivo.current) setTipos(lista);
-      })
-      // Falhar em carregar o catálogo não pode derrubar o editor de camadas: os
-      // tipos são conveniência, e a composição se monta à mão sem eles.
-      .catch(() => {
-        if (vivo.current) setTipos([]);
-      });
-  }, [orgId]);
-
-  useEffect(() => {
-    carregarTipos();
-  }, [carregarTipos]);
-
-  /**
-   * Nome em digitação. `null` = o campo não está aberto.
-   *
-   * Campo inline, e não `window.prompt`: o diálogo nativo é o mesmo problema que
-   * a §14 do guia resolve para o `confirm` — quebra a identidade visual, não é
-   * estilizável e some do fluxo da tela.
-   */
-  const [nomeDoTipo, setNomeDoTipo] = useState<string | null>(null);
-
-  async function salvarComoTipo(nome: string) {
-    if (!camadas?.length || !nome.trim()) return;
-    setNomeDoTipo(null);
-
-    // O topo manda: com organização escolhida, não pergunta nada. Em "Todas",
-    // `resolveWriteOrg` decide (e replica), conforme a REGRA #5.
-    const target = await resolveWriteOrg('all-allowed');
-    if (!target) return;
-
-    const { ok, failed } = await forEachTargetOrg(target, (org) =>
-      saveWallType(org, nome.trim(), camadas),
-    );
-    setAvisoTipo(
-      failed.length === 0
-        ? ok > 1
-          ? `Tipo salvo em ${ok} organizações.`
-          : 'Tipo salvo.'
-        : `Salvo em ${ok}; ${failed.length} falharam.`,
-    );
-    carregarTipos();
-  }
-
-  function aplicarTipo(id: string) {
-    const tipo = tipos.find((t) => t.id === id);
-    if (!tipo?.camadas?.length) return;
-    // Cópia, e não o array do catálogo: editar a composição da parede depois de
-    // aplicar não pode reescrever o tipo salvo por referência compartilhada.
-    aoMudar(tipo.camadas.map((c) => ({ ...c })));
-  }
+  // O catálogo vem do editor (o mesmo `tiposDoCatalogo` da tela Modelos): sem segunda leitura ao banco aqui.
+  const blocoDoModelo = aoAplicarModelo ? (
+    <BlocoDoModelo
+      parede={parede}
+      modelos={modelos}
+      aoAplicar={aoAplicarModelo}
+      aoVirarFaces={camadas ? aoVirarFaces : undefined}
+      aoCriarModelo={camadas ? aoCriarModelo : undefined}
+    />
+  ) : null;
 
   const sensores = useSensors(
     useSensor(PointerSensor),
@@ -276,6 +223,7 @@ export default function PainelCamadasParede({ parede, medidas, aoMudar, materiai
           <Layers className="h-4 w-4 text-slate-400" />
           <p className="text-xs font-semibold text-slate-500">Composição</p>
         </div>
+        {blocoDoModelo}
         <p className="mt-1.5 text-[11px] text-slate-500">
           Parede homogênea de {parede.thicknessMm} mm. Em camadas, cada material ganha área e
           volume próprios no quantitativo — e a espessura passa a ser a soma delas.
@@ -326,76 +274,9 @@ export default function PainelCamadasParede({ parede, medidas, aoMudar, materiai
         Da face esquerda para a direita, no sentido em que a parede foi desenhada.
       </p>
 
-      {/* TIPOS SALVOS — aplicar e salvar. Fica no topo porque aplicar um tipo
-          substitui a lista inteira: é a decisão que vem ANTES de mexer camada a
-          camada, não depois. */}
-      <div className="mt-2 flex items-center gap-1.5">
-        <select
-          value=""
-          onChange={(e) => {
-            if (e.target.value) aplicarTipo(e.target.value);
-          }}
-          disabled={tipos.length === 0}
-          aria-label="Aplicar um tipo de parede salvo"
-          title={
-            tipos.length === 0
-              ? 'Nenhum tipo salvo ainda nesta organização'
-              : 'Substitui a composição desta parede pela do tipo escolhido'
-          }
-          className="h-8 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-400 enabled:hover:border-gray-400"
-        >
-          <option value="">
-            {tipos.length === 0 ? 'Nenhum tipo salvo' : 'Aplicar tipo…'}
-          </option>
-          {tipos.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.nome} ({somaDasCamadas(t.camadas)} mm)
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          onClick={() => setNomeDoTipo(`Parede ${total} mm`)}
-          title="Guarda esta composição para reaplicar em outras paredes"
-          className="h-8 shrink-0 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95"
-        >
-          Salvar tipo
-        </button>
-      </div>
-
-      {nomeDoTipo !== null && (
-        <div className="mt-1.5 flex items-center gap-1.5">
-          <input
-            autoFocus
-            value={nomeDoTipo}
-            onChange={(e) => setNomeDoTipo(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void salvarComoTipo(nomeDoTipo);
-              if (e.key === 'Escape') setNomeDoTipo(null);
-            }}
-            aria-label="Nome do tipo de parede"
-            placeholder="Externa 190"
-            className="h-8 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
-          />
-          <button
-            type="button"
-            onClick={() => void salvarComoTipo(nomeDoTipo)}
-            disabled={!nomeDoTipo.trim()}
-            className="h-8 shrink-0 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40"
-          >
-            Salvar
-          </button>
-          <button
-            type="button"
-            onClick={() => setNomeDoTipo(null)}
-            className="h-8 shrink-0 px-1.5 text-[13px] font-medium text-slate-500 transition-colors hover:text-slate-700"
-          >
-            Cancelar
-          </button>
-        </div>
-      )}
-
-      {avisoTipo && <p className="mt-1.5 text-[11px] text-emerald-700">{avisoTipo}</p>}
+      {/* MODELO — fica no topo porque aplicar um modelo substitui a lista inteira: é a decisão que vem ANTES de
+          mexer camada a camada, não depois. */}
+      {blocoDoModelo}
 
       <DndContext sensors={sensores} collisionDetection={closestCenter} onDragEnd={aoSoltar}>
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
@@ -476,10 +357,108 @@ export default function PainelCamadasParede({ parede, medidas, aoMudar, materiai
           setEscolhendoItemDe(null);
         }}
       />
+    </div>
+  );
+}
 
-      {/* Modal de escolha de organização, exigido pela REGRA #5 quando o topo
-          está em "Todas" e o usuário é membro de mais de uma. */}
-      {orgTargetModal}
+/** O nome do grupo de um modelo (variações), ou null. */
+function grupoDoModelo(t: TipoDeElemento): string | null {
+  const g = 'grupo' in t.propriedades ? t.propriedades.grupo : undefined;
+  return typeof g === 'string' && g.trim() ? g.trim() : null;
+}
+
+/**
+ * MODELO DA PAREDE (13/12/2026): seletor (agrupado pelas variações), "ajustada na peça" quando as camadas
+ * divergem do modelo (em qualquer orientação), voltar ao modelo, virar faces e criar um modelo a partir dela.
+ */
+function BlocoDoModelo({
+  parede,
+  modelos,
+  aoAplicar,
+  aoVirarFaces,
+  aoCriarModelo,
+}: {
+  parede: Wall;
+  modelos: readonly TipoDeElemento[];
+  aoAplicar: (nome: string) => void;
+  aoVirarFaces?: () => void;
+  aoCriarModelo?: () => void;
+}) {
+  const atual = parede.modelo ?? '';
+  const doCatalogo = atual ? modelos.find((t) => t.nome === atual) ?? null : null;
+  const ajustada = !!doCatalogo && !paredeIgualAoModelo(parede, camadasDoModelo(doCatalogo.propriedades));
+  const grupos = new Map<string, TipoDeElemento[]>();
+  const soltos: TipoDeElemento[] = [];
+  for (const t of modelos) {
+    const g = grupoDoModelo(t);
+    if (g) grupos.set(g, [...(grupos.get(g) ?? []), t]);
+    else soltos.push(t);
+  }
+  const opcao = (t: TipoDeElemento) => (
+    <option key={t.id} value={t.nome}>
+      {t.nome} ({somaDasCamadas(camadasDoModelo(t.propriedades))} mm)
+    </option>
+  );
+  const vazio = modelos.length === 0;
+  return (
+    <div className="mt-2" data-testid="parede-modelo">
+      <div className="flex items-center gap-1.5">
+        <select
+          value={atual}
+          onChange={(e) => {
+            if (e.target.value) aoAplicar(e.target.value);
+          }}
+          disabled={vazio && !atual}
+          aria-label="Modelo de parede"
+          title={
+            vazio && !atual
+              ? 'Nenhum modelo de parede nesta organização — crie em Modelos › Paredes'
+              : 'Aplica o modelo: as camadas dele, com a face externa voltada para fora do ambiente'
+          }
+          className="h-9 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-500 enabled:hover:border-gray-400"
+        >
+          <option value="">{vazio ? 'Nenhum modelo de parede' : 'Sem modelo — escolher…'}</option>
+          {atual && !doCatalogo && <option value={atual}>{atual} (fora do catálogo)</option>}
+          {soltos.map(opcao)}
+          {[...grupos].map(([g, lista]) => (
+            <optgroup key={g} label={g}>
+              {lista.map(opcao)}
+            </optgroup>
+          ))}
+        </select>
+        {aoVirarFaces && (
+          <button
+            type="button"
+            onClick={aoVirarFaces}
+            title="A camada de fora passa para o outro lado. A espessura não muda, nada se move."
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95"
+          >
+            <ArrowLeftRight className="h-[15px] w-[15px]" />
+            Virar faces
+          </button>
+        )}
+      </div>
+      {ajustada && (
+        <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+          <span className="text-amber-800">Ajustada na peça — as camadas diferem do modelo</span>
+          <button
+            type="button"
+            onClick={() => aoAplicar(atual)}
+            className="h-9 shrink-0 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95"
+          >
+            Voltar ao modelo
+          </button>
+        </div>
+      )}
+      {aoCriarModelo && (
+        <button
+          type="button"
+          onClick={aoCriarModelo}
+          className="mt-1.5 text-[11px] font-medium text-blue-700 underline-offset-2 transition-colors hover:text-blue-800 hover:underline"
+        >
+          Criar modelo a partir desta parede
+        </button>
+      )}
     </div>
   );
 }

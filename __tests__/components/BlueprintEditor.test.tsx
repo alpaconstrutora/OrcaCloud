@@ -3254,6 +3254,64 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(b).toHaveAttribute('title', expect.stringMatching(/Parede curva/));
   }, 60000);
 
+  // MODELO DE PAREDE (13/12/2026, docs/planos/2026-12-13-modelos-de-parede-e-composicoes.md): o painel da parede aplica
+  // um modelo da família PAREDE com a face externa (1ª camada) para o lado SEM ambiente; virar faces inverte; a
+  // ferramenta Parede desenha já com o modelo. Um Ctrl+Z desfaz a aplicação.
+  it('modelo de parede: o painel aplica com a externa para fora, vira as faces, desfaz num passo; a ferramenta desenha com o modelo', async () => {
+    catalogoDeTipos.push(
+      { id: 'tp_par', organizationId: 'org_1', familia: 'PAREDE', nome: 'Externa 19', active: true, createdAt: '', updatedAt: '',
+        propriedades: { familia: 'PAREDE', funcaoDaParede: 'EXTERNA', camadas: [
+          { espessuraMm: 25, itemCode: 'X1', descricao: 'Reboco de fora', funcao: 'REVESTIMENTO' },
+          { espessuraMm: 140, itemCode: 'X2', descricao: 'Bloco', funcao: 'VEDACAO' },
+          { espessuraMm: 15, itemCode: 'X3', descricao: 'Gesso de dentro', funcao: 'ACABAMENTO' },
+        ] } },
+    );
+    const k = await import('../../utils/blueprintKernel');
+    let m = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const t = m.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number) =>
+      ({ type: 'AddWall', levelId: t, a: k.point(ax, ay), b: k.point(bx, by), thicknessMm: 150, heightMm: 2800 }) as const;
+    m = k.applyBatch(m, [w(0, 0, 4000, 0), w(4000, 0, 4000, 3000), w(4000, 3000, 0, 3000), w(0, 3000, 0, 0)]).model;
+    loadBranchModel.mockResolvedValue(m);
+    await montar();
+    const user = userEvent.setup();
+    await abrirComponentes(user);
+    await user.click(await screen.findByRole('button', { name: /^Parede 1/ }));
+    const select = (await screen.findByRole('combobox', { name: /^modelo de parede$/i })) as HTMLSelectElement;
+    await waitFor(() => expect(select).toBeEnabled());
+    await user.selectOptions(select, 'Externa 19');
+    // Parede 1 vai de (0,0) a (4000,0) e o ambiente fica em +y, à ESQUERDA dela: a externa vai para a direita,
+    // então a lista (esquerda → direita) começa pelo gesso de dentro.
+    const ordem = () => {
+      const texto = screen.getByTestId('parede-modelo').parentElement!.textContent ?? '';
+      return texto.indexOf('Gesso de dentro') < texto.indexOf('Reboco de fora') ? 'dentro-fora' : 'fora-dentro';
+    };
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^modelo de parede$/i })).toHaveValue('Externa 19'));
+    expect(ordem()).toBe('dentro-fora');
+    expect(screen.getByText('soma das camadas').parentElement).toHaveTextContent('180 mm');
+    // Virar faces: a ordem inverte e a peça continua "do modelo" (não fica ajustada).
+    await user.click(screen.getByRole('button', { name: /virar faces/i }));
+    expect(ordem()).toBe('fora-dentro');
+    expect(screen.queryByText(/ajustada na peça/i)).toBeNull();
+    // Dois Ctrl+Z: virar, depois aplicar (cada gesto um passo) — a parede volta a homogênea de 150.
+    const desfazer = () => within(screen.getByRole('toolbar')).getByRole('button', { name: /^desfazer/i });
+    // Desfazer limpa a seleção (useBlueprintEditor): reseleciona para ler o painel.
+    await user.click(desfazer());
+    await user.click(await screen.findByRole('button', { name: /^Parede 1/ }));
+    await waitFor(() => expect(ordem()).toBe('dentro-fora'));
+    await user.click(desfazer());
+    await user.click(await screen.findByRole('button', { name: /^Parede 1/ }));
+    expect(await screen.findByText(/parede homogênea de 150 mm/i)).toBeInTheDocument();
+    // A ferramenta Parede: escolher o modelo trava a espessura na soma das camadas e diz por quê.
+    // (a ferramenta Parede é a que o editor abre ativa — `data-ferramenta="parede"`)
+    const daFerramenta = screen.getByRole('combobox', { name: /modelo da próxima parede/i });
+    await user.selectOptions(daFerramenta, 'Externa 19');
+    const esp = within(daFerramenta.closest('label')!.parentElement!).getByRole('combobox', { name: /^espessura/i });
+    expect(esp).toBeDisabled();
+    expect(esp).toHaveAttribute('title', expect.stringMatching(/vem do modelo.*180 mm/));
+    catalogoDeTipos.splice(catalogoDeTipos.findIndex((x) => x.id === 'tp_par'), 1);
+  }, 60000);
+
   it('biblioteca de materiais (E7.4): a tela lista os materiais e o uso no desenho; criar valida e grava; o seletor da biblioteca põe o código na camada do piso; o quantitativo mostra massa e custo; o ribbon conta os códigos fora da biblioteca', async () => {
     const porcelanato = { id: 'mat_1', organization_id: 'org_1', codigo: 'INT-PORCELANATO', nome: 'Porcelanato', fonte: 'INTERNA', unidade: 'm²', custo: 120, fabricante: 'Portobello', densidade_kg_m3: 2300, condutividade_w_mk: 1.05, cor: '#f1f5f9', funcao: 'ACABAMENTO', espessura_padrao_mm: 10, propriedades: {}, active: true, created_at: '', updated_at: '' };
     const contrapiso = { ...porcelanato, id: 'mat_2', codigo: 'INT-CONTRAPISO', nome: 'Contrapiso', unidade: 'm³', custo: 600, densidade_kg_m3: 2000, condutividade_w_mk: 1.15, funcao: 'REVESTIMENTO', espessura_padrao_mm: 40 };

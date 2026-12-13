@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, PointerLockControls, Grid, Edges, PivotControls, useGLTF, Line } from '@react-three/drei';
 import { RotateCcw, Maximize, Minimize, Footprints, BoxSelect } from 'lucide-react';
-import type { Agua, BlueprintModel, Structural } from '../../utils/blueprintKernel';
+import type { Agua, BlueprintModel, FuncaoCamada, Structural } from '../../utils/blueprintKernel';
 import { SinalDo3d, registrarSinalDo3d, sinalDo3dDoCanvas } from '../../utils/blueprintSinaisDePronto';
 import {
   ehConjunto,
@@ -109,7 +109,7 @@ import { caixasDaPecaNoMundo, paineisDaPolilinha, paineisDoMuro, pecaNoMundo } f
 import { aparenciaDaPeca, desenhaPorPecas, solidosDoGuardaCorpo } from '../../utils/blueprintGuardaCorpoPecas';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pecas3dDasFolhas, type MaterialDaPecaDaEsquadria } from '../../utils/blueprintFolhas';
-import { aparenciaDaParte, corDaPeca3d } from '../../utils/blueprintAparenciaDaParte';
+import { aparenciaDaCamada, aparenciaDaParte, corDaPeca3d } from '../../utils/blueprintAparenciaDaParte';
 import { coresDaEscada, geometriasDaEscada, pinturaDoGltf } from '../../utils/blueprint3dPartes';
 import { aparenciaDoMaterial } from '../../utils/blueprintPartesDoComponente';
 import type { Material } from '../../utils/blueprintMateriais';
@@ -670,7 +670,7 @@ export function geometriaDaParede(
   );
   const position = new THREE.Vector3(wall.a.x * S, perfil.elevacaoBaseMm * S, wall.a.y * S);
 
-  const pecas: { geom: THREE.BufferGeometry; quaternion: THREE.Quaternion; position: THREE.Vector3 }[] =
+  const pecas: { geom: THREE.BufferGeometry; quaternion: THREE.Quaternion; position: THREE.Vector3; funcao?: string | null; itemCode?: string }[] =
     [];
 
   // ─── PEÇA MAIS BAIXA QUE A PAREDE ENCOSTADA NO TOPO: É ENTALHE, NÃO FURO ─────
@@ -731,8 +731,8 @@ export function geometriaDaParede(
     // `thicknessMm` por invariante do kernel, então as faixas fecham a espessura
     // exatamente. Uma regra de três a partir de `t` daria o mesmo número e
     // acrescentaria um ponto onde arredondamento pode abrir fresta entre camadas.
-    const faixas: { esp: number; funcao: string | null }[] = wall.camadas?.length
-      ? wall.camadas.map((c) => ({ esp: c.espessuraMm * S, funcao: c.funcao }))
+    const faixas: { esp: number; funcao: string | null; itemCode?: string }[] = wall.camadas?.length
+      ? wall.camadas.map((c) => ({ esp: c.espessuraMm * S, funcao: c.funcao, itemCode: c.itemCode }))
       : [{ esp: t, funcao: null }];
 
     // Começa na face de local Z negativo e avança. A ORDEM da lista é da face
@@ -753,7 +753,7 @@ export function geometriaDaParede(
       // concreto é corte reto e continua reto.
       if (biselarA && Math.abs(sx0 - xIni) < TOL_PONTA) biselarPonta(geom, xIni, (z) => -avancoA(z));
       if (biselarB && Math.abs(sx1 - xFim) < TOL_PONTA) biselarPonta(geom, xFim, (z) => L + avancoB(z));
-      pecas.push({ geom, quaternion, position, funcao: faixa.funcao });
+      pecas.push({ geom, quaternion, position, funcao: faixa.funcao, itemCode: faixa.itemCode });
     }
   };
 
@@ -810,14 +810,7 @@ export function geometriaDaParede(
  * vista, que é o tipo de divergência que ninguém reporta como bug e todo mundo
  * estranha.
  */
-const COR_CAMADA_3D: Record<string, string> = {
-  ESTRUTURAL: '#94a3b8',
-  VEDACAO: '#cbd5e1',
-  REVESTIMENTO: '#e2e8f0',
-  ISOLAMENTO: '#fde68a',
-  ACABAMENTO: '#f1f5f9',
-  CAMARA_AR: '#ffffff',
-};
+// A paleta por função mora em `COR_DA_FUNCAO_DE_CAMADA` (`blueprintAparenciaDaParte`), a mesma da planta.
 
 /**
  * O anel do modelo como `THREE.Shape` deitado no chão.
@@ -2562,7 +2555,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
                   ? '#ffffff'
                   : p.cortina
                     ? '#7dd3fc'
-                    : (coresPorUid?.get(p.uid) ?? ((p.funcao && COR_CAMADA_3D[p.funcao]) || '#e2e8f0'))
+                    : (coresPorUid?.get(p.uid) ?? ((p.funcao && aparenciaDaCamada({ itemCode: p.itemCode ?? '', funcao: p.funcao as FuncaoCamada }, materiaisPorCodigo).cor) || '#e2e8f0'))
             }
             roughness={branco ? 1 : p.cortina ? 0.15 : 0.85}
             side={THREE.DoubleSide}

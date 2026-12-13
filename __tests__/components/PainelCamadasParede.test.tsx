@@ -23,23 +23,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import PainelCamadasParede from '../../components/blueprint/PainelCamadasParede';
 import { ConfirmProvider } from '../../components/ui/confirm';
 import { point, type CamadaParede, type Wall } from '../../utils/blueprintKernel';
-
-// O catálogo de tipos de parede vai ao Supabase na montagem. Aqui só interessa
-// que o painel não quebre sem ele — o comportamento do catálogo tem service
-// próprio.
-vi.mock('../../services/blueprintWallTypeService', () => ({
-  listWallTypes: vi.fn().mockResolvedValue([]),
-  saveWallType: vi.fn(),
-}));
-
-vi.mock('../../hooks/useOrgContext', () => ({
-  useOrgContext: () => ({ orgId: 'org_1' }),
-  useOrgWriteTarget: () => ({
-    resolveWriteOrg: vi.fn().mockResolvedValue({ kind: 'org', orgId: 'org_1' }),
-    orgTargetModal: null,
-  }),
-  forEachTargetOrg: vi.fn().mockResolvedValue({ ok: 1, failed: [] }),
-}));
+import type { TipoDeElemento } from '../../services/blueprintElementTypeService';
 
 const COMPOSICAO: CamadaParede[] = [
   { espessuraMm: 25, itemCode: '87879', descricao: 'Reboco externo', funcao: 'REVESTIMENTO' },
@@ -275,5 +259,77 @@ describe('painel de camadas · o cálculo automático', () => {
     expect(screen.getByText(/190 mm/)).toBeInTheDocument();
     expect(screen.getByText(/soma das camadas/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/espessura total/i)).not.toBeInTheDocument();
+  });
+});
+
+// MODELO DE PAREDE (13/12/2026): o painel aplica um modelo da organização (família PAREDE), diz quando a peça foi
+// mexida à mão, volta ao modelo, vira as faces e cria um modelo a partir da parede. O catálogo vem do editor.
+function modeloDeParede(nome: string, camadas: CamadaParede[], grupo?: string): TipoDeElemento {
+  return {
+    id: `t_${nome}`,
+    organizationId: 'org_1',
+    familia: 'PAREDE',
+    nome,
+    propriedades: { familia: 'PAREDE', funcaoDaParede: 'EXTERNA', camadas, ...(grupo ? { grupo } : {}) },
+    active: true,
+    createdAt: '',
+    updatedAt: '',
+  };
+}
+const MODELOS = [modeloDeParede('Externa 19', COMPOSICAO, 'Externa'), modeloDeParede('Interna 14', [COMPOSICAO[1]])];
+
+describe('painel de camadas · modelo de parede', () => {
+  it('escolher um modelo chama aoAplicarModelo com o nome — também na parede homogênea', async () => {
+    const aoAplicarModelo = vi.fn();
+    montar({ parede: parede({ camadas: undefined }), medidas: [], modelos: MODELOS, aoAplicarModelo });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /modelo de parede/i }), 'Interna 14');
+    expect(aoAplicarModelo).toHaveBeenCalledWith('Interna 14');
+  });
+
+  it('parede igual ao modelo mostra o nome, sem "ajustada"', () => {
+    montar({ parede: parede({ modelo: 'Externa 19' }), modelos: MODELOS, aoAplicarModelo: vi.fn() });
+    expect(screen.getByRole('combobox', { name: /modelo de parede/i })).toHaveValue('Externa 19');
+    expect(screen.queryByText(/ajustada na peça/i)).toBeNull();
+  });
+
+  it('parede igual ao modelo com as faces viradas continua igual ao modelo', () => {
+    montar({ parede: parede({ modelo: 'Externa 19', camadas: [...COMPOSICAO].reverse() }), modelos: MODELOS, aoAplicarModelo: vi.fn() });
+    expect(screen.queryByText(/ajustada na peça/i)).toBeNull();
+  });
+
+  it('parede mexida à mão diz "ajustada na peça" e "Voltar ao modelo" reaplica o modelo', async () => {
+    const aoAplicarModelo = vi.fn();
+    const mexida = COMPOSICAO.map((c, i) => (i === 1 ? { ...c, espessuraMm: 90 } : c));
+    montar({ parede: parede({ modelo: 'Externa 19', camadas: mexida }), modelos: MODELOS, aoAplicarModelo });
+    expect(screen.getByText(/ajustada na peça/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /voltar ao modelo/i }));
+    expect(aoAplicarModelo).toHaveBeenCalledWith('Externa 19');
+  });
+
+  it('modelo que não está no catálogo aparece pelo nome, marcado', () => {
+    montar({ parede: parede({ modelo: 'Antigo' }), modelos: MODELOS, aoAplicarModelo: vi.fn() });
+    expect(screen.getByRole('option', { name: /Antigo \(fora do catálogo\)/ })).toBeInTheDocument();
+  });
+
+  it('sem modelos na organização o seletor fica desligado e diz por quê', () => {
+    montar({ modelos: [], aoAplicarModelo: vi.fn() });
+    const sel = screen.getByRole('combobox', { name: /modelo de parede/i });
+    expect(sel).toBeDisabled();
+    expect(sel.getAttribute('title')).toMatch(/nenhum modelo de parede/i);
+  });
+
+  it('virar faces e criar modelo a partir desta parede chamam o editor', async () => {
+    const aoVirarFaces = vi.fn();
+    const aoCriarModelo = vi.fn();
+    montar({ modelos: MODELOS, aoAplicarModelo: vi.fn(), aoVirarFaces, aoCriarModelo });
+    await userEvent.click(screen.getByRole('button', { name: /virar faces/i }));
+    await userEvent.click(screen.getByRole('button', { name: /criar modelo a partir desta parede/i }));
+    expect(aoVirarFaces).toHaveBeenCalledTimes(1);
+    expect(aoCriarModelo).toHaveBeenCalledTimes(1);
+  });
+
+  it('o painel não tem mais o "Salvar tipo" antigo', () => {
+    montar({ modelos: MODELOS, aoAplicarModelo: vi.fn() });
+    expect(screen.queryByRole('button', { name: /salvar tipo/i })).toBeNull();
   });
 });

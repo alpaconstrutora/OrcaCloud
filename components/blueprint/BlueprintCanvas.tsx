@@ -72,6 +72,7 @@ import { TIPOS_DE_INFRAESTRUTURA_ELETRICA } from '../../utils/blueprintKernel';
 import { anotacoesNaOrdem, cantosDoRetangulo, contornoDaNuvem, cotaAngularDesenhada, cotaLinearDesenhada, distanciaAAnotacao, linhasDaHachura, linhasDaRegiao, pontaDaSeta, posicaoDaEtiquetaDaNuvem, tracejadoMm } from '../../utils/blueprintAnotacoes';
 import { ambienteNoPonto } from '../../utils/blueprintAmbienteNoPonto';
 import { linhasDoPadrao } from '../../utils/blueprintPadroes';
+import { aparenciaDaCamada } from '../../utils/blueprintAparenciaDaParte';
 import { simboloDasFolhas } from '../../utils/blueprintFolhas';
 import { continuacaoEmLinha, rotuloDaSugestaoDeVao } from '../../utils/blueprintVaosEntrePontas';
 import { MIME_DO_COMPONENTE, pontoDoSoltar, tipoDoArraste } from '../../utils/blueprintBiblioteca';
@@ -279,16 +280,7 @@ const COR_SELECIONADA = '#dc2626';
  * A vedação é a mais escura porque é o miolo estrutural da parede: numa planta,
  * o que está "cheio" lê mais pesado que o acabamento.
  */
-const COR_CAMADA_PAREDE: Record<FuncaoCamada, string> = {
-  ESTRUTURAL: '#94a3b8',
-  VEDACAO: '#cbd5e1',
-  REVESTIMENTO: '#e2e8f0',
-  ISOLAMENTO: '#fde68a',
-  ACABAMENTO: '#f1f5f9',
-  // Câmara de ar é VAZIO — branco, como o miolo escavado de uma parede comum.
-  // Pintar cinza sugeriria material onde não há nenhum.
-  CAMARA_AR: '#ffffff',
-};
+// A paleta por função mora em `COR_DA_FUNCAO_DE_CAMADA` (`blueprintAparenciaDaParte`) — a mesma do 3D e do PDF.
 /** F6: o traço da hachura de material (camada de parede e piso) — mais escuro que as faixas, fino. */
 const COR_HACHURA_DA_CAMADA = '#64748b';
 
@@ -4693,7 +4685,9 @@ export default function BlueprintCanvas({
           const nx = -t.uy * centro;
           const ny = t.ux * centro;
 
-          ctx.strokeStyle = COR_CAMADA_PAREDE[c.funcao as FuncaoCamada] ?? '#e2e8f0';
+          // A aparência da camada (13/12/2026): hachura própria → material da biblioteca → cor por função.
+          const ap = aparenciaDaCamada(c, materiaisPorCodigo);
+          ctx.strokeStyle = ap.cor;
           ctx.lineWidth = largura;
           ctx.beginPath();
           ctx.moveTo(x0 + nx, y0 + ny);
@@ -4703,14 +4697,14 @@ export default function BlueprintCanvas({
           // HACHURA DA CAMADA (F6, kernel 0.96.0): o padrão dentro da faixa. A faixa vai
           // para mm do modelo (`paraMundo`), o padrão é o MESMO do PDF (`linhasDoPadrao`),
           // girado pelo ângulo da parede — o tijolo corre ao longo dela.
-          if (c.hachura) {
+          if (ap.hachura) {
             const canto = (x: number, y: number, v: number) => paraMundo(x - t.uy * v, y + t.ux * v) as Point;
             const faixa = [canto(x0, y0, a), canto(x1, y1, a), canto(x1, y1, b), canto(x0, y0, b)];
             const angulo = Math.atan2(t.w.b.y - t.w.a.y, t.w.b.x - t.w.a.x);
             ctx.strokeStyle = COR_HACHURA_DA_CAMADA;
             ctx.lineWidth = 0.7;
             ctx.beginPath();
-            for (const sg of linhasDoPadrao(c.hachura, faixa, [], angulo)) {
+            for (const sg of linhasDoPadrao(ap.hachura, faixa, [], angulo)) {
               const p = paraTela(sg.a);
               const q = paraTela(sg.b);
               ctx.moveTo(p.x, p.y);
@@ -10573,6 +10567,8 @@ export default function BlueprintCanvas({
     movendoCorte,
     guardaCorpos,
     pegadasDosGuardaCorpos,
+    // A cor e a hachura das camadas vêm do material (13/12/2026).
+    materiaisPorCodigo,
     muros,
     rodapes,
     pontoRodape,

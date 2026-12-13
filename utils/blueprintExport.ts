@@ -44,7 +44,7 @@ import { contornoDaNuvem, cotaAngularDesenhada, cotaLinearDesenhada, dataDaRevis
 import { acabamentosDoAmbiente, areaUtilDoAmbiente, paredesDaArea, contornoEmPlanta, ehConjunto, extensaoDeCanto, isFreeWallEnd, wallLength } from './blueprintKernel';
 import { linhasDoPadrao } from './blueprintPadroes';
 import { simboloDaElevacao, simboloDasFolhas } from './blueprintFolhas';
-import { pinturasDasPartes, type PinturaNaVista } from './blueprintAparenciaDaParte';
+import { aparenciaDaCamada, pinturasDasPartes, type PinturaNaVista } from './blueprintAparenciaDaParte';
 import { hachuraEmPlanta, pinturaEmPlanta } from './blueprintPartesDoComponente';
 import { desenhaPorPecas, pegadasDoGuardaCorpo, tracosSimplesDoGuardaCorpo } from './blueprintGuardaCorpoPecas';
 import { cantosDoSolido, paredesDoGuardaCorpo, pinturasDoGuardaCorpo, solidosDaVista } from './blueprintGuardaCorpoNaVista';
@@ -693,7 +693,9 @@ export function desenharPlanta(
   // como no canvas; a geometria do padrão é a MESMA da tela (`linhasDoPadrao`).
   if (!opcoes.humanizada) {
     for (const w of model.walls) {
-      if (!w.camadas?.some((c) => c.hachura)) continue;
+      // A hachura da camada pela aparência (13/12/2026): a própria, senão a do material da biblioteca.
+      const hachuras = w.camadas?.map((c) => aparenciaDaCamada(c, opcoes.materiaisPorCodigo).hachura);
+      if (!w.camadas || !hachuras?.some(Boolean)) continue;
       const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
       if (L === 0) continue;
       const ux = (w.b.x - w.a.x) / L;
@@ -706,9 +708,10 @@ export function desenharPlanta(
       w.camadas.forEach((c, i) => {
         const o2 = o1 - c.espessuraMm;
         if (i > 0) d.linha(px(em(w.a, o1).x), py(em(w.a, o1).y), px(em(w.b, o1).x), py(em(w.b, o1).y), { espessuraMm: 0.08, cor: COR_TRACO });
-        if (c.hachura) {
+        const h = hachuras[i];
+        if (h) {
           const faixa = [em(w.a, o1), em(w.b, o1), em(w.b, o2), em(w.a, o2)];
-          for (const seg of linhasDoPadrao(c.hachura, faixa, [], angulo)) {
+          for (const seg of linhasDoPadrao(h, faixa, [], angulo)) {
             d.linha(px(seg.a.x), py(seg.a.y), px(seg.b.x), py(seg.b.y), { espessuraMm: 0.06, cor: COR_HACHURA_DE_MATERIAL });
           }
         }

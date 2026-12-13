@@ -10,10 +10,10 @@
  * (fica o vão branco), no corte o NEUTRO, no 3D as cores fixas por parte. Cor e hachura valem cada uma sozinha.
  * Material INATIVO continua valendo: desativar é "não oferecer para escolhas novas", não apagar a cor das peças.
  */
-import type { HachuraDaCamada, MateriaisDaEsquadria, ParteDaEsquadria, Point } from './blueprintKernel';
+import type { CamadaParede, FuncaoCamada, HachuraDaCamada, MateriaisDaEsquadria, ParteDaEsquadria, Point } from './blueprintKernel';
 import type { ParteNaVista } from './blueprintFolhas';
 import type { Segmento } from './blueprintHumanizada';
-import { hachuraDoMaterial, opacidadeDoMaterial, type Material } from './blueprintMateriais';
+import { hachuraDeSuperficieDoMaterial, hachuraDoMaterial, opacidadeDoMaterial, type Material } from './blueprintMateriais';
 import { linhasDoPadrao } from './blueprintPadroes';
 
 export interface AparenciaDaParte {
@@ -35,6 +35,47 @@ export function aparenciaDaParte(
   const m = codigo && porCodigo ? porCodigo.get(codigo) : undefined;
   if (!m) return { ...NADA };
   return { cor: m.cor ?? null, hachura: hachuraDoMaterial(m), opacidade: opacidadeDoMaterial(m), doMaterial: true };
+}
+
+/**
+ * A COR POR FUNÇÃO da camada — a paleta de sempre da planta e do 3D (o que vale quando o material não diz).
+ * A vedação é a mais escura: numa planta, o que está "cheio" lê mais pesado que o acabamento; a câmara de ar é vazio.
+ */
+export const COR_DA_FUNCAO_DE_CAMADA: Record<FuncaoCamada, string> = {
+  ESTRUTURAL: '#94a3b8',
+  VEDACAO: '#cbd5e1',
+  REVESTIMENTO: '#e2e8f0',
+  ISOLAMENTO: '#fde68a',
+  ACABAMENTO: '#f1f5f9',
+  CAMARA_AR: '#ffffff',
+};
+
+export interface AparenciaDaCamada {
+  cor: string;
+  /** Padrão de CORTE (planta e corte). */
+  hachura: HachuraDaCamada | null;
+  /** Padrão de SUPERFÍCIE (fachada/elevação). */
+  superficie: HachuraDaCamada | null;
+  opacidade: number | null;
+  doMaterial: boolean;
+}
+
+/**
+ * APARÊNCIA DA CAMADA (13/12/2026, modelos de parede) — parede, piso, laje e cobertura. A ordem: 1) a hachura própria
+ * gravada na camada (desenhos antigos e ajustes); 2) a cor e as hachuras do material da biblioteca; 3) a cor por função.
+ * Tela, PDF e 3D chamam esta — nunca a sua conta.
+ */
+export function aparenciaDaCamada(c: Pick<CamadaParede, 'itemCode' | 'funcao' | 'hachura'>, porCodigo: ReadonlyMap<string, Material> | undefined): AparenciaDaCamada {
+  const m = c.itemCode && porCodigo ? porCodigo.get(c.itemCode) : undefined;
+  const daFuncao = COR_DA_FUNCAO_DE_CAMADA[c.funcao] ?? COR_DA_FUNCAO_DE_CAMADA.REVESTIMENTO;
+  if (!m) return { cor: daFuncao, hachura: c.hachura ?? null, superficie: null, opacidade: null, doMaterial: false };
+  return {
+    cor: m.cor ?? daFuncao,
+    hachura: c.hachura ?? hachuraDoMaterial(m),
+    superficie: hachuraDeSuperficieDoMaterial(m),
+    opacidade: opacidadeDoMaterial(m),
+    doMaterial: true,
+  };
 }
 
 /** O preenchimento da parte CORTADA sem material — próximo dos tons do 3D de hoje. */

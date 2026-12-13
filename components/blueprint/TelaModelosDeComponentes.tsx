@@ -12,6 +12,11 @@
  * frente 3c (11/12/2026); guarda-corpo, muro e vaga desde 12/12/2026
  * (`docs/planos/2026-12-12-guarda-corpo-muro-vaga-no-editor-comum.md`). O drawer de propriedades e o "Novo" por padrão
  * não aparecem mais nestas abas — a seção Peças do guarda-corpo foi para o editor dele.
+ *
+ * CONSTRUÇÃO (13/12/2026, `docs/planos/2026-12-13-modelos-de-parede-e-composicoes.md`): "me refiro a modelo de parede
+ * como a familia do revit". Duas faixas de abas — Construção (Paredes, Pisos, Forros, Revestimentos, Estrutura,
+ * Coberturas: as composições em camadas, `EditorDeModeloDeComposicao`) e Componentes (as sete de antes). Pisos, forros,
+ * estrutura e coberturas saíram da tela Tipos, que ficou só com os pontos de instalação.
  */
 import React, { useState } from 'react';
 import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
@@ -22,17 +27,29 @@ import EditorDeModeloDeEscada from './EditorDeModeloDeEscada';
 import EditorDeModeloDeGuardaCorpo from './EditorDeModeloDeGuardaCorpo';
 import EditorDeModeloDeMuro from './EditorDeModeloDeMuro';
 import EditorDeModeloDeVaga from './EditorDeModeloDeVaga';
+import EditorDeModeloDeComposicao from './EditorDeModeloDeComposicao';
+import type { FamiliaDeComposicao, GravacaoDeComposicao } from '../../utils/blueprintModelosDeComposicao';
 import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
 import type { GravacaoDoCatalogo } from '../../utils/blueprintGravarModeloDoCatalogo';
 import type { FamiliaComVariacoes } from '../../utils/blueprintVariacoesDoCatalogo';
 import type { Material } from '../../utils/blueprintMateriais';
-import type { FamiliaDeTipo } from '../../utils/blueprintTipos';
+import type { FamiliaDeTipo, PropriedadesDoTipo } from '../../utils/blueprintTipos';
 import type { TipoDeEsquadria } from '../../services/blueprintOpeningTypeService';
 
-type Aba = 'portas' | 'janelas' | 'guarda-corpos' | 'muros' | 'vagas' | 'moveis' | 'escadas';
+type Aba = 'portas' | 'janelas' | 'guarda-corpos' | 'muros' | 'vagas' | 'moveis' | 'escadas' | 'paredes' | 'pisos' | 'forros' | 'revestimentos' | 'estrutura' | 'coberturas';
+type Faixa = 'construcao' | 'componentes';
 
-/** As famílias do catálogo de tipos que são MODELO de componente — moram nesta tela, não na tela Tipos. */
-export const FAMILIAS_DE_MODELO: readonly FamiliaDeTipo[] = ['GUARDA_CORPO', 'MURO', 'VAGA', 'COMPONENTE', 'ESCADA'];
+/** As famílias do catálogo de tipos que são MODELO — moram nesta tela, não na tela Tipos (que fica com os pontos). */
+export const FAMILIAS_DE_MODELO: readonly FamiliaDeTipo[] = ['GUARDA_CORPO', 'MURO', 'VAGA', 'COMPONENTE', 'ESCADA', 'PAREDE', 'PISO', 'FORRO', 'REVESTIMENTO', 'ESTRUTURA', 'TELHADO'];
+
+const ABAS_DE_CONSTRUCAO: (TabsBarItem<Aba> & { familia: FamiliaDeComposicao })[] = [
+  { id: 'paredes', label: 'Paredes', familia: 'PAREDE' },
+  { id: 'pisos', label: 'Pisos', familia: 'PISO' },
+  { id: 'forros', label: 'Forros', familia: 'FORRO' },
+  { id: 'revestimentos', label: 'Revestimentos', familia: 'REVESTIMENTO' },
+  { id: 'estrutura', label: 'Estrutura', familia: 'ESTRUTURA' },
+  { id: 'coberturas', label: 'Coberturas', familia: 'TELHADO' },
+];
 
 const ABAS: (TabsBarItem<Aba> & { familia?: FamiliaDeTipo; kinds?: readonly TipoDeEsquadria['kind'][] })[] = [
   { id: 'portas', label: 'Portas', kinds: ['door', 'sliding'] },
@@ -57,15 +74,31 @@ interface Props {
    * modelo; `onGravar` grava e pergunta pelas peças (`gravarGrupoDoCatalogo`). Ausente = o drawer de propriedades.
    */
   modelosDoCatalogo?: { usos: (familia: FamiliaComVariacoes, nome: string) => number; onGravar: (g: GravacaoDoCatalogo) => Promise<void> };
+  /** CONSTRUÇÃO (13/12/2026): as composições em camadas. `usos` = peças do desenho com o nome do modelo. */
+  composicoes?: { usos: (familia: FamiliaDeComposicao, nome: string) => number; onGravar: (g: GravacaoDeComposicao) => Promise<void> };
+  /** A faixa que abre (o painel da parede abre direto em Construção › Paredes). */
+  abaInicial?: Aba;
+  /** "Criar modelo a partir desta parede": abre o editor de parede novo com estas camadas. */
+  novoAPartirDe?: { familia: FamiliaDeComposicao; propriedades: PropriedadesDoTipo } | null;
 }
 
 const SEM_MATERIAIS: readonly Material[] = [];
 
-export default function TelaModelosDeComponentes({ catalogo, esquadrias, materiais = SEM_MATERIAIS, modelosDoCatalogo }: Props) {
-  const [aba, setAba] = useState<Aba>('portas');
-  const atual = ABAS.find((a) => a.id === aba)!;
+export default function TelaModelosDeComponentes({ catalogo, esquadrias, materiais = SEM_MATERIAIS, modelosDoCatalogo, composicoes, abaInicial, novoAPartirDe }: Props) {
+  const [aba, setAba] = useState<Aba>(abaInicial ?? (composicoes ? 'paredes' : 'portas'));
+  const construcao = ABAS_DE_CONSTRUCAO.find((a) => a.id === aba) ?? null;
+  const faixa: Faixa = construcao ? 'construcao' : 'componentes';
+  const atual = ABAS.find((a) => a.id === aba) ?? ABAS[0];
   /** O editor aberto (frente 3c): a família e o modelo clicado; null no modelo = novo. */
   const [editor, setEditor] = useState<{ familia: FamiliaComVariacoes; inicial: TipoDoCatalogo | null } | null>(null);
+  /** O editor de composição aberto: a família, o modelo clicado (null = novo) e, no novo, as camadas de partida. */
+  const [editorDeComposicao, setEditorDeComposicao] = useState<{ familia: FamiliaDeComposicao; inicial: TipoDoCatalogo | null; copiaDe?: PropriedadesDoTipo | null } | null>(
+    novoAPartirDe ? { familia: novoAPartirDe.familia, inicial: null, copiaDe: novoAPartirDe.propriedades } : null,
+  );
+  const gravarComposicao = async (g: GravacaoDeComposicao) => {
+    await composicoes!.onGravar(g);
+    setEditorDeComposicao(null);
+  };
   // As cinco famílias do catálogo nesta tela têm editor (`FAMILIAS_DE_MODELO`); sem `modelosDoCatalogo`, o drawer de sempre.
   const comEditor = modelosDoCatalogo && atual.familia ? (atual.familia as FamiliaComVariacoes) : null;
   const gravar = async (g: GravacaoDoCatalogo) => {
@@ -74,16 +107,52 @@ export default function TelaModelosDeComponentes({ catalogo, esquadrias, materia
   };
   const contagem = (a: (typeof ABAS)[number]) =>
     a.kinds ? esquadrias.tipos.filter((t) => a.kinds!.includes(t.kind)).length : catalogo.tipos.filter((t) => t.familia === a.familia).length;
+  const contagemDeConstrucao = (f: FamiliaDeComposicao) => catalogo.tipos.filter((t) => t.familia === f).length;
 
   return (
     <div data-testid="tela-modelos-de-componentes">
-      <TabsBar
-        tabs={ABAS.map((a) => ({ id: a.id, label: a.label, badge: contagem(a), badgeTitulo: 'Modelos cadastrados' }))}
-        value={aba}
-        onChange={setAba}
-        rotulo="Categorias de componente"
-      />
-      {atual.kinds ? (
+      {composicoes && (
+        <TabsBar
+          tabs={[
+            { id: 'construcao' as Faixa, label: 'Construção', badge: ABAS_DE_CONSTRUCAO.reduce((s, a) => s + contagemDeConstrucao(a.familia), 0), badgeTitulo: 'Modelos cadastrados' },
+            { id: 'componentes' as Faixa, label: 'Componentes', badge: ABAS.reduce((s, a) => s + contagem(a), 0), badgeTitulo: 'Modelos cadastrados' },
+          ]}
+          value={faixa}
+          onChange={(f) => setAba(f === 'construcao' ? 'paredes' : 'portas')}
+          rotulo="Grupos de modelos"
+        />
+      )}
+      {construcao ? (
+        <TabsBar
+          tabs={ABAS_DE_CONSTRUCAO.map((a) => ({ id: a.id, label: a.label, badge: contagemDeConstrucao(a.familia), badgeTitulo: 'Modelos cadastrados' }))}
+          value={aba}
+          onChange={setAba}
+          rotulo="Categorias de construção"
+          nivel={2}
+        />
+      ) : (
+        <TabsBar
+          tabs={ABAS.map((a) => ({ id: a.id, label: a.label, badge: contagem(a), badgeTitulo: 'Modelos cadastrados' }))}
+          value={aba}
+          onChange={setAba}
+          rotulo="Categorias de componente"
+          nivel={composicoes ? 2 : 1}
+        />
+      )}
+      {construcao ? (
+        <TelaCatalogoDeTipos
+          key={aba}
+          {...catalogo}
+          familias={[construcao.familia]}
+          nomeDoItem="modelo"
+          {...(composicoes
+            ? {
+                onAbrirEditor: (t: TipoDoCatalogo | null) => setEditorDeComposicao({ familia: construcao.familia, inicial: t }),
+                usoDoTipo: (t: TipoDoCatalogo) => composicoes.usos(construcao.familia, t.nome),
+              }
+            : {})}
+        />
+      ) : atual.kinds ? (
         <TabelaDeModelosDeEsquadria key={aba} {...esquadrias} kinds={atual.kinds} />
       ) : (
         <TelaCatalogoDeTipos
@@ -107,6 +176,19 @@ export default function TelaModelosDeComponentes({ catalogo, esquadrias, materia
       )}
       {editor && modelosDoCatalogo && editor.familia === 'MURO' && (
         <EditorDeModeloDeMuro tipos={catalogo.tipos} inicial={editor.inicial} usos={(nome) => modelosDoCatalogo.usos('MURO', nome)} onGravar={gravar} onFechar={() => setEditor(null)} />
+      )}
+      {editorDeComposicao && composicoes && (
+        <EditorDeModeloDeComposicao
+          key={`${editorDeComposicao.familia}-${editorDeComposicao.inicial?.id ?? 'novo'}`}
+          familia={editorDeComposicao.familia}
+          tipos={catalogo.tipos}
+          inicial={editorDeComposicao.inicial}
+          copiaDe={editorDeComposicao.copiaDe}
+          usos={(nome) => composicoes.usos(editorDeComposicao.familia, nome)}
+          materiais={materiais}
+          onGravar={gravarComposicao}
+          onFechar={() => setEditorDeComposicao(null)}
+        />
       )}
       {editor && modelosDoCatalogo && editor.familia === 'VAGA' && (
         <EditorDeModeloDeVaga tipos={catalogo.tipos} inicial={editor.inicial} usos={(nome) => modelosDoCatalogo.usos('VAGA', nome)} onGravar={gravar} onFechar={() => setEditor(null)} />

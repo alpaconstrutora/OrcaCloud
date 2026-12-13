@@ -407,7 +407,7 @@ import {
   type TipoDeEsquadria,
 } from '../../services/blueprintOpeningTypeService';
 import TelaModelosDeComponentes, { FAMILIAS_DE_MODELO } from './TelaModelosDeComponentes';
-import { ROTULO_DA_FAMILIA_DE_TIPO, type FamiliaDeTipo } from '../../utils/blueprintTipos';
+import { ROTULO_DA_FAMILIA_DE_TIPO, type FamiliaDeTipo, type PropriedadesDoTipo } from '../../utils/blueprintTipos';
 /** A tela Tipos fica com as famílias que não são modelo de componente (09/12/2026). */
 const FAMILIAS_DO_CATALOGO_DE_TIPOS = (Object.keys(ROTULO_DA_FAMILIA_DE_TIPO) as FamiliaDeTipo[]).filter((f) => !FAMILIAS_DE_MODELO.includes(f));
 import type TabelaDeModelosDeEsquadria from './TabelaDeModelosDeEsquadria';
@@ -415,6 +415,15 @@ import { chaveDoUsoDeEsquadria } from '../../utils/blueprintModelosSemente';
 import { gravarGrupoDeEsquadria } from '../../utils/blueprintGravarModeloDeEsquadria';
 import { comandoDoModelo, comandosParaAplicarATodas, modelosParaAPeca, quantasSemModelo, type PecaComModelo } from '../../utils/blueprintAplicarModelo';
 import { gravarGrupoDoCatalogo, pecasComModelo } from '../../utils/blueprintGravarModeloDoCatalogo';
+import {
+  camadasDoModelo,
+  camadasOrientadas,
+  composicaoDaParede,
+  gravarGrupoDeComposicao,
+  ladoExterno,
+  pecasComModeloDeComposicao,
+  type FamiliaDeComposicao,
+} from '../../utils/blueprintModelosDeComposicao';
 import { propriedadesDaVaga, propriedadesDoGuardaCorpo, propriedadesDoMuro, type PropriedadesDeGuardaCorpo, type PropriedadesDeMuro, type PropriedadesDeVaga } from '../../utils/blueprintTipos';
 import type { ModeloDaImportacao } from '../../utils/dxfModeloDaCamada';
 import PainelCorteSelecionado from './PainelCorteSelecionado';
@@ -1712,6 +1721,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     return (org?.members ?? []).filter((m) => m.email).map((m) => ({ email: m.email, nome: m.name || m.email, papelNaOrg: String(m.role ?? '') }));
   }, [organizacoesParaNome, study.organization_id]);
   const [espessura, setEspessura] = useState(ESPESSURA_PADRAO_MM);
+  /** MODELO DE PAREDE ativo na ferramenta (13/12/2026): '' = parede homogênea com a espessura da barra. */
+  const [modeloDaFerramenta, setModeloDaFerramenta] = useState('');
   // `null` = automatico: o passo acompanha o zoom. Qualquer numero fixa o passo.
   const [passoGrade, setPassoGrade] = useState<number | null>(null);
   /** Parâmetros da matriz (E0.1). Lembrados entre sessões: quem repete pilar a 5 m repete de novo. */
@@ -3092,6 +3103,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const organizacoesDaLoja = useStore((e) => e.organizations);
   /** CATÁLOGO DE TIPOS (P2.3): todos os tipos da organização (inativos inclusive), carregados quando a tela abre. */
   const [tiposDoCatalogo, setTiposDoCatalogo] = useState<TipoDeElemento[]>([]);
+  /** A tela Modelos aberta por um atalho (painel da parede): a aba e, no "criar a partir desta parede", as camadas. */
+  const [modelosAbertoEm, setModelosAbertoEm] = useState<{ chave: string; aba: 'paredes' | 'pisos' | 'forros' | 'revestimentos' | 'estrutura' | 'coberturas'; novo?: { familia: FamiliaDeComposicao; propriedades: PropriedadesDoTipo } } | null>(null);
   const [catalogoCarregando, setCatalogoCarregando] = useState(false);
   const [catalogoIndisponivel, setCatalogoIndisponivel] = useState<string | null>(null);
   const recarregarCatalogoDeTipos = useCallback(() => {
@@ -3761,6 +3774,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   }, [cargaDoNivel, editor.model, climatizacaoDoEstudo.hipoteses, biblioteca.materiais, zona.cidade?.name]);
   /** CLIMATIZAÇÃO E4 (04/10/2026): o catálogo de modelos (tipos salvos com capacidade), a seleção por ambiente e o plano do split — só com a tarefa aberta. */
   const modelosDeClimatizacao = useMemo(() => modelosDoCatalogo(tiposDoCatalogo), [tiposDoCatalogo]);
+  /** MODELOS DE PAREDE (13/12/2026): os ativos da família PAREDE — painel da parede, seleção múltipla e ferramenta. */
+  const modelosDeParede = useMemo(() => tiposDoCatalogo.filter((t) => t.active && t.familia === 'PAREDE'), [tiposDoCatalogo]);
+  /** As camadas do modelo ativo na ferramenta Parede, ou null — a parede nasce com elas e o nome do modelo. */
+  const camadasDaFerramenta = useMemo(() => {
+    const t = modeloDaFerramenta ? modelosDeParede.find((x) => x.nome === modeloDaFerramenta) : undefined;
+    const camadas = t ? camadasDoModelo(t.propriedades) : [];
+    return t && camadas.length ? { camadas, modelo: t.nome, espessuraMm: somaDasCamadas(camadas) } : null;
+  }, [modeloDaFerramenta, modelosDeParede]);
+  /** O pedaço do `AddWall` que o modelo ativo acrescenta (cópia das camadas, nunca o array do catálogo). */
+  const doModeloDaFerramenta = (): { camadas?: CamadaParede[]; modelo?: string } =>
+    camadasDaFerramenta ? { camadas: camadasDaFerramenta.camadas.map((c) => ({ ...c })), modelo: camadasDaFerramenta.modelo } : {};
   const selecaoSplit = useMemo(
     () => (tarefa === 'selecaoSplit' && cargaDoNivel ? selecaoDoNivel(editor.model, cargaDoNivel, climatizacaoDoEstudo.hipoteses.selecao, modelosDeClimatizacao) : null),
     [tarefa, cargaDoNivel, editor.model, climatizacaoDoEstudo.hipoteses.selecao, modelosDeClimatizacao],
@@ -4402,6 +4426,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       b,
       thicknessMm: espessura,
       heightMm: ALTURA_PADRAO_MM,
+      ...doModeloDaFerramenta(),
       // `a`/`b` JÁ são o eixo resolvido por `eixoDaParede`. Isto aqui não move
       // nada: grava de que lado estava o traço, para que uma troca de espessura
       // depois saiba qual face o usuário apontou. Sem isso o lado era esquecido
@@ -4511,20 +4536,55 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * não muda, o deslocamento dá zero e sobra só o `SetWallLayers`.
    */
   function mudarCamadas(parede: Wall, camadas: CamadaParede[] | null) {
-    const novaEspessura = camadas ? somaDasCamadas(camadas) : parede.thicknessMm;
-    const delta = deslocamentoParaManterFace(parede, novaEspessura);
-    const lote: Command[] = [{ type: 'SetWallLayers', wallId: parede.id, camadas }];
-    if (delta.x !== 0 || delta.y !== 0) {
-      lote.push({
-        type: 'TranslateEntities',
-        wallIds: [parede.id],
-        boundaryIds: [],
-        structuralIds: [],
-        delta,
-        manterJuncoes: true,
-      });
+    editor.runBatch(loteDeCamadas([{ parede, camadas }]));
+  }
+
+  /**
+   * O lote de trocar a composição de N paredes — cada uma com a sua translação que mantém a face traçada. `modelo`
+   * ausente = o nome do modelo fica como está (mexer numa camada deixa a peça "ajustada", não sem modelo).
+   */
+  function loteDeCamadas(itens: { parede: Wall; camadas: CamadaParede[] | null; modelo?: string | null }[]): Command[] {
+    const lote: Command[] = [];
+    for (const { parede, camadas, modelo } of itens) {
+      const delta = deslocamentoParaManterFace(parede, camadas ? somaDasCamadas(camadas) : parede.thicknessMm);
+      lote.push({ type: 'SetWallLayers', wallId: parede.id, camadas, ...(modelo !== undefined ? { modelo } : {}) });
+      if (delta.x !== 0 || delta.y !== 0) {
+        lote.push({ type: 'TranslateEntities', wallIds: [parede.id], boundaryIds: [], structuralIds: [], delta, manterJuncoes: true });
+      }
     }
-    editor.runBatch(lote);
+    return lote;
+  }
+
+  /**
+   * MODELO DE PAREDE (13/12/2026): aplica o modelo a todas as paredes dadas num lote só (um Ctrl+Z). Cada uma recebe
+   * as camadas com a face externa (a 1ª do modelo) voltada para o lado sem ambiente; parede curva fica de fora.
+   */
+  function aplicarModeloDeParede(paredes: readonly Wall[], nome: string) {
+    const tipo = modelosDeParede.find((t) => t.nome === nome);
+    if (!tipo) return;
+    const camadas = camadasDoModelo(tipo.propriedades);
+    if (!camadas.length) return;
+    const retas = paredes.filter((p) => !p.arco);
+    if (!retas.length) return;
+    editor.runBatch(loteDeCamadas(retas.map((p) => ({ parede: p, camadas: camadasOrientadas(editor.model, p, camadas), modelo: nome }))));
+  }
+
+  /** "Criar modelo a partir desta parede": abre Modelos › Paredes com um modelo novo semeado com a composição dela. */
+  function criarModeloDaParede(parede: Wall) {
+    setModelosAbertoEm({
+      chave: `nova-${Date.now()}`,
+      aba: 'paredes',
+      novo: {
+        familia: 'PAREDE',
+        propriedades: {
+          familia: 'PAREDE',
+          funcaoDaParede: ladoExterno(editor.model, parede) ? 'EXTERNA' : 'INTERNA',
+          camadas: composicaoDaParede(editor.model, parede),
+        },
+      },
+    });
+    recarregarModelosDeEsquadria();
+    setTelaAberta('modelos');
   }
 
   /**
@@ -4550,6 +4610,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         b: e.b,
         thicknessMm: espessura,
         heightMm: ALTURA_PADRAO_MM,
+        ...doModeloDaFerramenta(),
       })),
     );
   }
@@ -11008,6 +11069,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     // Importar DXF/DWG (09/12/2026): os guarda-corpos e muros do cadastro, para parear com as camadas.
     if (tarefaAberta === 'incendioCalculo' || tarefaAberta === 'incendioPpci' || tarefaAberta === 'selecaoSplit' || tarefaAberta === 'geradorClimatizacao' || tarefaAberta === 'importar-dxf' || telaAberta === 'casa' || telaAberta === 'predio') recarregarCatalogoDeTipos();
   }, [tarefaAberta, telaAberta, recarregarCatalogoDeTipos]);
+  // MODELOS DE PAREDE (13/12/2026): o catálogo carrega quando uma parede é selecionada ou uma ferramenta que desenha
+  // parede abre — uma vez por virada, não a cada troca de peça. Sem isto o seletor de modelo nasceria vazio.
+  const precisaDosModelosDeParede =
+    paredesSelecionadas.length > 0 || editor.tool === 'parede' || editor.tool === 'parede-curva' || editor.tool === 'retangulo' || editor.tool === 'poligono';
+  useEffect(() => {
+    if (precisaDosModelosDeParede) recarregarCatalogoDeTipos();
+  }, [precisaDosModelosDeParede, recarregarCatalogoDeTipos]);
   /** E3.1: o plano da rede de hidrantes — só com a tarefa aberta. */
   const planoDaRedeDeHidrantes = useMemo(
     () => (tarefaAberta === 'incendioRede' ? planejarRedeDeHidrantes(editor.model, incendioDoEstudo.hipoteses.rede) : null),
@@ -12773,6 +12841,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           medicoes={medicoesSelecionadas}
           modo={modoJuncao}
           onIgualar={iniciarIgualar}
+          modelosDeParede={modelosDeParede}
+          onModeloDeParede={(nome) => aplicarModeloDeParede(paredesSelecionadas, nome)}
           onMover={(dx, dy) => {
             const aguasSelecionadas = (editor.model.roofs ?? []).filter((r) =>
               editor.selectedIds.includes(r.id),
@@ -13339,6 +13409,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               }
               aoMudar={(camadas) => mudarCamadas(paredeSel, camadas)}
               materiais={biblioteca.materiais}
+              modelos={modelosDeParede}
+              aoAplicarModelo={(nome) => aplicarModeloDeParede([paredeSel], nome)}
+              aoVirarFaces={() => editor.run({ type: 'FlipWallLayers', wallId: paredeSel.id })}
+              aoCriarModelo={() => criarModeloDaParede(paredeSel)}
             />
           ) : null
         }
@@ -13958,11 +14032,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   // Frente 3c (11/12/2026): móveis/louças e escadas com o editor de variações (guarda-corpo, muro e vaga desde 12/12/2026).
   // "No desenho" = peças com o NOME do modelo;
   // gravar segue o desenho da esquadria (3b): grava, depois pergunta se as peças DESTE desenho seguem o modelo novo.
-  const propsDosModelosDoCatalogo: NonNullable<React.ComponentProps<typeof TelaModelosDeComponentes>['modelosDoCatalogo']> = {
-    usos: (familia, nome) => pecasComModelo(editor.model, familia, [nome]),
-    onGravar: async (g) => {
-      try {
-        await gravarGrupoDoCatalogo(g, {
+  /** As dependências de gravar um grupo de modelos — componentes (3c) e composições (13/12/2026) seguem o mesmo fluxo. */
+  const depsDaGravacaoDoCatalogo = (organizationId: string | null | undefined): Parameters<typeof gravarGrupoDoCatalogo>[1] => ({
           excluir: deleteElementType,
           atualizar: async (id, nome, propriedades) => {
             await updateElementTypeProps(id, propriedades);
@@ -13973,7 +14044,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               for (const d of lista) await saveElementType(org, d.nome, d.propriedades);
             };
             // Variação nova de um modelo que já existe nasce na organização dele; modelo novo pergunta onde.
-            if (g.organizationId) return gravar(g.organizationId);
+            if (organizationId) return gravar(organizationId);
             const alvo = await resolverOrgDeEscrita('single');
             if (!alvo) throw new Error('Escolha a organização que recebe o modelo.');
             erroDasOrgs((await forEachTargetOrg(alvo, gravar)).failed);
@@ -13991,7 +14062,23 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             return r.ok ? null : r.erro;
           },
           avisar: (texto) => void confirmar({ title: 'Peças atualizadas, com ressalvas', message: texto, confirmLabel: 'Entendi', hideCancel: true }),
-        });
+  });
+  const propsDosModelosDoCatalogo: NonNullable<React.ComponentProps<typeof TelaModelosDeComponentes>['modelosDoCatalogo']> = {
+    usos: (familia, nome) => pecasComModelo(editor.model, familia, [nome]),
+    onGravar: async (g) => {
+      try {
+        await gravarGrupoDoCatalogo(g, depsDaGravacaoDoCatalogo(g.organizationId));
+      } finally {
+        recarregarCatalogoDeTipos();
+      }
+    },
+  };
+  // MODELOS DE COMPOSIÇÃO (13/12/2026): paredes, pisos, forros, revestimentos, estrutura e coberturas — o mesmo fluxo.
+  const propsDasComposicoes: NonNullable<React.ComponentProps<typeof TelaModelosDeComponentes>['composicoes']> = {
+    usos: (familia, nome) => pecasComModeloDeComposicao(editor.model, familia, [nome]),
+    onGravar: async (g) => {
+      try {
+        await gravarGrupoDeComposicao(g, depsDaGravacaoDoCatalogo(g.organizationId));
       } finally {
         recarregarCatalogoDeTipos();
       }
@@ -14584,15 +14671,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         <div className="space-y-6 pb-20 animate-in fade-in duration-300" data-tela="tipos">
           {cabecalhoDaTela(
             'Catálogo de tipos',
-            'Os tipos de elemento da organização — estrutura, ponto de instalação, telhado, piso e forro — que o painel de cada peça aplica e salva. Renomear, desativar, excluir, quantas peças do desenho têm cada assinatura, semear os padrões e copiar para outra organização.',
+            'Os tipos de ponto de instalação da organização (elétrica, hidráulica, incêndio, climatização) que o painel de cada ponto aplica e salva. Renomear, desativar, excluir, quantas peças do desenho têm cada assinatura, semear os padrões e copiar para outra organização.',
             BookMarked,
             'Arquitetura',
           )}
           <div>
             {/* MODELOS DE COMPONENTES (09/12/2026): uma operação, um lugar — as famílias de modelo moram na tela deles. */}
             <p className="mb-3 rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" data-testid="tipos-modelos-moram-la">
-              Portas, janelas, guarda-corpos, muros, vagas, móveis e escadas moram em{' '}
-              <button type="button" onClick={() => { recarregarModelosDeEsquadria(); alternarTela('modelos'); }} className="font-medium text-blue-700 underline hover:text-blue-800">Modelos de componentes</button>.
+              Paredes, pisos, forros, revestimentos, estrutura, coberturas, portas, janelas, guarda-corpos, muros, vagas, móveis e escadas moram em{' '}
+              <button type="button" onClick={() => { recarregarModelosDeEsquadria(); alternarTela('modelos'); }} className="font-medium text-blue-700 underline hover:text-blue-800">Modelos</button>.
             </p>
             <TelaCatalogoDeTipos {...propsDoCatalogoDeTipos} onCriar={undefined} familias={FAMILIAS_DO_CATALOGO_DE_TIPOS} />
           </div>
@@ -14602,12 +14689,21 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       {telaAberta === 'modelos' && (
         <div className="space-y-6 pb-20 animate-in fade-in duration-300" data-tela="modelos">
           {cabecalhoDaTela(
-            'Modelos de componentes',
-            'Os modelos da organização — portas, janelas, guarda-corpos, muros, vagas, móveis e escadas — que o painel da peça aplica e a importação de DXF pareia com as camadas. Criar, editar, desativar, excluir, quantas peças do desenho usam cada um e semear os padrões.',
+            'Modelos',
+            'Os modelos da organização, como as famílias do Revit — Construção (paredes, pisos, forros, revestimentos, estrutura e coberturas, em camadas de material) e Componentes (portas, janelas, guarda-corpos, muros, vagas, móveis e escadas). Criar, editar com variações, desativar, excluir, quantas peças do desenho usam cada um e semear os padrões.',
             Boxes,
             'Arquitetura',
           )}
-          <TelaModelosDeComponentes catalogo={propsDoCatalogoDeTipos} esquadrias={propsDosModelosDeEsquadria} materiais={biblioteca.materiais} modelosDoCatalogo={propsDosModelosDoCatalogo} />
+          <TelaModelosDeComponentes
+            key={modelosAbertoEm?.chave ?? 'modelos'}
+            catalogo={propsDoCatalogoDeTipos}
+            esquadrias={propsDosModelosDeEsquadria}
+            materiais={biblioteca.materiais}
+            modelosDoCatalogo={propsDosModelosDoCatalogo}
+            composicoes={propsDasComposicoes}
+            abaInicial={modelosAbertoEm?.aba}
+            novoAPartirDe={modelosAbertoEm?.novo ?? null}
+          />
         </div>
       )}
       {telaAberta === 'parametros' && (
@@ -15734,7 +15830,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       }
                       alternarTela('modelos');
                     }}
-                    ajuda="Modelos de componentes da organização: portas, janelas, guarda-corpos, muros, vagas, móveis e escadas — criar, editar, desativar, excluir, usos no desenho e semear os padrões"
+                    ajuda="Modelos da organização, como as famílias do Revit: paredes, pisos, forros, revestimentos, estrutura e coberturas em camadas; portas, janelas, guarda-corpos, muros, vagas, móveis e escadas — criar, editar com variações, usos no desenho e semear os padrões"
                   />
                   <BotaoDoRibbon
                     icone={BookMarked}
@@ -15745,7 +15841,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       if (telaAberta !== 'tipos') recarregarCatalogoDeTipos();
                       alternarTela('tipos');
                     }}
-                    ajuda="Catálogo de tipos da organização (estrutura, ponto, telhado, piso, forro): renomear, desativar, excluir, usos no desenho, semear padrões e copiar para outra organização"
+                    ajuda="Catálogo de tipos de ponto de instalação da organização: renomear, desativar, excluir, usos no desenho, semear padrões e copiar para outra organização"
                   />
                   <BotaoDoRibbon
                     icone={Sigma}
@@ -18449,13 +18545,42 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             </>
           ) : ehFerramentaDeParede ? (
             <>
+              {/* MODELO (13/12/2026): a parede nasce com as camadas do modelo, na ordem dele (a 1ª à esquerda do
+                  traço); "Virar faces" ou reaplicar o modelo no painel orienta a externa depois que o ambiente fecha. */}
+              <label className="flex items-center gap-2 text-xs text-slate-600">
+                Modelo
+                <select
+                  value={camadasDaFerramenta ? modeloDaFerramenta : ''}
+                  onChange={(e) => setModeloDaFerramenta(e.target.value)}
+                  disabled={modelosDeParede.length === 0}
+                  aria-label="Modelo da próxima parede"
+                  title={
+                    modelosDeParede.length === 0
+                      ? 'Nenhum modelo de parede nesta organização — crie em Modelos › Paredes'
+                      : 'A próxima parede nasce com as camadas deste modelo'
+                  }
+                  className="max-w-[12rem] rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400 disabled:bg-slate-50 disabled:text-slate-500"
+                >
+                  <option value="">{modelosDeParede.length === 0 ? 'Nenhum modelo' : 'Sem modelo'}</option>
+                  {modelosDeParede.map((t) => (
+                    <option key={t.id} value={t.nome}>
+                      {t.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label className="flex items-center gap-2 text-xs text-slate-600">
                 Espessura
                 <select
-                  value={espessura}
+                  value={camadasDaFerramenta ? camadasDaFerramenta.espessuraMm : espessura}
                   onChange={(e) => setEspessura(Number(e.target.value))}
-                  className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
+                  disabled={!!camadasDaFerramenta}
+                  title={camadasDaFerramenta ? `A espessura vem do modelo: a soma das camadas, ${camadasDaFerramenta.espessuraMm} mm` : undefined}
+                  className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400 disabled:bg-slate-50 disabled:text-slate-700"
                 >
+                  {camadasDaFerramenta && ![100, 150, 200, 250].includes(camadasDaFerramenta.espessuraMm) && (
+                    <option value={camadasDaFerramenta.espessuraMm}>{camadasDaFerramenta.espessuraMm} mm</option>
+                  )}
                   {[100, 150, 200, 250].map((mm) => (
                     <option key={mm} value={mm}>
                       {mm} mm

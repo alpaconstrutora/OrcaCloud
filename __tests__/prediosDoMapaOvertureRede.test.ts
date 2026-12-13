@@ -1,0 +1,26 @@
+/**
+ * A busca REAL no Overture, no lote do Garden (Cambuí-MG) — fase 1 de docs/planos/2026-12-13-vizinhos-do-mapa-overture.md.
+ * Usa a rede: pulada por padrão (o CI não deve depender do Overture no ar). Para rodar:
+ *
+ *   OVERTURE_REDE=1 npx vitest run prediosDoMapaOvertureRede
+ *
+ * Referência da prova de 13/12/2026 (DuckDB no Parquet da 2026-11-18.0): 915 contornos em 300 m.
+ */
+import { describe, expect, it } from 'vitest';
+import { buscarPrediosDoOverture } from '../services/prediosDoMapaService';
+import { contarPorOrigem, montarPrediosDoMapa, RAIO_DOS_PREDIOS_M } from '../utils/blueprintPrediosDoMapa';
+
+const GARDEN = { lat: -22.613432, lon: -46.058237 };
+
+describe.skipIf(!process.env.OVERTURE_REDE)('Overture de verdade (rede)', () => {
+  it('o Garden tem centenas de prédios em 250 m, quase todos com a altura estimada', async () => {
+    const { release, predios } = await buscarPrediosDoOverture(GARDEN, RAIO_DOS_PREDIOS_M);
+    const d = montarPrediosDoMapa({ release, buscadoEm: new Date().toISOString(), centro: GARDEN, raioM: RAIO_DOS_PREDIOS_M, predios });
+    const c = contarPorOrigem(d);
+    console.log(`Overture ${release}: ${predios.length} nos ladrilhos, ${d.predios.length} em ${RAIO_DOS_PREDIOS_M} m`, c, `${(JSON.stringify(d).length / 1024).toFixed(0)} KB`);
+    expect(d.predios.length).toBeGreaterThan(400);
+    expect(d.predios.length).toBeLessThan(1200);
+    expect(c.ESTIMADA).toBeGreaterThan(d.predios.length * 0.9);
+    expect(d.predios.some((p) => p.classe === 'church')).toBe(true);
+  }, 60_000);
+});

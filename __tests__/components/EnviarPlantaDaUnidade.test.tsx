@@ -194,9 +194,10 @@ describe('EnviarPlantaDaUnidade', () => {
   });
 
   it('o navegador não gerou a imagem: o botão fica desligado com o motivo', async () => {
-    m.png.mockRejectedValue(new Error('Este navegador não desenha em canvas: não há como gerar a imagem da planta.'));
+    // A recusa chega DEPOIS do "Desenhando a planta…", como no CI carregado (12/12/2026).
+    m.png.mockImplementation(async () => { await new Promise((r) => setTimeout(r, 50)); throw new Error('Este navegador não desenha em canvas: não há como gerar a imagem da planta.'); });
     abrir({ tipo: 'NUNCA_ENVIADO' });
-    expect(await screen.findByTestId('planta-motivo')).toHaveTextContent(/não desenha em canvas/);
+    await waitFor(() => expect(screen.getByTestId('planta-motivo')).toHaveTextContent(/não desenha em canvas/));
     expect(screen.getByRole('button', { name: /Enviar ao Espelho/ })).toBeDisabled();
   });
 

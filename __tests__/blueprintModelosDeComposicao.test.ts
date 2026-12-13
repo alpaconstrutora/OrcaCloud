@@ -140,6 +140,35 @@ describe('orientação e aplicação na parede', () => {
   });
 });
 
+// A ESPESSURA NOVA MANTÉM A FACE TRAÇADA (plano §4): parede traçada pela face (alinhamento DIREITA = a parede cresce
+// para a direita do traço) troca de espessura sem tirar do lugar a face apontada — com a vizinha presa (`manterJuncoes`).
+describe('aplicar e atualizar mantêm a face traçada', () => {
+  /** Parede de (0,0) a (4000,0) traçada pela face de cima (y = 75 com 150 de espessura). */
+  function tracadaPelaFace(): BlueprintModel {
+    const m0 = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    return applyCommand(m0, { type: 'AddWall', levelId: m0.levels[0].id, a: point(0, 0), b: point(4000, 0), thicknessMm: 150, heightMm: 2800, alinhamento: 'DIREITA' }).model;
+  }
+  // Face esquerda (normal (−uy, ux) = +y numa parede para +x): o eixo + meia espessura.
+  const faceTracada = (m: BlueprintModel) => m.walls[0].a.y + m.walls[0].thicknessMm / 2;
+
+  it('aplicar o modelo (150 → 181) move o eixo e a face fica', () => {
+    const m = tracadaPelaFace();
+    const r = applyBatch(m, comandosParaAplicarModeloDeParede(m, [m.walls[0].id], 'Alv', EXT)).model;
+    expect(r.walls[0].thicknessMm).toBe(181);
+    expect(Math.abs(faceTracada(r) - 75)).toBeLessThanOrEqual(1);
+  });
+
+  it('atualizar as peças (181 → 176) também mantém a face', () => {
+    const m = tracadaPelaFace();
+    const r = applyBatch(m, comandosParaAplicarModeloDeParede(m, [m.walls[0].id], 'Alv', EXT)).model;
+    const NOVO = EXT.map((c, i) => (i === 1 ? { ...c, espessuraMm: 20 } : c));
+    const par = { antes: { nome: 'Alv', propriedades: { familia: 'PAREDE' as const, funcaoDaParede: 'EXTERNA' as const, camadas: EXT } }, depois: { nome: 'Alv', propriedades: { familia: 'PAREDE' as const, funcaoDaParede: 'EXTERNA' as const, camadas: NOVO } } };
+    const d = applyBatch(r, comandosParaAtualizarComposicoes(r, 'PAREDE', [par]).comandos).model;
+    expect(d.walls[0].thicknessMm).toBe(176);
+    expect(Math.abs(faceTracada(d) - 75)).toBeLessThanOrEqual(1);
+  });
+});
+
 describe('atualizar as peças que usam o modelo', () => {
   const NOVO: CamadaParede[] = EXT.map((c, i) => (i === 1 ? { ...c, espessuraMm: 20 } : c));
 

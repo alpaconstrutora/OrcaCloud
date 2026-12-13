@@ -145,3 +145,29 @@ describe('PainelEstruturaSelecionada · camadas da laje (E1.2)', () => {
     expect(screen.queryByTestId('camadas-da-peca')).toBeNull();
   });
 });
+
+// MODELO DE ESTRUTURA (13/12/2026): o seletor grava o NOME do modelo na peça (laje com camadas, pilar com material).
+vi.mock('../../hooks/useOrgContext', () => ({
+  useOrgContext: () => ({ orgId: 'org_1' }),
+  useOrgWriteTarget: () => ({ resolveWriteOrg: vi.fn(), orgTargetModal: null }),
+  forEachTargetOrg: vi.fn(),
+}));
+vi.mock('../../services/blueprintElementTypeService', () => ({
+  listElementTypes: vi.fn(async () => [
+    { id: 'es_1', organizationId: 'org_1', familia: 'ESTRUTURA', nome: 'Pilar C30 19×19', active: true, createdAt: '', updatedAt: '',
+      propriedades: { familia: 'ESTRUTURA', kind: 'PILAR', larguraMm: 190, profundidadeMm: 190, alturaMm: 3300, baseMm: -500, circular: false, itemCode: 'C30', descricao: 'Concreto C30' } },
+  ]),
+  saveElementType: vi.fn(),
+}));
+
+describe('PainelEstruturaSelecionada · modelo', () => {
+  it('escolher o modelo aplica com o nome; a peça com modelo diz qual', async () => {
+    const onAplicarTipo = vi.fn();
+    render(<PainelEstruturaSelecionada estrutura={{ ...pilar, modelo: 'Pilar C30 19×19' }} onMedidas={vi.fn()} onTipo={vi.fn()} onExcluir={vi.fn()} onAplicarTipo={onAplicarTipo} />);
+    const select = await screen.findByRole('combobox', { name: /aplicar um modelo de estrutura/i });
+    await screen.findByRole('option', { name: /Pilar C30/ });
+    await userEvent.setup().selectOptions(select, 'es_1');
+    expect(onAplicarTipo).toHaveBeenCalledWith(expect.objectContaining({ familia: 'ESTRUTURA', itemCode: 'C30' }), 'Pilar C30 19×19');
+    expect(screen.getByText('Pilar C30 19×19', { selector: 'strong' })).toBeInTheDocument();
+  });
+});

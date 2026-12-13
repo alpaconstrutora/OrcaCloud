@@ -415,9 +415,11 @@ import { chaveDoUsoDeEsquadria } from '../../utils/blueprintModelosSemente';
 import { gravarGrupoDeEsquadria } from '../../utils/blueprintGravarModeloDeEsquadria';
 import { comandoDoModelo, comandosParaAplicarATodas, modelosParaAPeca, quantasSemModelo, type PecaComModelo } from '../../utils/blueprintAplicarModelo';
 import { gravarGrupoDoCatalogo, pecasComModelo } from '../../utils/blueprintGravarModeloDoCatalogo';
+import { sugerirRevestimentos } from '../../utils/blueprintRevestimento';
 import {
   camadasDoModelo,
-  camadasOrientadas,
+  comandosDeCamadasMantendoFace,
+  comandosParaAplicarModeloDeParede,
   composicaoDaParede,
   gravarGrupoDeComposicao,
   ladoExterno,
@@ -1341,7 +1343,7 @@ const ROTULO_DA_TAREFA = {
   // circulação de 0,90/1,20 verificada; vagas e shaft quando o programa pede.
   mobiliario: 'Mobiliário e circulação',
   // PISO, FORRO E RODAPÉ (19/09/2026, E7.2): camadas por ambiente na etiqueta, tipos da organização, material por camada.
-  acabamentos: 'Piso, forro e rodapé por ambiente',
+  acabamentos: 'Piso, forro e paredes por ambiente',
   // GUARDA-CORPOS (19/09/2026, E7.3): borda livre de laje e escada → sugestão; conferência NBR 14718/9050.
   guardaCorpos: 'Guarda-corpos e corrimãos',
   rodapes: 'Rodapés por ambiente',
@@ -4105,6 +4107,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         comprimentoRodapeM: q ? (q.rodapeDeclarado === null ? q.comprimentoRodapeM : q.comprimentoRodapeM) : a.perimetroM,
         peDireitoMm: nivel?.defaultHeightMm ?? 2800,
         acabamentos: acabamentosDoAmbiente(editor.model, s),
+        // Revestimento (13/12/2026): quantos trechos o ambiente já tem — com eles, "Gerar trechos" desliga.
+        trechosDeRevestimento: s.labelUid ? (editor.model.revestimentos ?? []).filter((r) => r.spaceUid === s.labelUid).length : 0,
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4536,37 +4540,20 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * não muda, o deslocamento dá zero e sobra só o `SetWallLayers`.
    */
   function mudarCamadas(parede: Wall, camadas: CamadaParede[] | null) {
-    editor.runBatch(loteDeCamadas([{ parede, camadas }]));
-  }
-
-  /**
-   * O lote de trocar a composição de N paredes — cada uma com a sua translação que mantém a face traçada. `modelo`
-   * ausente = o nome do modelo fica como está (mexer numa camada deixa a peça "ajustada", não sem modelo).
-   */
-  function loteDeCamadas(itens: { parede: Wall; camadas: CamadaParede[] | null; modelo?: string | null }[]): Command[] {
-    const lote: Command[] = [];
-    for (const { parede, camadas, modelo } of itens) {
-      const delta = deslocamentoParaManterFace(parede, camadas ? somaDasCamadas(camadas) : parede.thicknessMm);
-      lote.push({ type: 'SetWallLayers', wallId: parede.id, camadas, ...(modelo !== undefined ? { modelo } : {}) });
-      if (delta.x !== 0 || delta.y !== 0) {
-        lote.push({ type: 'TranslateEntities', wallIds: [parede.id], boundaryIds: [], structuralIds: [], delta, manterJuncoes: true });
-      }
-    }
-    return lote;
+    editor.runBatch(comandosDeCamadasMantendoFace(parede, camadas));
   }
 
   /**
    * MODELO DE PAREDE (13/12/2026): aplica o modelo a todas as paredes dadas num lote só (um Ctrl+Z). Cada uma recebe
-   * as camadas com a face externa (a 1ª do modelo) voltada para o lado sem ambiente; parede curva fica de fora.
+   * as camadas com a face externa (a 1ª do modelo) voltada para o lado sem ambiente, mantendo a face traçada; parede
+   * curva fica de fora.
    */
   function aplicarModeloDeParede(paredes: readonly Wall[], nome: string) {
     const tipo = modelosDeParede.find((t) => t.nome === nome);
-    if (!tipo) return;
-    const camadas = camadasDoModelo(tipo.propriedades);
+    const camadas = tipo ? camadasDoModelo(tipo.propriedades) : [];
     if (!camadas.length) return;
-    const retas = paredes.filter((p) => !p.arco);
-    if (!retas.length) return;
-    editor.runBatch(loteDeCamadas(retas.map((p) => ({ parede: p, camadas: camadasOrientadas(editor.model, p, camadas), modelo: nome }))));
+    const lote = comandosParaAplicarModeloDeParede(editor.model, paredes.map((p) => p.id), nome, camadas);
+    if (lote.length) editor.runBatch(lote);
   }
 
   /** "Criar modelo a partir desta parede": abre Modelos › Paredes com um modelo novo semeado com a composição dela. */
@@ -13031,11 +13018,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         }
         // TIPO × INSTÂNCIA (E1.1): um lote — troca de família (se a forma
         // permitir) e medidas — um passo de desfazer.
-        onAplicarTipo={(p) => {
+        onAplicarTipo={(p, nome) => {
           if (!estruturaSel) return;
           editor.runBatch([
             ...(p.kind !== estruturaSel.kind ? [{ type: 'SetStructuralKind' as const, structuralId: estruturaSel.id, kind: p.kind }] : []),
-            { type: 'SetStructuralProps', structuralId: estruturaSel.id, ...camposDaEstrutura(p) },
+            { type: 'SetStructuralProps', structuralId: estruturaSel.id, ...camposDaEstrutura(p), modelo: nome },
           ]);
         }}
         comAMesmaAssinatura={
@@ -13364,7 +13351,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           aguaSel && editor.run({ type: 'SetAguaProps', aguaId: aguaSel.id, ...campos })
         }
         onExcluir={removerSelecionada}
-        onAplicarTipo={(p) => aguaSel && editor.run({ type: 'SetAguaProps', aguaId: aguaSel.id, ...camposDoTelhado(p) })}
+        onAplicarTipo={(p, nome) => aguaSel && editor.run({ type: 'SetAguaProps', aguaId: aguaSel.id, ...camposDoTelhado(p), modelo: nome })}
         comAMesmaAssinatura={aguaSel ? (editor.model.roofs ?? []).filter((r) => assinaturaDoTipo(propriedadesDoTelhado(r)) === assinaturaDoTipo(propriedadesDoTelhado(aguaSel))).length : undefined}
         extrusao={aguaSel?.extrusao ? { aguas: aguasDaMesmaExtrusao(editor.model.roofs ?? [], aguaSel).length } : null}
         onSelecionarCobertura={() => aguaSel && editor.setSelectedIds(aguasDaMesmaExtrusao(editor.model.roofs ?? [], aguaSel).map((r) => r.id))}
@@ -15773,18 +15760,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   rotulo="Acabamentos"
                   icone={Layers}
                   contagem={esquadriasSemTipo || undefined}
-                  ajuda="Piso e forro, esquadrias, guarda-corpos, rodapés, materiais, tipos e parâmetros"
+                  ajuda="Piso, forro e paredes, esquadrias, guarda-corpos, rodapés, materiais, tipos e parâmetros"
                 >
                   <BotaoDoRibbon
                     icone={Layers}
-                    rotulo="Piso e forro"
+                    rotulo="Piso, forro e paredes"
                     contagem={ambientesParaAcabamento.filter((a) => !a.acabamentos).length || undefined}
                     ativo={tarefaAberta === 'acabamentos'}
                     onClick={() => {
                       setAmbienteDeAcabamentos(null);
                       alternarTarefa('acabamentos');
                     }}
-                    ajuda="Piso (camadas de baixo para cima), forro (camadas + rebaixo) e rodapé (pela política, declarado ou sem) por ambiente; presets, tipos salvos na organização e material por camada — quantitativo e orçamento por material"
+                    ajuda="Piso (camadas de baixo para cima), forro (camadas + rebaixo), rodapé (pela política, declarado ou sem) e revestimento das paredes (modelo e faixa, com trechos editáveis) por ambiente; presets, modelos da organização e material por camada — quantitativo e orçamento por material"
                   />
                   <BotaoDoRibbon
                     icone={BookMarked}
@@ -20207,7 +20194,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             {tarefaAberta === 'guardaCorpos' &&
               'Onde falta proteção: borda de laje sem parede em pavimento elevado e escadas sem corrimão. Lançar grava peças sugeridas (tracejadas); mover ou Aceitar confirma. A altura mínima da norma é conferida peça a peça.'}
             {tarefaAberta === 'acabamentos' &&
-              'Piso, forro e rodapé de cada ambiente, gravados na etiqueta do ambiente. Cada mudança é um passo de desfazer; o material é item do catálogo (SINAPI ou base própria) e é ele que leva a camada ao orçamento.'}
+              'Piso, forro, rodapé e revestimento das paredes de cada ambiente, gravados na etiqueta do ambiente. Cada mudança é um passo de desfazer; o material é item do catálogo (SINAPI ou base própria) e é ele que leva a camada ao orçamento.'}
             {tarefaAberta === 'mobiliario' &&
               'O kit mínimo de cada ambiente colocado no retângulo interno (porta e janelas respeitadas) e a circulação livre medida da porta à frente de cada peça. Sugestão desenhada; vagas e shaft entram no modelo pelo kernel.'}
             {tarefaAberta === 'insolacao' &&
@@ -20520,6 +20507,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 selecionar([spaceId]);
               }}
               materiais={biblioteca.materiais}
+              selecionados={editor.selectedIds}
+              // Revestimento (13/12/2026): a declaração do ambiente vira trechos editáveis — um lote, um Ctrl+Z.
+              onGerarTrechos={(spaceId) => {
+                if (!levelId) return;
+                const r = sugerirRevestimentos(editor.model, levelId, [spaceId]);
+                if (r.comandos.length) editor.runBatch(r.comandos);
+              }}
             />
           )}
 

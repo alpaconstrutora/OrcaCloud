@@ -141,7 +141,7 @@ const lodDoAmbiente = (model: BlueprintModel, s: Space): Pick<LodDoElemento, 'lo
   if (!et?.tipoDeAmbiente) falta.push('classificar o tipo de ambiente (NBR 5410)');
   if (falta.length) return { lod: 200, falta };
   const acab = acabamentosDoAmbiente(model, s);
-  if (!acab || (!acab.piso && !acab.forro && acab.rodape === undefined)) return { lod: 300, falta: ['declarar piso, forro e rodapé (Arquitetura › Piso e forro)'] };
+  if (!acab || (!acab.piso && !acab.forro && acab.rodape === undefined)) return { lod: 300, falta: ['declarar piso, forro e rodapé (Arquitetura › Piso, forro e paredes)'] };
   return { lod: 350, falta: [] };
 };
 

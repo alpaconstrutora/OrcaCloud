@@ -24,7 +24,7 @@ import {
 import { gerarLancamentosDeAcabamentos } from '../utils/blueprintBudget';
 import { gerarIfc } from '../utils/blueprintIfc';
 import { aplicarPreset, peDireitoUtilMm, presetDeAcabamento, presetsSugeridos, resumirAcabamentos, resumirAcabamentosDoNivel } from '../utils/blueprintAcabamentos';
-import { aplicarTipoDeForro, aplicarTipoDePiso, assinaturaDoTipo, propriedadesDoForro, propriedadesDoPiso, resumoDoTipo } from '../utils/blueprintTipos';
+import { aplicarTipoDeForro, aplicarTipoDePiso, aplicarTipoDeRevestimento, assinaturaDoTipo, propriedadesDoForro, propriedadesDoPiso, resumoDoTipo } from '../utils/blueprintTipos';
 import type { SinapiItem } from '../types';
 
 /** Sala 4 × 3 de eixo (paredes 150) com porta de 0,80 ao sul → piso 3,85 × 2,85 = 10,9725 m². */
@@ -214,5 +214,44 @@ describe('acabamentos do ambiente (E7.2)', () => {
     const trocaForro = aplicarTipoDeForro(comPiso, propriedadesDoForro(aplicarPreset(undefined, presetDeAcabamento('FORRO_LAJE')!)));
     expect(trocaForro.piso).toEqual(comPiso.piso);
     expect(trocaForro.forro?.rebaixoMm).toBe(0);
+  });
+});
+
+// MODELOS DE PISO, FORRO E REVESTIMENTO (13/12/2026): aplicar grava o NOME do modelo (modeloDoPiso/modeloDoForro,
+// parede.modelo) e nunca derruba o que o ambiente tinha nos outros escopos.
+describe('aplicar modelo de piso, forro e revestimento', () => {
+  const C = (descricao: string, espessuraMm: number) => ({ espessuraMm, itemCode: '', descricao, funcao: 'ACABAMENTO' as const });
+  const BASE: AcabamentosDoAmbiente = {
+    piso: [C('Contrapiso', 30), C('Porcelanato', 10)],
+    forro: { camadas: [C('Gesso', 13)], rebaixoMm: 100 },
+    rodape: null,
+    modeloDoPiso: 'Porcelanato',
+    modeloDoForro: 'Gesso liso',
+    parede: { camadas: [C('Pintura', 1)], baseMm: 0, topoMm: null, modelo: 'Pintura acrílica' },
+  };
+
+  it('piso com nome: troca piso e modeloDoPiso; forro, rodapé, parede e modeloDoForro ficam', () => {
+    const r = aplicarTipoDePiso(BASE, { familia: 'PISO', camadas: [C('Laminado', 8)] }, 'Laminado');
+    expect(r.piso?.map((c) => c.descricao)).toEqual(['Laminado']);
+    expect(r.modeloDoPiso).toBe('Laminado');
+    expect(r).toMatchObject({ forro: BASE.forro, rodape: null, modeloDoForro: 'Gesso liso', parede: BASE.parede });
+  });
+
+  it('forro com nome: troca forro e modeloDoForro; o resto fica', () => {
+    const r = aplicarTipoDeForro(BASE, { familia: 'FORRO', camadas: [C('Drywall', 13)], rebaixoMm: 200 }, 'Drywall');
+    expect(r.forro).toEqual({ camadas: [C('Drywall', 13)], rebaixoMm: 200 });
+    expect(r).toMatchObject({ piso: BASE.piso, modeloDoPiso: 'Porcelanato', modeloDoForro: 'Drywall', parede: BASE.parede, rodape: null });
+  });
+
+  it('sem nome (o tipo antigo), o nome do modelo anterior sai — a composição deixou de ser dele', () => {
+    expect(aplicarTipoDePiso(BASE, { familia: 'PISO', camadas: [C('Laminado', 8)] }).modeloDoPiso).toBeUndefined();
+  });
+
+  it('revestimento: até o teto (alturaMm null) ou barrado (0 → altura); piso e forro ficam', () => {
+    const teto = aplicarTipoDeRevestimento(BASE, { familia: 'REVESTIMENTO', camadas: [C('Cerâmica', 8)], alturaMm: null }, 'Cerâmica até o teto');
+    expect(teto.parede).toEqual({ camadas: [C('Cerâmica', 8)], baseMm: 0, topoMm: null, modelo: 'Cerâmica até o teto' });
+    expect(teto).toMatchObject({ piso: BASE.piso, forro: BASE.forro, modeloDoPiso: 'Porcelanato' });
+    const barrado = aplicarTipoDeRevestimento(undefined, { familia: 'REVESTIMENTO', camadas: [C('Cerâmica', 8)], alturaMm: 1500 }, 'Barrado 1,50');
+    expect(barrado.parede).toMatchObject({ baseMm: 0, topoMm: 1500, modelo: 'Barrado 1,50' });
   });
 });

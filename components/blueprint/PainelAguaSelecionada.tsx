@@ -40,7 +40,8 @@ interface Props {
   }) => void;
   onExcluir: () => void;
   /** TIPO × INSTÂNCIA (E1.5): copia inclinação/base/espessura de um tipo salvo. */
-  onAplicarTipo?: (p: PropriedadesDeTelhado) => void;
+  /** MODELO DE COBERTURA (13/12/2026): o `nome` do modelo vai à água (`modelo`), como guarda-corpo, muro e vaga. */
+  onAplicarTipo?: (p: PropriedadesDeTelhado, nome: string) => void;
   comAMesmaAssinatura?: number;
   /** COBERTURA POR EXTRUSÃO (P2.13): quantas águas nasceram do mesmo eixo; null = água à mão. */
   extrusao?: { aguas: number } | null;
@@ -174,7 +175,14 @@ export default function PainelAguaSelecionada({ agua, onProps, onExcluir, onApli
         beiral de {med.comprimentoBeiralM.toFixed(2).replace('.', ',')} m.
       </p>
       {onAplicarTipo && (
-        <SeletorDeTipo familia="TELHADO" atual={propriedadesDoTelhado(agua)} onAplicar={(p) => onAplicarTipo(p as PropriedadesDeTelhado)} comAMesmaAssinatura={comAMesmaAssinatura} />
+        <SeletorDeTipo
+          familia="TELHADO"
+          nomeDoItem="modelo"
+          atual={propriedadesDoTelhado(agua)}
+          onAplicar={(p, nome) => onAplicarTipo(p as PropriedadesDeTelhado, nome)}
+          modeloDaPeca={agua.modelo}
+          comAMesmaAssinatura={comAMesmaAssinatura}
+        />
       )}
     </div>
   );

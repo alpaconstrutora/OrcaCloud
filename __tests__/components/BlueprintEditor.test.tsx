@@ -1194,22 +1194,22 @@ describe('BlueprintEditor · quantitativos', () => {
     await abrirComponentes(user);
     await user.click(await screen.findByRole('button', { name: /^P1 · Pilar/ }));
     const seletor = await screen.findByTestId('seletor-de-tipo-estrutura');
-    expect(seletor).toHaveTextContent(/Sem tipo salvo com estas propriedades · 2 peças iguais/);
-    const select = (await within(seletor).findByLabelText(/Aplicar um tipo de estrutura salvo/)) as HTMLSelectElement;
+    expect(seletor).toHaveTextContent(/Sem modelo salvo com estas propriedades · 2 peças iguais/);
+    const select = (await within(seletor).findByLabelText(/Aplicar um modelo de estrutura salvo/)) as HTMLSelectElement;
     await waitFor(() => expect(select).toBeEnabled());
     await user.selectOptions(select, 'tp_1');
     // A peça virou 30×30 (o campo Largura mostra 30) e o seletor a reconhece como P-30, agora sozinha.
     expect(await screen.findByLabelText(/Largura da seção.*Agora: 30/)).toBeInTheDocument();
-    expect(screen.getByTestId('seletor-de-tipo-estrutura')).toHaveTextContent(/Tipo P-30 · só esta peça/);
+    expect(screen.getByTestId('seletor-de-tipo-estrutura')).toHaveTextContent(/Modelo P-30 · só esta peça/);
     // Salvar tipo: nome sugerido inline, Enter grava pelo serviço.
-    await user.click(within(screen.getByTestId('seletor-de-tipo-estrutura')).getByRole('button', { name: /salvar tipo/i }));
-    const nome = screen.getByLabelText(/Nome do tipo de estrutura/) as HTMLInputElement;
+    await user.click(within(screen.getByTestId('seletor-de-tipo-estrutura')).getByRole('button', { name: /salvar modelo/i }));
+    const nome = screen.getByLabelText(/Nome do modelo de estrutura/) as HTMLInputElement;
     expect(nome.value).toBe('Pilar 30×30 · 2,80 m');
     // A gravação passa por `resolveWriteOrg` (REGRA #5), que sem organização no
     // topo abre o modal de escolha — fora do alcance deste teste; o caminho de
-    // gravar é o mesmo do tipo de parede, coberto em `PainelCamadasParede.test`.
+    // gravar é o do `SeletorDeTipo`, o mesmo de guarda-corpo, muro e vaga.
     await user.keyboard('{Escape}');
-    expect(screen.queryByLabelText(/Nome do tipo de estrutura/)).toBeNull();
+    expect(screen.queryByLabelText(/Nome do modelo de estrutura/)).toBeNull();
     listElementTypes.mockResolvedValue([]);
   });
 
@@ -8670,9 +8670,9 @@ describe('BlueprintEditor · estender parede até a face', () => {
     ]);
 
     // Fechado, o comando não está no DOM; abrir o menu o traz.
-    expect(screen.queryByRole('button', { name: /^piso e forro/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^piso, forro e paredes/i })).not.toBeInTheDocument();
     await user.click(within(projeto).getByRole('button', { name: /^Acabamentos/ }));
-    expect(screen.getByRole('button', { name: /^piso e forro/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^piso, forro e paredes/i })).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
     // RECOLHER: some o painel (e o acesso rápido junto); as abas ficam.

@@ -44,6 +44,7 @@ import type {
 } from './blueprintKernel';
 import {
   CATALOGO_DE_COMPONENTES,
+  clonarAcabamentos,
   ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM,
   PARTES_DA_ESCADA,
   PARTES_DO_COMPONENTE,
@@ -470,19 +471,44 @@ export function propriedadesDoPiso(a: AcabamentosDoAmbiente | undefined): Propri
 export function propriedadesDoForro(a: AcabamentosDoAmbiente | undefined): PropriedadesDeForro {
   return { familia: 'FORRO', camadas: (a?.forro?.camadas ?? []).map((c) => ({ ...c })), rebaixoMm: a?.forro?.rebaixoMm ?? 0 };
 }
-/** Aplica o tipo de PISO por cima dos acabamentos atuais — forro fica como está. */
-export function aplicarTipoDePiso(atual: AcabamentosDoAmbiente | undefined, p: PropriedadesDePiso): AcabamentosDoAmbiente {
-  const out: AcabamentosDoAmbiente = { ...(atual?.forro ? { forro: atual.forro } : {}) };
-  if (p.camadas.length > 0) out.piso = p.camadas.map((c) => ({ ...c }));
+/**
+ * Aplica o modelo de PISO por cima dos acabamentos atuais: troca o piso (e o rodapé, se o modelo o declara) e grava o
+ * nome em `modeloDoPiso`. Forro, revestimento de parede e os nomes deles ficam. Sem `nome` (aplicar um tipo antigo),
+ * o nome anterior sai — a composição deixou de ser a dele.
+ */
+export function aplicarTipoDePiso(atual: AcabamentosDoAmbiente | undefined, p: PropriedadesDePiso, nome?: string): AcabamentosDoAmbiente {
+  const { piso: _p, modeloDoPiso: _m, ...resto } = clonarAcabamentos(atual) ?? {};
+  const out: AcabamentosDoAmbiente = resto;
+  if (p.camadas.length > 0) {
+    out.piso = p.camadas.map((c) => ({ ...c }));
+    if (nome) out.modeloDoPiso = nome;
+  }
   if (p.rodape !== undefined) out.rodape = p.rodape ? { ...p.rodape } : null;
-  else if (atual && atual.rodape !== undefined) out.rodape = atual.rodape;
   return out;
 }
-/** Aplica o tipo de FORRO por cima dos acabamentos atuais — piso e rodapé ficam. */
-export function aplicarTipoDeForro(atual: AcabamentosDoAmbiente | undefined, p: PropriedadesDeForro): AcabamentosDoAmbiente {
-  const out: AcabamentosDoAmbiente = { ...(atual?.piso ? { piso: atual.piso } : {}), ...(atual && atual.rodape !== undefined ? { rodape: atual.rodape } : {}) };
-  if (p.camadas.length > 0) out.forro = { camadas: p.camadas.map((c) => ({ ...c })), rebaixoMm: p.rebaixoMm };
+/** Aplica o modelo de FORRO por cima dos acabamentos atuais: troca o forro e `modeloDoForro`; o resto fica. */
+export function aplicarTipoDeForro(atual: AcabamentosDoAmbiente | undefined, p: PropriedadesDeForro, nome?: string): AcabamentosDoAmbiente {
+  const { forro: _f, modeloDoForro: _m, ...resto } = clonarAcabamentos(atual) ?? {};
+  const out: AcabamentosDoAmbiente = resto;
+  if (p.camadas.length > 0) {
+    out.forro = { camadas: p.camadas.map((c) => ({ ...c })), rebaixoMm: p.rebaixoMm };
+    if (nome) out.modeloDoForro = nome;
+  }
   return out;
+}
+/**
+ * Aplica o modelo de REVESTIMENTO DE PAREDE ao ambiente (13/12/2026): a faixa vai do piso (base 0) até a altura do
+ * modelo — `null` = até o forro/teto; número = barrado. Piso, forro e rodapé ficam.
+ */
+export function aplicarTipoDeRevestimento(atual: AcabamentosDoAmbiente | undefined, p: PropriedadesDeRevestimento, nome?: string): AcabamentosDoAmbiente {
+  const { parede: _r, ...resto } = clonarAcabamentos(atual) ?? {};
+  const out: AcabamentosDoAmbiente = resto;
+  if (p.camadas.length > 0) out.parede = { camadas: p.camadas.map((c) => ({ ...c })), baseMm: 0, topoMm: p.alturaMm, ...(nome ? { modelo: nome } : {}) };
+  return out;
+}
+/** As propriedades do revestimento declarado no ambiente — o que "Salvar modelo" grava. */
+export function propriedadesDoRevestimento(a: AcabamentosDoAmbiente | undefined): PropriedadesDeRevestimento {
+  return { familia: 'REVESTIMENTO', camadas: (a?.parede?.camadas ?? []).map((c) => ({ ...c })), alturaMm: a?.parede?.topoMm ?? null };
 }
 
 // ─── Guarda-corpo, muro e vaga (Modelos de componentes, 09/12/2026) ─────────

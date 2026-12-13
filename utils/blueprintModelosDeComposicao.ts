@@ -16,6 +16,7 @@
  */
 import {
   assinaturaDasCamadas,
+  deslocamentoParaManterFace,
   pointInPolygon,
   somaDasCamadas,
   type AcabamentosDoAmbiente,
@@ -341,7 +342,21 @@ export function paredeIgualAoModelo(wall: Pick<Wall, 'camadas'>, camadasDoModelo
   return a === assinaturaDasCamadas([...camadasDoModelo]) || a === assinaturaDasCamadas([...camadasDoModelo].reverse());
 }
 
-/** Aplicar o modelo a TODAS as paredes escolhidas: um comando por parede, num lote só (um Ctrl+Z). */
+/**
+ * Trocar as camadas de UMA parede mantendo a face traçada: `SetWallLayers` + a translação do eixo (com `manterJuncoes`,
+ * para a vizinha acompanhar e o anel não abrir) quando a soma muda numa parede traçada pela face. `modelo` ausente =
+ * o nome fica como está. É a regra única do painel, do aplicar e do atualizar.
+ */
+export function comandosDeCamadasMantendoFace(parede: Wall, camadas: CamadaParede[] | null, modelo?: string | null): Command[] {
+  const delta = deslocamentoParaManterFace(parede, camadas ? somaDasCamadas(camadas) : parede.thicknessMm);
+  const out: Command[] = [{ type: 'SetWallLayers', wallId: parede.id, camadas, ...(modelo !== undefined ? { modelo } : {}) }];
+  if (delta.x !== 0 || delta.y !== 0) {
+    out.push({ type: 'TranslateEntities', wallIds: [parede.id], boundaryIds: [], structuralIds: [], delta, manterJuncoes: true });
+  }
+  return out;
+}
+
+/** Aplicar o modelo a TODAS as paredes escolhidas: num lote só (um Ctrl+Z), cada uma mantendo a face traçada. */
 export function comandosParaAplicarModeloDeParede(
   model: BlueprintModel,
   wallIds: readonly string[],
@@ -352,7 +367,7 @@ export function comandosParaAplicarModeloDeParede(
   for (const id of wallIds) {
     const w = model.walls.find((x) => x.id === id);
     if (!w || w.arco) continue;
-    out.push({ type: 'SetWallLayers', wallId: w.id, camadas: camadasOrientadas(model, w, camadasDoModelo), modelo: nome });
+    out.push(...comandosDeCamadasMantendoFace(w, camadasOrientadas(model, w, camadasDoModelo), nome));
   }
   return out;
 }
@@ -421,7 +436,7 @@ export function comandosParaAtualizarComposicoes(
         continue;
       }
       const camadas = invertido ? clonar(depois).reverse() : clonar(depois);
-      comandos.push({ type: 'SetWallLayers', wallId: w.id, camadas, modelo: par.depois.nome });
+      comandos.push(...comandosDeCamadasMantendoFace(w, camadas, par.depois.nome));
     }
     return { comandos, pecas, ajustadas };
   }

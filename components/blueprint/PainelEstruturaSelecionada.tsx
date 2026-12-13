@@ -99,7 +99,8 @@ interface Props {
    * esta peça, num comando só. Opcional pela razão de sempre: chamadas antigas
    * não a conhecem, e sem ela o seletor não aparece.
    */
-  onAplicarTipo?: (propriedades: PropriedadesDeEstrutura) => void;
+  /** MODELO (13/12/2026): o `nome` do modelo vai à peça (`modelo`) — laje com as camadas, pilar/viga com o material. */
+  onAplicarTipo?: (propriedades: PropriedadesDeEstrutura, nome: string) => void;
   /** Quantas peças do desenho têm a mesma assinatura (esta inclusive). */
   comAMesmaAssinatura?: number;
   onExcluir: () => void;
@@ -335,8 +336,10 @@ export default function PainelEstruturaSelecionada({
       {onAplicarTipo && (
         <SeletorDeTipo
           familia="ESTRUTURA"
+          nomeDoItem="modelo"
           atual={propriedadesDaEstrutura(estrutura)}
-          onAplicar={(p) => onAplicarTipo(p as PropriedadesDeEstrutura)}
+          onAplicar={(p, nome) => onAplicarTipo(p as PropriedadesDeEstrutura, nome)}
+          modeloDaPeca={estrutura.modelo}
           comAMesmaAssinatura={comAMesmaAssinatura}
         />
       )}

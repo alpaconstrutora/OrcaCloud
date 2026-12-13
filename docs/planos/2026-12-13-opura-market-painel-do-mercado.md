@@ -247,5 +247,14 @@ Proposta aceita: 7 anúncios da Conexão 381 (5 chácaras, uma "Casa de Alto Pad
 não conhece.
 - [x] Lista da API: quando o tipo não é reconhecido, vale o tipo do título ("Chácara à venda…" →
   Terreno; "Casa de Alto Padrão…" → Casa). Sem pista no título, continua "Outro".
-- [ ] **Com o usuário:** deploy da função e "Importar agora", que corrige o tipo dos 7 já gravados.
+- [x] **Com o usuário:** deploy da função e "Importar agora" (#1077). A importação ficou completa
+  (341 lidos, 0 adiados), mas os 7 continuaram "Outro". Lidos os 7 detalhes na API, sob comando
+  do usuário: o tipo é "Residential / Farm Ranch" e o título do DETALHE diz o tipo ("Chácara à
+  venda…", "Casa de alto padrão…", "Casa à Venda…"). O título da LISTA não resolveu, ou a rodada
+  pegou a versão anterior da função (o deploy entrou 2 minutos antes); não dá para saber sem ler a lista.
+- [x] Correção que vale nos dois casos: o anúncio já gravado que a lista dá como "Outro" ganha a
+  leitura do detalhe, e o tipo do título do detalhe vale quando a lista não disse o tipo.
+  Conferido com os 7 detalhes reais: 5 → Terreno, #46 e #111 → Casa.
+- [ ] **Com o usuário:** deploy da função e "Importar agora" (7 leituras de detalhe a mais por rodada,
+  enquanto houver anúncio "Outro").
 

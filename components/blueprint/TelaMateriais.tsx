@@ -95,6 +95,7 @@ export default function TelaMateriais({ materiais, carregando, indisponivel, uso
   const num = (v: number | null | undefined) => (v == null ? '' : String(v));
   // APARÊNCIA (3a, 10/12/2026): hachura e opacidade moram em `propriedades`; trocar uma chave preserva as outras.
   const hachuraDoForm = (form?.propriedades?.hachura ?? null) as HachuraDaCamada | null;
+  const superficieDoForm = (form?.propriedades?.hachuraSuperficie ?? null) as HachuraDaCamada | null;
   const comPropriedade = (chave: string, valor: unknown) => {
     if (!form) return;
     const { [chave]: _antiga, ...resto } = form.propriedades ?? {};
@@ -183,32 +184,40 @@ export default function TelaMateriais({ materiais, carregando, indisponivel, uso
                 <button type="button" onClick={() => setForm({ ...form, cor: null })} className="text-xs text-slate-500 underline-offset-2 hover:underline">padrão da função</button>
               </span>
             </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-              Hachura
-              <select
-                value={hachuraDoForm?.padrao ?? ''}
-                onChange={(e) => comPropriedade('hachura', e.target.value ? { padrao: e.target.value as PadraoDeMaterial, escalaPct: hachuraDoForm?.escalaPct ?? 100, rotacaoGraus: hachuraDoForm?.rotacaoGraus ?? 0 } : undefined)}
-                aria-label="Hachura do material"
-                className={campo}
-              >
-                <option value="">Nenhuma</option>
-                {PADROES_DE_MATERIAL.map((p) => (
-                  <option key={p} value={p}>{ROTULO_DO_PADRAO_DE_MATERIAL[p]}</option>
-                ))}
-              </select>
-            </label>
-            {hachuraDoForm && (
-              <>
+            {/* Padrão de CORTE (planta e corte) e padrão de SUPERFÍCIE (fachada e 3D), como no Revit — mesma forma, chaves próprias. */}
+            {([
+              { chave: 'hachura', nome: 'corte', atual: hachuraDoForm },
+              { chave: 'hachuraSuperficie', nome: 'superfície', atual: superficieDoForm },
+            ] as const).map(({ chave, nome, atual }) => (
+              <React.Fragment key={chave}>
                 <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-                  Escala da hachura (%)
-                  <input type="number" min={ESCALA_MIN_DA_HACHURA_PCT} max={ESCALA_MAX_DA_HACHURA_PCT} step={1} value={num(hachuraDoForm.escalaPct)} onChange={(e) => comPropriedade('hachura', { ...hachuraDoForm, escalaPct: Number(e.target.value) })} aria-label="Escala da hachura (%)" className={campo} />
+                  Padrão de {nome}
+                  <select
+                    value={atual?.padrao ?? ''}
+                    onChange={(e) => comPropriedade(chave, e.target.value ? { padrao: e.target.value as PadraoDeMaterial, escalaPct: atual?.escalaPct ?? 100, rotacaoGraus: atual?.rotacaoGraus ?? 0 } : undefined)}
+                    aria-label={`Padrão de ${nome} do material`}
+                    className={campo}
+                  >
+                    <option value="">Nenhum</option>
+                    {PADROES_DE_MATERIAL.map((p) => (
+                      <option key={p} value={p}>{ROTULO_DO_PADRAO_DE_MATERIAL[p]}</option>
+                    ))}
+                  </select>
                 </label>
-                <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-                  Giro da hachura (°)
-                  <input type="number" min={0} max={359} step={1} value={num(hachuraDoForm.rotacaoGraus)} onChange={(e) => comPropriedade('hachura', { ...hachuraDoForm, rotacaoGraus: Number(e.target.value) })} aria-label="Giro da hachura (°)" className={campo} />
-                </label>
-              </>
-            )}
+                {atual && (
+                  <>
+                    <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+                      Escala do padrão de {nome} (%)
+                      <input type="number" min={ESCALA_MIN_DA_HACHURA_PCT} max={ESCALA_MAX_DA_HACHURA_PCT} step={1} value={num(atual.escalaPct)} onChange={(e) => comPropriedade(chave, { ...atual, escalaPct: Number(e.target.value) })} aria-label={`Escala do padrão de ${nome} (%)`} className={campo} />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+                      Giro do padrão de {nome} (°)
+                      <input type="number" min={0} max={359} step={1} value={num(atual.rotacaoGraus)} onChange={(e) => comPropriedade(chave, { ...atual, rotacaoGraus: Number(e.target.value) })} aria-label={`Giro do padrão de ${nome} (°)`} className={campo} />
+                    </label>
+                  </>
+                )}
+              </React.Fragment>
+            ))}
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
               Opacidade no 3D (%)
               <input type="number" min={10} max={100} step={1} value={typeof opacidadeDoForm === 'number' ? String(opacidadeDoForm) : ''} onChange={(e) => comPropriedade('opacidadePct', e.target.value === '' ? undefined : Number(e.target.value))} aria-label="Opacidade no 3D (%)" placeholder="100" className={campo} />

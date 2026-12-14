@@ -5,7 +5,16 @@
  * largura escrita na camada igual à do modelo do mesmo tipo. Nada disso = sem modelo.
  */
 import { describe, expect, it } from 'vitest';
-import { camposDaAberturaPeloModelo, palpiteDeModelo, type ModeloDeEsquadriaDaImportacao, type ModeloParaParear } from '../utils/dxfModeloDaCamada';
+import {
+  camposDaAberturaPeloModelo,
+  camposDaParedePeloModelo,
+  modeloDeParedeDaImportacao,
+  palpiteDeModelo,
+  textoDaParedeDivergente,
+  type ModeloDeEsquadriaDaImportacao,
+  type ModeloParaParear,
+} from '../utils/dxfModeloDaCamada';
+import type { CamadaParede } from '../utils/blueprintKernel';
 
 const MODELOS: ModeloParaParear[] = [
   { id: 'p80', nome: 'Porta 80 × 210', categoria: 'PORTA', larguraMm: 800 },
@@ -71,5 +80,51 @@ describe('camposDaAberturaPeloModelo — material por parte (frente 3a)', () => 
     const e = { kind: 'window' as const, widthMm: 1200, heightMm: 1200, sillMm: 1000, embutida: false, itemCode: 'J-1', descricao: 'Janela', vidro: null, configuracao: null };
     expect(camposDaAberturaPeloModelo({ ...base, esquadria: { ...e, materiais: { VIDRO: 'VID-6' } } }, 2800).esquadria).toEqual({ nome: 'J1', itemCode: 'J-1', descricao: 'Janela', materiais: { VIDRO: 'VID-6' } });
     expect('materiais' in camposDaAberturaPeloModelo({ ...base, esquadria: { ...e, materiais: {} } }, 2800).esquadria).toBe(false);
+  });
+});
+
+// ─── MODELOS DE PAREDE (13/12/2026) ──────────────────────────────────────────
+
+const camada = (itemCode: string, espessuraMm: number, funcao: CamadaParede['funcao']): CamadaParede => ({ itemCode, espessuraMm, descricao: itemCode, funcao });
+const EXTERNA_14 = modeloDeParedeDaImportacao('pe14', 'Alvenaria cerâmica 14 — externa', {
+  familia: 'PAREDE',
+  funcaoDaParede: 'EXTERNA',
+  camadas: [camada('TST-PINT', 1, 'ACABAMENTO'), camada('TST-REB', 20, 'REVESTIMENTO'), camada('TST-BLOCO-14', 140, 'VEDACAO'), camada('TST-REB', 20, 'REVESTIMENTO'), camada('TST-PINT', 1, 'ACABAMENTO')],
+});
+const DRYWALL_95 = modeloDeParedeDaImportacao('dw95', 'Drywall 95', { familia: 'PAREDE', funcaoDaParede: 'INTERNA', camadas: [camada('TST-PLACA', 13, 'ACABAMENTO'), camada('TST-MONT', 70, 'VEDACAO'), camada('TST-PLACA', 12, 'ACABAMENTO')] });
+const PAREDES: ModeloParaParear[] = [...MODELOS, EXTERNA_14, DRYWALL_95];
+
+describe('modelo de PAREDE na importação', () => {
+  it('a largura do modelo de parede é a soma das camadas', () => {
+    expect(EXTERNA_14.larguraMm).toBe(182);
+    expect(DRYWALL_95.larguraMm).toBe(95);
+  });
+
+  it('palpite pela camada do padrão ÒPURA: OPURA-PAREDE-<mm> = modelo com a mesma soma', () => {
+    expect(palpiteDeModelo('OPURA-PAREDE-95', 'PAREDE', PAREDES)).toBe('dw95');
+    expect(palpiteDeModelo('OPURA-PAREDE-182', 'PAREDE', PAREDES)).toBe('pe14');
+    expect(palpiteDeModelo('OPURA-PAREDE-150', 'PAREDE', PAREDES)).toBeNull();
+  });
+
+  it('palpite pelo nome; a camada genérica "PAREDE" não pega o primeiro modelo que tenha a palavra', () => {
+    expect(palpiteDeModelo('drywall 95', 'PAREDE', PAREDES)).toBe('dw95');
+    expect(palpiteDeModelo('PAREDE', 'PAREDE', [...PAREDES, modeloDeParedeDaImportacao('px', 'Parede de concreto 10', { familia: 'PAREDE', funcaoDaParede: 'INTERNA', camadas: [camada('TST-CONC', 100, 'ESTRUTURAL')] })])).toBeNull();
+    // Modelo de parede não pareia camada de porta, nem o contrário.
+    expect(palpiteDeModelo('Drywall 95', 'PORTA', PAREDES)).toBeNull();
+  });
+
+  it('a parede entra com as camadas (cópia) e o nome do modelo; a largura medida só serve para apontar a divergência', () => {
+    const c = camposDaParedePeloModelo(DRYWALL_95, 100);
+    expect(c.campos).toEqual({ camadas: DRYWALL_95.propriedades.camadas, modelo: 'Drywall 95' });
+    expect(c.campos.camadas).not.toBe(DRYWALL_95.propriedades.camadas);
+    expect(c.divergente).toBe(false); // 5 mm: dentro da folga
+    expect(camposDaParedePeloModelo(DRYWALL_95, 101).divergente).toBe(true);
+  });
+
+  it('o resumo agrupa por modelo e diz as larguras medidas', () => {
+    expect(textoDaParedeDivergente([{ nome: 'Drywall 95', medidaMm: 120 }, { nome: 'Drywall 95', medidaMm: 150 }, { nome: 'Drywall 95', medidaMm: 120 }])).toBe(
+      "3 paredes com o modelo de largura diferente da medida (mais de 5 mm) — ficou o modelo: 'Drywall 95': medida de 120 e 150 mm",
+    );
+    expect(textoDaParedeDivergente([{ nome: 'Drywall 95', medidaMm: 120 }])).toMatch(/^1 parede com o modelo/);
   });
 });

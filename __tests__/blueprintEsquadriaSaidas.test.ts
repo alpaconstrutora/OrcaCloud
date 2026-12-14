@@ -128,10 +128,10 @@ describe('esquadria · 1. IFC', () => {
     );
   });
 
-  it('a cobertura passa a dizer que TEM tipos de porta e janela, e não de parede', () => {
+  it('a cobertura diz que TEM tipos de porta e janela — e, desde os modelos de parede (13/12/2026), de parede e laje', () => {
     const ifc = gerarIfc(casa(), OPCOES_IFC);
     expect(ifc).toContain(noIfc('CONTÉM tipos de porta e janela'));
-    expect(ifc).toContain(noIfc('NÃO CONTÉM tipos de parede'));
+    expect(ifc).toContain(noIfc('CONTÉM tipos de parede e de laje'));
   });
 });
 
@@ -154,7 +154,7 @@ describe('esquadria · 2. quantitativo', () => {
     const q = computeQuantities(casa(), POLITICA_PADRAO, 'teste');
     expect(q.aberturas[0].nome).toBe('P1');
     expect(q.aberturas[0].assinatura).toBe('door|800|2100|P1|90843');
-    expect(q.policy.version).toBe('quant-1.30.0');
+    expect(q.policy.version).toBe('quant-1.31.0');
   });
 });
 

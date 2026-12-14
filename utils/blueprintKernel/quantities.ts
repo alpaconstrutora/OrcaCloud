@@ -18,7 +18,7 @@
  * ligada ao snapshot que a originou.
  */
 
-import type { AcabamentosDoAmbiente, BlueprintModel, Boundary, MateriaisDaEsquadria, Circuito, LigacaoDoCircuito, PainelDeCortina, OrientacaoDeBrise, FaseDeReforma, FuncaoCamada, Level, MaterialDeGuardaCorpo, Opening, Rodape, Space, Structural, StructuralKind, Terminal, TipoDeGuardaCorpo, TipoDeMuro, TipoDePortao, Wall } from './model';
+import type { AcabamentosDoAmbiente, BlueprintModel, Boundary, MateriaisDaEsquadria, Circuito, LigacaoDoCircuito, PainelDeCortina, OrientacaoDeBrise, FaseDeReforma, FuncaoCamada, Level, MaterialDeGuardaCorpo, Opening, Rodape, Space, Structural, StructuralKind, Terminal, TipoDeGuardaCorpo, TrechoDeRevestimento, TipoDeMuro, TipoDePortao, Wall } from './model';
 import { areaDaSecaoT, perimetroDeFormaDaSecaoT, secaoTValida } from './secaoT';
 import { areasDoMuro } from './muro';
 import { ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM, wallLength, FORMA_ESTRUTURAL, contornoEmPlanta, nomeDoTipoEstrutural, acabamentosDoAmbiente, comprimentoDoGuardaCorpo, comprimentoDoMuro, faseDe, materialDoTrecho, TIPOS_DE_TERMINAL_DE_AR } from './model';
@@ -227,7 +227,13 @@ export const POLITICA_PADRAO: QuantityPolicy = {
   // quant-1.30.0 (08/12/2026, "guarda corpo e área do guarda corpo sempre alinhado à parede"): o GUARDA-CORPO conta
   // como parede na área (`paredesDaArea`) — o piso da varanda vai até a face de dentro dele (espessura declarada ou
   // a nominal de 50 mm), e a construída até a face de fora. Desenho sem guarda-corpo fechando ambiente não muda.
-  version: 'quant-1.30.0',
+  // quant-1.31.0 (13/12/2026, modelos de parede): também o `modelo` da parede e o `itemCode`/`descricao` da peça
+  // estrutural com material (só quando existem — o payload de quem não os usa não muda).
+  // quant-1.31.0 (13/12/2026, modelos de parede): REVESTIMENTO DE PAREDE — o ambiente declara a composição e a faixa
+  // (`acabamentos.parede`), medida por (perímetro − lado sem parede) × faixa − vãos na faixa; o trecho desenhado
+  // (`revestimentos`) mede comprimento × faixa − vãos das paredes sob ele, e o ambiente com trecho deixa o derivado.
+  // Escopo novo `REVESTIMENTO` em `porAcabamento`. Desenho sem revestimento não muda.
+  version: 'quant-1.31.0',
   alturaRodapeMm: 100,
   perdaRevestimento: 0.1,
   casas: 2,
@@ -280,6 +286,12 @@ export interface QuantidadeAmbiente {
   forro?: { rebaixoM: number; camadas: CamadaDeAcabamentoMedida[] };
   /** `null` = o ambiente declarou NÃO ter rodapé; ausente = pela política. */
   rodapeDeclarado?: Rodape | null;
+  /**
+   * REVESTIMENTO DE PAREDE DERIVADO (quant-1.31.0): o que o ambiente declarou,
+   * medido pelo perímetro. Ausente sem declaração E quando o ambiente tem
+   * trecho de revestimento desenhado — aí o trecho é o que vale.
+   */
+  revestimento?: { baseM: number; topoM: number; areaM2: number; modelo: string | null; camadas: CamadaDeAcabamentoMedida[] };
 }
 
 /** Uma camada de piso ou forro, medida: a área é a de piso LÍQUIDA do ambiente. */
@@ -300,7 +312,7 @@ export interface CamadaDeAcabamentoMedida {
  * (comprimento × altura declarada).
  */
 export interface QuantidadePorAcabamento {
-  escopo: 'PISO' | 'FORRO' | 'RODAPE';
+  escopo: 'PISO' | 'FORRO' | 'RODAPE' | 'REVESTIMENTO';
   itemCode: string;
   descricao: string;
   funcao: FuncaoCamada | null;
@@ -423,6 +435,8 @@ export interface QuantidadeParede {
   cortina?: { painel: PainelDeCortina; areaM2: number; paineis: number; montantesM: number };
   /** BRISE (quant-1.15.0): m² de fachada sombreada, nº de lâminas e metros de lâmina. */
   brise?: { orientacao: OrientacaoDeBrise; areaM2: number; laminas: number; comprimentoLaminasM: number };
+  /** MODELO DE PAREDE (quant-1.31.0): o nome do modelo aplicado — a tela soma m² por modelo. Ausente = sem modelo. */
+  modelo?: string;
 }
 
 export interface QuantidadeAbertura {
@@ -535,6 +549,12 @@ export interface QuantidadeEstrutural {
   volumeCedidoM3: number;
   /** De onde saiu o volume, para conferência (RF-121). */
   formula: string;
+  /**
+   * MATERIAL DA PEÇA (quant-1.31.0): o código e a descrição do material do concreto. Presente, a peça gera a linha
+   * do orçamento pelo código (`gerarLancamentosDeEstruturas`) e sai do de-para de volume. Ausente = o de-para decide.
+   */
+  itemCode?: string;
+  descricao?: string;
 }
 
 /**
@@ -584,6 +604,24 @@ export interface QuantidadeAgua {
  */
 /** Guarda-corpo ou corrimão medido (E7.3): comprimento da polilinha e área = comprimento × altura. */
 /** TRECHO DE RODAPÉ (quant-1.16.0, P2.21): metros e m² por trecho desenhado. */
+/**
+ * TRECHO DE REVESTIMENTO DE PAREDE (quant-1.31.0): comprimento × faixa de
+ * altura, menos o vão das paredes sob o trecho que cruza a faixa. Cada camada
+ * tem a área do trecho (a razão de `QuantidadeCamada`: o mesmo vão desconta de
+ * todas) e o volume = área × espessura.
+ */
+export interface QuantidadeRevestimento {
+  revestimentoId: string;
+  uid: string;
+  comprimentoM: number;
+  baseMm: number;
+  /** Topo RESOLVIDO: o declarado, ou a altura da parede sob o trecho − rebaixo do forro. */
+  topoMm: number;
+  areaM2: number;
+  modelo: string | null;
+  sugerido: boolean;
+  camadas: CamadaDeAcabamentoMedida[];
+}
 export interface QuantidadeRodape {
   rodapeId: string;
   uid: string;
@@ -881,6 +919,8 @@ export interface Quantitativos {
   muros?: QuantidadeMuro[];
   /** TRECHOS DE RODAPÉ (quant-1.16.0). Vazio sem trecho desenhado. */
   rodapes: QuantidadeRodape[];
+  /** TRECHOS DE REVESTIMENTO DE PAREDE (quant-1.31.0). Vazio sem trecho desenhado. */
+  revestimentos: QuantidadeRevestimento[];
   /** Trechos de instalação, um a um, com o comprimento REAL de cada. */
   trechos: QuantidadeTrecho[];
   /** Onde dois componentes ocupam o mesmo espaço, e quem cedeu. */
@@ -1319,6 +1359,93 @@ export function areaConstruidaMm2(model: BlueprintModel, level: Level): number {
   );
 }
 
+/** Quanto do vão (peitoril → peitoril + altura) cai dentro da faixa [base, topo], em mm. */
+export function alturaDoVaoNaFaixa(o: Pick<Opening, 'sillMm' | 'heightMm'>, baseMm: number, topoMm: number): number {
+  return Math.max(0, Math.min(o.sillMm + o.heightMm, topoMm) - Math.max(o.sillMm, baseMm));
+}
+
+/** Cada camada com a mesma área (o vão atravessa todas) e volume = área × espessura. */
+function camadasNaArea(
+  camadas: readonly { espessuraMm: number; itemCode: string; descricao: string; funcao: FuncaoCamada }[],
+  areaMm2: number,
+): CamadaDeAcabamentoMedida[] {
+  return camadas.map((c, indice) => ({
+    indice,
+    itemCode: c.itemCode,
+    descricao: c.descricao,
+    funcao: c.funcao,
+    espessuraM: c.espessuraMm / 1000,
+    areaM2: areaMm2 / MM2_PARA_M2,
+    volumeM3: (areaMm2 * c.espessuraMm) / 1e9,
+  }));
+}
+
+/**
+ * Trecho de revestimento medido. Cada lado da polilinha procura as paredes do
+ * pavimento que correm SOB ele (paralelas, a no máximo meia espessura + 1 mm do
+ * eixo — o trecho pode ter sido desenhado no eixo ou na face). Onde há parede:
+ * faixa até o topo declarado, ou até a altura DA PAREDE − rebaixo do forro do
+ * ambiente de origem; os vãos dessa parede que caem no lado descontam a parte
+ * que cruza a faixa. Onde não há parede, a altura do pavimento − rebaixo.
+ */
+export function medirTrechoDeRevestimento(model: BlueprintModel, r: TrechoDeRevestimento): QuantidadeRevestimento {
+  const nivel = model.levels.find((l) => l.id === r.levelId);
+  const etiqueta = r.spaceUid ? model.labels.find((l) => l.uid === r.spaceUid) : undefined;
+  const rebaixoMm = etiqueta?.acabamentos?.forro?.rebaixoMm ?? 0;
+  const topoDe = (alturaMm: number) => Math.max(r.baseMm, r.topoMm ?? Math.max(0, alturaMm - rebaixoMm));
+  const paredes = model.walls.filter((w) => w.levelId === r.levelId);
+  let comprimentoMm = 0;
+  let areaMm2 = 0;
+  let topoResolvido = topoDe(nivel?.defaultHeightMm ?? 0);
+  for (let i = 1; i < r.pontos.length; i++) {
+    const p = r.pontos[i - 1];
+    const q = r.pontos[i];
+    const lenMm = Math.hypot(q.x - p.x, q.y - p.y);
+    if (lenMm === 0) continue;
+    comprimentoMm += lenMm;
+    let cobertoMm = 0;
+    for (const w of paredes) {
+      const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+      if (L === 0 || w.arco) continue;
+      const ux = (w.b.x - w.a.x) / L;
+      const uy = (w.b.y - w.a.y) / L;
+      // Paralela: o lado não pode ter componente perpendicular relevante.
+      const perpLado = Math.abs((q.x - p.x) * uy - (q.y - p.y) * ux);
+      if (perpLado > 1) continue;
+      const dist = Math.abs((p.x - w.a.x) * uy - (p.y - w.a.y) * ux);
+      if (dist > w.thicknessMm / 2 + 1) continue;
+      const tp = (p.x - w.a.x) * ux + (p.y - w.a.y) * uy;
+      const tq = (q.x - w.a.x) * ux + (q.y - w.a.y) * uy;
+      const ini = Math.max(0, Math.min(tp, tq));
+      const fim = Math.min(L, Math.max(tp, tq));
+      if (fim <= ini) continue;
+      const topoMm = topoDe(w.heightMm);
+      topoResolvido = topoMm;
+      cobertoMm += fim - ini;
+      areaMm2 += (fim - ini) * (topoMm - r.baseMm);
+      for (const o of model.openings) {
+        if (o.wallId !== w.id) continue;
+        const sobreposto = Math.min(fim, o.offsetMm + o.widthMm) - Math.max(ini, o.offsetMm);
+        if (sobreposto > 0) areaMm2 -= sobreposto * alturaDoVaoNaFaixa(o, r.baseMm, topoMm);
+      }
+    }
+    const soltoMm = Math.max(0, lenMm - cobertoMm);
+    if (soltoMm > 0) areaMm2 += soltoMm * (topoDe(nivel?.defaultHeightMm ?? 0) - r.baseMm);
+  }
+  areaMm2 = Math.max(0, areaMm2);
+  return {
+    revestimentoId: r.id,
+    uid: r.uid,
+    comprimentoM: comprimentoMm / 1000,
+    baseMm: r.baseMm,
+    topoMm: topoResolvido,
+    areaM2: areaMm2 / MM2_PARA_M2,
+    modelo: r.modelo ?? null,
+    sugerido: !!r.sugerido,
+    camadas: camadasNaArea(r.camadas, areaMm2),
+  };
+}
+
 /** Aberturas hospedadas em paredes que compõem o contorno deste ambiente. */
 export function aberturasDoAmbiente(
   space: Space,
@@ -1748,6 +1875,7 @@ export function computeQuantities(
             return { brise: { orientacao: b.orientacao, areaM2: bruta / MM2_PARA_M2, laminas, comprimentoLaminasM: Math.round(((laminas * compLaminaMm) / 1000) * 100) / 100 } };
           })()
         : {}),
+      ...(w.modelo ? { modelo: w.modelo } : {}),
     };
   });
   // FASES DE REFORMA (E10.2): daqui para baixo, `paredes` são as que se CONSTROEM.
@@ -1934,6 +2062,7 @@ export function computeQuantities(
       areaFormaM2: m.areaFormaMm2 / MM2_PARA_M2,
       volumeCedidoM3: cedidoMm3 / MM3_PARA_M3,
       formula: cedidoMm3 > 0 ? `${m.formula} − volume cedido à alvenaria` : m.formula,
+      ...(s.itemCode ? { itemCode: s.itemCode, descricao: s.descricao ?? '' } : {}),
     };
   });
   const estruturas = estruturasTodas.filter((q) => q.fase === 'NOVO');
@@ -1965,6 +2094,7 @@ export function computeQuantities(
 
   // ── Ambientes ─────────────────────────────────────────────────────────────
   const paredesParaArea = paredesDaArea(model);
+  const ambientesComTrecho = new Set((model.revestimentos ?? []).map((r) => r.spaceUid).filter((u): u is string => !!u));
   const ambientes: QuantidadeAmbiente[] = model.spaces.map((s) => {
     // Guarda-corpo como parede (quant-1.30.0): o piso da varanda vai até a face de dentro dele.
     const { areaMm2: pisoMm2, formula } = areaRecuada(s.ring, paredesParaArea);
@@ -2030,7 +2160,27 @@ export function computeQuantities(
     // P2.8: pé-direito útil = pavimento − rebaixo do forro declarado (E7.2).
     const nivelDoAmbiente = model.levels.find((l) => l.id === s.levelId);
     const peDireitoUtilMm = Math.max(0, (nivelDoAmbiente?.defaultHeightMm ?? 0) - (acab?.forro?.rebaixoMm ?? 0));
+
+    // REVESTIMENTO DE PAREDE (quant-1.31.0): o derivado só vale sem trecho do ambiente.
+    let revestimento: QuantidadeAmbiente['revestimento'];
+    if (acab?.parede && !ambientesComTrecho.has(s.labelUid ?? '')) {
+      const baseMm = acab.parede.baseMm;
+      const topoMm = Math.max(baseMm, acab.parede.topoMm ?? peDireitoUtilMm);
+      const vaosMm2 = aberturasDoAmbiente(s, model.walls, model.openings).reduce(
+        (soma, o) => soma + o.widthMm * alturaDoVaoNaFaixa(o, baseMm, topoMm),
+        0,
+      );
+      const areaMm2 = Math.max(0, (s.perimeterMm - semParedeMm) * (topoMm - baseMm) - vaosMm2);
+      revestimento = {
+        baseM: baseMm / 1000,
+        topoM: topoMm / 1000,
+        areaM2: areaMm2 / MM2_PARA_M2,
+        modelo: acab.parede.modelo ?? null,
+        camadas: camadasNaArea(acab.parede.camadas, areaMm2),
+      };
+    }
     return {
+      ...(revestimento ? { revestimento } : {}),
       ...(acab?.piso ? { piso: { camadas: medirCamadas(acab.piso) } } : {}),
       ...(acab?.forro ? { forro: { rebaixoM: acab.forro.rebaixoMm / 1000, camadas: medirCamadas(acab.forro.camadas) } } : {}),
       ...(acab && acab.rodape !== undefined ? { rodapeDeclarado: acab.rodape ? { ...acab.rodape } : null } : {}),
@@ -2069,8 +2219,14 @@ export function computeQuantities(
     for (const c of a.piso?.camadas ?? []) somarAcabamento('PISO', c.itemCode, c.descricao, c.funcao, c.areaM2, c.volumeM3, 0);
     for (const c of a.forro?.camadas ?? []) somarAcabamento('FORRO', c.itemCode, c.descricao, c.funcao, c.areaM2, c.volumeM3, 0);
     if (a.rodapeDeclarado) somarAcabamento('RODAPE', a.rodapeDeclarado.itemCode, a.rodapeDeclarado.descricao, null, a.areaRodapeM2, 0, a.comprimentoRodapeM);
+    for (const c of a.revestimento?.camadas ?? []) somarAcabamento('REVESTIMENTO', c.itemCode, c.descricao, c.funcao, c.areaM2, c.volumeM3, 0);
   }
-  const ORDEM_ESCOPO = { PISO: 0, FORRO: 1, RODAPE: 2 } as const;
+  // TRECHOS DE REVESTIMENTO (quant-1.31.0).
+  const revestimentos: QuantidadeRevestimento[] = (model.revestimentos ?? []).map((r) => medirTrechoDeRevestimento(model, r));
+  for (const r of revestimentos) {
+    for (const c of r.camadas) somarAcabamento('REVESTIMENTO', c.itemCode, c.descricao, c.funcao, c.areaM2, c.volumeM3, r.comprimentoM);
+  }
+  const ORDEM_ESCOPO = { PISO: 0, FORRO: 1, RODAPE: 2, REVESTIMENTO: 3 } as const;
   const porAcabamento = [...acabamentos.values()].sort(
     (a, b) => ORDEM_ESCOPO[a.escopo] - ORDEM_ESCOPO[b.escopo] || a.itemCode.localeCompare(b.itemCode) || (a.funcao ?? '').localeCompare(b.funcao ?? ''),
   );
@@ -2250,6 +2406,7 @@ export function computeQuantities(
     guardaCorpos,
     muros,
     rodapes,
+    revestimentos,
     trechos,
     sobreposicoes,
     conexoes,

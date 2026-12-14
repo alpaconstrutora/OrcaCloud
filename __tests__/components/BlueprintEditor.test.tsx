@@ -1194,22 +1194,22 @@ describe('BlueprintEditor · quantitativos', () => {
     await abrirComponentes(user);
     await user.click(await screen.findByRole('button', { name: /^P1 · Pilar/ }));
     const seletor = await screen.findByTestId('seletor-de-tipo-estrutura');
-    expect(seletor).toHaveTextContent(/Sem tipo salvo com estas propriedades · 2 peças iguais/);
-    const select = (await within(seletor).findByLabelText(/Aplicar um tipo de estrutura salvo/)) as HTMLSelectElement;
+    expect(seletor).toHaveTextContent(/Sem modelo salvo com estas propriedades · 2 peças iguais/);
+    const select = (await within(seletor).findByLabelText(/Aplicar um modelo de estrutura salvo/)) as HTMLSelectElement;
     await waitFor(() => expect(select).toBeEnabled());
     await user.selectOptions(select, 'tp_1');
     // A peça virou 30×30 (o campo Largura mostra 30) e o seletor a reconhece como P-30, agora sozinha.
     expect(await screen.findByLabelText(/Largura da seção.*Agora: 30/)).toBeInTheDocument();
-    expect(screen.getByTestId('seletor-de-tipo-estrutura')).toHaveTextContent(/Tipo P-30 · só esta peça/);
+    expect(screen.getByTestId('seletor-de-tipo-estrutura')).toHaveTextContent(/Modelo P-30 · só esta peça/);
     // Salvar tipo: nome sugerido inline, Enter grava pelo serviço.
-    await user.click(within(screen.getByTestId('seletor-de-tipo-estrutura')).getByRole('button', { name: /salvar tipo/i }));
-    const nome = screen.getByLabelText(/Nome do tipo de estrutura/) as HTMLInputElement;
+    await user.click(within(screen.getByTestId('seletor-de-tipo-estrutura')).getByRole('button', { name: /salvar modelo/i }));
+    const nome = screen.getByLabelText(/Nome do modelo de estrutura/) as HTMLInputElement;
     expect(nome.value).toBe('Pilar 30×30 · 2,80 m');
     // A gravação passa por `resolveWriteOrg` (REGRA #5), que sem organização no
     // topo abre o modal de escolha — fora do alcance deste teste; o caminho de
-    // gravar é o mesmo do tipo de parede, coberto em `PainelCamadasParede.test`.
+    // gravar é o do `SeletorDeTipo`, o mesmo de guarda-corpo, muro e vaga.
     await user.keyboard('{Escape}');
-    expect(screen.queryByLabelText(/Nome do tipo de estrutura/)).toBeNull();
+    expect(screen.queryByLabelText(/Nome do modelo de estrutura/)).toBeNull();
     listElementTypes.mockResolvedValue([]);
   });
 
@@ -3064,7 +3064,7 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(linha('Dormitório 2')).toHaveTextContent(/0,00/);
     // Tipo PISO salvo na organização: aplicar troca as camadas e o rodapé (3,3 cm de piso, rodapé 5 cm).
     const seletorPiso = await within(within(g()).getByTestId('editor-de-acabamentos')).findByTestId('seletor-de-tipo-piso');
-    const selectTipo = (await within(seletorPiso).findByLabelText(/Aplicar um tipo de piso/)) as HTMLSelectElement;
+    const selectTipo = (await within(seletorPiso).findByLabelText(/Aplicar um modelo de piso/)) as HTMLSelectElement;
     await waitFor(() => expect(selectTipo).toBeEnabled());
     await user.selectOptions(selectTipo, 'tp_piso');
     expect(linha('Dormitório 1')).toHaveTextContent(/Vinílico · 33 mm/);
@@ -3254,6 +3254,66 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(b).toHaveAttribute('title', expect.stringMatching(/Parede curva/));
   }, 60000);
 
+  // MODELO DE PAREDE (13/12/2026, docs/planos/2026-12-13-modelos-de-parede-e-composicoes.md): o painel da parede aplica
+  // um modelo da família PAREDE com a face externa (1ª camada) para o lado SEM ambiente; virar faces inverte; a
+  // ferramenta Parede desenha já com o modelo. Um Ctrl+Z desfaz a aplicação.
+  it('modelo de parede: o painel aplica com a externa para fora, vira as faces, desfaz num passo; a ferramenta desenha com o modelo', async () => {
+    catalogoDeTipos.push(
+      { id: 'tp_par', organizationId: 'org_1', familia: 'PAREDE', nome: 'Externa 19', active: true, createdAt: '', updatedAt: '',
+        propriedades: { familia: 'PAREDE', funcaoDaParede: 'EXTERNA', camadas: [
+          { espessuraMm: 25, itemCode: 'X1', descricao: 'Reboco de fora', funcao: 'REVESTIMENTO' },
+          { espessuraMm: 140, itemCode: 'X2', descricao: 'Bloco', funcao: 'VEDACAO' },
+          { espessuraMm: 15, itemCode: 'X3', descricao: 'Gesso de dentro', funcao: 'ACABAMENTO' },
+        ] } },
+    );
+    const k = await import('../../utils/blueprintKernel');
+    let m = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const t = m.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number) =>
+      ({ type: 'AddWall', levelId: t, a: k.point(ax, ay), b: k.point(bx, by), thicknessMm: 150, heightMm: 2800 }) as const;
+    m = k.applyBatch(m, [w(0, 0, 4000, 0), w(4000, 0, 4000, 3000), w(4000, 3000, 0, 3000), w(0, 3000, 0, 0)]).model;
+    loadBranchModel.mockResolvedValue(m);
+    await montar();
+    const user = userEvent.setup();
+    await abrirComponentes(user);
+    await user.click(await screen.findByRole('button', { name: /^Parede 1/ }));
+    const select = (await screen.findByRole('combobox', { name: /^modelo de parede$/i })) as HTMLSelectElement;
+    await waitFor(() => expect(select).toBeEnabled());
+    await user.selectOptions(select, 'Externa 19');
+    // Parede 1 vai de (0,0) a (4000,0) e o ambiente fica em +y, à ESQUERDA dela: a externa vai para a direita,
+    // então a lista (esquerda → direita) começa pelo gesso de dentro.
+    const ordem = () => {
+      const texto = screen.getByTestId('parede-modelo').parentElement!.textContent ?? '';
+      return texto.indexOf('Gesso de dentro') < texto.indexOf('Reboco de fora') ? 'dentro-fora' : 'fora-dentro';
+    };
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^modelo de parede$/i })).toHaveValue('Externa 19'));
+    expect(ordem()).toBe('dentro-fora');
+    expect(screen.getByText('soma das camadas').parentElement).toHaveTextContent('180 mm');
+    // Virar faces: a ordem inverte e a peça continua "do modelo" (não fica ajustada).
+    await user.click(screen.getByRole('button', { name: /virar faces/i }));
+    expect(ordem()).toBe('fora-dentro');
+    expect(screen.queryByText(/ajustada na peça/i)).toBeNull();
+    // Dois Ctrl+Z: virar, depois aplicar (cada gesto um passo) — a parede volta a homogênea de 150.
+    const desfazer = () => within(screen.getByRole('toolbar')).getByRole('button', { name: /^desfazer/i });
+    // Desfazer limpa a seleção (useBlueprintEditor): reseleciona para ler o painel.
+    await user.click(desfazer());
+    await user.click(await screen.findByRole('button', { name: /^Parede 1/ }));
+    await waitFor(() => expect(ordem()).toBe('dentro-fora'));
+    await user.click(desfazer());
+    await user.click(await screen.findByRole('button', { name: /^Parede 1/ }));
+    expect(await screen.findByText(/parede homogênea de 150 mm/i)).toBeInTheDocument();
+    // A ferramenta Parede: escolher o modelo trava a espessura na soma das camadas e diz por quê.
+    // (a ferramenta Parede é a que o editor abre ativa — `data-ferramenta="parede"`)
+    const daFerramenta = screen.getByRole('combobox', { name: /modelo da próxima parede/i });
+    await user.selectOptions(daFerramenta, 'Externa 19');
+    const esp = within(daFerramenta.closest('label')!.parentElement!).getByRole('combobox', { name: /^espessura/i });
+    expect(esp).toBeDisabled();
+    expect(esp).toHaveAttribute('title', expect.stringMatching(/vem do modelo.*180 mm/));
+    // Revisão final: o canvas resolve o eixo (traço pela face), a prévia e as mitras com a espessura do MODELO.
+    expect(document.querySelector('[data-ferramenta]')).toHaveAttribute('data-espessura-da-ferramenta', '180');
+    catalogoDeTipos.splice(catalogoDeTipos.findIndex((x) => x.id === 'tp_par'), 1);
+  }, 60000);
+
   it('biblioteca de materiais (E7.4): a tela lista os materiais e o uso no desenho; criar valida e grava; o seletor da biblioteca põe o código na camada do piso; o quantitativo mostra massa e custo; o ribbon conta os códigos fora da biblioteca', async () => {
     const porcelanato = { id: 'mat_1', organization_id: 'org_1', codigo: 'INT-PORCELANATO', nome: 'Porcelanato', fonte: 'INTERNA', unidade: 'm²', custo: 120, fabricante: 'Portobello', densidade_kg_m3: 2300, condutividade_w_mk: 1.05, cor: '#f1f5f9', funcao: 'ACABAMENTO', espessura_padrao_mm: 10, propriedades: {}, active: true, created_at: '', updated_at: '' };
     const contrapiso = { ...porcelanato, id: 'mat_2', codigo: 'INT-CONTRAPISO', nome: 'Contrapiso', unidade: 'm³', custo: 600, densidade_kg_m3: 2000, condutividade_w_mk: 1.15, funcao: 'REVESTIMENTO', espessura_padrao_mm: 40 };
@@ -3318,6 +3378,32 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(within(screen.getByTestId('tarefa-acabamentos')).getByRole('row', { name: 'Ambiente Sala' })).toHaveTextContent(/Porcelanato · 50 mm/);
     listMateriais.mockResolvedValue([]);
     useStore.setState({ organizations: orgsAntes });
+  }, 60000);
+
+  // REVESTIMENTO DE PAREDE (13/12/2026): o ambiente declara o revestimento; "Gerar trechos" vira a declaração em um
+  // trecho por parede, num lote só (um Ctrl+Z), e o botão desliga dizendo quantos já existem.
+  it('Piso, forro e paredes: "Gerar trechos" cria um trecho por parede num lote; com trechos o botão desliga; Desfazer tira', async () => {
+    const k = await import('../../utils/blueprintKernel');
+    let m = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const t = m.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number) =>
+      ({ type: 'AddWall', levelId: t, a: k.point(ax, ay), b: k.point(bx, by), thicknessMm: 150, heightMm: 2800 }) as const;
+    m = k.applyBatch(m, [w(0, 0, 2000, 0), w(2000, 0, 2000, 3000), w(2000, 3000, 0, 3000), w(0, 3000, 0, 0)]).model;
+    m = k.applyCommand(m, { type: 'NameSpace', spaceId: m.spaces[0].id, name: 'Banheiro', acabamentos: { parede: { camadas: [{ espessuraMm: 8, itemCode: '', descricao: 'Cerâmica', funcao: 'ACABAMENTO' }], baseMm: 0, topoMm: null, modelo: 'Cerâmica até o teto' } } }).model;
+    loadBranchModel.mockResolvedValue(m);
+    await montar();
+    const user = userEvent.setup();
+    const detalhe = await abrirDetalheDoAmbiente('Banheiro');
+    await user.click(within(detalhe).getByRole('button', { name: 'Acabamentos de Banheiro' }));
+    const gaveta = await screen.findByTestId('tarefa-acabamentos');
+    const gerar = () => within(screen.getByTestId('tarefa-acabamentos')).getByRole('button', { name: /gerar trechos/i });
+    expect(within(gaveta).getByRole('row', { name: 'Ambiente Banheiro' })).toHaveTextContent(/Cerâmica até o teto · até o teto/);
+    await user.click(gerar());
+    await waitFor(() => expect(within(screen.getByTestId('tarefa-acabamentos')).getByRole('row', { name: 'Ambiente Banheiro' })).toHaveTextContent(/4 trecho\(s\)/));
+    expect(gerar()).toBeDisabled();
+    expect(gerar()).toHaveAttribute('title', expect.stringMatching(/já tem 4 trechos/));
+    await user.click(within(screen.getByRole('toolbar')).getByRole('button', { name: /^desfazer/i }));
+    await waitFor(() => expect(within(screen.getByTestId('tarefa-acabamentos')).getByRole('row', { name: 'Ambiente Banheiro' })).not.toHaveTextContent(/trecho/));
   }, 60000);
 
   it('anotações (E8.1): os botões de Inserir contam por tipo (planta e corte), armam a ferramenta e desarmam no segundo clique', async () => {
@@ -7584,13 +7670,10 @@ describe('BlueprintEditor · catálogo de tipos (P2.3)', () => {
     const k = await import('../../utils/blueprintKernel');
     const nivel = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });
     const t = nivel.model.levels[0].id;
-    // Dois pilares 19×40 — a assinatura da semente "Pilar 19×40".
-    loadBranchModel.mockResolvedValue(
-      k.applyBatch(nivel.model, [
-        { type: 'AddStructural', levelId: t, kind: 'PILAR', pontos: [k.point(1000, 1000)], larguraMm: 190, profundidadeMm: 400, alturaMm: 2800, baseMm: 0 },
-        { type: 'AddStructural', levelId: t, kind: 'PILAR', pontos: [k.point(4000, 1000)], larguraMm: 190, profundidadeMm: 400, alturaMm: 2800, baseMm: 0 },
-      ]).model,
-    );
+    // MODELOS DE PAREDE (13/12/2026): estrutura e telhado foram para Modelos › Construção — a tela Tipos ficou com os
+    // pontos (TERMINAL); a contagem de usos por assinatura segue coberta em blueprintCatalogoDeTipos.test.ts.
+    void t;
+    loadBranchModel.mockResolvedValue(nivel.model);
     const { useStore } = await import('../../store/useStore');
     const orgsAntes = useStore.getState().organizations;
     useStore.setState({ organizations: [{ id: 'org_1', name: 'Org de teste', members: [] }] as never });
@@ -7602,35 +7685,36 @@ describe('BlueprintEditor · catálogo de tipos (P2.3)', () => {
       const tela = await screen.findByTestId('tela-catalogo-de-tipos');
       expect(document.querySelector('[data-tela="tipos"]')?.className).not.toMatch(/fixed|inset-0/);
       expect(tela).toHaveTextContent(/Nenhum tipo ainda/);
-      // Semear: uma organização na loja → sem modal; o dublê recebe a org e as 18 sementes.
+      // Semear: uma organização na loja → sem modal; o dublê recebe a org e só as sementes de ponto.
       await user.click(within(tela).getByTestId('semear-tipos'));
-      await waitFor(() => expect(upsertElementTypes).toHaveBeenCalledWith('org_1', expect.arrayContaining([expect.objectContaining({ nome: 'Pilar 19×40' })])));
-      await waitFor(() => expect(within(tela).getByText('Pilar 19×40')).toBeInTheDocument());
-      // 24 (09/12/2026): as escadas passaram para Modelos de componentes — a tela Tipos semeia só as famílias dela.
-      expect(within(tela).getByTestId('aviso-do-catalogo')).toHaveTextContent(/24 tipo\(s\) padrão criados/);
+      await waitFor(() => expect(upsertElementTypes).toHaveBeenCalledWith('org_1', expect.arrayContaining([expect.objectContaining({ nome: 'TUG 100 VA a 30 cm' })])));
+      const semeadas = (upsertElementTypes.mock.calls[0][1] as { propriedades: { familia: string } }[]).map((x) => x.propriedades.familia);
+      expect(new Set(semeadas)).toEqual(new Set(['TERMINAL']));
+      await waitFor(() => expect(within(tela).getByText('TUG 100 VA a 30 cm')).toBeInTheDocument());
+      expect(within(tela).getByTestId('aviso-do-catalogo')).toHaveTextContent(new RegExp(`${semeadas.length} tipo\\(s\\) padrão criados`));
       expect(within(tela).getByTestId('semear-tipos')).toBeDisabled();
-      const p1940 = catalogoDeTipos.find((x) => x.nome === 'Pilar 19×40')!;
-      expect(within(tela).getByTestId(`usos-${p1940.id}`)).toHaveTextContent('2');
+      const tug = catalogoDeTipos.find((x) => x.nome === 'TUG 100 VA a 30 cm')!;
+      expect(within(tela).getByTestId(`usos-${tug.id}`)).toHaveTextContent('—');
       // Renomear: duplicado na família é recusado; nome novo grava.
-      await user.click(within(tela).getByRole('button', { name: 'Renomear Pilar 19×40' }));
+      await user.click(within(tela).getByRole('button', { name: 'Renomear TUG 100 VA a 30 cm' }));
       const campo = within(tela).getByLabelText('Novo nome do tipo');
       await user.clear(campo);
-      await user.type(campo, 'pilar 20×40');
+      await user.type(campo, 'tug 100 va a 110 cm');
       await user.click(within(tela).getByTestId('salvar-nome-do-tipo'));
       expect(within(tela).getByTestId('erro-do-catalogo')).toHaveTextContent(/Já existe/);
       await user.clear(within(tela).getByLabelText('Novo nome do tipo'));
-      await user.type(within(tela).getByLabelText('Novo nome do tipo'), 'Pilar padrão P1');
+      await user.type(within(tela).getByLabelText('Novo nome do tipo'), 'Tomada padrão T1');
       await user.click(within(tela).getByTestId('salvar-nome-do-tipo'));
-      await waitFor(() => expect(within(tela).getByText('Pilar padrão P1')).toBeInTheDocument());
-      // Desativar: risca e muda o status; excluir passa pela confirmação e avisa dos usos.
-      await user.click(within(tela).getByRole('button', { name: /^Desativar Pilar padrão P1/ }));
-      await waitFor(() => expect(within(tela).getByText('Pilar padrão P1').className).toMatch(/line-through/));
-      await user.click(within(tela).getByRole('button', { name: 'Excluir Pilar padrão P1' }));
+      await waitFor(() => expect(within(tela).getByText('Tomada padrão T1')).toBeInTheDocument());
+      // Desativar: risca e muda o status; excluir passa pela confirmação.
+      await user.click(within(tela).getByRole('button', { name: /^Desativar Tomada padrão T1/ }));
+      await waitFor(() => expect(within(tela).getByText('Tomada padrão T1').className).toMatch(/line-through/));
+      await user.click(within(tela).getByRole('button', { name: 'Excluir Tomada padrão T1' }));
       const dialog = await screen.findByRole('dialog');
-      expect(dialog).toHaveTextContent(/2 peça\(s\) do desenho têm esta assinatura e CONTINUAM/);
+      expect(dialog).toHaveTextContent(/some do seletor/);
       await user.click(within(dialog).getByRole('button', { name: /^excluir$/i }));
-      await waitFor(() => expect(within(tela).queryByText('Pilar padrão P1')).toBeNull());
-      expect(catalogoDeTipos.find((x) => x.nome === 'Pilar padrão P1')).toBeUndefined();
+      await waitFor(() => expect(within(tela).queryByText('Tomada padrão T1')).toBeNull());
+      expect(catalogoDeTipos.find((x) => x.nome === 'Tomada padrão T1')).toBeUndefined();
     } finally {
       useStore.setState({ organizations: orgsAntes });
     }
@@ -8612,9 +8696,9 @@ describe('BlueprintEditor · estender parede até a face', () => {
     ]);
 
     // Fechado, o comando não está no DOM; abrir o menu o traz.
-    expect(screen.queryByRole('button', { name: /^piso e forro/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^piso, forro e paredes/i })).not.toBeInTheDocument();
     await user.click(within(projeto).getByRole('button', { name: /^Acabamentos/ }));
-    expect(screen.getByRole('button', { name: /^piso e forro/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^piso, forro e paredes/i })).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
     // RECOLHER: some o painel (e o acesso rápido junto); as abas ficam.

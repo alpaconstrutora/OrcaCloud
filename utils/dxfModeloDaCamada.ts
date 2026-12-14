@@ -10,17 +10,19 @@
  * Nada disso = sem modelo, como antes. É palpite: a tela mostra e a pessoa troca.
  */
 import type { TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
-import type { PropriedadesDeComponente, PropriedadesDeGuardaCorpo, PropriedadesDeMuro } from './blueprintTipos';
+import { somaDasCamadas } from './blueprintKernel';
+import type { PropriedadesDeComponente, PropriedadesDeGuardaCorpo, PropriedadesDeMuro, PropriedadesDeParede } from './blueprintTipos';
+import { CAMADA_PAREDE_OPURA } from './dxfPadraoOpura';
 import { larguraDoNome } from './dxfParaKernel';
 
 /** `COMPONENTE` (12/12/2026): móvel e louça — pareados por BLOCO, não por camada (`dxfMovelDoBloco`). */
-export type CategoriaDoModelo = 'PORTA' | 'JANELA' | 'GUARDA_CORPO' | 'MURO' | 'COMPONENTE';
+export type CategoriaDoModelo = 'PORTA' | 'JANELA' | 'GUARDA_CORPO' | 'MURO' | 'COMPONENTE' | 'PAREDE';
 
 export interface ModeloParaParear {
   id: string;
   nome: string;
   categoria: CategoriaDoModelo;
-  /** Só esquadria: a largura do vão do modelo. */
+  /** Esquadria: a largura do vão do modelo. Parede (13/12/2026): a soma das camadas. */
   larguraMm?: number;
 }
 
@@ -43,15 +45,18 @@ export function palpiteDeModelo(camada: string, papel: string, modelos: readonly
   const igual = daCategoria.find((m) => nomeParaComparar(m.nome) === c);
   if (igual) return igual.id;
   const contem = (longo: string, curto: string) => curto.length > 0 && ` ${longo} `.includes(` ${curto} `);
+  // Parede (13/12/2026): a camada de uma palavra só ("PAREDE") é genérica — não pega o modelo que tenha a palavra.
+  const generica = papel === 'PAREDE' && !c.includes(' ');
   // Contido: o modelo de nome mais comprido primeiro (o mais específico).
   const contidos = daCategoria
     .filter((m) => {
       const n = nomeParaComparar(m.nome);
-      return contem(n, c) || contem(c, n);
+      return (!generica && contem(n, c)) || contem(c, n);
     })
     .sort((a, b) => b.nome.length - a.nome.length);
   if (contidos.length > 0) return contidos[0].id;
-  const largura = larguraDoNome(camada);
+  // Parede: a espessura escrita na camada do padrão ÒPURA (`OPURA-PAREDE-<mm>`) = o modelo com a mesma soma.
+  const largura = papel === 'PAREDE' ? (CAMADA_PAREDE_OPURA.test(camada) ? Number(CAMADA_PAREDE_OPURA.exec(camada)![1]) : null) : larguraDoNome(camada);
   if (largura !== null) {
     const daLargura = daCategoria.filter((m) => m.larguraMm === largura).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     if (daLargura.length > 0) return daLargura[0].id;
@@ -71,7 +76,39 @@ export type ModeloDaImportacao =
     })
   | (ModeloParaParear & { categoria: 'GUARDA_CORPO'; propriedades: PropriedadesDeGuardaCorpo })
   | (ModeloParaParear & { categoria: 'MURO'; propriedades: PropriedadesDeMuro })
-  | (ModeloParaParear & { categoria: 'COMPONENTE'; propriedades: PropriedadesDeComponente });
+  | (ModeloParaParear & { categoria: 'COMPONENTE'; propriedades: PropriedadesDeComponente })
+  | ModeloDeParedeDaImportacao;
+
+export type ModeloDeParedeDaImportacao = ModeloParaParear & { categoria: 'PAREDE'; larguraMm: number; propriedades: PropriedadesDeParede };
+
+/** O modelo de parede do catálogo como a importação o pareia: a largura é a soma das camadas. */
+export function modeloDeParedeDaImportacao(id: string, nome: string, propriedades: PropriedadesDeParede): ModeloDeParedeDaImportacao {
+  return { id, nome, categoria: 'PAREDE', larguraMm: somaDasCamadas(propriedades.camadas), propriedades };
+}
+
+/** Folga entre a largura medida no desenho e a soma das camadas do modelo antes de o resumo apontar. */
+export const FOLGA_DA_PAREDE_MM = 5;
+
+/**
+ * Os campos do `AddWall` que o modelo de parede decide (13/12/2026): as camadas (a espessura passa a ser a soma) e o
+ * nome. A ordem é a do modelo — externa à esquerda de a→b, como a parede desenhada com modelo ativo: o desenho
+ * importado não diz de que lado fica a rua; "Virar faces" troca. O EIXO é o medido; acima da folga, o resumo aponta.
+ */
+export function camposDaParedePeloModelo(modelo: ModeloDeParedeDaImportacao, larguraMedidaMm: number) {
+  const camadas = modelo.propriedades.camadas.map((c) => ({ ...c, ...(c.hachura ? { hachura: { ...c.hachura } } : {}) }));
+  return { campos: { camadas, modelo: modelo.nome }, divergente: Math.abs(larguraMedidaMm - modelo.larguraMm) > FOLGA_DA_PAREDE_MM };
+}
+
+/** "3 paredes com o modelo de largura diferente da medida (mais de 5 mm) — ficou o modelo: 'Drywall 95': medida de 120 e 150 mm". */
+export function textoDaParedeDivergente(lista: readonly { nome: string; medidaMm: number }[]): string {
+  const porNome = new Map<string, number[]>();
+  for (const d of lista) porNome.set(d.nome, [...new Set([...(porNome.get(d.nome) ?? []), Math.round(d.medidaMm)])]);
+  const grupos = [...porNome].map(([nome, medidas]) => {
+    const m = [...medidas].sort((a, b) => a - b);
+    return `'${nome}': medida de ${m.length > 1 ? `${m.slice(0, -1).join(', ')} e ${m[m.length - 1]}` : m[0]} mm`;
+  });
+  return `${lista.length} ${lista.length === 1 ? 'parede' : 'paredes'} com o modelo de largura diferente da medida (mais de ${FOLGA_DA_PAREDE_MM} mm) — ficou o modelo: ${grupos.join('; ')}`;
+}
 
 export type ModeloDeEsquadriaDaImportacao = Extract<ModeloDaImportacao, { categoria: 'PORTA' | 'JANELA' }>;
 

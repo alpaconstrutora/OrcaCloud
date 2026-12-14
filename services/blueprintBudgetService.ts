@@ -32,6 +32,7 @@ import {
   gerarLancamentosDeCamadas,
   gerarLancamentosDeAcabamentos,
   gerarLancamentosDeGuardaCorpos,
+  gerarLancamentosDeEstruturas,
   gerarLancamentosDeInstalacoes,
   gerarLancamentosDeEsquadrias,
   gerarLancamentosDasPartesDeEsquadria,
@@ -370,6 +371,8 @@ export async function preverLancamentos(
   const dasCamadas = gerarLancamentosDeCamadas(quant, itens, contexto, equivalencias);
   const dosAcabamentos = gerarLancamentosDeAcabamentos(quant, itens, contexto, equivalencias);
   const dosGuardaCorpos = gerarLancamentosDeGuardaCorpos(quant, itens, contexto, equivalencias);
+  // Modelos de parede (13/12/2026): a peça estrutural com material vira linha pelo código (m³); o de-para a deixa de fora.
+  const dasEstruturas = gerarLancamentosDeEstruturas(quant, itens, contexto, equivalencias);
   const dasEsquadrias = gerarLancamentosDeEsquadrias(quant, itens, contexto, equivalencias);
   // Frente 3a: cada parte do modelo com código (marco, folha, vidro, travessa) SOMA uma linha à do modelo.
   const dasPartesDasEsquadrias = gerarLancamentosDasPartesDeEsquadria(model, itens, contexto, equivalencias);
@@ -391,12 +394,13 @@ export async function preverLancamentos(
   // alvenaria genérica e outra por material. A prévia mostra os dois blocos
   // separados justamente para que isso fique visível ANTES de aplicar.
   const resultado: ResultadoGeracao = {
-    entries: [...doDePara.entries, ...dasCamadas.entries, ...dosAcabamentos.entries, ...dosGuardaCorpos.entries, ...dasEsquadrias.entries, ...dasPartesDasEsquadrias.entries, ...dasPecasDosGuardaCorpos.entries, ...dosComponentes.entries, ...dasPartesDasEscadas.entries, ...dasInstalacoes.entries],
+    entries: [...doDePara.entries, ...dasCamadas.entries, ...dosAcabamentos.entries, ...dosGuardaCorpos.entries, ...dasEstruturas.entries, ...dasEsquadrias.entries, ...dasPartesDasEsquadrias.entries, ...dasPecasDosGuardaCorpos.entries, ...dosComponentes.entries, ...dasPartesDasEscadas.entries, ...dasInstalacoes.entries],
     divergencias: [
       ...doDePara.divergencias,
       ...dasCamadas.divergencias,
       ...dosAcabamentos.divergencias,
       ...dosGuardaCorpos.divergencias,
+      ...dasEstruturas.divergencias,
       ...dasEsquadrias.divergencias,
       ...dasPartesDasEsquadrias.divergencias,
       ...dasPecasDosGuardaCorpos.divergencias,

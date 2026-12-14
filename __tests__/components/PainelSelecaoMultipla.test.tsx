@@ -115,3 +115,36 @@ describe('PainelSelecaoMultipla', () => {
     expect(screen.queryByText(/Desfazer reverte só as paredes/)).toBeNull();
   });
 });
+
+// MODELO DE PAREDE (13/12/2026): aplicar um modelo a todas as paredes selecionadas, num gesto (um lote no editor).
+describe('PainelSelecaoMultipla · modelo de parede', () => {
+  const modelo = (nome: string) => ({
+    id: `t_${nome}`,
+    organizationId: 'org_1',
+    familia: 'PAREDE' as const,
+    nome,
+    propriedades: { familia: 'PAREDE' as const, funcaoDaParede: 'INTERNA' as const, camadas: [{ espessuraMm: 140, itemCode: '', descricao: '', funcao: 'VEDACAO' as const }] },
+    active: true,
+    createdAt: '',
+    updatedAt: '',
+  });
+
+  it('escolher o modelo chama onModeloDeParede com o nome', async () => {
+    const onModeloDeParede = vi.fn();
+    montar({ modelosDeParede: [modelo('Interna 14')], onModeloDeParede });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /modelo das paredes selecionadas/i }), 'Interna 14');
+    expect(onModeloDeParede).toHaveBeenCalledWith('Interna 14');
+  });
+
+  it('sem modelos o seletor fica desligado e diz por quê', () => {
+    montar({ modelosDeParede: [], onModeloDeParede: vi.fn() });
+    const sel = screen.getByRole('combobox', { name: /modelo das paredes selecionadas/i });
+    expect(sel).toBeDisabled();
+    expect(sel.getAttribute('title')).toMatch(/nenhum modelo de parede/i);
+  });
+
+  it('sem paredes na seleção o seletor não aparece', () => {
+    montar({ paredes: [], medicoes: [medicao('m1'), medicao('m2')], modelosDeParede: [modelo('Interna 14')], onModeloDeParede: vi.fn() });
+    expect(screen.queryByRole('combobox', { name: /modelo das paredes selecionadas/i })).toBeNull();
+  });
+});

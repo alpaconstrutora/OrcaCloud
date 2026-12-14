@@ -11,7 +11,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PainelImportarDxf from '../../components/blueprint/PainelImportarDxf';
 import { applyCommand, emptyModel } from '../../utils/blueprintKernel';
-import type { ModeloDaImportacao } from '../../utils/dxfModeloDaCamada';
+import { modeloDeParedeDaImportacao, type ModeloDaImportacao } from '../../utils/dxfModeloDaCamada';
+import type { CamadaParede } from '../../utils/blueprintKernel';
 
 vi.mock('../../services/blueprintDwgService', () => ({ converterDwgParaDxf: vi.fn() }));
 
@@ -75,8 +76,8 @@ describe('importar DXF · modelo por camada', () => {
     // "JANELAS" não lembra "J1": sem palpite. "MURO" está contido em "Muro de alvenaria 2,00 m".
     expect(seletor('JANELAS')!.value).toBe('');
     expect(seletor('MURO')!.value).toBe('mu');
-    // Camada de parede não tem modelo.
-    expect(seletor('PAREDE')).toBeNull();
+    // Camada de parede (13/12/2026): o seletor existe, só com modelos de parede; "PAREDE" é genérica — sem palpite.
+    expect(seletor('PAREDE')!.value).toBe('');
   });
 
   it('a porta sai com o modelo (nome, item, altura) e a LARGURA do vão; o resumo aponta o modelo de 80 num vão de 90', async () => {
@@ -112,5 +113,53 @@ describe('importar DXF · modelo por camada', () => {
     const comandos = importar(onImportar);
     expect(comandos.find((c) => c.type === 'AddGuardaCorpo')).toMatchObject({ tipo: 'GUARDA_CORPO', material: 'VIDRO', alturaMm: 1100, itemCode: 'GC-V', modelo: 'Guarda-corpo de vidro 1,10 m' });
     expect(comandos.find((c) => c.type === 'AddMuro')).toMatchObject({ tipo: 'ALVENARIA', alturaMm: 2000, espessuraMm: 150, modelo: 'Muro de alvenaria 2,00 m' });
+  });
+
+  // ─── MODELOS DE PAREDE (13/12/2026) ────────────────────────────────────────
+  const cam = (itemCode: string, espessuraMm: number, funcao: CamadaParede['funcao']): CamadaParede => ({ itemCode, espessuraMm, descricao: itemCode, funcao });
+  const ALV_15 = modeloDeParedeDaImportacao('a15', 'Alvenaria 15', { familia: 'PAREDE', funcaoDaParede: 'INTERNA', camadas: [cam('TST-REB', 15, 'REVESTIMENTO'), cam('TST-BLOCO', 120, 'VEDACAO'), cam('TST-REB', 15, 'REVESTIMENTO')] });
+  const DW_95 = modeloDeParedeDaImportacao('dw95', 'Drywall 95', { familia: 'PAREDE', funcaoDaParede: 'INTERNA', camadas: [cam('TST-PLACA', 13, 'ACABAMENTO'), cam('TST-MONT', 70, 'VEDACAO'), cam('TST-PLACA', 12, 'ACABAMENTO')] });
+
+  it('camada de parede: o modelo escolhido dá as camadas e o nome; a medida igual não aponta nada', async () => {
+    const { onImportar } = await abrir([...MODELOS, ALV_15, DW_95]);
+    expect([...seletor('PAREDE')!.options].map((o) => o.textContent)).toEqual(['—', 'Alvenaria 15', 'Drywall 95']);
+    fireEvent.change(seletor('PAREDE')!, { target: { value: 'a15' } });
+    expect(screen.queryByTestId('resumo-parede-divergente')).toBeNull();
+    const paredes = importar(onImportar).filter((c) => c.type === 'AddWall');
+    expect(paredes.length).toBeGreaterThan(0);
+    for (const w of paredes) expect(w).toMatchObject({ camadas: ALV_15.propriedades.camadas, modelo: 'Alvenaria 15' });
+  });
+
+  it('modelo de largura diferente da medida (> 5 mm): entra o modelo, e o resumo aponta', async () => {
+    const { onImportar } = await abrir([...MODELOS, ALV_15, DW_95]);
+    fireEvent.change(seletor('PAREDE')!, { target: { value: 'dw95' } });
+    expect(screen.getByTestId('resumo-parede-divergente').textContent).toMatch(/^1 parede com o modelo de largura diferente da medida \(mais de 5 mm\) — ficou o modelo: 'Drywall 95': medida de 150 mm$/);
+    const w = importar(onImportar).find((c) => c.type === 'AddWall')!;
+    expect(w.modelo).toBe('Drywall 95');
+  });
+
+  it('sem escolher: a parede entra como sempre (sem camadas, sem modelo)', async () => {
+    const { onImportar } = await abrir([...MODELOS, ALV_15]);
+    const w = importar(onImportar).find((c) => c.type === 'AddWall')!;
+    expect(w.camadas).toBeUndefined();
+    expect(w.modelo).toBeUndefined();
+  });
+
+  it('padrão ÒPURA: OPURA-PAREDE-<mm> pega o modelo da mesma soma, e o seletor fica no aviso do padrão', async () => {
+    const onImportar = vi.fn();
+    const nivel = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });
+    const { container } = render(<PainelImportarDxf model={nivel.model} levelIdAtivo={nivel.model.levels[0].id} onImportar={onImportar} modelos={[...MODELOS, ALV_15, DW_95]} />);
+    const L = (x1: number, y1: number, x2: number, y2: number, camada: string) => ['0', 'LINE', '8', camada, '10', String(x1), '20', String(y1), '11', String(x2), '21', String(y2)];
+    const texto = ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', ...L(0, 0, 4000, 0, 'OPURA-PAREDE-150'), ...L(0, 3000, 4000, 3000, 'OPURA-PAREDE-95'), '0', 'ENDSEC', '0', 'EOF'].join('\n');
+    const arquivo = new File([texto], 'opura.dxf', { type: 'application/dxf' });
+    Object.defineProperty(arquivo, 'text', { value: async () => texto });
+    fireEvent.change(container.querySelector('#importar-dxf-arquivo') as HTMLInputElement, { target: { files: [arquivo] } });
+    await waitFor(() => expect(screen.getByText('opura.dxf')).toBeTruthy());
+    expect(seletor('OPURA-PAREDE-150')!.value).toBe('a15');
+    expect(seletor('OPURA-PAREDE-95')!.value).toBe('dw95');
+    fireEvent.change(seletor('OPURA-PAREDE-95')!, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Importar/ }));
+    const paredes = (onImportar.mock.calls[0][0] as Array<Record<string, unknown>>).filter((c) => c.type === 'AddWall');
+    expect(paredes.map((w) => w.modelo ?? null).sort()).toEqual(['Alvenaria 15', null]);
   });
 });

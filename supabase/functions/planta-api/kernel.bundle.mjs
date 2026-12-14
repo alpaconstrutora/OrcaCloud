@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.124.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.125.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -1120,6 +1120,7 @@ function emptyModel() {
     subRegioes: [],
     ambientesDeclarados: [],
     rodapes: [],
+    revestimentos: [],
     etapas: [],
     verticesDoTerreno: [],
     quadras: [],
@@ -2424,7 +2425,10 @@ function projetar(model) {
       // aceito: recadastrar o item com outra grafia muda o hash sem a geometria
       // ter mudado. É por isso que ela fica FORA de `assinaturaDasCamadas`, que
       // é quem responde "é a mesma composição?" para unir parede e para o diff.
-      camadas: w.camadas?.length ? w.camadas.map(camadaCanonica) : void 0
+      camadas: w.camadas?.length ? w.camadas.map(camadaCanonica) : void 0,
+      // MODELO (0.125.0): nome do modelo de parede de onde as camadas vieram —
+      // só quando há camadas e o modelo foi declarado; ausente não muda o hash.
+      modelo: w.camadas?.length && w.modelo ? w.modelo : void 0
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.a.x - y.a.x || x.a.y - y.a.y || x.b.x - y.b.x || x.b.y - y.b.y || x.thicknessMm - y.thicknessMm || // Desempate pela COMPOSIÇÃO (0.11.0). Sem ele, duas paredes com a mesma
     // geometria e a mesma espessura total mas camadas diferentes (25+140+25
@@ -2519,6 +2523,10 @@ function projetar(model) {
       circular: s2.circular,
       // CAMADAS DA LAJE (0.91.0): só quando declaradas.
       camadas: s2.camadas?.length ? s2.camadas.map(camadaCanonica) : void 0,
+      // MODELO / MATERIAL (0.125.0): só quando declarados.
+      modelo: s2.modelo || void 0,
+      itemCode: s2.itemCode || void 0,
+      descricao: s2.descricao || void 0,
       rotacaoDeg: s2.rotacaoDeg,
       // `null` explícito, como em `boundaries.papel`: aqui a chave só existe
       // dentro de uma peça estrutural, que por definição é desenho novo — não
@@ -2551,6 +2559,8 @@ function projetar(model) {
       espessuraMm: r.espessuraMm,
       // CAMADAS (0.91.0): só quando declaradas — a disciplina das camadas da parede.
       camadas: r.camadas?.length ? r.camadas.map(camadaCanonica) : void 0,
+      // MODELO (0.125.0): nome do modelo de cobertura, só quando declarado.
+      modelo: r.modelo || void 0,
       // COBERTURA POR EXTRUSÃO (0.49.0): o eixo, só quando a água nasceu dele.
       extrusao: r.extrusao ? { a: { x: r.extrusao.a.x, y: r.extrusao.a.y }, b: { x: r.extrusao.b.x, y: r.extrusao.b.y } } : void 0,
       parametros: parametrosCanonicos(r.parametros)
@@ -3085,7 +3095,16 @@ function projetar(model) {
       acabamentos: l.acabamentos ? {
         piso: l.acabamentos.piso?.map(camadaCanonica),
         forro: l.acabamentos.forro ? { camadas: l.acabamentos.forro.camadas.map(camadaCanonica), rebaixoMm: l.acabamentos.forro.rebaixoMm } : void 0,
-        rodape: l.acabamentos.rodape === void 0 ? void 0 : l.acabamentos.rodape === null ? null : { alturaMm: l.acabamentos.rodape.alturaMm, itemCode: l.acabamentos.rodape.itemCode, descricao: l.acabamentos.rodape.descricao }
+        rodape: l.acabamentos.rodape === void 0 ? void 0 : l.acabamentos.rodape === null ? null : { alturaMm: l.acabamentos.rodape.alturaMm, itemCode: l.acabamentos.rodape.itemCode, descricao: l.acabamentos.rodape.descricao },
+        // MODELOS E REVESTIMENTO DE PAREDE (0.125.0): só quando declarados.
+        modeloDoPiso: l.acabamentos.modeloDoPiso || void 0,
+        modeloDoForro: l.acabamentos.modeloDoForro || void 0,
+        parede: l.acabamentos.parede ? {
+          camadas: l.acabamentos.parede.camadas.map(camadaCanonica),
+          baseMm: l.acabamentos.parede.baseMm,
+          topoMm: l.acabamentos.parede.topoMm,
+          modelo: l.acabamentos.parede.modelo || void 0
+        } : void 0
       } : void 0
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.at.x - y.at.x || x.at.y - y.at.y || cmpStr(x.name, y.name)
@@ -3115,6 +3134,21 @@ function projetar(model) {
       parametros: parametrosCanonicos(r.parametros)
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.pontos[0].x - y.pontos[0].x || x.pontos[0].y - y.pontos[0].y || cmpStr(x.itemCode, y.itemCode)
+  );
+  const revestimentos = ordenar(
+    model.revestimentos ?? [],
+    (r) => ({
+      level: nivel(r.levelId),
+      pontos: r.pontos.map((p) => ({ x: p.x, y: p.y })),
+      baseMm: r.baseMm,
+      topoMm: r.topoMm,
+      camadas: r.camadas.map(camadaCanonica),
+      modelo: r.modelo || void 0,
+      sugerido: r.sugerido ? true : void 0,
+      etiqueta: r.spaceUid ? indiceDaEtiquetaR.get(r.spaceUid) : void 0,
+      parametros: parametrosCanonicos(r.parametros)
+    }),
+    (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.pontos[0].x - y.pontos[0].x || x.pontos[0].y - y.pontos[0].y || x.baseMm - y.baseMm || cmpStr(assinaturaDasCamadas(x.camadas), assinaturaDasCamadas(y.camadas))
   );
   const indiceDaEtiqueta = new Map(labels.map((l, i) => [l.item.uid, i]));
   const indiceDaVaga = new Map(vagas.map((v, i) => [v.item.uid, i]));
@@ -3239,6 +3273,7 @@ function projetar(model) {
     muros: muros.length ? muros.map((m) => m.geom) : void 0,
     registrosDeLancamento: registrosDeLancamento.length ? registrosDeLancamento : void 0,
     rodapes: rodapes.length ? rodapes.map((r) => r.geom) : void 0,
+    revestimentos: revestimentos.length ? revestimentos.map((r) => r.geom) : void 0,
     trechos: trechos.length ? trechos.map((t) => t.geom) : void 0,
     terminais: terminais.length ? terminais.map((t) => t.geom) : void 0,
     quadros: quadros.length ? quadros.map((q) => q.geom) : void 0,
@@ -3280,6 +3315,7 @@ function projetar(model) {
     ...cameras.length ? { cameras: cameras.map((c) => c.item.uid ?? null) } : {},
     ...muros.length ? { muros: muros.map((m) => m.item.uid ?? null) } : {},
     rodapes: rodapes.map((r) => r.item.uid ?? null),
+    ...revestimentos.length ? { revestimentos: revestimentos.map((r) => r.item.uid ?? null) } : {},
     trechos: trechos.map((t) => t.item.uid ?? null),
     terminais: terminais.map((t) => t.item.uid ?? null),
     quadros: quadros.map((q) => q.item.uid ?? null),
@@ -3374,7 +3410,8 @@ function modelFromCanonicalPayload(payload) {
       // lista vazia, volta como nada — parede homogênea, que é o que um payload
       // de antes de 0.11.0 significa.
       ...w.camadas?.length ? {
-        camadas: w.camadas.map(camadaDoCanonico)
+        camadas: w.camadas.map(camadaDoCanonico),
+        ...w.modelo ? { modelo: w.modelo } : {}
       } : {}
     });
     return id;
@@ -3450,6 +3487,9 @@ function modelFromCanonicalPayload(payload) {
       baseMm: s2.baseMm,
       circular: s2.circular,
       ...s2.camadas?.length ? { camadas: s2.camadas.map(camadaDoCanonico) } : {},
+      ...s2.modelo ? { modelo: s2.modelo } : {},
+      ...s2.itemCode ? { itemCode: s2.itemCode } : {},
+      ...s2.descricao ? { descricao: s2.descricao } : {},
       rotacaoDeg: s2.rotacaoDeg,
       rotulo: s2.rotulo ?? null,
       ...s2.cedeSobreposicao ? { cedeSobreposicao: true } : {},
@@ -3472,6 +3512,7 @@ function modelFromCanonicalPayload(payload) {
       baseMm: r.baseMm,
       espessuraMm: r.espessuraMm,
       ...r.camadas?.length ? { camadas: r.camadas.map(camadaDoCanonico) } : {},
+      ...r.modelo ? { modelo: r.modelo } : {},
       ...r.extrusao ? { extrusao: { a: { x: r.extrusao.a.x, y: r.extrusao.a.y }, b: { x: r.extrusao.b.x, y: r.extrusao.b.y } } } : {},
       ...r.parametros && Object.keys(r.parametros).length > 0 ? { parametros: { ...r.parametros } } : {}
     });
@@ -3967,7 +4008,17 @@ function modelFromCanonicalPayload(payload) {
         acabamentos: {
           ...l.acabamentos.piso ? { piso: l.acabamentos.piso.map(camadaDoCanonico) } : {},
           ...l.acabamentos.forro ? { forro: { camadas: l.acabamentos.forro.camadas.map(camadaDoCanonico), rebaixoMm: l.acabamentos.forro.rebaixoMm } } : {},
-          ...l.acabamentos.rodape !== void 0 ? { rodape: l.acabamentos.rodape === null ? null : { alturaMm: l.acabamentos.rodape.alturaMm, itemCode: l.acabamentos.rodape.itemCode, descricao: l.acabamentos.rodape.descricao } } : {}
+          ...l.acabamentos.rodape !== void 0 ? { rodape: l.acabamentos.rodape === null ? null : { alturaMm: l.acabamentos.rodape.alturaMm, itemCode: l.acabamentos.rodape.itemCode, descricao: l.acabamentos.rodape.descricao } } : {},
+          ...l.acabamentos.modeloDoPiso ? { modeloDoPiso: l.acabamentos.modeloDoPiso } : {},
+          ...l.acabamentos.modeloDoForro ? { modeloDoForro: l.acabamentos.modeloDoForro } : {},
+          ...l.acabamentos.parede ? {
+            parede: {
+              camadas: l.acabamentos.parede.camadas.map(camadaDoCanonico),
+              baseMm: l.acabamentos.parede.baseMm,
+              topoMm: l.acabamentos.parede.topoMm ?? null,
+              ...l.acabamentos.parede.modelo ? { modelo: l.acabamentos.parede.modelo } : {}
+            }
+          } : {}
         }
       } : {}
     });
@@ -3984,6 +4035,24 @@ function modelFromCanonicalPayload(payload) {
       alturaMm: r.alturaMm,
       itemCode: r.itemCode,
       descricao: r.descricao,
+      ...r.sugerido ? { sugerido: true } : {},
+      ...etiqueta ? { spaceUid: etiqueta.uid } : {},
+      ...r.parametros && Object.keys(r.parametros).length > 0 ? { parametros: { ...r.parametros } } : {}
+    });
+  });
+  const revestimentosLidos = payload.revestimentos ?? [];
+  revestimentosLidos.forEach((r, i) => {
+    if (!levelIds[r.level]) return;
+    const etiqueta = r.etiqueta !== void 0 ? model.labels[r.etiqueta] : void 0;
+    model.revestimentos.push({
+      id: nextId(model, "rev"),
+      uid: uidDe("revestimentos", i, revestimentosLidos.length),
+      levelId: levelIds[r.level],
+      pontos: r.pontos.map((p) => ({ x: p.x, y: p.y })),
+      baseMm: r.baseMm,
+      topoMm: r.topoMm ?? null,
+      camadas: r.camadas.map(camadaDoCanonico),
+      ...r.modelo ? { modelo: r.modelo } : {},
       ...r.sugerido ? { sugerido: true } : {},
       ...etiqueta ? { spaceUid: etiqueta.uid } : {},
       ...r.parametros && Object.keys(r.parametros).length > 0 ? { parametros: { ...r.parametros } } : {}
@@ -4885,7 +4954,13 @@ var POLITICA_PADRAO = {
   // quant-1.30.0 (08/12/2026, "guarda corpo e área do guarda corpo sempre alinhado à parede"): o GUARDA-CORPO conta
   // como parede na área (`paredesDaArea`) — o piso da varanda vai até a face de dentro dele (espessura declarada ou
   // a nominal de 50 mm), e a construída até a face de fora. Desenho sem guarda-corpo fechando ambiente não muda.
-  version: "quant-1.30.0",
+  // quant-1.31.0 (13/12/2026, modelos de parede): também o `modelo` da parede e o `itemCode`/`descricao` da peça
+  // estrutural com material (só quando existem — o payload de quem não os usa não muda).
+  // quant-1.31.0 (13/12/2026, modelos de parede): REVESTIMENTO DE PAREDE — o ambiente declara a composição e a faixa
+  // (`acabamentos.parede`), medida por (perímetro − lado sem parede) × faixa − vãos na faixa; o trecho desenhado
+  // (`revestimentos`) mede comprimento × faixa − vãos das paredes sob ele, e o ambiente com trecho deixa o derivado.
+  // Escopo novo `REVESTIMENTO` em `porAcabamento`. Desenho sem revestimento não muda.
+  version: "quant-1.31.0",
   alturaRodapeMm: 100,
   perdaRevestimento: 0.1,
   casas: 2
@@ -5038,6 +5113,76 @@ function areaConstruidaMm2(model, level) {
     (soma, anel) => soma + areaRecuada(anel, paredes, -1).areaMm2,
     0
   );
+}
+function alturaDoVaoNaFaixa(o, baseMm, topoMm) {
+  return Math.max(0, Math.min(o.sillMm + o.heightMm, topoMm) - Math.max(o.sillMm, baseMm));
+}
+function camadasNaArea(camadas, areaMm2) {
+  return camadas.map((c, indice) => ({
+    indice,
+    itemCode: c.itemCode,
+    descricao: c.descricao,
+    funcao: c.funcao,
+    espessuraM: c.espessuraMm / 1e3,
+    areaM2: areaMm2 / MM2_PARA_M2,
+    volumeM3: areaMm2 * c.espessuraMm / 1e9
+  }));
+}
+function medirTrechoDeRevestimento(model, r) {
+  const nivel = model.levels.find((l) => l.id === r.levelId);
+  const etiqueta = r.spaceUid ? model.labels.find((l) => l.uid === r.spaceUid) : void 0;
+  const rebaixoMm = etiqueta?.acabamentos?.forro?.rebaixoMm ?? 0;
+  const topoDe = (alturaMm) => Math.max(r.baseMm, r.topoMm ?? Math.max(0, alturaMm - rebaixoMm));
+  const paredes = model.walls.filter((w) => w.levelId === r.levelId);
+  let comprimentoMm2 = 0;
+  let areaMm2 = 0;
+  let topoResolvido = topoDe(nivel?.defaultHeightMm ?? 0);
+  for (let i = 1; i < r.pontos.length; i++) {
+    const p = r.pontos[i - 1];
+    const q = r.pontos[i];
+    const lenMm = Math.hypot(q.x - p.x, q.y - p.y);
+    if (lenMm === 0) continue;
+    comprimentoMm2 += lenMm;
+    let cobertoMm = 0;
+    for (const w of paredes) {
+      const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+      if (L === 0 || w.arco) continue;
+      const ux = (w.b.x - w.a.x) / L;
+      const uy = (w.b.y - w.a.y) / L;
+      const perpLado = Math.abs((q.x - p.x) * uy - (q.y - p.y) * ux);
+      if (perpLado > 1) continue;
+      const dist = Math.abs((p.x - w.a.x) * uy - (p.y - w.a.y) * ux);
+      if (dist > w.thicknessMm / 2 + 1) continue;
+      const tp = (p.x - w.a.x) * ux + (p.y - w.a.y) * uy;
+      const tq = (q.x - w.a.x) * ux + (q.y - w.a.y) * uy;
+      const ini = Math.max(0, Math.min(tp, tq));
+      const fim = Math.min(L, Math.max(tp, tq));
+      if (fim <= ini) continue;
+      const topoMm = topoDe(w.heightMm);
+      topoResolvido = topoMm;
+      cobertoMm += fim - ini;
+      areaMm2 += (fim - ini) * (topoMm - r.baseMm);
+      for (const o of model.openings) {
+        if (o.wallId !== w.id) continue;
+        const sobreposto = Math.min(fim, o.offsetMm + o.widthMm) - Math.max(ini, o.offsetMm);
+        if (sobreposto > 0) areaMm2 -= sobreposto * alturaDoVaoNaFaixa(o, r.baseMm, topoMm);
+      }
+    }
+    const soltoMm = Math.max(0, lenMm - cobertoMm);
+    if (soltoMm > 0) areaMm2 += soltoMm * (topoDe(nivel?.defaultHeightMm ?? 0) - r.baseMm);
+  }
+  areaMm2 = Math.max(0, areaMm2);
+  return {
+    revestimentoId: r.id,
+    uid: r.uid,
+    comprimentoM: comprimentoMm2 / 1e3,
+    baseMm: r.baseMm,
+    topoMm: topoResolvido,
+    areaM2: areaMm2 / MM2_PARA_M2,
+    modelo: r.modelo ?? null,
+    sugerido: !!r.sugerido,
+    camadas: camadasNaArea(r.camadas, areaMm2)
+  };
 }
 function aberturasDoAmbiente(space, walls, openings) {
   const idsNoContorno = /* @__PURE__ */ new Set();
@@ -5296,7 +5441,8 @@ function computeQuantities(model, policy = POLITICA_PADRAO, kernelVersion = "") 
         const laminas = b.orientacao === "HORIZONTAL" ? Math.max(1, Math.floor(w.heightMm / b.passoMm)) : Math.max(1, Math.floor(compMm / b.passoMm));
         const compLaminaMm = b.orientacao === "HORIZONTAL" ? compMm : w.heightMm;
         return { brise: { orientacao: b.orientacao, areaM2: bruta / MM2_PARA_M2, laminas, comprimentoLaminasM: Math.round(laminas * compLaminaMm / 1e3 * 100) / 100 } };
-      })() : {}
+      })() : {},
+      ...w.modelo ? { modelo: w.modelo } : {}
     };
   });
   const paredes = paredesTodas.filter((q) => q.fase === "NOVO");
@@ -5433,7 +5579,8 @@ ${c.funcao}`;
       // que a obra usa de verdade.
       areaFormaM2: m.areaFormaMm2 / MM2_PARA_M2,
       volumeCedidoM3: cedidoMm3 / MM3_PARA_M3,
-      formula: cedidoMm3 > 0 ? `${m.formula} \u2212 volume cedido \xE0 alvenaria` : m.formula
+      formula: cedidoMm3 > 0 ? `${m.formula} \u2212 volume cedido \xE0 alvenaria` : m.formula,
+      ...s2.itemCode ? { itemCode: s2.itemCode, descricao: s2.descricao ?? "" } : {}
     };
   });
   const estruturas = estruturasTodas.filter((q) => q.fase === "NOVO");
@@ -5455,6 +5602,7 @@ ${c.funcao}`;
   const somaEstrutural = (tipos, campo) => estruturas.filter((e) => tipos.includes(e.kind)).reduce((s2, e) => s2 + e[campo], 0);
   const FUNDACAO = ["ESTACA", "BLOCO_COROAMENTO", "VIGA_FUNDACAO"];
   const paredesParaArea = paredesDaArea(model);
+  const ambientesComTrecho = new Set((model.revestimentos ?? []).map((r) => r.spaceUid).filter((u) => !!u));
   const ambientes = model.spaces.map((s2) => {
     const { areaMm2: pisoMm2, formula } = areaRecuada(s2.ring, paredesParaArea);
     const buracosMm2 = s2.holes.reduce((soma, h) => {
@@ -5483,7 +5631,25 @@ ${c.funcao}`;
     }));
     const nivelDoAmbiente = model.levels.find((l) => l.id === s2.levelId);
     const peDireitoUtilMm = Math.max(0, (nivelDoAmbiente?.defaultHeightMm ?? 0) - (acab?.forro?.rebaixoMm ?? 0));
+    let revestimento;
+    if (acab?.parede && !ambientesComTrecho.has(s2.labelUid ?? "")) {
+      const baseMm = acab.parede.baseMm;
+      const topoMm = Math.max(baseMm, acab.parede.topoMm ?? peDireitoUtilMm);
+      const vaosMm2 = aberturasDoAmbiente(s2, model.walls, model.openings).reduce(
+        (soma, o) => soma + o.widthMm * alturaDoVaoNaFaixa(o, baseMm, topoMm),
+        0
+      );
+      const areaMm2 = Math.max(0, (s2.perimeterMm - semParedeMm) * (topoMm - baseMm) - vaosMm2);
+      revestimento = {
+        baseM: baseMm / 1e3,
+        topoM: topoMm / 1e3,
+        areaM2: areaMm2 / MM2_PARA_M2,
+        modelo: acab.parede.modelo ?? null,
+        camadas: camadasNaArea(acab.parede.camadas, areaMm2)
+      };
+    }
     return {
+      ...revestimento ? { revestimento } : {},
       ...acab?.piso ? { piso: { camadas: medirCamadas(acab.piso) } } : {},
       ...acab?.forro ? { forro: { rebaixoM: acab.forro.rebaixoMm / 1e3, camadas: medirCamadas(acab.forro.camadas) } } : {},
       ...acab && acab.rodape !== void 0 ? { rodapeDeclarado: acab.rodape ? { ...acab.rodape } : null } : {},
@@ -5519,8 +5685,13 @@ ${c.funcao}`;
     for (const c of a.piso?.camadas ?? []) somarAcabamento("PISO", c.itemCode, c.descricao, c.funcao, c.areaM2, c.volumeM3, 0);
     for (const c of a.forro?.camadas ?? []) somarAcabamento("FORRO", c.itemCode, c.descricao, c.funcao, c.areaM2, c.volumeM3, 0);
     if (a.rodapeDeclarado) somarAcabamento("RODAPE", a.rodapeDeclarado.itemCode, a.rodapeDeclarado.descricao, null, a.areaRodapeM2, 0, a.comprimentoRodapeM);
+    for (const c of a.revestimento?.camadas ?? []) somarAcabamento("REVESTIMENTO", c.itemCode, c.descricao, c.funcao, c.areaM2, c.volumeM3, 0);
   }
-  const ORDEM_ESCOPO = { PISO: 0, FORRO: 1, RODAPE: 2 };
+  const revestimentos = (model.revestimentos ?? []).map((r) => medirTrechoDeRevestimento(model, r));
+  for (const r of revestimentos) {
+    for (const c of r.camadas) somarAcabamento("REVESTIMENTO", c.itemCode, c.descricao, c.funcao, c.areaM2, c.volumeM3, r.comprimentoM);
+  }
+  const ORDEM_ESCOPO = { PISO: 0, FORRO: 1, RODAPE: 2, REVESTIMENTO: 3 };
   const porAcabamento = [...acabamentos.values()].sort(
     (a, b) => ORDEM_ESCOPO[a.escopo] - ORDEM_ESCOPO[b.escopo] || a.itemCode.localeCompare(b.itemCode) || (a.funcao ?? "").localeCompare(b.funcao ?? "")
   );
@@ -5661,6 +5832,7 @@ ${c.funcao}`;
     guardaCorpos,
     muros,
     rodapes,
+    revestimentos,
     trechos,
     sobreposicoes,
     conexoes,
@@ -6693,7 +6865,7 @@ var COBERTURA_IFC = [
   // e passou a MENTIR quando a classificação do catálogo entrou (linha acima).
   // A cobertura é requisito do arquivo: uma negativa falsa aqui vale menos que
   // nenhuma cobertura, porque quem lê confia nela para saber o que NÃO procurar.
-  "N\xC3O CONT\xC9M tipos de parede (IfcWallType).",
+  "CONT\xC9M tipos de parede e de laje (IfcWallType, IfcSlabType): um por MODELO aplicado (13/12/2026), com o nome do modelo e IfcRelDefinesByType ligando as pe\xE7as dele \u2014 como o Revit pensa uma fam\xEDlia; o IfcMaterialLayerSet dessas paredes leva o nome do modelo. Pe\xE7a sem modelo n\xE3o ganha tipo: agrupar por medida inventaria uma fam\xEDlia que ningu\xE9m declarou.",
   "Ambientes: o contorno do IfcSpace e a GrossFloorArea s\xE3o pelo EIXO das paredes; a NetFloorArea \xE9 a \xE1rea de PISO (contorno recuado em meia espessura, ~9% menor). O TIPO do ambiente (BANHEIRO, COZINHA_SERVICO, VARANDA, SALA_DORMITORIO, OUTRO \u2014 as classes da NBR 5410) vai no ObjectType do IfcSpace, em Pset_SpaceCommon.Reference e em Pset_OpuraPlanta.SpaceKind/SpaceKindLabel; ambiente sem tipo n\xE3o recebe nenhum dos tr\xEAs.",
   "Geometria por extrus\xE3o simples; canto de parede fechado por avan\xE7o, mas pe\xE7as estruturais se INTERPENETRAM no encontro. O corpo da parede \xE9 s\xF3lido: o v\xE3o vem da rela\xE7\xE3o IfcRelVoidsElement.",
   "Uso pretendido: COORDENA\xC7\xC3O geom\xE9trica e de identidade. As quantidades s\xE3o as do estudo preliminar e n\xE3o substituem projeto executivo."
@@ -6952,6 +7124,7 @@ function gerarIfc(model, o) {
   };
   const pavimentos = [];
   const pavimentoDoNivel = /* @__PURE__ */ new Map();
+  const pecasComModelo = [];
   const produtosPorPavimento = /* @__PURE__ */ new Map();
   for (const nivel of model.levels) {
     const pontoNivel = emitir(`IFCCARTESIANPOINT((0.,0.,${n(nivel.elevationMm)}))`);
@@ -6969,6 +7142,7 @@ function gerarIfc(model, o) {
       const { produto, localParede, avA, comp } = emitirParede(w, ctx, localNivel, paredesDoNivel);
       produtos.push(produto);
       emitirMaterialDaParede(w, produto, ctx);
+      if (w.modelo) pecasComModelo.push({ entidade: "IFCWALLTYPE", predefinido: ".STANDARD.", nome: w.modelo, produto });
       const externa = paredeEhExterna(model, w);
       const props = [];
       if (externa !== null) props.push(["IsExternal", { tipo: "IFCBOOLEAN", v: externa }]);
@@ -6996,6 +7170,7 @@ function gerarIfc(model, o) {
     for (const peca of (model.structures ?? []).filter((x) => x.levelId === nivel.id)) {
       const produto = emitirEstrutura(peca, ctx, localNivel);
       produtos.push(produto);
+      if (peca.kind === "LAJE" && peca.modelo) pecasComModelo.push({ entidade: "IFCSLABTYPE", predefinido: ".FLOOR.", nome: peca.modelo, produto });
       const classe = CLASSE_IFC[peca.kind];
       const pset = PSET_COMMON_ESTRUTURA[peca.kind];
       if (pset) emitirPset(ctx, produto, peca.uid, pset, [["LoadBearing", { tipo: "IFCBOOLEAN", v: classe.loadBearing }]]);
@@ -7283,6 +7458,7 @@ function gerarIfc(model, o) {
     emitir(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${guid(`cont-cabos-${pav}`)},${historico},${s("Cabos")},$,(${cabos.join(",")}),${pav})`);
   }
   emitirTiposDeEsquadria(aberturasEmitidas, ctx, psetOpura);
+  emitirTiposPorModelo(pecasComModelo, ctx);
   emitirClassificacao(ctx, produtosPorCodigo, o.fonteDaClassificacao ?? "SINAPI");
   if (geo?.projetada) {
     const crs = emitir(
@@ -7731,6 +7907,20 @@ function emitirTiposDeEsquadria(aberturas, ctx, psetOpura) {
       `IFCRELDEFINESBYTYPE(${guid(`deftipo:${chave}`)},${historico},$,$,(${g.produtos.join(",")}),${tipo})`
     );
     psetOpura(tipo, void 0, nome, item ? [item] : []);
+  }
+}
+function emitirTiposPorModelo(pecas, ctx) {
+  const { emitir, guid, historico } = ctx;
+  const grupos = /* @__PURE__ */ new Map();
+  for (const p of pecas) {
+    const chave = `${p.entidade}:${p.nome}`;
+    const g = grupos.get(chave);
+    if (g) g.produtos.push(p.produto);
+    else grupos.set(chave, { p, produtos: [p.produto] });
+  }
+  for (const [chave, { p, produtos }] of [...grupos.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const tipo = emitir(`${p.entidade}(${guid(`tipo-modelo:${chave}`)},${historico},${s(p.nome)},$,$,$,$,$,$,${p.predefinido})`);
+    emitir(`IFCRELDEFINESBYTYPE(${guid(`deftipo-modelo:${chave}`)},${historico},$,$,(${produtos.join(",")}),${tipo})`);
   }
 }
 var SISTEMA_IFC = {
@@ -8306,7 +8496,8 @@ function emitirMaterialDaParede(w, produtoParede, ctx) {
     return emitir(`IFCMATERIALLAYER(${material},${n(c.espessuraMm)},$,${s(nome)},$,$,$)`);
   });
   const conjunto = emitir(
-    `IFCMATERIALLAYERSET((${camadas.join(",")}),${s(`Parede ${w.thicknessMm} mm`)},$)`
+    // Com modelo (13/12/2026): o nome do conjunto é o do modelo — é o que Revit e ArchiCAD mostram como "tipo".
+    `IFCMATERIALLAYERSET((${camadas.join(",")}),${s(w.modelo || `Parede ${w.thicknessMm} mm`)},$)`
   );
   const uso = emitir(
     `IFCMATERIALLAYERSETUSAGE(${conjunto},.AXIS2.,.POSITIVE.,${n(-w.thicknessMm / 2)},$)`

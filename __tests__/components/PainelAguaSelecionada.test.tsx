@@ -130,3 +130,30 @@ describe('PainelAguaSelecionada · camadas da cobertura (E1.2)', () => {
     expect(onCamadas).toHaveBeenCalledWith(null);
   });
 });
+
+// MODELO DE COBERTURA (13/12/2026, plano modelos-de-parede-e-composicoes §4): o seletor aplica o modelo e grava o NOME
+// na água — "Modelo X" abaixo do select, como guarda-corpo, muro e vaga.
+vi.mock('../../hooks/useOrgContext', () => ({
+  useOrgContext: () => ({ orgId: 'org_1' }),
+  useOrgWriteTarget: () => ({ resolveWriteOrg: vi.fn(), orgTargetModal: null }),
+  forEachTargetOrg: vi.fn(),
+}));
+vi.mock('../../services/blueprintElementTypeService', () => ({
+  listElementTypes: vi.fn(async () => [
+    { id: 'tl_1', organizationId: 'org_1', familia: 'TELHADO', nome: 'Telha cerâmica', active: true, createdAt: '', updatedAt: '',
+      propriedades: { familia: 'TELHADO', inclinacaoPct: 35, baseMm: 0, espessuraMm: 60, camadas: [{ espessuraMm: 60, itemCode: '', descricao: 'Telha', funcao: 'ACABAMENTO' }] } },
+  ]),
+  saveElementType: vi.fn(),
+}));
+
+describe('PainelAguaSelecionada · modelo de cobertura', () => {
+  it('escolher o modelo aplica as propriedades com o nome; a água com modelo diz qual', async () => {
+    const onAplicarTipo = vi.fn();
+    render(<PainelAguaSelecionada agua={agua({ modelo: 'Telha cerâmica' })} onProps={vi.fn()} onExcluir={vi.fn()} onAplicarTipo={onAplicarTipo} />);
+    const select = await screen.findByRole('combobox', { name: /aplicar um modelo de/i });
+    await screen.findByRole('option', { name: /Telha cerâmica/ });
+    await userEvent.setup().selectOptions(select, 'tl_1');
+    expect(onAplicarTipo).toHaveBeenCalledWith(expect.objectContaining({ familia: 'TELHADO', inclinacaoPct: 35 }), 'Telha cerâmica');
+    expect(screen.getByText('Telha cerâmica', { selector: 'strong' })).toBeInTheDocument();
+  });
+});

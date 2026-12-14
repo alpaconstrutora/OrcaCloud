@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Move, Pipette, Trash2 } from 'lucide-react';
 import { wallLength, type Wall } from '../../utils/blueprintKernel';
 import type { FormaMedida } from '../../utils/blueprintMedicoes';
+import type { TipoDeElemento } from '../../services/blueprintElementTypeService';
 
 /**
  * Caixa "N selecionados" do painel de Ambientes.
@@ -42,6 +43,9 @@ interface Props {
   onIgualar?: () => void;
   /** Modo em vigor, só para o texto dizer o que vai acontecer nas junções. */
   modo: 'MANTER' | 'SOLTAR';
+  /** MODELO DE PAREDE (13/12/2026): os modelos ativos da família PAREDE; escolher aplica a todas as paredes da seleção. */
+  modelosDeParede?: readonly TipoDeElemento[];
+  onModeloDeParede?: (nome: string) => void;
 }
 
 export default function PainelSelecaoMultipla({
@@ -53,6 +57,8 @@ export default function PainelSelecaoMultipla({
   onExcluir,
   onIgualar,
   modo,
+  modelosDeParede = [],
+  onModeloDeParede,
 }: Props) {
   const [dx, setDx] = useState('0');
   const [dy, setDy] = useState('0');
@@ -149,6 +155,30 @@ export default function PainelSelecaoMultipla({
           </button>
         )}
       </div>
+
+      {onModeloDeParede && paredes.length > 0 && (
+        <select
+          value=""
+          onChange={(e) => {
+            if (e.target.value) onModeloDeParede(e.target.value);
+          }}
+          disabled={modelosDeParede.length === 0}
+          aria-label="Modelo das paredes selecionadas"
+          title={
+            modelosDeParede.length === 0
+              ? 'Nenhum modelo de parede nesta organização — crie em Modelos › Paredes'
+              : `Aplica o modelo às ${paredes.length} paredes de uma vez (um Ctrl+Z desfaz), com a face externa para fora do ambiente`
+          }
+          className="mt-2 h-9 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-500 enabled:hover:border-gray-400"
+        >
+          <option value="">{modelosDeParede.length === 0 ? 'Nenhum modelo de parede' : 'Aplicar modelo de parede…'}</option>
+          {modelosDeParede.map((t) => (
+            <option key={t.id} value={t.nome}>
+              {t.nome}
+            </option>
+          ))}
+        </select>
+      )}
 
       <p className="mt-2 text-xs text-slate-500">
         {modo === 'MANTER'

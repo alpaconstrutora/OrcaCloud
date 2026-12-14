@@ -385,7 +385,8 @@ describe('IFC · a cobertura É o requisito', () => {
     expect(COBERTURA_IFC.join(' ')).toMatch(/CONTÉM a climatização desenhada/);
     expect(COBERTURA_IFC.join(' ')).toMatch(/NÃO CONTÉM gás/);
     expect(COBERTURA_IFC.join(' ')).toMatch(/NÃO CONTÉM ARMADURA/);
-    expect(COBERTURA_IFC.join(' ')).toMatch(/NÃO CONTÉM tipos de parede/);
+    // Modelos de parede (13/12/2026): o modelo aplicado vira IfcWallType/IfcSlabType.
+    expect(COBERTURA_IFC.join(' ')).toMatch(/CONTÉM tipos de parede e de laje/);
     expect(COBERTURA_IFC.join(' ')).toMatch(/CONTÉM tipos de porta e janela/);
   });
 

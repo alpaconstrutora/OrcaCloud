@@ -1,8 +1,9 @@
 // services/blueprintElementTypeService.ts
 //
 // Tipos de elemento — o catálogo genérico da organização (estrutura, ponto de
-// instalação, escada, telhado). Espelha `blueprintWallTypeService` e
-// `blueprintOpeningTypeService`, decisão por decisão:
+// instalação, escada, telhado e, desde 13/12/2026, as composições: parede, piso,
+// forro, revestimento — o antigo `blueprintWallTypeService` virou família PAREDE
+// aqui). Espelha `blueprintOpeningTypeService`, decisão por decisão:
 //
 // ─── É CONFIGURAÇÃO, NÃO VERDADE ───────────────────────────────────────────────
 // A peça desenhada carrega as propriedades COPIADAS no payload canônico; esta

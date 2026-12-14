@@ -211,7 +211,7 @@ export const COBERTURA_IFC = [
   // e passou a MENTIR quando a classificação do catálogo entrou (linha acima).
   // A cobertura é requisito do arquivo: uma negativa falsa aqui vale menos que
   // nenhuma cobertura, porque quem lê confia nela para saber o que NÃO procurar.
-  'NÃO CONTÉM tipos de parede (IfcWallType).',
+  'CONTÉM tipos de parede e de laje (IfcWallType, IfcSlabType): um por MODELO aplicado (13/12/2026), com o nome do modelo e IfcRelDefinesByType ligando as peças dele — como o Revit pensa uma família; o IfcMaterialLayerSet dessas paredes leva o nome do modelo. Peça sem modelo não ganha tipo: agrupar por medida inventaria uma família que ninguém declarou.',
   'Ambientes: o contorno do IfcSpace e a GrossFloorArea são pelo EIXO das paredes; a NetFloorArea é a área de PISO (contorno recuado em meia espessura, ~9% menor). O TIPO do ambiente (BANHEIRO, COZINHA_SERVICO, VARANDA, SALA_DORMITORIO, OUTRO — as classes da NBR 5410) vai no ObjectType do IfcSpace, em Pset_SpaceCommon.Reference e em Pset_OpuraPlanta.SpaceKind/SpaceKindLabel; ambiente sem tipo não recebe nenhum dos três.',
   'Geometria por extrusão simples; canto de parede fechado por avanço, mas peças estruturais se INTERPENETRAM no encontro. O corpo da parede é sólido: o vão vem da relação IfcRelVoidsElement.',
   'Uso pretendido: COORDENAÇÃO geométrica e de identidade. As quantidades são as do estudo preliminar e não substituem projeto executivo.',
@@ -888,6 +888,8 @@ export function gerarIfc(model: BlueprintModel, o: OpcoesIfc): string {
   // ── Pavimentos ────────────────────────────────────────────────────────────
   const pavimentos: string[] = [];
   const pavimentoDoNivel = new Map<string, string>();
+  // MODELOS (13/12/2026): as peças com modelo, para o tipo de cada um no fim (`emitirTiposPorModelo`).
+  const pecasComModelo: PecaComModelo[] = [];
   const produtosPorPavimento = new Map<string, string[]>();
 
   for (const nivel of model.levels) {
@@ -909,6 +911,7 @@ export function gerarIfc(model: BlueprintModel, o: OpcoesIfc): string {
       const { produto, localParede, avA, comp } = emitirParede(w, ctx, localNivel, paredesDoNivel);
       produtos.push(produto);
       emitirMaterialDaParede(w, produto, ctx);
+      if (w.modelo) pecasComModelo.push({ entidade: 'IFCWALLTYPE', predefinido: '.STANDARD.', nome: w.modelo, produto });
 
       // Pset_WallCommon: só o que se sabe. `IsExternal` derivado dos ambientes;
       // `LoadBearing` só quando há composição declarada (é ela que diz se há
@@ -943,6 +946,7 @@ export function gerarIfc(model: BlueprintModel, o: OpcoesIfc): string {
     for (const peca of (model.structures ?? []).filter((x) => x.levelId === nivel.id)) {
       const produto = emitirEstrutura(peca, ctx, localNivel);
       produtos.push(produto);
+      if (peca.kind === 'LAJE' && peca.modelo) pecasComModelo.push({ entidade: 'IFCSLABTYPE', predefinido: '.FLOOR.', nome: peca.modelo, produto });
       const classe = CLASSE_IFC[peca.kind];
       const pset = PSET_COMMON_ESTRUTURA[peca.kind];
       if (pset) emitirPset(ctx, produto, peca.uid, pset, [['LoadBearing', { tipo: 'IFCBOOLEAN', v: classe.loadBearing }]]);
@@ -1313,6 +1317,7 @@ export function gerarIfc(model: BlueprintModel, o: OpcoesIfc): string {
   }
 
   emitirTiposDeEsquadria(aberturasEmitidas, ctx, psetOpura);
+  emitirTiposPorModelo(pecasComModelo, ctx);
   emitirClassificacao(ctx, produtosPorCodigo, o.fonteDaClassificacao ?? 'SINAPI');
 
   // ── A CONVERSÃO PARA O MAPA ───────────────────────────────────────────────
@@ -2164,6 +2169,34 @@ function emitirTiposDeEsquadria(
       `IFCRELDEFINESBYTYPE(${guid(`deftipo:${chave}`)},${historico},$,$,(${g.produtos.join(',')}),${tipo})`,
     );
     psetOpura(tipo, undefined, nome, item ? [item] : []);
+  }
+}
+
+interface PecaComModelo {
+  entidade: 'IFCWALLTYPE' | 'IFCSLABTYPE';
+  predefinido: '.STANDARD.' | '.FLOOR.';
+  nome: string;
+  produto: string;
+}
+
+/**
+ * O MODELO VIRA O TIPO (13/12/2026, modelos de parede): um `IfcWallType`/`IfcSlabType` por (entidade, nome do modelo),
+ * ligado às peças por `IfcRelDefinesByType`. O GUID sai do NOME (estável entre revisões enquanto o modelo existir), e
+ * a ordem é a do nome — não a de emissão. 10 atributos nas duas classes, no IFC2X3 e no IFC4; sem representação
+ * própria (a geometria mora nas instâncias).
+ */
+function emitirTiposPorModelo(pecas: readonly PecaComModelo[], ctx: Ctx): void {
+  const { emitir, guid, historico } = ctx;
+  const grupos = new Map<string, { p: PecaComModelo; produtos: string[] }>();
+  for (const p of pecas) {
+    const chave = `${p.entidade}:${p.nome}`;
+    const g = grupos.get(chave);
+    if (g) g.produtos.push(p.produto);
+    else grupos.set(chave, { p, produtos: [p.produto] });
+  }
+  for (const [chave, { p, produtos }] of [...grupos.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const tipo = emitir(`${p.entidade}(${guid(`tipo-modelo:${chave}`)},${historico},${s(p.nome)},$,$,$,$,$,$,${p.predefinido})`);
+    emitir(`IFCRELDEFINESBYTYPE(${guid(`deftipo-modelo:${chave}`)},${historico},$,$,(${produtos.join(',')}),${tipo})`);
   }
 }
 
@@ -3035,7 +3068,8 @@ function emitirMaterialDaParede(w: Wall, produtoParede: string, ctx: Ctx): void 
   });
 
   const conjunto = emitir(
-    `IFCMATERIALLAYERSET((${camadas.join(',')}),${s(`Parede ${w.thicknessMm} mm`)},$)`,
+    // Com modelo (13/12/2026): o nome do conjunto é o do modelo — é o que Revit e ArchiCAD mostram como "tipo".
+    `IFCMATERIALLAYERSET((${camadas.join(',')}),${s(w.modelo || `Parede ${w.thicknessMm} mm`)},$)`,
   );
   const uso = emitir(
     `IFCMATERIALLAYERSETUSAGE(${conjunto},.AXIS2.,.POSITIVE.,${n(-w.thicknessMm / 2)},$)`,

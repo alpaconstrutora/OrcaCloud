@@ -369,6 +369,9 @@ function projetar(model: BlueprintModel): {
       camadas: w.camadas?.length
         ? w.camadas.map(camadaCanonica)
         : undefined,
+      // MODELO (0.125.0): nome do modelo de parede de onde as camadas vieram —
+      // só quando há camadas e o modelo foi declarado; ausente não muda o hash.
+      modelo: w.camadas?.length && w.modelo ? w.modelo : undefined,
     }),
     (x, y) =>
       nivel(x.levelId) - nivel(y.levelId) ||
@@ -496,6 +499,10 @@ function projetar(model: BlueprintModel): {
       circular: s.circular,
       // CAMADAS DA LAJE (0.91.0): só quando declaradas.
       camadas: s.camadas?.length ? s.camadas.map(camadaCanonica) : undefined,
+      // MODELO / MATERIAL (0.125.0): só quando declarados.
+      modelo: s.modelo || undefined,
+      itemCode: s.itemCode || undefined,
+      descricao: s.descricao || undefined,
       rotacaoDeg: s.rotacaoDeg,
       // `null` explícito, como em `boundaries.papel`: aqui a chave só existe
       // dentro de uma peça estrutural, que por definição é desenho novo — não
@@ -539,6 +546,8 @@ function projetar(model: BlueprintModel): {
       espessuraMm: r.espessuraMm,
       // CAMADAS (0.91.0): só quando declaradas — a disciplina das camadas da parede.
       camadas: r.camadas?.length ? r.camadas.map(camadaCanonica) : undefined,
+      // MODELO (0.125.0): nome do modelo de cobertura, só quando declarado.
+      modelo: r.modelo || undefined,
       // COBERTURA POR EXTRUSÃO (0.49.0): o eixo, só quando a água nasceu dele.
       extrusao: r.extrusao ? { a: { x: r.extrusao.a.x, y: r.extrusao.a.y }, b: { x: r.extrusao.b.x, y: r.extrusao.b.y } } : undefined,
       parametros: parametrosCanonicos(r.parametros),
@@ -1224,6 +1233,17 @@ function projetar(model: BlueprintModel): {
               ? { camadas: l.acabamentos.forro.camadas.map(camadaCanonica), rebaixoMm: l.acabamentos.forro.rebaixoMm }
               : undefined,
             rodape: l.acabamentos.rodape === undefined ? undefined : l.acabamentos.rodape === null ? null : { alturaMm: l.acabamentos.rodape.alturaMm, itemCode: l.acabamentos.rodape.itemCode, descricao: l.acabamentos.rodape.descricao },
+            // MODELOS E REVESTIMENTO DE PAREDE (0.125.0): só quando declarados.
+            modeloDoPiso: l.acabamentos.modeloDoPiso || undefined,
+            modeloDoForro: l.acabamentos.modeloDoForro || undefined,
+            parede: l.acabamentos.parede
+              ? {
+                  camadas: l.acabamentos.parede.camadas.map(camadaCanonica),
+                  baseMm: l.acabamentos.parede.baseMm,
+                  topoMm: l.acabamentos.parede.topoMm,
+                  modelo: l.acabamentos.parede.modelo || undefined,
+                }
+              : undefined,
           }
         : undefined,
     }),
@@ -1272,6 +1292,29 @@ function projetar(model: BlueprintModel): {
       parametros: parametrosCanonicos(r.parametros),
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.pontos[0].x - y.pontos[0].x || x.pontos[0].y - y.pontos[0].y || cmpStr(x.itemCode, y.itemCode),
+  );
+  // TRECHOS DE REVESTIMENTO (0.125.0): molde dos trechos de rodapé — pavimento
+  // por índice, polilinha, faixa de altura, camadas; `sugerido` só quando
+  // verdadeiro; o ambiente de origem por ÍNDICE em `labels`. Omitidos quando não há.
+  const revestimentos = ordenar(
+    model.revestimentos ?? [],
+    (r) => ({
+      level: nivel(r.levelId),
+      pontos: r.pontos.map((p) => ({ x: p.x, y: p.y })),
+      baseMm: r.baseMm,
+      topoMm: r.topoMm,
+      camadas: r.camadas.map(camadaCanonica),
+      modelo: r.modelo || undefined,
+      sugerido: r.sugerido ? true : undefined,
+      etiqueta: r.spaceUid ? indiceDaEtiquetaR.get(r.spaceUid) : undefined,
+      parametros: parametrosCanonicos(r.parametros),
+    }),
+    (x, y) =>
+      nivel(x.levelId) - nivel(y.levelId) ||
+      x.pontos[0].x - y.pontos[0].x ||
+      x.pontos[0].y - y.pontos[0].y ||
+      x.baseMm - y.baseMm ||
+      cmpStr(assinaturaDasCamadas(x.camadas), assinaturaDasCamadas(y.camadas)),
   );
 
   const indiceDaEtiqueta = new Map(labels.map((l, i) => [l.item.uid, i]));
@@ -1436,6 +1479,7 @@ function projetar(model: BlueprintModel): {
     muros: muros.length ? muros.map((m) => m.geom) : undefined,
     registrosDeLancamento: registrosDeLancamento.length ? registrosDeLancamento : undefined,
     rodapes: rodapes.length ? rodapes.map((r) => r.geom) : undefined,
+    revestimentos: revestimentos.length ? revestimentos.map((r) => r.geom) : undefined,
     trechos: trechos.length ? trechos.map((t) => t.geom) : undefined,
     terminais: terminais.length ? terminais.map((t) => t.geom) : undefined,
     quadros: quadros.length ? quadros.map((q) => q.geom) : undefined,
@@ -1482,6 +1526,7 @@ function projetar(model: BlueprintModel): {
     ...(cameras.length ? { cameras: cameras.map((c) => c.item.uid ?? null) } : {}),
     ...(muros.length ? { muros: muros.map((m) => m.item.uid ?? null) } : {}),
     rodapes: rodapes.map((r) => r.item.uid ?? null),
+    ...(revestimentos.length ? { revestimentos: revestimentos.map((r) => r.item.uid ?? null) } : {}),
     trechos: trechos.map((t) => t.item.uid ?? null),
     terminais: terminais.map((t) => t.item.uid ?? null),
     quadros: quadros.map((q) => q.item.uid ?? null),
@@ -1585,6 +1630,8 @@ export interface IdentidadeCanonica {
   /** Ausente sob kernel < 0.104.0 e em desenho sem muro. */
   muros?: (ElementUid | null)[];
   rodapes?: (ElementUid | null)[];
+  /** Ausente sob kernel < 0.125.0 e em desenho sem trecho de revestimento. */
+  revestimentos?: (ElementUid | null)[];
   trechos?: (ElementUid | null)[];
   terminais?: (ElementUid | null)[];
   quadros?: (ElementUid | null)[];
@@ -1643,6 +1690,8 @@ export interface CanonicalPayload {
      * espessuras é `thicknessMm`, por invariante.
      */
     camadas?: CamadaCanonica[];
+    /** MODELO DE PAREDE (0.125.0): nome do modelo das camadas. Ausente = camadas soltas. */
+    modelo?: string;
     /** Ausente sob kernel < 0.33.0 e em toda peça sem parâmetro. */
     parametros?: Parametros;
     /** Fase de reforma (0.46.0). Ausente = NOVO. */
@@ -1710,6 +1759,11 @@ export interface CanonicalPayload {
     rotacaoDeg: number;
     /** CAMADAS DA LAJE (0.91.0). Ausente em payload anterior e em peça sem declaração. */
     camadas?: CamadaCanonica[];
+    /** MODELO (0.125.0): nome do modelo de estrutura. */
+    modelo?: string;
+    /** MATERIAL DA PEÇA (0.125.0): item do catálogo e descrição (concreto, aço…). */
+    itemCode?: string;
+    descricao?: string;
     rotulo?: string | null;
     /** Ausente sob kernel < 0.10.0 e em toda peça que não cede volume. */
     cedeSobreposicao?: boolean;
@@ -1736,6 +1790,8 @@ export interface CanonicalPayload {
     extrusao?: { a: { x: number; y: number }; b: { x: number; y: number } };
     /** CAMADAS DA COBERTURA (0.91.0). Ausente em payload anterior e em água sem declaração. */
     camadas?: CamadaCanonica[];
+    /** MODELO (0.125.0): nome do modelo de cobertura. */
+    modelo?: string;
   }[];
   /**
    * Linhas de corte. Ausente sob kernel < 0.13.0 e em desenho sem corte —
@@ -1857,6 +1913,8 @@ export interface CanonicalPayload {
   }[];
   /** Trechos de rodapé. Ausente sob kernel < 0.55.0 e em desenho sem nenhum. */
   rodapes?: { level: number; pontos: { x: number; y: number }[]; alturaMm: number; itemCode: string; descricao: string; sugerido?: boolean; etiqueta?: number; parametros?: Parametros }[];
+  /** TRECHOS DE REVESTIMENTO (0.125.0). Ausente em payload anterior e em desenho sem trecho. */
+  revestimentos?: { level: number; pontos: { x: number; y: number }[]; baseMm: number; topoMm: number | null; camadas: CamadaCanonica[]; modelo?: string; sugerido?: boolean; etiqueta?: number; parametros?: Parametros }[];
   /** Sub-regiões do terreno. Ausente sob kernel < 0.53.0 e em desenho sem nenhuma. */
   subRegioes?: { level: number; material: MaterialDeSubRegiao; pontos: { x: number; y: number }[]; nome: string | null; parametros?: Parametros }[];
   /** Ambientes de área declarada. Ausente sob kernel < 0.100.0 e quando não há. Unidade por índice em `unidades`. */
@@ -2125,6 +2183,10 @@ export interface CanonicalPayload {
       piso?: CamadaCanonica[];
       forro?: { camadas: CamadaCanonica[]; rebaixoMm: number };
       rodape?: { alturaMm: number; itemCode: string; descricao: string } | null;
+      /** 0.125.0: modelos de onde piso e forro vieram, e o revestimento das paredes. */
+      modeloDoPiso?: string;
+      modeloDoForro?: string;
+      parede?: { camadas: CamadaCanonica[]; baseMm: number; topoMm: number | null; modelo?: string };
     };
   }[];
   /** Unidades. Ausente sob kernel < 0.37.0 e em desenho sem nenhuma. Etiquetas por índice em `labels`. */
@@ -2264,6 +2326,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...(w.camadas?.length
         ? {
             camadas: w.camadas.map(camadaDoCanonico),
+            ...(w.modelo ? { modelo: w.modelo } : {}),
           }
         : {}),
     });
@@ -2350,6 +2413,9 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       baseMm: s.baseMm,
       circular: s.circular,
       ...(s.camadas?.length ? { camadas: s.camadas.map(camadaDoCanonico) } : {}),
+      ...(s.modelo ? { modelo: s.modelo } : {}),
+      ...(s.itemCode ? { itemCode: s.itemCode } : {}),
+      ...(s.descricao ? { descricao: s.descricao } : {}),
       rotacaoDeg: s.rotacaoDeg,
       rotulo: s.rotulo ?? null,
       ...(s.cedeSobreposicao ? { cedeSobreposicao: true } : {}),
@@ -2376,6 +2442,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       baseMm: r.baseMm,
       espessuraMm: r.espessuraMm,
       ...(r.camadas?.length ? { camadas: r.camadas.map(camadaDoCanonico) } : {}),
+      ...(r.modelo ? { modelo: r.modelo } : {}),
       ...(r.extrusao ? { extrusao: { a: { x: r.extrusao.a.x, y: r.extrusao.a.y }, b: { x: r.extrusao.b.x, y: r.extrusao.b.y } } } : {}),
       ...(r.parametros && Object.keys(r.parametros).length > 0 ? { parametros: { ...r.parametros } } : {}),
     });
@@ -2937,6 +3004,18 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
               ...(l.acabamentos.piso ? { piso: l.acabamentos.piso.map(camadaDoCanonico) } : {}),
               ...(l.acabamentos.forro ? { forro: { camadas: l.acabamentos.forro.camadas.map(camadaDoCanonico), rebaixoMm: l.acabamentos.forro.rebaixoMm } } : {}),
               ...(l.acabamentos.rodape !== undefined ? { rodape: l.acabamentos.rodape === null ? null : { alturaMm: l.acabamentos.rodape.alturaMm, itemCode: l.acabamentos.rodape.itemCode, descricao: l.acabamentos.rodape.descricao } } : {}),
+              ...(l.acabamentos.modeloDoPiso ? { modeloDoPiso: l.acabamentos.modeloDoPiso } : {}),
+              ...(l.acabamentos.modeloDoForro ? { modeloDoForro: l.acabamentos.modeloDoForro } : {}),
+              ...(l.acabamentos.parede
+                ? {
+                    parede: {
+                      camadas: l.acabamentos.parede.camadas.map(camadaDoCanonico),
+                      baseMm: l.acabamentos.parede.baseMm,
+                      topoMm: l.acabamentos.parede.topoMm ?? null,
+                      ...(l.acabamentos.parede.modelo ? { modelo: l.acabamentos.parede.modelo } : {}),
+                    },
+                  }
+                : {}),
             },
           }
         : {}),
@@ -2956,6 +3035,26 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       alturaMm: r.alturaMm,
       itemCode: r.itemCode,
       descricao: r.descricao,
+      ...(r.sugerido ? { sugerido: true } : {}),
+      ...(etiqueta ? { spaceUid: etiqueta.uid } : {}),
+      ...(r.parametros && Object.keys(r.parametros).length > 0 ? { parametros: { ...r.parametros } } : {}),
+    });
+  });
+
+  // TRECHOS DE REVESTIMENTO (0.125.0): mesma ordem e regra dos de rodapé.
+  const revestimentosLidos = payload.revestimentos ?? [];
+  revestimentosLidos.forEach((r, i) => {
+    if (!levelIds[r.level]) return;
+    const etiqueta = r.etiqueta !== undefined ? model.labels[r.etiqueta] : undefined;
+    model.revestimentos!.push({
+      id: nextId(model, 'rev'),
+      uid: uidDe('revestimentos', i, revestimentosLidos.length),
+      levelId: levelIds[r.level],
+      pontos: r.pontos.map((p) => ({ x: p.x, y: p.y })),
+      baseMm: r.baseMm,
+      topoMm: r.topoMm ?? null,
+      camadas: r.camadas.map(camadaDoCanonico),
+      ...(r.modelo ? { modelo: r.modelo } : {}),
       ...(r.sugerido ? { sugerido: true } : {}),
       ...(etiqueta ? { spaceUid: etiqueta.uid } : {}),
       ...(r.parametros && Object.keys(r.parametros).length > 0 ? { parametros: { ...r.parametros } } : {}),

@@ -89,6 +89,8 @@ export interface ParedeParametrica {
   /** Cota da base do eixo, na unidade do arquivo. */
   base: number;
   camadas: CamadaIfc[];
+  /** O `LayerSetName` do `IfcMaterialLayerSet` (13/12/2026: o palpite de modelo de parede); `''` sem nome. */
+  nomeDoConjunto: string;
   espessuraTotal: number;
   /**
    * Onde a LINHA DE CENTRO da parede está, em relação ao eixo lido, medida ao
@@ -629,7 +631,7 @@ export async function lerPecasParametricas(modeloId: number): Promise<LeituraPar
   // percorrer a relação uma vez por parede.
   const camadasDe = new Map<
     number,
-    { camadas: CamadaIfc[]; offset: number; sentido: 1 | -1 }
+    { camadas: CamadaIfc[]; offset: number; sentido: 1 | -1; nomeDoConjunto: string }
   >();
   const relsMat = api.GetLineIDsWithType(modeloId, raiz.IFCRELASSOCIATESMATERIAL as number);
   for (let i = 0; i < relsMat.size(); i++) {
@@ -661,7 +663,7 @@ export async function lerPecasParametricas(modeloId: number): Promise<LeituraPar
 
     for (const o of (rel.RelatedObjects ?? []) as { value?: number; expressID?: number }[]) {
       const id = o?.value ?? o?.expressID;
-      if (id !== undefined) camadasDe.set(id, { camadas, offset, sentido });
+      if (id !== undefined) camadasDe.set(id, { camadas, offset, sentido, nomeDoConjunto: texto(conjunto?.LayerSetName) });
     }
   }
 
@@ -734,6 +736,7 @@ export async function lerPecasParametricas(modeloId: number): Promise<LeituraPar
         eixo: [a, b],
         base: matriz[14],
         camadas: comp.camadas,
+        nomeDoConjunto: comp.nomeDoConjunto,
         espessuraTotal,
         // O material vai de `offset` a `offset + sentido × espessura`; o centro
         // é o meio disso. Os dois arquivos reais discordam em offset e em

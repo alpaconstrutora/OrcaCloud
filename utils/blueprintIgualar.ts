@@ -74,11 +74,12 @@ function comandosDaParede(ref: Wall, alvo: Wall, quais: readonly PropriedadeDaPa
   const cmds: Command[] = [];
   if (quais.includes('composicao')) {
     const mesmaComposicao =
-      assinaturaDasCamadas(ref.camadas) === assinaturaDasCamadas(alvo.camadas) && ref.thicknessMm === alvo.thicknessMm;
+      assinaturaDasCamadas(ref.camadas) === assinaturaDasCamadas(alvo.camadas) && ref.thicknessMm === alvo.thicknessMm && (ref.modelo ?? null) === (alvo.modelo ?? null);
     if (!mesmaComposicao) {
       const novaEspessura = ref.camadas ? somaDasCamadas(ref.camadas) : ref.thicknessMm;
       if (ref.camadas) {
-        cmds.push({ type: 'SetWallLayers', wallId: alvo.id, camadas: clonarCamadas(ref.camadas)! });
+        // MODELOS DE PAREDE (13/12/2026): o nome do modelo vai junto — sem ele o total por modelo erraria.
+        cmds.push({ type: 'SetWallLayers', wallId: alvo.id, camadas: clonarCamadas(ref.camadas)!, modelo: ref.modelo ?? null });
       } else {
         // Homogênea: largar as camadas do destino (preserva a espessura dele) e só
         // então trocar a espessura — `SetThickness` recusa parede com camadas.

@@ -54,16 +54,16 @@ function montar(m: Material) {
 describe('TelaMateriais — aparência do material', () => {
   it('sem padrão escolhido, escala e giro não aparecem', () => {
     montar(material());
-    expect(screen.getByLabelText('Hachura do material')).toHaveValue('');
-    expect(screen.queryByLabelText('Escala da hachura (%)')).toBeNull();
-    expect(screen.queryByLabelText('Giro da hachura (°)')).toBeNull();
+    expect(screen.getByLabelText('Padrão de corte do material')).toHaveValue('');
+    expect(screen.queryByLabelText('Escala do padrão de corte (%)')).toBeNull();
+    expect(screen.queryByLabelText('Giro do padrão de corte (°)')).toBeNull();
   });
 
   it('grava hachura e opacidade em propriedades, preservando as outras chaves', async () => {
     const onAtualizar = montar(material());
-    fireEvent.change(screen.getByLabelText('Hachura do material'), { target: { value: 'DIAGONAL' } });
-    expect(screen.getByLabelText('Escala da hachura (%)')).toHaveValue(100);
-    expect(screen.getByLabelText('Giro da hachura (°)')).toHaveValue(0);
+    fireEvent.change(screen.getByLabelText('Padrão de corte do material'), { target: { value: 'DIAGONAL' } });
+    expect(screen.getByLabelText('Escala do padrão de corte (%)')).toHaveValue(100);
+    expect(screen.getByLabelText('Giro do padrão de corte (°)')).toHaveValue(0);
     fireEvent.change(screen.getByLabelText('Opacidade no 3D (%)'), { target: { value: '30' } });
     fireEvent.click(screen.getByTestId('salvar-material'));
     await waitFor(() => expect(onAtualizar).toHaveBeenCalled());
@@ -73,11 +73,28 @@ describe('TelaMateriais — aparência do material', () => {
 
   it('"Nenhuma" tira a hachura e mantém as outras chaves', async () => {
     const onAtualizar = montar(material({ propriedades: { outra: 1, hachura: { padrao: 'CRUZADA', escalaPct: 50, rotacaoGraus: 45 } } }));
-    expect(screen.getByLabelText('Hachura do material')).toHaveValue('CRUZADA');
-    fireEvent.change(screen.getByLabelText('Hachura do material'), { target: { value: '' } });
+    expect(screen.getByLabelText('Padrão de corte do material')).toHaveValue('CRUZADA');
+    fireEvent.change(screen.getByLabelText('Padrão de corte do material'), { target: { value: '' } });
     fireEvent.click(screen.getByTestId('salvar-material'));
     await waitFor(() => expect(onAtualizar).toHaveBeenCalled());
     const [, dados] = onAtualizar.mock.calls[0] as unknown as [string, { propriedades: Record<string, unknown> }];
     expect(dados.propriedades).toEqual({ outra: 1 });
+  });
+
+  it('padrão de SUPERFÍCIE (fachada e 3D) grava em hachuraSuperficie, à parte do padrão de corte', async () => {
+    const onAtualizar = montar(material({ propriedades: { outra: 1, hachura: { padrao: 'CRUZADA', escalaPct: 50, rotacaoGraus: 45 } } }));
+    expect(screen.getByLabelText('Padrão de superfície do material')).toHaveValue('');
+    expect(screen.queryByLabelText('Escala do padrão de superfície (%)')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Padrão de superfície do material'), { target: { value: 'DIAGONAL' } });
+    fireEvent.change(screen.getByLabelText('Escala do padrão de superfície (%)'), { target: { value: '200' } });
+    fireEvent.change(screen.getByLabelText('Giro do padrão de superfície (°)'), { target: { value: '90' } });
+    fireEvent.click(screen.getByTestId('salvar-material'));
+    await waitFor(() => expect(onAtualizar).toHaveBeenCalled());
+    const [, dados] = onAtualizar.mock.calls[0] as unknown as [string, { propriedades: Record<string, unknown> }];
+    expect(dados.propriedades).toEqual({
+      outra: 1,
+      hachura: { padrao: 'CRUZADA', escalaPct: 50, rotacaoGraus: 45 },
+      hachuraSuperficie: { padrao: 'DIAGONAL', escalaPct: 200, rotacaoGraus: 90 },
+    });
   });
 });

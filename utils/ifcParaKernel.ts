@@ -114,6 +114,8 @@ export interface ParedeTraduzida {
   /** `null` quando o corpo é recortado: a altura vem do pé-direito do nível. */
   alturaMm: number | null;
   camadas: CamadaParede[];
+  /** O nome do conjunto de camadas do arquivo (`LayerSetName`) — o palpite de modelo de parede (13/12/2026). */
+  nomeDoConjunto: string;
   /** De que lado do eixo estava a linha que o arquivo desenha. */
   alinhamento: AlinhamentoParede;
   /** Cota ABSOLUTA da base, em mm. Quem importa desconta a cota do pavimento. */
@@ -559,6 +561,7 @@ export function traduzirParedes(
       espessuraMm,
       alturaMm: p.alturaExtrusao === null ? null : Math.round(p.alturaExtrusao * fatorParaMm),
       camadas: camadas.length > 0 ? camadas : [],
+      nomeDoConjunto: p.nomeDoConjunto ?? '',
       // O traço do arquivo está em `−d` a partir do eixo: `d > 0` põe o eixo à
       // ESQUERDA do traço, logo o traço ficou à DIREITA.
       //

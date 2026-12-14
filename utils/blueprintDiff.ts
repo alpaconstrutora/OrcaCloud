@@ -314,7 +314,9 @@ export function diffSnapshots(antes: BlueprintModel, depois: BlueprintModel): Di
     // projeto.
     if (assinaturaDasCamadas(wAntes.camadas) !== assinaturaDasCamadas(wDepois.camadas)) {
       const descreve = (w: Wall) =>
-        w.camadas?.length ? `${w.camadas.length} camada(s)` : 'sem camadas';
+        !w.camadas?.length ? 'sem camadas'
+        : w.modelo ? `modelo "${w.modelo}"`
+        : `${w.camadas.length} camada(s)`;
       alteracoes.push({
         tipo: 'PAREDE_CAMADAS',
         descricao:

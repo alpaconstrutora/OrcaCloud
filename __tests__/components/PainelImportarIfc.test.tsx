@@ -17,6 +17,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { applyCommand, emptyModel, point, type BlueprintModel } from '../../utils/blueprintKernel';
+import { modeloDeParedeDaImportacao } from '../../utils/dxfModeloDaCamada';
 
 vi.mock('../../hooks/useOrgContext', () => ({ useOrgContext: () => ({ orgId: 'org_1' }) }));
 vi.mock('../../services/digitalFileService', () => ({
@@ -57,9 +58,9 @@ function vaoFalso(kind: 'door' | 'window' | 'passage', paredeExpressID = 900) {
 
 /** Uma parede traduzida, como `traduzirParedes` a entrega. */
 type ParedeFalsa = ReturnType<typeof paredeFalsa>;
-function paredeFalsa(uid: string | null, alturaMm: number | null) {
+function paredeFalsa(uid: string | null, alturaMm: number | null, nomeDoConjunto = '') {
   return {
-    expressID: 900, globalId: 'G', nome: 'Wand-1', uid,
+    expressID: 900, globalId: 'G', nome: 'Wand-1', uid, nomeDoConjunto,
     a: { x: 0, y: 0 }, b: { x: 4000, y: 0 },
     espessuraMm: 190, alturaMm,
     camadas: [
@@ -152,10 +153,10 @@ async function lerArquivo(container: HTMLElement) {
 }
 
 /** Monta a tela e chega ao passo de conferência, com o arquivo já lido. */
-async function abrirComArquivo(onImportar = vi.fn()) {
+async function abrirComArquivo(onImportar = vi.fn(), extras: Partial<React.ComponentProps<typeof PainelImportarIfc>> = {}) {
   const { model, levelId } = comParede();
   const { container } = render(
-    <PainelImportarIfc model={model} levelIdAtivo={levelId} onImportar={onImportar} />,
+    <PainelImportarIfc model={model} levelIdAtivo={levelId} onImportar={onImportar} {...extras} />,
   );
   const input = container.querySelector('#importar-ifc-arquivo') as HTMLInputElement;
   const arquivo = new File(['x'], 'estrutural.ifc', { type: 'application/octet-stream' });
@@ -366,5 +367,50 @@ describe('PainelImportarIfc · onde o modelo cai', () => {
     fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
     const comandos = onImportar.mock.calls[0][0];
     expect(comandos[0].pontos[0]).toEqual({ x: 0, y: 0 });
+  });
+});
+
+// ─── MODELOS DE PAREDE (13/12/2026) ────────────────────────────────────────────
+describe('PainelImportarIfc · o nome do conjunto de camadas sugere o modelo', () => {
+  const cam = (itemCode: string, espessuraMm: number) => ({ itemCode, espessuraMm, descricao: itemCode, funcao: 'VEDACAO' as const });
+  const ALV_19 = modeloDeParedeDaImportacao('a19', 'Alvenaria 19', { familia: 'PAREDE', funcaoDaParede: 'EXTERNA', camadas: [cam('TST-REB', 25), cam('TST-BLOCO', 165)] });
+  const DW_150 = modeloDeParedeDaImportacao('dw', 'Drywall 150', { familia: 'PAREDE', funcaoDaParede: 'INTERNA', camadas: [cam('TST-PLACA', 150)] });
+  const seletor = (nome: string) => screen.queryByRole('combobox', { name: `Modelo do conjunto ${nome}` }) as HTMLSelectElement | null;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cenario.pecas = [];
+    cenario.vaos = [];
+    cenario.paredes = [paredeFalsa('2b5f9f4a-1c3d-4e5f-8a9b-0c1d2e3f4a5b', 2800, 'Alvenaria 19')];
+  });
+
+  it('sem a lista de modelos, não há seletor — a importação de sempre', async () => {
+    await abrirComArquivo();
+    expect(seletor('Alvenaria 19')).toBeNull();
+  });
+
+  it('o palpite pelo nome; a parede entra com as camadas e o nome do modelo', async () => {
+    const { onImportar } = await abrirComArquivo(vi.fn(), { modelosDeParede: [ALV_19, DW_150] });
+    expect(seletor('Alvenaria 19')!.value).toBe('a19');
+    fireEvent.click(screen.getByRole('button', { name: /Importar 1/ }));
+    const [cmd] = onImportar.mock.calls[0][0];
+    expect(cmd).toMatchObject({ type: 'AddWall', modelo: 'Alvenaria 19', camadas: ALV_19.propriedades.camadas });
+    expect(screen.queryByTestId('resumo-parede-divergente')).toBeNull();
+  });
+
+  it('"—": a composição do arquivo, sem modelo', async () => {
+    const { onImportar } = await abrirComArquivo(vi.fn(), { modelosDeParede: [ALV_19, DW_150] });
+    fireEvent.change(seletor('Alvenaria 19')!, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Importar 1/ }));
+    const [cmd] = onImportar.mock.calls[0][0];
+    expect(cmd.modelo).toBeUndefined();
+    expect(cmd.camadas.map((c: { descricao: string }) => c.descricao)).toEqual(['Reboco', 'Bloco']);
+  });
+
+  it('modelo de largura diferente (> 5 mm): entra o modelo, e o resumo aponta', async () => {
+    await abrirComArquivo(vi.fn(), { modelosDeParede: [ALV_19, DW_150] });
+    fireEvent.change(seletor('Alvenaria 19')!, { target: { value: 'dw' } });
+    expect(screen.getByTestId('resumo-parede-divergente').textContent).toBe(
+      "1 parede com o modelo de largura diferente da medida (mais de 5 mm) — ficou o modelo: 'Drywall 150': medida de 190 mm",
+    );
   });
 });

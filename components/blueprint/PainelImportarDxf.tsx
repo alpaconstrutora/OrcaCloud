@@ -21,7 +21,7 @@ import {
   type ParedeDoDxf,
 } from '../../utils/dxfParaKernel';
 import { lerDxf, type ArcoDxf, type InsercaoDxf, type RecusaDxf, type TextoDxf } from '../../utils/dxfLeitor';
-import { gerarTemplateOpura, lerPadraoOpura, REGRAS_DO_PADRAO, temPadraoOpura, VERSAO_DO_PADRAO } from '../../utils/dxfPadraoOpura';
+import { CAMADA_PAREDE_OPURA, gerarTemplateOpura, lerPadraoOpura, REGRAS_DO_PADRAO, temPadraoOpura, VERSAO_DO_PADRAO } from '../../utils/dxfPadraoOpura';
 import { planejarFundo, rasterizarDxf } from '../../utils/dxfParaFundo';
 import type { Underlay } from '../../utils/blueprintUnderlay';
 import { camadasDoDesenho, type DesenhoDaPrancha } from '../../services/blueprintUnderlayService';
@@ -42,7 +42,7 @@ import ContornosDoLoteImportado from './ContornosDoLoteImportado';
 import { usePreviaDasParedes, type ParedeProposta } from './usePreviaDasParedes';
 import PerguntaDoEsquadro, { grausDoEsquadro, MOTIVO_SEM_ESCOLHA_DO_ESQUADRO, type EscolhaDoEsquadro } from './PerguntaDoEsquadro';
 import { LIMITE_DO_ESQUADRO_GRAUS } from '../../utils/blueprintEsquadrejar';
-import { camposDaAberturaPeloModelo, palpiteDeModelo, textoDoModeloDivergente, type ModeloDaImportacao, type ModeloDeEsquadriaDaImportacao } from '../../utils/dxfModeloDaCamada';
+import { camposDaAberturaPeloModelo, camposDaParedePeloModelo, palpiteDeModelo, textoDaParedeDivergente, textoDoModeloDivergente, type ModeloDaImportacao, type ModeloDeEsquadriaDaImportacao, type ModeloDeParedeDaImportacao } from '../../utils/dxfModeloDaCamada';
 import { camposDoGuardaCorpo, camposDoMuro } from '../../utils/blueprintTipos';
 import { blocosDoDesenho, comandoDaPeca, jaNoLugar, medidaDivergente, modelosDeMovel, palpiteDeModeloDoBloco, pecasDosBlocos, textoDaMedidaDivergente, type ModeloDeMovelDaImportacao } from '../../utils/dxfMovelDoBloco';
 
@@ -375,12 +375,28 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const marcadas = new Set(camadas);
   const camadasDoPapel = (papel: PapelDaCamada) => Object.keys(papeis).filter((c) => papeis[c] === papel && !marcadas.has(c));
   // MODELO DA CAMADA (09/12/2026): a escolha à mão, senão o palpite pelo nome — sempre da categoria do papel.
+  // Parede (13/12/2026): a camada marcada como parede — ou, no padrão ÒPURA, a `OPURA-PAREDE-<mm>` — pareia modelo de parede.
   const modeloDaCamada = (camada: string): ModeloDaImportacao | null => {
-    const papel = marcadas.has(camada) ? undefined : papeis[camada];
+    const ehDeParede = pelaOpura ? CAMADA_PAREDE_OPURA.test(camada) : marcadas.has(camada);
+    const papel = ehDeParede ? 'PAREDE' : marcadas.has(camada) ? undefined : papeis[camada];
     if (!modelos || !papel || papel === 'TERRENO') return null;
     const id = camada in escolhaDeModelo ? escolhaDeModelo[camada] : palpiteDeModelo(camada, papel, modelos);
     return (id && modelos.find((m) => m.id === id && m.categoria === papel)) || null;
   };
+  /** O seletor "Modelo" de uma camada: a escolha à mão, senão o palpite; só os modelos da categoria do papel. */
+  const seletorDeModelo = (camada: string, papel: string) => (
+    <select
+      value={modeloDaCamada(camada)?.id ?? ''}
+      onChange={(e) => setEscolhaDeModelo((atual) => ({ ...atual, [camada]: e.target.value }))}
+      aria-label={`Modelo da camada ${camada}`}
+      className="h-9 w-48 shrink-0 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400"
+    >
+      <option value="">—</option>
+      {(modelos ?? []).filter((m) => m.categoria === papel).map((m) => (
+        <option key={m.id} value={m.id}>{m.nome}</option>
+      ))}
+    </select>
+  );
   /** A esquadria pega o modelo da primeira camada dela (arco, traços da janela) pareada com um da mesma categoria. */
   const modeloDaAbertura = (ab: { kind: string; camadas?: string[] }): ModeloDeEsquadriaDaImportacao | null => {
     if (ab.kind === 'passage') return null;
@@ -463,6 +479,17 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
           return m && Math.abs(m.esquadria.widthMm - ab.widthMm) > LARGURA_DO_NOME_FOLGA_MM ? [{ nome: m.nome, medidaMm: ab.widthMm }] : [];
         }),
       )
+    : [];
+  // MODELO DE PAREDE (13/12/2026): a parede entra com as camadas do modelo da camada dela; a medida difere (> 5 mm): o resumo aponta.
+  const modeloDaParede = (p: { camada: string }) => {
+    const m = modeloDaCamada(p.camada);
+    return m?.categoria === 'PAREDE' ? (m as ModeloDeParedeDaImportacao) : null;
+  };
+  const paredeDivergente = modelos
+    ? paredes.flatMap((p) => {
+        const m = modeloDaParede(p);
+        return m && camposDaParedePeloModelo(m, p.espessuraMm).divergente ? [{ nome: m.nome, medidaMm: p.espessuraMm }] : [];
+      })
     : [];
   // ESQUADREJAR (09/12/2026): perguntado só quando há parede reconhecida e fora do Padrão ÒPURA (eixos exatos).
   const perguntarEsquadro = !pelaOpura && paredes.length > 0;
@@ -599,6 +626,11 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
         // pé-direito do nível é a única outra coisa que o desenho sabe.
         heightMm,
         uid,
+        // MODELO DE PAREDE (13/12/2026): as camadas (a espessura vira a soma) e o nome do modelo da camada.
+        ...(() => {
+          const m = modeloDaParede(p);
+          return m ? camposDaParedePeloModelo(m, p.espessuraMm).campos : {};
+        })(),
       });
       const L = Math.round(Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y));
       for (const ab of p.aberturas) {
@@ -916,6 +948,13 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                   {opura.resumo.esquadriasForaDaParede > 0 ? ` · ${opura.resumo.esquadriasForaDaParede} bloco(s) que não coube(ram) na parede` : ''}
                 </p>
               )}
+              {opura && modelos && opura.resumo.camadas.map((c) => (
+                <div key={c.camada} className="mt-1 flex items-center justify-end gap-2 text-xs text-slate-600">
+                  <span className="min-w-0 flex-1 truncate" title={c.camada}>{c.camada}</span>
+                  <span>Modelo</span>
+                  {seletorDeModelo(c.camada, 'PAREDE')}
+                </div>
+              ))}
             </div>
           )}
 
@@ -940,7 +979,6 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
             <div className="mt-0.5 max-h-40 overflow-y-auto rounded-md border border-gray-300 bg-white px-2 py-1">
               {preparado.porCamada.map((c) => {
                 const papel = marcadas.has(c.camada) ? 'PAREDE' : (papeis[c.camada] ?? '');
-                const modeloAtual = modeloDaCamada(c.camada);
                 return (
                   <div key={c.camada}>
                   <div className="flex items-center gap-2 py-0.5 text-xs text-slate-800">
@@ -968,20 +1006,10 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                       ))}
                     </select>
                   </div>
-                  {modelos && papel && papel !== 'PAREDE' && papel !== 'TERRENO' && (
+                  {modelos && papel && papel !== 'TERRENO' && (
                     <div className="flex items-center justify-end gap-2 pb-1 text-xs text-slate-600">
                       <span>Modelo</span>
-                      <select
-                        value={modeloAtual?.id ?? ''}
-                        onChange={(e) => setEscolhaDeModelo((atual) => ({ ...atual, [c.camada]: e.target.value }))}
-                        aria-label={`Modelo da camada ${c.camada}`}
-                        className="h-9 w-48 shrink-0 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400"
-                      >
-                        <option value="">—</option>
-                        {modelos.filter((m) => m.categoria === papel).map((m) => (
-                          <option key={m.id} value={m.id}>{m.nome}</option>
-                        ))}
-                      </select>
+                      {seletorDeModelo(c.camada, papel)}
                     </div>
                   )}
                   </div>
@@ -989,7 +1017,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               })}
             </div>
             <p className="mt-0.5 text-[10px] text-slate-400">
-              Diga o que cada camada vira. Parede: cada uma é lida à parte e todas entram juntas. Janela e porta: os símbolos da camada viram esquadria. Guarda-corpo e muro: a linha (ou o par de linhas) vira o elemento. Lote/Terreno: o contorno fechado vira o terreno do estudo (e os demais, lotes).{modelos ? ' Modelo: o que sai da camada entra com o modelo do cadastro (a largura da esquadria continua a do vão).' : ''}
+              Diga o que cada camada vira. Parede: cada uma é lida à parte e todas entram juntas. Janela e porta: os símbolos da camada viram esquadria. Guarda-corpo e muro: a linha (ou o par de linhas) vira o elemento. Lote/Terreno: o contorno fechado vira o terreno do estudo (e os demais, lotes).{modelos ? ' Modelo: o que sai da camada entra com o modelo do cadastro (a largura da esquadria continua a do vão; a parede ganha as camadas do modelo).' : ''}
             </p>
             {daPrancha && onArmarClique && !pelaOpura && (
               <div className="mt-1">
@@ -1343,6 +1371,12 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               // MÓVEL DO BLOCO (12/12/2026): a caixa do bloco difere do modelo (mais de 10 cm) — ficou a do modelo.
               <p className="mt-0.5 text-[10px] text-amber-700" data-testid="resumo-medida-do-bloco">
                 {textoDaMedidaDivergente(medidaDoBlocoDivergente)}
+              </p>
+            )}
+            {paredeDivergente.length > 0 && (
+              // MODELO DE PAREDE (13/12/2026): a soma das camadas difere da largura medida — ficou o modelo.
+              <p className="mt-0.5 text-[10px] text-amber-700" data-testid="resumo-parede-divergente">
+                {textoDaParedeDivergente(paredeDivergente)}
               </p>
             )}
             {modeloDivergente.length > 0 && (

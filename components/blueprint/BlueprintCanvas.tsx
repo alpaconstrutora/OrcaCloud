@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   type TrechoDeRodape,
+  type TrechoDeRevestimento,
   FICHA_DO_MATERIAL_DE_SUB_REGIAO,
   FICHA_DA_AREA_PUBLICA,
   polygonArea,
@@ -72,6 +73,7 @@ import { TIPOS_DE_INFRAESTRUTURA_ELETRICA } from '../../utils/blueprintKernel';
 import { anotacoesNaOrdem, cantosDoRetangulo, contornoDaNuvem, cotaAngularDesenhada, cotaLinearDesenhada, distanciaAAnotacao, linhasDaHachura, linhasDaRegiao, pontaDaSeta, posicaoDaEtiquetaDaNuvem, tracejadoMm } from '../../utils/blueprintAnotacoes';
 import { ambienteNoPonto } from '../../utils/blueprintAmbienteNoPonto';
 import { linhasDoPadrao } from '../../utils/blueprintPadroes';
+import { aparenciaDaCamada } from '../../utils/blueprintAparenciaDaParte';
 import { simboloDasFolhas } from '../../utils/blueprintFolhas';
 import { continuacaoEmLinha, rotuloDaSugestaoDeVao } from '../../utils/blueprintVaosEntrePontas';
 import { MIME_DO_COMPONENTE, pontoDoSoltar, tipoDoArraste } from '../../utils/blueprintBiblioteca';
@@ -279,16 +281,7 @@ const COR_SELECIONADA = '#dc2626';
  * A vedação é a mais escura porque é o miolo estrutural da parede: numa planta,
  * o que está "cheio" lê mais pesado que o acabamento.
  */
-const COR_CAMADA_PAREDE: Record<FuncaoCamada, string> = {
-  ESTRUTURAL: '#94a3b8',
-  VEDACAO: '#cbd5e1',
-  REVESTIMENTO: '#e2e8f0',
-  ISOLAMENTO: '#fde68a',
-  ACABAMENTO: '#f1f5f9',
-  // Câmara de ar é VAZIO — branco, como o miolo escavado de uma parede comum.
-  // Pintar cinza sugeriria material onde não há nenhum.
-  CAMARA_AR: '#ffffff',
-};
+// A paleta por função mora em `COR_DA_FUNCAO_DE_CAMADA` (`blueprintAparenciaDaParte`) — a mesma do 3D e do PDF.
 /** F6: o traço da hachura de material (camada de parede e piso) — mais escuro que as faixas, fino. */
 const COR_HACHURA_DA_CAMADA = '#64748b';
 
@@ -531,6 +524,8 @@ const COR_GUARDA_CORPO = '#0f766e';
 const COR_MURO_DE_DIVISA = '#57534e';
 const COR_GRADE_DO_MURO = '#334155';
 const COR_RODAPE = '#92400e';
+/** TRECHO DE REVESTIMENTO DE PAREDE (13/12/2026): faixa translúcida ao longo da face, por baixo do rodapé. */
+const COR_REVESTIMENTO = '#0f766e';
 /** Anotação (E8.1): âmbar escuro — nem parede nem instalação. */
 const COR_ANOTACAO = '#b45309';
 
@@ -2426,6 +2421,10 @@ export default function BlueprintCanvas({
   /** F12: as CÂMERAS do pavimento ativo. */
   const cameras = useMemo(() => (model.cameras ?? []).filter((c) => (!levelId || c.levelId === levelId) && !ocultos.has(c.id)), [model.cameras, levelId, ocultos]);
   const rodapes = useMemo(() => rodapesReais.filter((r) => (!levelId || r.levelId === levelId) && !ocultos.has(r.id)), [rodapesReais, levelId, ocultos]);
+  const revestimentos = useMemo<TrechoDeRevestimento[]>(
+    () => (model.revestimentos ?? []).filter((r) => (!levelId || r.levelId === levelId) && !ocultos.has(r.id)),
+    [model.revestimentos, levelId, ocultos],
+  );
 
   // ── Seleção ───────────────────────────────────────────────────────────────
   //
@@ -3619,6 +3618,21 @@ export default function BlueprintCanvas({
     },
     [rodapes, vista.escala, atenuados],
   );
+  /** Qual TRECHO DE REVESTIMENTO está sob o cursor (13/12/2026) — depois do rodapé, que fica por cima dele. */
+  const revestimentoSob = useCallback(
+    (mundo: { x: number; y: number }): TrechoDeRevestimento | null => {
+      const folga = HIT_PX / vista.escala;
+      for (let i = revestimentos.length - 1; i >= 0; i--) {
+        const r = revestimentos[i];
+        if (atenuados.has(r.id)) continue;
+        for (let k = 1; k < r.pontos.length; k++) {
+          if (distanciaAoSegmento(r.pontos[k - 1], r.pontos[k], mundo) <= folga) return r;
+        }
+      }
+      return null;
+    },
+    [revestimentos, vista.escala, atenuados],
+  );
   const guardaCorpoSob = useCallback(
     (mundo: { x: number; y: number }): GuardaCorpo | null => {
       const folga = HIT_PX / vista.escala;
@@ -4693,7 +4707,9 @@ export default function BlueprintCanvas({
           const nx = -t.uy * centro;
           const ny = t.ux * centro;
 
-          ctx.strokeStyle = COR_CAMADA_PAREDE[c.funcao as FuncaoCamada] ?? '#e2e8f0';
+          // A aparência da camada (13/12/2026): hachura própria → material da biblioteca → cor por função.
+          const ap = aparenciaDaCamada(c, materiaisPorCodigo);
+          ctx.strokeStyle = ap.cor;
           ctx.lineWidth = largura;
           ctx.beginPath();
           ctx.moveTo(x0 + nx, y0 + ny);
@@ -4703,14 +4719,14 @@ export default function BlueprintCanvas({
           // HACHURA DA CAMADA (F6, kernel 0.96.0): o padrão dentro da faixa. A faixa vai
           // para mm do modelo (`paraMundo`), o padrão é o MESMO do PDF (`linhasDoPadrao`),
           // girado pelo ângulo da parede — o tijolo corre ao longo dela.
-          if (c.hachura) {
+          if (ap.hachura) {
             const canto = (x: number, y: number, v: number) => paraMundo(x - t.uy * v, y + t.ux * v) as Point;
             const faixa = [canto(x0, y0, a), canto(x1, y1, a), canto(x1, y1, b), canto(x0, y0, b)];
             const angulo = Math.atan2(t.w.b.y - t.w.a.y, t.w.b.x - t.w.a.x);
             ctx.strokeStyle = COR_HACHURA_DA_CAMADA;
             ctx.lineWidth = 0.7;
             ctx.beginPath();
-            for (const sg of linhasDoPadrao(c.hachura, faixa, [], angulo)) {
+            for (const sg of linhasDoPadrao(ap.hachura, faixa, [], angulo)) {
               const p = paraTela(sg.a);
               const q = paraTela(sg.b);
               ctx.moveTo(p.x, p.y);
@@ -9052,6 +9068,26 @@ export default function BlueprintCanvas({
       }
     }
     meioTom(false);
+    // TRECHOS DE REVESTIMENTO DE PAREDE (13/12/2026): faixa larga e translúcida ao longo da face, desenhada ANTES do
+    // rodapé (que fica por cima); sugerido tracejado. Selecionado, mais grosso e na cor da seleção.
+    for (const r of revestimentos) {
+      if (r.pontos.length < 2) continue;
+      meioTom(atenuados.has(r.id));
+      const selecionado = selecao.has(r.id);
+      ctx.save();
+      ctx.globalAlpha *= selecionado ? 0.9 : 0.5;
+      ctx.strokeStyle = selecionado ? COR_SELECIONADA : COR_REVESTIMENTO;
+      ctx.lineWidth = selecionado ? 6 : 4;
+      ctx.lineCap = 'butt';
+      ctx.setLineDash(r.sugerido ? [6, 4] : []);
+      const tela = r.pontos.map(paraTela);
+      ctx.beginPath();
+      ctx.moveTo(tela[0].x, tela[0].y);
+      for (const q of tela.slice(1)) ctx.lineTo(q.x, q.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+    meioTom(false);
     // TRECHOS DE RODAPÉ (P2.21): linha fina castanha ao pé da parede; sugerido tracejado.
     const desenharRodape = (pontos: Point[], cor: string, tracejado: boolean, largura: number) => {
       if (pontos.length < 2) return;
@@ -10573,8 +10609,11 @@ export default function BlueprintCanvas({
     movendoCorte,
     guardaCorpos,
     pegadasDosGuardaCorpos,
+    // A cor e a hachura das camadas vêm do material (13/12/2026).
+    materiaisPorCodigo,
     muros,
     rodapes,
+    revestimentos,
     pontoRodape,
     pontoGuardaCorpo,
     pontoMuro,
@@ -11981,6 +12020,7 @@ export default function BlueprintCanvas({
         aberturaClicada?.id ??
         guardaCorpoClicado?.id ??
         rodapeSob(mundo)?.id ??
+        revestimentoSob(mundo)?.id ??
         // MURO (0.104.0): a linha da divisa — depois do que fica sobre ela e antes das peças de corpo.
         muroSob(mundo)?.id ??
         quadroClicado?.id ??
@@ -12246,7 +12286,8 @@ export default function BlueprintCanvas({
         !!cameraSob(mundo) ||
         (estruturaSob(mundo)?.kind ?? 'LAJE') !== 'LAJE' ||
         !!muroSob(mundo) ||
-        !!rodapeSob(mundo);
+        !!rodapeSob(mundo) ||
+        !!revestimentoSob(mundo);
       if (s && !temPecaPorCima) {
         onAbrirAmbiente(s.id);
         return;

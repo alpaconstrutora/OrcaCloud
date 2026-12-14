@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: 'd13cc3939b6cf5eb7ad02f341e5853f997d0fddf45214a8850b221232b6ea431',
+    hash: '8df5570a59e6a544f1ef9a2406375d55327603cede9faea22b7988b6f012e286',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: '71eab107d9594d59c9e94823677a5c992ffd90fc46dba045e68ab1c84545871f',
+    hash: '93e48b0f0172402832048f2f0a97b48af7f5716a729bdc35d109ca18728d7e3e',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: 'd2afbe4f4625a66226e1031ba48b0b97bd30bf069e8543f4c11b43679d1b69f2',
+    hash: '891c22ebf984d61c98cb21e8b8938cab83dae54f34b9033c5935811835fcef07',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: '8c4234fce37afee4863aaa5e702318bca56e732e3395888902e982fac3a8ec7e',
+    hash: '06f5c08306c2c9230e6ad106227603b547bd1e45457905f65abd3f722b1fcb3f',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: '63946a95cc623fdf8df36641ae98619898a8604ff4db6291d3fdc3bee0748d44',
+    hash: 'a6a85a950f1c871a9542d9422862f3010f51ee44215a0a5df547a881011ecd2b',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '45bbd06f629b16fde2faaac0f5e4aa1ab2944bf6987e2f75f4c517f5e91141ff',
+    hash: '6110986f1fe6c49c78bf259ea91c83b2a362cb009f8a08c2dc50a5d2ed01cc3d',
   },
 };
 

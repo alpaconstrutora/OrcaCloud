@@ -906,7 +906,18 @@
  * guarda-corpo: payload idêntico. Goldens, marcos e plantaApi passaram com a string em 0.123.0 (7 arquivos, 23 testes);
  * os 599 arquivos da Planta também. Plano: `docs/planos/2026-12-13-guarda-corpo-na-copia-do-tipo.md`.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.124.0';
+/**
+ * ─── 0.124.0 → 0.125.0 (13/12/2026) — MODELOS DE PAREDE E DE COMPOSIÇÃO ────────────────
+ *
+ * O modelo vira família, como no Revit: a parede guarda o NOME do modelo (`Wall.modelo`) junto das camadas copiadas;
+ * `SetWallLayers` grava camadas + modelo num comando só (um Ctrl+Z), `FlipWallLayers` inverte as faces mantendo a face
+ * traçada; cópia do tipo, Duplicar, Igualar e Unir levam o nome. Laje, água e acabamentos do ambiente (piso, forro,
+ * revestimento de parede) também guardam o nome, e o revestimento por TRECHO (`AddRevestimento`…) existe. Quantitativo
+ * `quant-1.31.0`: `QuantidadeParede.modelo`, `QuantidadeEstrutural.itemCode/descricao` e `revestimentos` (só quando há).
+ * Modelo sem nenhum desses campos: payload idêntico — goldens, marcos e plantaApi passaram com a string em 0.124.0.
+ * Plano: `docs/planos/2026-12-13-modelos-de-parede-e-composicoes.md`.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.125.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

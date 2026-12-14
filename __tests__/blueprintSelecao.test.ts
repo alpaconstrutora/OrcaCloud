@@ -4,7 +4,7 @@
  * Matriz (18/09/2026, roadmap E0.1) e o `RotateEntities` do girar.
  */
 import { describe, expect, it } from 'vitest';
-import { applyCommand, emptyModel, point, type BlueprintModel } from '../utils/blueprintKernel';
+import { applyCommand, emptyModel, filhosDoConjunto, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
 import { applyBatch } from '../utils/blueprintKernel';
 import {
   caixaDaSelecao,
@@ -13,6 +13,7 @@ import {
   comandoDeRotacao,
   comandosDeAlinhamento,
   comandosDeMatriz,
+  componentesParaExcluir,
   familiasDaSelecao,
   idsParaIsolar,
 } from '../utils/blueprintSelecao';
@@ -352,5 +353,38 @@ describe('matriz', () => {
     expect(comandosDeMatriz(m, [wallId], levelId, { quantidade: 3, passoXMm: 0, passoYMm: 0 }).ok).toBe(false);
     // Só a porta, sem a parede: não há "k·passo" ao longo de uma parede que não foi copiada.
     expect(comandosDeMatriz(m, [doorId], levelId, { quantidade: 3, passoXMm: 500, passoYMm: 0 }).ok).toBe(false);
+  });
+});
+
+describe('componentesParaExcluir — conjunto e filhos no mesmo laço (14/12/2026)', () => {
+  // O laço que pega o conjunto inteiro pega também cada peça dele. `DeleteComponente` do conjunto JÁ apaga os filhos:
+  // mandar o filho depois procuraria uma peça que não existe mais e abortaria o lote inteiro — nada seria excluído.
+  function comConjunto() {
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'T', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const t = m.levels[0].id;
+    m = applyCommand(m, { type: 'AddConjunto', levelId: t, tipoId: 'CONJUNTO_JANTAR', at: point(2500, 4000) } as Command).model;
+    m = applyCommand(m, { type: 'AddComponente', levelId: t, tipoId: 'SOFA', at: point(8000, 4000) } as Command).model;
+    const pai = m.componentes!.find((c) => filhosDoConjunto(m, c).length > 0)!;
+    const filhos = filhosDoConjunto(m, pai);
+    const sofa = m.componentes!.find((c) => c.tipoId === 'SOFA')!;
+    return { m, pai, filhos, sofa };
+  }
+
+  it('com o conjunto selecionado, os filhos dele saem do lote', () => {
+    const { m, pai, filhos, sofa } = comConjunto();
+    const ids = [pai.id, ...filhos.map((f) => f.id), sofa.id];
+    expect(componentesParaExcluir(m, ids)).toEqual([pai.id, sofa.id]);
+  });
+
+  it('o lote resultante passa no kernel e apaga tudo', () => {
+    const { m, pai, filhos, sofa } = comConjunto();
+    const ids = [pai.id, ...filhos.map((f) => f.id), sofa.id];
+    const lote = componentesParaExcluir(m, ids).map((componenteId) => ({ type: 'DeleteComponente', componenteId }) as Command);
+    expect(applyBatch(m, lote).model.componentes ?? []).toEqual([]);
+  });
+
+  it('o filho sozinho (sem o conjunto) continua saindo', () => {
+    const { m, filhos } = comConjunto();
+    expect(componentesParaExcluir(m, [filhos[0].id])).toEqual([filhos[0].id]);
   });
 });

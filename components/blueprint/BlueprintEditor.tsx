@@ -740,6 +740,7 @@ import {
   comandosDeAlinhamento,
   comandosDeDistribuicao,
   comandosDeMatriz,
+  componentesParaExcluir,
   idsParaIsolar,
   type ParametrosDaMatriz,
 } from '../../utils/blueprintSelecao';
@@ -9352,7 +9353,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const vagas = ids.filter((id) => (editor.model.vagas ?? []).some((v) => v.id === id));
     const blocosSel = ids.filter((id) => (editor.model.blocos ?? []).some((b) => b.id === id));
     const camerasSel = ids.filter((id) => (editor.model.cameras ?? []).some((c) => c.id === id));
-    const componentesSel = ids.filter((id) => (editor.model.componentes ?? []).some((c) => c.id === id));
+    // O filho cujo conjunto também está na seleção sai com ele — mandá-lo de novo abortaria o lote.
+    const componentesSel = componentesParaExcluir(editor.model, ids);
     const guardaCorposSel = ids.filter((id) => (editor.model.guardaCorpos ?? []).some((g) => g.id === id));
     const murosSel = ids.filter((id) => (editor.model.muros ?? []).some((m) => m.id === id));
     const rodapesSel = ids.filter((id) => (editor.model.rodapes ?? []).some((r) => r.id === id));

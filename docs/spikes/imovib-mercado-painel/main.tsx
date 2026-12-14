@@ -43,13 +43,21 @@ m.getCityConfig = async () => (fx.limites
     ? { organizationId: 'harness', cityId: fx.cidade.id, rules: reguaComLimites(fx.limites.apartamento, REGRAS_PADRAO), rulesCasa: fx.limites.casa ? reguaComLimites(fx.limites.casa, []) : null }
     : null);
 
-const gravadas: ImovibLeituraDoMercado[] = [];
+// F4: o passeio-atualizar.mjs semeia leituras antigas em window.__LEITURAS__.
+const gravadas: ImovibLeituraDoMercado[] = [...((window as unknown as { __LEITURAS__?: ImovibLeituraDoMercado[] }).__LEITURAS__ ?? [])];
+(window as unknown as { __GRAVADAS__: ImovibLeituraDoMercado[] }).__GRAVADAS__ = gravadas;
 const s = imovibService as unknown as Record<string, unknown>;
 s.listarLeituras = async () => [...gravadas];
 s.salvarLeituras = async (studyId: string, ls: Omit<ImovibLeituraDoMercado, 'id'>[]) => {
     const novas = ls.map((l, i) => ({ ...l, id: `h${gravadas.length + i}`, study_id: studyId, lida_em: new Date().toISOString(), criado_por: null, ordem: gravadas.length + i, created_at: new Date().toISOString() }) as ImovibLeituraDoMercado);
     gravadas.push(...novas);
     return novas;
+};
+
+s.atualizarLeitura = async (id: string, l: Partial<ImovibLeituraDoMercado>) => {
+    const i = gravadas.findIndex(x => x.id === id);
+    gravadas[i] = { ...gravadas[i], ...l, lida_em: new Date().toISOString() };
+    return gravadas[i];
 };
 
 // Comparáveis (F3): em memória; window.__COMPARAVEIS__ para o passeio conferir.

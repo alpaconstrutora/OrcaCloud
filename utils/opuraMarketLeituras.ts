@@ -4,7 +4,7 @@ import type { TabelaDoRelatorio } from './imovibRelatorio';
 import {
   calcularPainel, ofertaPorBairro, padraoEfetivo, faixaDaRegua, rotuloDaFaixa, produtoPorDormitorios,
   m2Do, diasDesdeAPublicacao, percentil, mediana,
-  AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, MESES_DE_SAIDAS, SEM_PADRAO, TODOS,
+  AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, MESES_DE_SAIDAS, SEM_BAIRRO, SEM_PADRAO, TODOS,
   type DadosDoPainel, type CalculoDoPainel, type LinhaDeProduto, type ReguaDoTipo,
 } from './opuraMarketPainel';
 import { cruzar, DIMENSOES, MEDIDAS, MEDIDAS_POR_TIPO, type Dimensao, type Medida, type Celula } from './opuraMarketCruzamento';
@@ -401,3 +401,44 @@ export const linhaDaLeitura = (l: LeituraMontada): Pick<ImovibLeituraDoMercado, 
   nota: l.nota,
   n_anuncios: l.nAnuncios,
 });
+
+// ── F4: "Atualizar leituras" (refaz com o recorte gravado) ───────────────────
+
+/**
+ * Refaz uma leitura gravada com os dados de hoje e o MESMO recorte (praça, bairro,
+ * tipo, padrão, fonte e cruzamento). `dados` é da praça do recorte.
+ * Recorte que não existe mais (bairro apagado, fonte sem anúncios) ou que hoje dá
+ * vazio volta como falha com o motivo: quem chama mantém a leitura antiga, nunca grava vazio.
+ * `estudo` só serve à "Posição do preço do estudo", que usa o preço/m² de hoje.
+ */
+export function releituraDa(
+  gravada: { leitura: string; recorte: Record<string, unknown> },
+  dados: DadosDoPainel,
+  estudo: { nome: string; precoM2: number | null },
+): ResultadoDaLeitura {
+  const antigo = gravada.recorte as unknown as RecorteDaLeitura;
+  let bairro = antigo.bairro;
+  if (bairro && bairro.id !== SEM_BAIRRO) {
+    const nome = dados.nomes.get(bairro.id);
+    if (nome == null) return falha(`O bairro ${bairro.nome} não existe mais no Market.`);
+    bairro = { id: bairro.id, nome };
+  }
+  const recorte: RecorteDaLeitura = { ...antigo, bairro };
+  let base = dados;
+  if (antigo.fonte) {
+    const daFonte = dados.listings.filter(l => l.source === antigo.fonte);
+    if (daFonte.length === 0) return falha(`A fonte ${nomeDaFonte(antigo.fonte)} não tem mais anúncios ativos nesta praça.`);
+    base = { ...dados, listings: daFonte };
+  }
+  if (gravada.leitura === 'posicao_do_estudo') {
+    if (!estudo.precoM2) return falha('O estudo não tem mais preço por m² (aba Receitas).');
+    return { ok: true, leitura: leituraDaPosicao(posicaoDoEstudo(base, recorte.tipo, bairro?.id ?? null, estudo.precoM2), recorte, estudo.nome) };
+  }
+  const doCatalogo = CATALOGO_DE_LEITURAS.find(c => c.id === gravada.leitura);
+  if (!doCatalogo) return falha('Esta leitura não existe mais no Painel do mercado.');
+  return montarLeitura(doCatalogo.id, base, recorte);
+}
+
+/** A leitura foi refeita depois de gravada? (lida_em anda; created_at fica.) Um minuto de folga para o relógio do banco. */
+export const foiAtualizada = (l: { lida_em: string; created_at: string }) =>
+  new Date(l.lida_em).getTime() - new Date(l.created_at).getTime() > 60_000;

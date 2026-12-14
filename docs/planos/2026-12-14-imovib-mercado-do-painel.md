@@ -183,6 +183,24 @@ Não há função nova, então não há REVOKE. Rodar `verificar-views-anon.sh` 
 - Na seção de leituras, o botão relê todas com o mesmo recorte e grava a data nova. Não acumula
   versões: a anterior é substituída e o título diz "atualizada em".
 - Se o recorte não existir mais (bairro apagado, por exemplo), avisa em vez de gravar vazio.
+- Pedido do usuário (14/12): "Faça os dois [F4 e F5] na ordem que você achar melhor". F4 primeiro:
+  não depende de migration (a policy de UPDATE de `imovib_market_readings` já existe desde a F1).
+
+**Como ficou:**
+- Conta: `releituraDa(gravada, dados, estudo)` em `utils/opuraMarketLeituras.ts` — o mesmo
+  `montarLeitura` (ou `posicaoDoEstudo` + `leituraDaPosicao`, com o preço/m² de hoje) com o recorte
+  gravado. Bairro some de `dados.nomes` → falha "O bairro X não existe mais no Market."; bairro
+  renomeado leva o nome novo; recorte por fonte filtra os anúncios dela (fonte sem anúncios → falha);
+  recorte que hoje dá vazio → a falha do próprio `montarLeitura`. Falha nunca grava.
+- Dados: `lerDadosDoMercado` saiu de dentro de `useDadosDoMercado` (o hook chama ela); o botão lê
+  uma vez por praça das leituras (podem ser de praças diferentes). Praça sem anúncio visível → motivo
+  do RLS (só quem é membro da organização que coletou vê).
+- Gravação: `imovibService.atualizarLeitura(id, …)` — UPDATE no lugar (mesmo id e ordem), `lida_em`
+  = agora; `created_at` guarda quando foi gravada. A linha diz "atualizada em … (gravada em …)"
+  quando `lida_em` passou `created_at` em mais de 1 min (`foiAtualizada`).
+- Tela: botão "Atualizar leituras" no cabeçalho da seção recolhível (desligado com o motivo); as que
+  não deram ficam num aviso âmbar ACIMA da seção, com o motivo de cada uma.
+- Versões já congeladas do estudo guardam os números antigos (a cópia é delas).
 
 ### F5: leituras no Portal do Investidor, as que o usuário escolher
 - Pedido do usuário (14/12): "Sim, mas o usuário decide quais devem aparecer no portal do investidor".

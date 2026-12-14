@@ -18,6 +18,7 @@ const svc = vi.hoisted(() => ({
     listarLeituras: vi.fn(),
     salvarLeituras: vi.fn(),
     removerLeitura: vi.fn(),
+    atualizarLeitura: vi.fn(),
 }));
 const market = vi.hoisted(() => ({
     getTerrainStudy: vi.fn(), listCities: vi.fn(), listListings: vi.fn(), listNeighborhoods: vi.fn(),
@@ -218,6 +219,33 @@ describe('Premissas › Mercado', () => {
             await user.click(await screen.findByRole('button', { name: /Leituras do Painel do mercado · 1 leitura gravada/ }, { timeout: 3000 }));
             expect(screen.getByText(/Cambuí \(cidade toda\) · Apartamento · todos os padrões · lida em 14\/12\/2026 · 10 anúncios/)).toBeTruthy();
             expect(screen.getByRole('table', { name: 'R$/m² por bairro' })).toBeTruthy();
+        });
+
+        it('"Atualizar leituras" (F4): refaz com o recorte gravado; recorte que sumiu fica como estava, com o motivo', async () => {
+            const gravada = (id: string, recorte: Record<string, unknown>) => ({
+                id, study_id: 'estudo-teste', leitura: 'm2_por_bairro', titulo: `R$/m² por bairro ${id}`, recorte,
+                tabela: { colunas: ['Bairro', 'R$/m² mediano'], linhas: [['Centro', 'R$ 5.000']] }, nota: null,
+                n_anuncios: 3, lida_em: '2026-12-01T12:00:00Z', criado_por: null, ordem: 0, created_at: '2026-12-01T12:00:00Z',
+            });
+            svc.listarLeituras.mockResolvedValue([
+                gravada('l1', { praca: { id: 'c1', nome: 'Cambuí' }, bairro: null, tipo: 'Apartamento', padrao: 'Todos' }),
+                gravada('l2', { praca: { id: 'c1', nome: 'Cambuí' }, bairro: { id: 'b9', nome: 'Vila Apagada' }, tipo: 'Apartamento', padrao: 'Todos' }),
+            ]);
+            svc.atualizarLeitura.mockImplementation(async (id: string, l: Record<string, unknown>) => ({ ...gravada(id, {}), ...l, lida_em: '2026-12-14T15:00:00Z' }));
+            const user = await tela(comLugar);
+            const secao = await screen.findByRole('button', { name: /Leituras do Painel do mercado · 2 leituras gravadas/ }, { timeout: 3000 });
+            // A seção lembra se ficou aberta (localStorage): o teste anterior pode tê-la deixado aberta.
+            if (secao.getAttribute('aria-expanded') !== 'true') await user.click(secao);
+            await user.click(screen.getByRole('button', { name: 'Atualizar leituras' }));
+            const aviso = (await screen.findByText(/continua com a data antiga/)).closest('[role="status"]')!;
+            expect(aviso.textContent).toContain('1 leitura não foi atualizada e continua com a data antiga');
+            expect(aviso.textContent).toContain('R$/m² por bairro l2: O bairro Vila Apagada não existe mais no Market.');
+            expect(svc.atualizarLeitura).toHaveBeenCalledTimes(1);
+            expect(svc.atualizarLeitura).toHaveBeenCalledWith('l1', expect.objectContaining({
+                leitura: 'm2_por_bairro', n_anuncios: 10, tabela: expect.objectContaining({ linhas: [['Centro', expect.stringMatching(/7\.500/), expect.any(String), '10']] }),
+            }));
+            expect(await screen.findByText(/atualizada em 14\/12\/2026 \(gravada em 01\/12\/2026\) · 10 anúncios/)).toBeTruthy();
+            expect(screen.getByText(/Vila Apagada · Apartamento · todos os padrões · lida em 01\/12\/2026 · 3 anúncios/)).toBeTruthy();
         });
 
         it('só leitura: registrar e importar desligados com o motivo', async () => {

@@ -3443,6 +3443,11 @@ export interface VerticeDoTerreno {
   sigmaNMm?: number;
   sigmaHMm?: number;
   altitudeM?: number;
+  /**
+   * COTA DO LEVANTAMENTO (0.127.0), em metros, no sistema do topógrafo — a mesma de `OrigemDoProjeto.cotaM`. Não é a
+   * `altitudeM` (elipsoidal, do SIGEF): o levantamento de lote vem quase sempre numa RN local.
+   */
+  cotaM?: number;
 }
 export const MAX_NOME_DE_VERTICE = 40;
 /** Tolerancia para dizer que o vértice nomeado é AQUELE ponto do anel. */
@@ -4902,6 +4907,18 @@ export interface BlueprintModel {
    * desenho afirma. Mesmo argumento de `areaEscrituraMm2`.
    */
   georreferencia?: Georreferencia | null;
+  /**
+   * PONTO DE ORIGEM DO PROJETO (0.127.0, 14/12/2026): onde o (0,0) do desenho cai no sistema dos ARQUIVOS (o CAD do
+   * arquiteto, o levantamento do topógrafo) e a cota absoluta desse zero. Ausente = nenhum arquivo definiu.
+   *
+   * Pedido do usuário (14/12/2026): *"implementar uma forma de inserir um ponto de origem ou um ponto que o usuário
+   * escolher para que uma importação caia na mesma coordenada que a outra"* — e o lote pela topografia *"traz a
+   * elevação exata"*. Diferente da `georreferencia`, que exige latitude/longitude: o levantamento de lote costuma vir
+   * em coordenada LOCAL, sem lugar no planeta, e ainda assim precisa de origem e de cota.
+   *
+   * É CONTEÚDO (entra no hash), pela razão da georreferência: mudar a origem muda onde as próximas importações caem.
+   */
+  origemDoProjeto?: OrigemDoProjeto | null;
   /** Contador determinístico de IDs, por prefixo. */
   seq: Record<string, number>;
 }
@@ -4920,6 +4937,29 @@ export interface BlueprintModel {
  * do lugar com a forma perfeita. Cada uma sai pelo caminho que lhe cabe, e a
  * que não foi informada não sai.
  */
+/** Ver `BlueprintModel.origemDoProjeto`. Pelo menos um dos dois (`noArquivo`, `cotaM`) vem preenchido. */
+export interface OrigemDoProjeto {
+  /**
+   * A coordenada DO ARQUIVO, em metros, que corresponde ao (0,0) do desenho. Importar com "ponto de origem do projeto"
+   * desloca o arquivo por −(xM, yM): dois arquivos do mesmo sistema caem um sobre o outro.
+   */
+  noArquivo?: {
+    xM: number;
+    yM: number;
+    /** LOCAL = coordenada própria do CAD/levantamento; UTM = leste/norte de uma projeção. */
+    sistema: 'LOCAL' | 'UTM';
+    /** Só UTM: o sistema como o mundo o nomeia (`EPSG:31983`). Texto opaco, como em `Georreferencia.projetada`. */
+    crs?: string;
+  } | null;
+  /** Cota absoluta do zero do desenho, em metros, no sistema de cotas do levantamento (RN do topógrafo). */
+  cotaM?: number | null;
+  /** De onde veio: o nome do arquivo, ou "digitado". Até `MAX_ORIGEM_DEFINIDA_POR` caracteres. */
+  definidaPor?: string | null;
+}
+export const MAX_ORIGEM_DEFINIDA_POR = 120;
+/** Faixa de sanidade da coordenada do arquivo: 100.000 km cobre qualquer UTM (o norte do sul passa de 7.000 km). */
+export const MAX_COORDENADA_DO_ARQUIVO_M = 100_000_000;
+
 export interface Georreferencia {
   /** Graus decimais, negativo ao sul. */
   latitude: number;
@@ -4994,6 +5034,7 @@ export function emptyModel(): BlueprintModel {
     spaces: [],
     areaEscrituraMm2: null,
     georreferencia: null,
+    origemDoProjeto: null,
     seq: {},
   };
 }
@@ -5110,6 +5151,9 @@ export function cloneModel(model: BlueprintModel): BlueprintModel {
             : model.georreferencia.projetada,
         }
       : (model.georreferencia ?? null),
+    origemDoProjeto: model.origemDoProjeto
+      ? { ...model.origemDoProjeto, noArquivo: model.origemDoProjeto.noArquivo ? { ...model.origemDoProjeto.noArquivo } : model.origemDoProjeto.noArquivo }
+      : (model.origemDoProjeto ?? null),
     seq: { ...model.seq },
   };
 }

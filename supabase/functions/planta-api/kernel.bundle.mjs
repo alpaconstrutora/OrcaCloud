@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.126.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.127.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -1141,6 +1141,7 @@ function emptyModel() {
     spaces: [],
     areaEscrituraMm2: null,
     georreferencia: null,
+    origemDoProjeto: null,
     seq: {}
   };
 }
@@ -2754,7 +2755,9 @@ function projetar(model) {
       sigmaEMm: v.sigmaEMm ?? void 0,
       sigmaNMm: v.sigmaNMm ?? void 0,
       sigmaHMm: v.sigmaHMm ?? void 0,
-      altitudeM: v.altitudeM ?? void 0
+      altitudeM: v.altitudeM ?? void 0,
+      // 0.127.0: cota do levantamento; omitida quando ausente.
+      cotaM: v.cotaM ?? void 0
     }),
     (x, y) => x.ponto.x - y.ponto.x || x.ponto.y - y.ponto.y || cmpStr(x.nome, y.nome)
   );
@@ -3244,6 +3247,20 @@ function projetar(model) {
         }
       } : {}
     } : void 0,
+    // PONTO DE ORIGEM (0.127.0): mesma regra da georreferência — ausente não muda o payload de nenhum desenho do
+    // acervo, e campo de dentro ausente não vira `null`.
+    origemDoProjeto: model.origemDoProjeto ? {
+      ...model.origemDoProjeto.noArquivo ? {
+        noArquivo: {
+          xM: model.origemDoProjeto.noArquivo.xM,
+          yM: model.origemDoProjeto.noArquivo.yM,
+          sistema: model.origemDoProjeto.noArquivo.sistema,
+          ...model.origemDoProjeto.noArquivo.crs ? { crs: model.origemDoProjeto.noArquivo.crs } : {}
+        }
+      } : {},
+      ...model.origemDoProjeto.cotaM == null ? {} : { cotaM: model.origemDoProjeto.cotaM },
+      ...model.origemDoProjeto.definidaPor ? { definidaPor: model.origemDoProjeto.definidaPor } : {}
+    } : void 0,
     levels: levels.map((l) => l.geom),
     etapas: etapas.length ? etapas.map((e) => e.geom) : void 0,
     walls: walls.map((w) => w.geom),
@@ -3351,6 +3368,11 @@ function modelFromCanonicalPayload(payload) {
     elevacaoM: payload.georreferencia.elevacaoM ?? null,
     rotacaoNorteDeg: payload.georreferencia.rotacaoNorteDeg ?? null,
     projetada: payload.georreferencia.projetada ? { ...payload.georreferencia.projetada } : null
+  } : null;
+  model.origemDoProjeto = payload.origemDoProjeto ? {
+    noArquivo: payload.origemDoProjeto.noArquivo ? { ...payload.origemDoProjeto.noArquivo } : null,
+    cotaM: payload.origemDoProjeto.cotaM ?? null,
+    definidaPor: payload.origemDoProjeto.definidaPor ?? null
   } : null;
   let hashGeom = null;
   const uidDe = (familia, i, esperados) => {
@@ -3673,7 +3695,8 @@ function modelFromCanonicalPayload(payload) {
       ...v.sigmaEMm != null ? { sigmaEMm: v.sigmaEMm } : {},
       ...v.sigmaNMm != null ? { sigmaNMm: v.sigmaNMm } : {},
       ...v.sigmaHMm != null ? { sigmaHMm: v.sigmaHMm } : {},
-      ...v.altitudeM != null ? { altitudeM: v.altitudeM } : {}
+      ...v.altitudeM != null ? { altitudeM: v.altitudeM } : {},
+      ...v.cotaM != null ? { cotaM: v.cotaM } : {}
     });
   });
   const quadrasPayload = payload.quadras ?? [];

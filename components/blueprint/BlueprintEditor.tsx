@@ -5699,9 +5699,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * (`georreferencia.elevacaoM`); sem ela, a cota média do levantamento, e o
    * painel diz isso — um zero inventado calado poria a casa 700 m abaixo do chão.
    */
-  const cotaDeOrigemInformada = typeof editor.model.georreferencia?.elevacaoM === 'number';
+  // PONTO DE ORIGEM (0.127.0): a cota amarrada pelo levantamento (lote pela topografia) vem antes da de "Onde fica" —
+  // é a do mesmo sistema de cotas das curvas; a georreferência continua valendo quando só ela foi informada.
+  const cotaDoZeroInformadaM = editor.model.origemDoProjeto?.cotaM ?? editor.model.georreferencia?.elevacaoM ?? null;
+  const cotaDeOrigemInformada = typeof cotaDoZeroInformadaM === 'number';
   const cotaZeroDoTerrenoM = topografia.selecionada
-    ? (editor.model.georreferencia?.elevacaoM ?? topografia.selecionada.estatisticas.cotaMediaM)
+    ? (cotaDoZeroInformadaM ?? topografia.selecionada.estatisticas.cotaMediaM)
     : 0;
   /** Hash da versão exibida: a dependência dos memos abaixo e dos canvases. */
   const chaveDaTopografia = topografia.selecionada?.hash_resultado ?? '';

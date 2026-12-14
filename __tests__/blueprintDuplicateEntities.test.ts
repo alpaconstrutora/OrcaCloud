@@ -230,14 +230,14 @@ describe('DuplicateEntities — abertura avulsa', () => {
 });
 
 describe('DuplicateEntities — limites e recusas', () => {
-  it('copia divisa de terreno deslocada', () => {
+  it('copia divisa deslocada', () => {
     const { model, levelId } = base();
     const r1 = applyCommand(model, {
       type: 'AddBoundary',
       levelId,
       a: point(0, 0),
       b: point(12_000, 0),
-      kind: 'TERRENO',
+      kind: 'DIVISA',
     });
     const bndId = r1.diff.created[0];
     const r2 = applyCommand(r1.model, {
@@ -251,7 +251,21 @@ describe('DuplicateEntities — limites e recusas', () => {
     const copia = r2.model.boundaries.find((b) => b.id !== bndId)!;
     expect(copia.a).toEqual({ x: 0, y: 10_000 });
     expect(copia.b).toEqual({ x: 12_000, y: 10_000 });
-    expect(copia.kind).toBe('TERRENO');
+    expect(copia.kind).toBe('DIVISA');
+  });
+
+  it('a divisa do LOTE não se cola (0.127.0): o estudo tem um lote só', () => {
+    const { model, levelId } = base();
+    const r1 = applyCommand(model, { type: 'AddBoundary', levelId, a: point(0, 0), b: point(12_000, 0), kind: 'TERRENO' });
+    const r2 = applyCommand(r1.model, {
+      type: 'DuplicateEntities',
+      levelId,
+      wallIds: [],
+      boundaryIds: [r1.diff.created[0]],
+      openings: [],
+      delta: point(0, 10_000),
+    });
+    expect(r2.model.boundaries.filter((b) => b.kind === 'TERRENO')).toHaveLength(1);
   });
 
   it('um id inexistente derruba o comando INTEIRO — nada é colado', () => {

@@ -9,7 +9,7 @@
  * os botões só antecipam o motivo (pendência bloqueante, jurídica antes da
  * técnica, já aprovada) para o botão desligado dizer por quê.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import ActionIconButton from '../ui/ActionIconButton';
@@ -47,13 +47,25 @@ export default function SecaoNbr12721DaVersao({ snapshotId, podeAprovar = true }
   // Fase 10: a permissão `canEditAreaEngine` na organização DA VERSÃO (o banco confere a mesma regra nas RPCs).
   const edicao = useAreasNbr12721PodeEditar(quadro?.organizationId);
 
+  // Montada? A leitura que volta DEPOIS de a seção sair (o painel Versões fechou) não grava estado — no teste, ela
+  // voltava com o ambiente já sem `window` e estourava "window is not defined" (CI intermitente, 14/12/2026).
+  const montada = useRef(true);
+  useEffect(() => {
+    montada.current = true;
+    return () => {
+      montada.current = false;
+    };
+  }, []);
+
   const carregar = useCallback(async () => {
     setErro(null);
     try {
       const [q, a] = await Promise.all([blueprintSnapshotNbr12721Service.daVersao(snapshotId), blueprintSnapshotNbr12721Service.aprovacoes(snapshotId)]);
+      if (!montada.current) return;
       setQuadro(q);
       setAprovacoes(a);
     } catch (e) {
+      if (!montada.current) return;
       setQuadro(null);
       setErro(e instanceof Error ? e.message : String(e));
     }
@@ -101,7 +113,9 @@ export default function SecaoNbr12721DaVersao({ snapshotId, podeAprovar = true }
     return () => clearTimeout(t);
   }, [copiado]);
   useEffect(() => {
-    void supabase.auth.getUser().then(({ data }) => setEu(data?.user?.id ?? null));
+    void supabase.auth.getUser().then(({ data }) => {
+      if (montada.current) setEu(data?.user?.id ?? null);
+    });
   }, []);
 
   if (quadro === undefined) return null;

@@ -153,7 +153,27 @@ Garden têm parede — registrar, não inventar andares).
   estava vencida).
   Atalho "reabrir" do orçamento Fechado: **não feito** — não existe link direto para um orçamento no app; o caminho vira
   a F4.2 (o drawer aberto no próprio orçamento).
-- [ ] F3.1 · [ ] F3.2
+- [x] F3.1 — `utils/blueprintSugestaoDeItem.ts` (pura): `ETAPA_DA_MEDIDA` dá família a TODA medida do catálogo (teste
+  exige); `etapaNaEap` acha a fase da EAP pela palavra da família (sem acento/número) — no nome
+  da fase ou, senão, no do grupo (primeira fase dele) —, senão fase NOVA com o nome da família — nunca "Geral"; `medidasCobertasPorCodigo` lê os ids da prévia (camada, esquadria, instalação tubo/peça) e
+  tira essas medidas da sugestão, com o motivo; `sugerirItensDasMedidas`, entre os candidatos com unidade
+  compatível (mesma trava da geração, com equivalência), prefere o serviço cujo nome COMEÇA pelo termo (palpite FORTE,
+  já marcado); senão outro serviço ou insumo (palpite FRACO, desmarcado, "confira"). Serviço: `eapDoOrcamento`, `sugerirDePara` (busca com UF,
+  encargos e competência do destino, termo do "Vincular item", lotes de 3; candidatos = os da unidade da medida em
+  todo o resultado + os 20 primeiros) e `confirmarSugestoes`. Testes: `blueprintSugestaoDeItem.test.ts` (13),
+  `blueprintSugerirDePara.test.ts` (5).
+- [x] F3.2 — `SugestoesDoDePara.tsx` no bloco de cobertura (acima da tabela da prévia): "Sugerir itens (N)" (desligado
+  com motivo sem destino), lista com caixa, "Trocar/Escolher item" (catálogo), etapa editável (fases da EAP + as novas),
+  "Confirmar selecionadas (N)" (desligado com motivo) → grava o de-para com `phase`/`budget_group` e refaz a prévia.
+  "Vincular item" à mão passou a gravar a etapa da EAP do destino. Testes no `PainelOrcamento.test.tsx` (+6).
+  Roteiro de tela `c:/tmp/pwtest/conferencia-planta-orcamento-f3.cjs` (avulso, porta 3189, conta do usuário com OK dele):
+  planta descartável de 4 paredes ligada a um orçamento real só para ler UF/EAP (sem Aplicar) — 7/7 portões, 0 erro no
+  console; a cobertura subiu ao confirmar; os de-para criados foram apagados pelos ids e a lista voltou à de antes.
+  O caso real corrigiu duas coisas antes do PR: etapa pelo nome do GRUPO ("06. ALVENARIA E VEDAÇÃO › 06.01. Paredes") e
+  o palpite FORTE/FRACO (comprimento de parede pegava "TELA DE AÇO… PARA ALVENARIA", um insumo). ⚠️ Limite conhecido:
+  o termo de busca é o do P2.56 — "REBOCO" e "PISO CERAMICO" não acham item em m² no SINAPI (que escreve "EMBOÇO/MASSA
+  ÚNICA" e "REVESTIMENTO CERÂMICO"); a medida aparece "sem sugestão" com o motivo e o "Escolher item" resolve. Ajustar
+  `TERMO_POR_MEDIDA` fica para a F5 (Garden), com o catálogo real na mão.
 - [ ] F4.1 · [ ] F4.2 · [ ] F4.3
 - [ ] F5
 

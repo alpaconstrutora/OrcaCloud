@@ -46,6 +46,9 @@ const referenciaDoOrcamento = vi.fn(async () => ({ state: 'MG', chargeType: 'DES
 const setStudyProject = vi.fn();
 const orcamentoFechado = vi.fn();
 const linhasQueSaemComVinculo = vi.fn();
+const eapDoOrcamento = vi.fn();
+const sugerirDePara = vi.fn();
+const confirmarSugestoes = vi.fn();
 
 vi.mock('../../services/blueprintBudgetService', () => ({
   listMappings: (...a: unknown[]) => listMappings(...a),
@@ -56,6 +59,9 @@ vi.mock('../../services/blueprintBudgetService', () => ({
   orcamentoFechado: (...a: unknown[]) => orcamentoFechado(...a),
   referenciaDoOrcamento: (...a: unknown[]) => referenciaDoOrcamento(...a),
   linhasQueSaemComVinculo: (...a: unknown[]) => linhasQueSaemComVinculo(...a),
+  eapDoOrcamento: (...a: unknown[]) => eapDoOrcamento(...a),
+  sugerirDePara: (...a: unknown[]) => sugerirDePara(...a),
+  confirmarSugestoes: (...a: unknown[]) => confirmarSugestoes(...a),
 }));
 
 // Destino (F1, 13/12/2026): planta → Empreendimento → obra → orçamento. Por
@@ -130,6 +136,7 @@ beforeEach(() => {
   orcamentoFechado.mockResolvedValue(false);
   carregarDestinoDaPlanta.mockImplementation(destinoPadrao);
   linhasQueSaemComVinculo.mockResolvedValue([]);
+  eapDoOrcamento.mockResolvedValue([]);
 });
 
 async function montar(over: Partial<BlueprintStudy> = {}) {
@@ -821,5 +828,137 @@ describe('PainelOrcamento · linhas que saem com vínculo', () => {
     const aplicar = await comPrevia();
     expect(aplicar).toBeDisabled();
     expect(aplicar.parentElement).toHaveAttribute('title', expect.stringMatching(/conferindo o que sai/i));
+  });
+});
+
+/**
+ * F3 (13/12/2026) — sugerir e confirmar o de-para. O app PROPÕE item e etapa; nada é gravado antes de "Confirmar
+ * selecionadas", e confirmar refaz a prévia (a cobertura sobe na tela).
+ */
+describe('PainelOrcamento · sugerir e confirmar o de-para (F3)', () => {
+  const FALTA = {
+    entries: [],
+    divergencias: [],
+    contexto: CONTEXTO,
+    totalEstimado: 0,
+    cobertura: {
+      linhas: [],
+      medidasComQuantidade: 2,
+      comPreco: 0,
+      totalEstimado: 0,
+      faltando: [
+        { medidaId: 'AREA_PISO', rotulo: 'Área de piso', dimensao: 'M2', quantidade: 120, estado: 'SEM_MAPEAMENTO', itemCode: '', precoUnitario: null, valor: null },
+        { medidaId: 'AREA_TELHADO', rotulo: 'Área de telhado', dimensao: 'M2', quantidade: 80, estado: 'SEM_MAPEAMENTO', itemCode: '', precoUnitario: null, valor: null },
+      ],
+    },
+  };
+  const EAP = [{ id: 'g', name: 'EAP Padrão', phases: [{ id: 'f9', name: '9 Revestimentos', subPhases: [] }] }];
+  const SUGESTAO = {
+    wbs: EAP,
+    puladas: [{ medidaId: 'VOLUME_ALVENARIA', rotulo: 'Volume de alvenaria', porque: 'as camadas das paredes já têm código' }],
+    sugestoes: [
+      { medidaId: 'AREA_PISO', rotulo: 'Área de piso', dimensao: 'M2', quantidade: 120, item: { code: '1002', description: 'CONTRAPISO E=4CM', unit: 'M2', price: 40 }, semItemPorque: null, palpite: 'FORTE', etapa: { budget_group: 'EAP Padrão', phase: '9 Revestimentos', nova: false } },
+      { medidaId: 'AREA_TELHADO', rotulo: 'Área de telhado', dimensao: 'M2', quantidade: 80, item: null, semItemPorque: 'a busca no catálogo não achou item', palpite: null, etapa: { budget_group: 'EAP Padrão', phase: 'Cobertura', nova: true } },
+    ],
+  };
+
+  async function comSugestao() {
+    const user = userEvent.setup();
+    preverLancamentos.mockResolvedValue(FALTA);
+    sugerirDePara.mockResolvedValue(SUGESTAO);
+    confirmarSugestoes.mockImplementation(async (_org: string, c: unknown[]) => c.length);
+    await montar({ project_id: 'prj_1' });
+    await user.click(await screen.findByRole('button', { name: /prévia/i }));
+    const sugerir = await screen.findByRole('button', { name: 'Sugerir itens (2)' });
+    await waitFor(() => expect(sugerir).toBeEnabled());
+    await user.click(sugerir);
+    return { user, lista: await screen.findByTestId('sugestoes-do-de-para') };
+  }
+
+  it('propõe pelo destino; a sugestão sem item não marca e o pulado diz por quê; nada é gravado antes de confirmar', async () => {
+    const { lista } = await comSugestao();
+    expect(sugerirDePara).toHaveBeenCalledWith(FALTA, 'prj_1');
+    expect(within(lista).getByText(/1002 · CONTRAPISO E=4CM · M2/)).toBeInTheDocument();
+    expect(within(lista).getByRole('checkbox', { name: 'Confirmar Área de piso' })).toBeChecked();
+    expect(within(lista).getByRole('checkbox', { name: 'Confirmar Área de telhado' })).toBeDisabled();
+    expect(within(lista).getByText(/Sem sugestão: a busca no catálogo não achou item/)).toBeInTheDocument();
+    expect(within(within(lista).getByRole('combobox', { name: 'Etapa de Área de telhado' })).getByRole('option', { name: 'EAP Padrão › Cobertura (nova)' })).toBeInTheDocument();
+    expect(within(lista).getByTestId('sugestoes-puladas')).toHaveTextContent(/Volume de alvenaria \(as camadas das paredes já têm código\)/);
+    expect(confirmarSugestoes).not.toHaveBeenCalled();
+    expect(saveMapping).not.toHaveBeenCalled();
+  });
+
+  it('confirma as marcadas com item e etapa escolhidos, e refaz a prévia', async () => {
+    const { user, lista } = await comSugestao();
+    // Escolhe item para o telhado pelo catálogo (dublê devolve 87251) e muda a etapa do piso.
+    await user.click(within(lista).getByRole('button', { name: 'Escolher item' }));
+    await user.click(screen.getByRole('button', { name: /escolher-item-dubl/ }));
+    await user.selectOptions(within(lista).getByRole('combobox', { name: 'Etapa de Área de piso' }), 'EAP Padrão\u0000Cobertura');
+    const confirmar = within(lista).getByRole('button', { name: 'Confirmar selecionadas (2)' });
+    preverLancamentos.mockClear();
+    await user.click(confirmar);
+
+    await waitFor(() => expect(confirmarSugestoes).toHaveBeenCalled());
+    expect(confirmarSugestoes.mock.calls[0]).toEqual([
+      'org_1',
+      [
+        { medidaId: 'AREA_PISO', itemCode: '1002', budget_group: 'EAP Padrão', phase: 'Cobertura' },
+        { medidaId: 'AREA_TELHADO', itemCode: '87251', budget_group: 'EAP Padrão', phase: 'Cobertura' },
+      ],
+    ]);
+    await waitFor(() => expect(preverLancamentos).toHaveBeenCalled());
+    expect(await screen.findByText(/2 de-para gravado\(s\); a prévia foi refeita/)).toBeInTheDocument();
+  });
+
+  it('palpite FRACO vem desmarcado e avisa; escolher o item à mão marca e tira o aviso', async () => {
+    const user = userEvent.setup();
+    preverLancamentos.mockResolvedValue(FALTA);
+    sugerirDePara.mockResolvedValue({
+      ...SUGESTAO,
+      sugestoes: [{ ...SUGESTAO.sugestoes[0], item: { code: '9', description: 'FORMAS PLASTICAS', unit: 'M2', price: 1 }, palpite: 'FRACO' }],
+    });
+    await montar({ project_id: 'prj_1' });
+    await user.click(await screen.findByRole('button', { name: /prévia/i }));
+    const sugerir = await screen.findByRole('button', { name: 'Sugerir itens (2)' });
+    await waitFor(() => expect(sugerir).toBeEnabled());
+    await user.click(sugerir);
+    const lista = await screen.findByTestId('sugestoes-do-de-para');
+    expect(within(lista).getByRole('checkbox', { name: 'Confirmar Área de piso' })).not.toBeChecked();
+    expect(within(lista).getByText(/Palpite fraco/)).toBeInTheDocument();
+    await user.click(within(lista).getByRole('button', { name: 'Trocar item' }));
+    await user.click(screen.getByRole('button', { name: /escolher-item-dubl/ }));
+    expect(within(lista).getByRole('checkbox', { name: 'Confirmar Área de piso' })).toBeChecked();
+    expect(within(lista).queryByText(/Palpite fraco/)).toBeNull();
+  });
+
+  it('sem nenhuma marcada, Confirmar fica desligado e diz por quê', async () => {
+    const { user, lista } = await comSugestao();
+    await user.click(within(lista).getByRole('checkbox', { name: 'Confirmar Área de piso' }));
+    const confirmar = within(lista).getByRole('button', { name: 'Confirmar selecionadas (0)' });
+    expect(confirmar).toBeDisabled();
+    expect(confirmar.parentElement).toHaveAttribute('title', 'Marque ao menos uma sugestão com item');
+  });
+
+  it('sem orçamento de destino, Sugerir fica desligado dizendo por quê', async () => {
+    const user = userEvent.setup();
+    preverLancamentos.mockResolvedValue(FALTA);
+    await montar();
+    await user.click(await screen.findByRole('button', { name: /prévia/i }));
+    const sugerir = await screen.findByRole('button', { name: 'Sugerir itens (2)' });
+    expect(sugerir).toBeDisabled();
+    expect(sugerir.parentElement).toHaveAttribute('title', expect.stringMatching(/Escolha o orçamento de destino/));
+  });
+
+  it('"Vincular item" à mão grava a etapa da EAP do destino, não mais fase vazia', async () => {
+    const user = userEvent.setup();
+    eapDoOrcamento.mockResolvedValue(EAP);
+    preverLancamentos.mockResolvedValue(FALTA);
+    await montar({ project_id: 'prj_1' });
+    await waitFor(() => expect(eapDoOrcamento).toHaveBeenCalledWith('prj_1'));
+    await user.click(await screen.findByRole('button', { name: /prévia/i }));
+    await user.click(await screen.findByRole('button', { name: /Vincular item a Área de piso/ }));
+    await user.click(screen.getByRole('button', { name: /escolher-item-dubl/ }));
+    await waitFor(() => expect(saveMapping).toHaveBeenCalled());
+    expect(saveMapping.mock.calls[0][0]).toMatchObject({ medida: 'AREA_PISO', budget_group: 'EAP Padrão', phase: '9 Revestimentos' });
   });
 });

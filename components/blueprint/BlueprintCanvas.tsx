@@ -230,7 +230,7 @@ import {
 } from '../../utils/blueprintEncaixe';
 import { ESPESSURA_DO_GUARDA_CORPO_MM } from '../../utils/blueprintGuardaCorpoEncosto';
 import { pontosDesenhadosDoGuardaCorpo } from '../../utils/blueprintGuardaCorpoNaParede';
-import { desenhaPorPecas, pegadasDoGuardaCorpo, type PegadaDaPeca } from '../../utils/blueprintGuardaCorpoPecas';
+import { desenhaPorPecas, pegadasDoGuardaCorpo, tracosSimplesDoGuardaCorpo, type PegadaDaPeca } from '../../utils/blueprintGuardaCorpoPecas';
 import { pintarPegadasNaTela } from '../../utils/blueprintPegadasNaTela';
 import type { Material } from '../../utils/blueprintMateriais';
 import { hachuraEmPlanta, pinturaEmPlanta } from '../../utils/blueprintPartesDoComponente';
@@ -355,6 +355,40 @@ export function desenharContornoDasUnidades(
     ctx.stroke();
   }
   ctx.restore();
+}
+/**
+ * AMBIENTE PELA FACE DO GUARDA-CORPO (14/12/2026, print do Garden: *"o ambiente está sendo criado pelo eixo da varanda
+ * e não pela face interna como todos os outros ambientes"*). O ambiente nasce nos EIXOS; a parede, pintada por cima,
+ * cobre a meia espessura — o guarda-corpo é só traço e o preenchimento atravessava a faixa até o eixo. Recorta o
+ * contexto FORA da faixa de cada guarda-corpo (a do PDF/DXF; sem espessura, a nominal — a mesma da área útil).
+ *
+ * Um `clip` por faixa: cada um intersecta o anterior, então a sobreposição de duas faixas no canto também sai (num
+ * caminho só, o par-ímpar a devolveria). Quem chama faz `save()` antes e `restore()` depois.
+ */
+export function recortarForaDosGuardaCorpos(
+  ctx: CanvasRenderingContext2D,
+  guardaCorpos: readonly GuardaCorpo[],
+  paredes: Parameters<typeof tracosSimplesDoGuardaCorpo>[1],
+  paraTela: (p: { x: number; y: number }) => { x: number; y: number },
+  largura: number,
+  altura: number,
+): void {
+  for (const g of guardaCorpos) {
+    if (g.tipo !== 'GUARDA_CORPO') continue;
+    for (const t of tracosSimplesDoGuardaCorpo(g, paredes)) {
+      if (!t.fechado || t.pontos.length < 3) continue;
+      ctx.beginPath();
+      ctx.rect(0, 0, largura, altura);
+      const q0 = paraTela(t.pontos[0]);
+      ctx.moveTo(q0.x, q0.y);
+      for (const p of t.pontos.slice(1)) {
+        const q = paraTela(p);
+        ctx.lineTo(q.x, q.y);
+      }
+      ctx.closePath();
+      ctx.clip('evenodd');
+    }
+  }
 }
 const MEIO_TOM_POR_CONTEXTO = new WeakMap<CanvasRenderingContext2D, FatorDoMeioTom>();
 export function instalarMeioTom(ctx: CanvasRenderingContext2D): FatorDoMeioTom {
@@ -4222,6 +4256,9 @@ export default function BlueprintCanvas({
     }
 
     // Ambientes derivados — pintados antes das paredes para ficarem por baixo.
+    // Fora da faixa do guarda-corpo: a varanda para na face interna dele, como o ambiente na da parede.
+    ctx.save();
+    recortarForaDosGuardaCorpos(ctx, guardaCorpos, paredesDoNivel, paraTela, tamanho.w, tamanho.h);
     for (const s of mostrarPreenchimentoAmbientes ? ambientesDoNivel : []) {
       meioTom(atenuados.has(s.id));
       if (s.ring.length < 3) continue;
@@ -4277,7 +4314,9 @@ export default function BlueprintCanvas({
         ctx.stroke();
       }
     }
+    // O meio-tom volta ANTES do restore: o fator e o alfa real voltam juntos ao que eram no save.
     meioTom(false);
+    ctx.restore();
 
     // F7 — REGIÕES NO PLANO DE FUNDO: logo depois do piso, ABAIXO das paredes e dos móveis (o
     // tapete que não cobre o sofá). Só a região hachurada vai para cá (invariante do kernel).
@@ -4315,6 +4354,8 @@ export default function BlueprintCanvas({
     // vai nomear. Por baixo das paredes, como o preenchimento: tinge o interior,
     // não a alvenaria. Os furos ficam de fora (`evenodd`) — o pátio não é a casa.
     if (ambienteRealcado && ambienteRealcado.ring.length >= 3) {
+      ctx.save();
+      recortarForaDosGuardaCorpos(ctx, guardaCorpos, paredesDoNivel, paraTela, tamanho.w, tamanho.h);
       ctx.fillStyle = 'rgba(37, 99, 235, 0.18)';
       ctx.strokeStyle = 'rgba(37, 99, 235, 0.9)';
       ctx.lineWidth = 2;
@@ -4331,6 +4372,7 @@ export default function BlueprintCanvas({
       }
       ctx.fill('evenodd');
       ctx.stroke();
+      ctx.restore();
     }
 
     // HUMANIZADA (E8.4): a SOMBRA das paredes, sob as paredes e sobre os pisos.

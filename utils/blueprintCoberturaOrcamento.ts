@@ -151,16 +151,21 @@ export const ROTULO_DO_ESTADO: Record<EstadoDaMedida, string> = {
  * certa, e deixar a escolha com quem monta o orçamento.
  *
  * O fallback é a primeira palavra do rótulo, que é melhor que caixa vazia.
+ *
+ * ⚠️ Com ACENTO, como o SINAPI escreve: a busca é `ilike` palavra a palavra, e "RODAPE"/"CERAMICO" não acham
+ * "RODAPÉ"/"CERÂMICO". Termos conferidos contra o catálogo 12/2025 na F5 do plano Planta → Orçamento (13/12/2026):
+ * cada um acha, na unidade da medida, serviço cujo nome COMEÇA por ele (o palpite forte da sugestão).
  */
 const TERMO_POR_MEDIDA: Record<string, string> = {
   AREA_PISO: 'CONTRAPISO',
-  AREA_PISO_COM_PERDA: 'PISO CERAMICO',
+  AREA_PISO_COM_PERDA: 'REVESTIMENTO CERÂMICO PARA PISO',
   AREA_CONSTRUIDA: 'LAJE',
-  COMPRIMENTO_RODAPE: 'RODAPE',
-  AREA_RODAPE: 'RODAPE',
+  COMPRIMENTO_RODAPE: 'RODAPÉ',
+  AREA_RODAPE: 'RODAPÉ',
   PERIMETRO: 'ALVENARIA',
   AREA_PAREDE_UMA_FACE: 'CHAPISCO',
-  AREA_PAREDE_DUAS_FACES: 'REBOCO',
+  // Parede interna (as duas faces): "MASSA ÚNICA… EM PAREDES INTERNAS". "REBOCO" não existe no SINAPI.
+  AREA_PAREDE_DUAS_FACES: 'MASSA ÚNICA',
   AREA_CORTINA: 'PELE DE VIDRO',
   COMPRIMENTO_MONTANTE: 'PERFIL ALUMINIO',
   AREA_BRISE: 'BRISE',
@@ -169,13 +174,13 @@ const TERMO_POR_MEDIDA: Record<string, string> = {
   CONTAGEM_PORTAS: 'PORTA',
   CONTAGEM_JANELAS: 'JANELA',
   AREA_ESQUADRIAS: 'ESQUADRIA',
-  VOLUME_CONCRETO_PILAR: 'CONCRETO PILAR',
-  VOLUME_CONCRETO_VIGA: 'CONCRETO VIGA',
-  VOLUME_CONCRETO_LAJE: 'CONCRETO LAJE',
+  VOLUME_CONCRETO_PILAR: 'CONCRETAGEM DE PILARES',
+  VOLUME_CONCRETO_VIGA: 'CONCRETAGEM DE VIGAS',
+  VOLUME_CONCRETO_LAJE: 'CONCRETAGEM DE LAJES',
   VOLUME_CONCRETO_FUNDACAO: 'CONCRETO FUNDACAO',
-  AREA_FORMA_PILAR: 'FORMA PILAR',
-  AREA_FORMA_VIGA: 'FORMA VIGA',
-  AREA_FORMA_LAJE: 'FORMA LAJE',
+  AREA_FORMA_PILAR: 'MONTAGEM E DESMONTAGEM DE FÔRMA DE PILARES',
+  AREA_FORMA_VIGA: 'MONTAGEM E DESMONTAGEM DE FÔRMA DE VIGA',
+  AREA_FORMA_LAJE: 'MONTAGEM E DESMONTAGEM DE FÔRMA DE LAJE',
   AREA_FORMA_FUNDACAO: 'FORMA FUNDACAO',
 };
 
@@ -185,11 +190,9 @@ export function termoDeBuscaDaMedida(medidaId: string, rotulo: string): string {
   // Sem entrada no mapa: a primeira palavra "de conteúdo" do rótulo. "Área de
   // forma da viga" → "forma"; artigos e preposições não ajudam ninguém.
   const vazias = new Set(['area', 'de', 'do', 'da', 'com', 'em', 'por', 'volume', 'comprimento', 'contagem', 'perimetro']);
-  const palavras = rotulo
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((w) => w.length > 2 && !vazias.has(w));
+  // A palavra sai COM o acento do r\u00f3tulo: o cat\u00e1logo \u00e9 acentuado ("ESCAVA\u00c7\u00c3O" em 350 itens, "ESCAVACAO" em 3,
+  // 12/2025) e a busca \u00e9 ilike. S\u00f3 a compara\u00e7\u00e3o com as vazias ignora acento.
+  const semAcento = (w: string) => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const palavras = rotulo.split(/[^\p{L}0-9]+/u).filter((w) => w.length > 2 && !vazias.has(semAcento(w)));
   return (palavras[0] ?? rotulo).toUpperCase();
 }

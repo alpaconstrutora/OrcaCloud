@@ -557,7 +557,7 @@ describe('PainelOrcamento · vincular item pela cobertura', () => {
 
     await user.click(await screen.findByRole('button', { name: /Vincular item a Comprimento de rodap/ }));
     // ⚠️ O catálogo abre buscando "RODAPE", não vazio.
-    expect(screen.getByTestId('termo-do-catalogo')).toHaveTextContent('RODAPE');
+    expect(screen.getByTestId('termo-do-catalogo')).toHaveTextContent('RODAPÉ');
 
     await user.click(screen.getByRole('button', { name: /escolher-item-dubl/ }));
     await waitFor(() => expect(saveMapping).toHaveBeenCalled());

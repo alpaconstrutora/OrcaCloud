@@ -79,6 +79,8 @@ export interface PontoImportado extends PontoCotado {
   /** P2.65: índice no anel do contorno (ver `Bruto.contorno`). */
   contorno?: number;
   soContorno?: boolean;
+  /** L2: vértice só de contorno com cota de verdade (ver `Bruto.zConhecida`). */
+  zConhecida?: boolean;
 }
 
 /**
@@ -96,10 +98,22 @@ export interface PontoImportado extends PontoCotado {
  */
 export type OrigemDoContorno = 'POLIGONO_DO_ARQUIVO' | 'CODIGO_DOS_PONTOS' | 'ENVOLTORIA';
 
+/**
+ * Um vértice do contorno do lote (L2, 14/12/2026): o ponto e o que o arquivo diz dele. *"o lote criado através de
+ * topografia, pois além do contorno exato também traz a elevação exata"* — o nome (M1…), o código e a COTA não se
+ * perdem mais no caminho para as divisas.
+ */
+export interface VerticeDoContorno extends Point {
+  /** Cota do levantamento (m), no sistema do topógrafo. Ausente = o arquivo não diz. */
+  cotaM?: number;
+  nome?: string;
+  codigo?: string;
+}
+
 export interface ContornoImportado {
   origem: OrigemDoContorno;
-  /** Anel ABERTO (sem repetir o primeiro), em mm do desenho, já ancorado. */
-  pontos: Point[];
+  /** Anel ABERTO (sem repetir o primeiro), em mm do desenho, já ancorado. Nome, código e cota quando o arquivo diz. */
+  pontos: VerticeDoContorno[];
   areaM2: number;
   perimetroM: number;
   /** DXF: a camada de onde veio — é o que deixa conferir se é a divisa mesmo. */
@@ -475,6 +489,11 @@ interface Bruto {
    * deixá-la virar cota zero destruiria a superfície.
    */
   soContorno?: boolean;
+  /**
+   * L2 (14/12/2026): o vértice SÓ de contorno tem cota de verdade — polilinha 3D (ou com elevação) do DXF, `<Start>`
+   * com três números no LandXML. Sem isto, o `z` dele é enchimento (0) e não vira cota do vértice.
+   */
+  zConhecida?: boolean;
 }
 
 /**
@@ -892,7 +911,7 @@ function lerDxfPontos(texto: string): {
         const b = vs[(i + 1) % vs.length];
         dobro += a.x * b.y - b.x * a.y;
       }
-      return { camada: e.camada, vs, area: Math.abs(dobro) / 2, naCamada: CAMADA_DE_DIVISA.test(e.camada) };
+      return { camada: e.camada, vs, area: Math.abs(dobro) / 2, naCamada: CAMADA_DE_DIVISA.test(e.camada), temZ: e.temZ };
     })
     .sort((u, v) => Number(v.naCamada) - Number(u.naCamada) || v.area - u.area);
   const escolhida = fechadas[0];
@@ -902,7 +921,8 @@ function lerDxfPontos(texto: string): {
     const vs = escolhida.vs;
     const ultimo = vs[vs.length - 1];
     const fecha = vs.length > 1 && ultimo.x === vs[0].x && ultimo.y === vs[0].y;
-    for (const v of fecha ? vs.slice(0, -1) : vs) contorno.push({ a: v.y, b: v.x, z: 0, soContorno: true });
+    // L2: a polilinha com Z (3D, ou com elevação) traz a cota de cada vértice.
+    for (const v of fecha ? vs.slice(0, -1) : vs) contorno.push({ a: v.y, b: v.x, z: escolhida.temZ ? v.z : 0, soContorno: true, zConhecida: !!escolhida.temZ });
   }
 
   // TIN importada: 3DFACE. Vértices iguais (x, y, z) viram um só ponto.
@@ -992,7 +1012,8 @@ function lerLandXml(texto: string): { brutos: Bruto[]; contorno: Bruto[]; faces:
   if (parcel) {
     for (const m of parcel.matchAll(/<Start\b[^>]*>([^<]*)<\/Start>/g)) {
       const n = m[1].trim().split(/[\s,]+/).map(Number).filter(Number.isFinite);
-      if (n.length >= 2) contorno.push({ a: n[0], b: n[1], z: 0, soContorno: true });
+      // L2: `<Start>norte este cota</Start>` — o terceiro número é a cota do vértice.
+      if (n.length >= 2) contorno.push({ a: n[0], b: n[1], z: n.length >= 3 ? n[2] : 0, soContorno: true, zConhecida: n.length >= 3 });
     }
     if (contorno.length < 3) contorno.length = 0;
   }
@@ -1485,10 +1506,11 @@ export function importarPontos(
     quebra?: number;
     contorno?: number;
     soContorno?: boolean;
+    zConhecida?: boolean;
   }[] = brutos.map((b) =>
     ordem === 'ENZ'
-      ? { e: b.a, n: b.b, z: b.z, nome: b.nome, codigo: b.codigo, descricao: b.descricao, quebra: b.quebra, contorno: b.contorno, soContorno: b.soContorno }
-      : { e: b.b, n: b.a, z: b.z, nome: b.nome, codigo: b.codigo, descricao: b.descricao, quebra: b.quebra, contorno: b.contorno, soContorno: b.soContorno },
+      ? { e: b.a, n: b.b, z: b.z, nome: b.nome, codigo: b.codigo, descricao: b.descricao, quebra: b.quebra, contorno: b.contorno, soContorno: b.soContorno, zConhecida: b.zConhecida }
+      : { e: b.b, n: b.a, z: b.z, nome: b.nome, codigo: b.codigo, descricao: b.descricao, quebra: b.quebra, contorno: b.contorno, soContorno: b.soContorno, zConhecida: b.zConhecida },
   );
 
   let ancoragem: ResultadoDaImportacao['detectado']['ancoragem'] = 'DIRETO';
@@ -1499,7 +1521,7 @@ export function importarPontos(
     unidade = 'SVG';
     const escala = opcoes.escalaSvgMmPorUnidade && opcoes.escalaSvgMmPorUnidade > 0 ? opcoes.escalaSvgMmPorUnidade : 1000;
     // Y do SVG cresce para baixo: inverte pela altura da caixa.
-    pontos = pontosEN.map((p) => ({ x: p.e * escala, y: (alturaSvg - p.n) * escala, cotaM: p.z, nome: p.nome, codigo: p.codigo, descricao: p.descricao, quebra: p.quebra, contorno: p.contorno, soContorno: p.soContorno }));
+    pontos = pontosEN.map((p) => ({ x: p.e * escala, y: (alturaSvg - p.n) * escala, cotaM: p.z, nome: p.nome, codigo: p.codigo, descricao: p.descricao, quebra: p.quebra, contorno: p.contorno, soContorno: p.soContorno, zConhecida: p.zConhecida }));
     if (alturaSvg === 0) avisos.push('SVG sem viewBox/height: o Y foi invertido em torno de zero.');
   } else if (ordem === 'GEO') {
     unidade = 'GEO';
@@ -1508,7 +1530,7 @@ export function importarPontos(
     }
     const geo = ctx.georreferencia;
     ancoragem = 'GEORREFERENCIA';
-    pontos = pontosEN.map((p) => ({ ...geoParaLocal({ lat: p.n, lon: p.e }, geo), cotaM: p.z, nome: p.nome, codigo: p.codigo, descricao: p.descricao, quebra: p.quebra, contorno: p.contorno, soContorno: p.soContorno }));
+    pontos = pontosEN.map((p) => ({ ...geoParaLocal({ lat: p.n, lon: p.e }, geo), cotaM: p.z, nome: p.nome, codigo: p.codigo, descricao: p.descricao, quebra: p.quebra, contorno: p.contorno, soContorno: p.soContorno, zConhecida: p.zConhecida }));
   } else {
     const utm = unidadePedida === 'UTM' || (unidadePedida === 'AUTO' && pareceUtm(brutos).sim);
     if (utm) {
@@ -1524,7 +1546,7 @@ export function importarPontos(
       }
       const geo = ctx.georreferencia;
       ancoragem = 'GEORREFERENCIA';
-      pontos = pontosEN.map((p) => ({ ...geoParaLocal(utmParaLatLon(p.e, p.n, zona, hemi), geo), cotaM: p.z, nome: p.nome, codigo: p.codigo, descricao: p.descricao, quebra: p.quebra, contorno: p.contorno, soContorno: p.soContorno }));
+      pontos = pontosEN.map((p) => ({ ...geoParaLocal(utmParaLatLon(p.e, p.n, zona, hemi), geo), cotaM: p.z, nome: p.nome, codigo: p.codigo, descricao: p.descricao, quebra: p.quebra, contorno: p.contorno, soContorno: p.soContorno, zConhecida: p.zConhecida }));
     } else {
       const maior = Math.max(0, ...pontosEN.map((p) => Math.max(Math.abs(p.e), Math.abs(p.n))));
       // Coordenada local em metros raramente passa de alguns milhares (a
@@ -1533,7 +1555,7 @@ export function importarPontos(
       const emMm = unidadePedida === 'MM' || (unidadePedida === 'AUTO' && (unidadeDoDxf === 'MM' || (unidadeDoDxf === null && maior > 5000)));
       unidade = emMm ? 'MM' : 'M';
       const fator = emMm ? 1 : 1000;
-      pontos = pontosEN.map((p) => ({ x: p.e * fator, y: p.n * fator, cotaM: p.z, nome: p.nome, codigo: p.codigo, descricao: p.descricao, quebra: p.quebra, contorno: p.contorno, soContorno: p.soContorno }));
+      pontos = pontosEN.map((p) => ({ x: p.e * fator, y: p.n * fator, cotaM: p.z, nome: p.nome, codigo: p.codigo, descricao: p.descricao, quebra: p.quebra, contorno: p.contorno, soContorno: p.soContorno, zConhecida: p.zConhecida }));
     }
   }
 
@@ -1574,8 +1596,33 @@ export function importarPontos(
   const doContorno = pontos
     .filter((p) => p.contorno !== undefined)
     .sort((u, v) => u.contorno! - v.contorno!)
-    .map((p) => ({ x: p.x, y: p.y }));
+    .map((p): VerticeDoContorno => ({
+      x: p.x,
+      y: p.y,
+      // L2: ponto cotado de verdade (código de divisa) ou contorno com Z; o `z` de enchimento não vira cota.
+      ...((!p.soContorno || p.zConhecida) && Number.isFinite(p.cotaM) ? { cotaM: p.cotaM } : {}),
+      ...(p.nome ? { nome: p.nome } : {}),
+      ...(p.codigo ? { codigo: p.codigo } : {}),
+    }));
   pontos = pontos.filter((p) => !p.soContorno);
+  // L2: o polígono do arquivo costuma não ter nome nem cota, mas o marco medido no MESMO lugar tem (o LandXML põe M1…
+  // em `<CgPoints>`, o DXF põe o ponto cotado no canto da polilinha). Até 5 cm, o vértice herda o que falta.
+  for (const v of doContorno) {
+    if (v.nome && v.cotaM !== undefined) continue;
+    let perto: PontoImportado | null = null;
+    let dPerto = 50;
+    for (const p of pontos) {
+      const d = Math.hypot(p.x - v.x, p.y - v.y);
+      if (d <= dPerto) {
+        perto = p;
+        dPerto = d;
+      }
+    }
+    if (!perto) continue;
+    if (v.cotaM === undefined && Number.isFinite(perto.cotaM)) v.cotaM = perto.cotaM;
+    if (!v.nome && perto.nome) v.nome = perto.nome;
+    if (!v.codigo && perto.codigo) v.codigo = perto.codigo;
+  }
 
   let contorno: ContornoImportado | null = null;
   if (origemDoContorno && doContorno.length >= 3) {

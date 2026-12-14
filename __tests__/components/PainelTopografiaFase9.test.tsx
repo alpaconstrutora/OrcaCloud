@@ -214,8 +214,27 @@ describe('PainelTopografia · fase 11 (curvas no SVG)', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Substituir os pontos' }));
       expect(onLancarLote).toHaveBeenCalledTimes(1);
-      expect(onLancarLote.mock.calls[0][0]).toHaveLength(4);
+      expect(onLancarLote.mock.calls[0][0].pontos).toHaveLength(4);
+      // L2 (14/12/2026): a referência sugerida vai junto — o primeiro marco.
+      expect(onLancarLote.mock.calls[0][1]).toMatchObject({ rotulo: 'M1', cotaM: 100.5 });
       expect(t.definirPontosCotados).toHaveBeenCalledTimes(1);
+    });
+
+    it('L2: a cota de referência é escolhida — outro vértice, ou não amarrar a cota', async () => {
+      const t = hook();
+      const onLancarLote = vi.fn();
+      render(<PainelTopografia topografia={t} temLoteFechado={false} temGeorreferencia={false} onLancarLote={onLancarLote} />);
+      escolher('levantamento.csv', ['1;0,000;0,000;100,50;M1', '2;30,000;0,000;100,80;M2', '3;30,000;20,000;101,20;M3', '4;0,000;20,000;100,90;M4'].join(String.fromCharCode(10)));
+      const bloco = await screen.findByTestId('cota-de-referencia-do-lote');
+      const select = within(bloco).getByLabelText('Cota de referência do lote') as HTMLSelectElement;
+      expect(select.selectedOptions[0].textContent).toMatch(/^M1 — 100,500 m \(sugerida\)/);
+      // Os vértices relativos a M1: de 0 a +0,70 m.
+      expect(bloco).toHaveTextContent(/de 0,00 a \+0,70 m/);
+      fireEvent.change(select, { target: { value: '-1' } });
+      expect(bloco).toHaveTextContent(/sem mexer na cota do zero/);
+      fireEvent.change(select, { target: { value: '2' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Substituir os pontos' }));
+      expect(onLancarLote.mock.calls[0][1]).toMatchObject({ rotulo: 'M3', cotaM: 101.2 });
     });
 
     it('⚠️ a envoltória convexa nasce DESMARCADA — palpite não vira divisa sozinho', async () => {

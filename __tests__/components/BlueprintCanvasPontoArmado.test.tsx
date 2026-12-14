@@ -63,6 +63,18 @@ describe('canvas · clique armado', () => {
     expect(onAddWall).not.toHaveBeenCalled();
   });
 
+  it('o mesmo clique volta também com o ímã das ferramentas (L3b: "Por um ponto" alinha por um canto)', () => {
+    const onPontoArmado = vi.fn();
+    const { c } = montar(onPontoArmado);
+    fireEvent.pointerDown(c, { button: 0, pointerId: 1, clientX: 137, clientY: 61 });
+    const [solto, encaixado] = onPontoArmado.mock.calls[0] as [{ x: number; y: number }, { x: number; y: number }];
+    expect(Number.isInteger(encaixado.x) && Number.isInteger(encaixado.y)).toBe(true);
+    // Sem nada desenhado, o ímã é a grade (200 mm): o encaixado cai nela, perto do solto.
+    expect(encaixado.x % 200).toBe(0);
+    expect(encaixado.y % 200).toBe(0);
+    expect(Math.hypot(encaixado.x - solto.x, encaixado.y - solto.y)).toBeLessThanOrEqual(Math.hypot(100, 100) + 1);
+  });
+
   it('Escape desarma com null', () => {
     const onPontoArmado = vi.fn();
     const { c } = montar(onPontoArmado);

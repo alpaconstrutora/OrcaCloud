@@ -15301,6 +15301,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           <TelaAmbientes
             usos={usosDoAmbiente}
             empreendimento={empreendimentoDosAmbientes}
+            torres={
+              empreendimentoVinculado
+                ? {
+                    torres: andaresNaPlanta.torres,
+                    situacoes: andaresNaPlanta.situacoes,
+                    erro: andaresNaPlanta.erro,
+                    bloqueio: somenteLeitura ? 'Você é leitor deste estudo: pode ver tudo, mas não alterar.' : null,
+                    onEscolher: andaresNaPlanta.gravarAmbientes,
+                  }
+                : null
+            }
             // Ferramentas da tela (07/12/2026): os mesmos handlers da planta — separador e retângulo de paredes. Os cômodos só de
             // separador (retângulo e polígono) a tela monta sozinha e roda no `onRunBatch`.
             onAddSeparador={(a, b) => adicionarLimite(a, b, 'DIVISA')}

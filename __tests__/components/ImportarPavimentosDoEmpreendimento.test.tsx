@@ -101,7 +101,7 @@ describe('Importar pavimentos do Empreendimento', () => {
 
   describe('liga os pavimentos aos andares da torre (14/12/2026)', () => {
     const TORRES = (vinculos: [number, string][] = []): TorreDosVinculos[] => [
-      { torreId: 'T', nome: 'Torre única', andaresDoCadastro: [{ numero: -1, nome: 'Garagem' }, { numero: 0, nome: 'Pavimento Térreo' }, { numero: 1, nome: 'Pavimento 1' }], vinculos: new Map(vinculos) },
+      { torreId: 'T', nome: 'Torre única', andaresDoCadastro: [{ numero: -1, nome: 'Garagem' }, { numero: 0, nome: 'Pavimento Térreo' }, { numero: 1, nome: 'Pavimento 1' }], vinculos: new Map(vinculos), ambientes: new Set() },
     ];
     function abrirComTorres(torres: TorreDosVinculos[] | null, onAplicar = vi.fn(() => true), model = planta()) {
       const onVincular = vi.fn(async () => {});

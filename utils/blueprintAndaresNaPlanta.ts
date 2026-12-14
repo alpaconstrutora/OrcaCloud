@@ -15,7 +15,10 @@
  *   - leva o estudo: o empreendimento pode trocar de planta, e o uid de outro estudo não casa com nada.
  *
  * Um pavimento citado por andares de UMA torre é dela. Citado por andares de DUAS ou mais, é COMPARTILHADO —
- * as torres estão desenhadas juntas, e a torre de cada peça sai da unidade ou do contorno (F0.4/F0.5).
+ * as torres estão desenhadas juntas, e a torre de cada peça sai da unidade ou dos ambientes (F0.4/F0.5).
+ *
+ * F0.4 (14/12/2026): a mesma coluna guarda `ambientes` — as etiquetas (uid) dos ambientes comuns que o usuário disse
+ * serem desta torre, na tela de Ambientes (o corredor que encosta nas duas). Ausente = nenhum.
  *
  * Puro: quem lê e grava é `services/andaresNaPlantaService.ts`.
  */
@@ -26,6 +29,8 @@ export interface AndaresNaPlantaGravado {
   estudo_id: string;
   /** andar (como texto: chave de JSON) → uid do pavimento. */
   andares: Record<string, string>;
+  /** uids das etiquetas dos ambientes que o usuário pôs nesta torre (F0.4). Ausente = nenhum. */
+  ambientes?: string[];
 }
 
 /** Andar → uid do pavimento, de uma torre. */
@@ -44,6 +49,8 @@ export interface TorreDosVinculos {
   andaresDoCadastro: readonly AndarDaTorre[];
   /** O que está gravado. */
   vinculos: AndaresDaTorre;
+  /** Etiquetas (uid) dos ambientes que o usuário pôs nesta torre. */
+  ambientes: ReadonlySet<string>;
 }
 
 export interface VinculoDeAndar {
@@ -68,9 +75,41 @@ export function lerAndaresNaPlanta(bruto: unknown, estudoId: string): Map<number
   return new Map(pares.sort((a, b) => a[0] - b[0]));
 }
 
+/** Os ambientes que o usuário pôs na torre, para ESTE estudo (mesma tolerância de `lerAndaresNaPlanta`). */
+export function lerAmbientesNaPlanta(bruto: unknown, estudoId: string): Set<string> {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return new Set();
+  const g = bruto as Partial<AndaresNaPlantaGravado>;
+  if (g.estudo_id !== estudoId || !Array.isArray(g.ambientes)) return new Set();
+  return new Set(g.ambientes.filter((x): x is string => typeof x === 'string' && x !== ''));
+}
+
 /** O valor a gravar. (A ordem das chaves no JSON não é garantida — "-1" não é índice; quem lê ordena.) */
-export function montarAndaresNaPlanta(estudoId: string, andares: AndaresDaTorre): AndaresNaPlantaGravado {
-  return { v: 1, estudo_id: estudoId, andares: Object.fromEntries([...andares].map(([n, uid]) => [String(n), uid])) };
+export function montarAndaresNaPlanta(estudoId: string, andares: AndaresDaTorre, ambientes: Iterable<string> = []): AndaresNaPlantaGravado {
+  const lista = [...new Set(ambientes)].sort();
+  return {
+    v: 1,
+    estudo_id: estudoId,
+    andares: Object.fromEntries([...andares].map(([n, uid]) => [String(n), uid])),
+    ...(lista.length ? { ambientes: lista } : {}),
+  };
+}
+
+/**
+ * Os ambientes (etiquetas) passam a ser da torre dada — ou de nenhuma (`null` = volta a ser automática, pelas
+ * vizinhas). Uma etiqueta é de UMA torre só: pôr na B tira da A. Devolve só as torres que mudaram.
+ */
+export function escolherTorreDosAmbientes(torres: readonly TorreDosVinculos[], etiquetaUids: readonly string[], torreId: string | null): Map<string, Set<string>> {
+  const mudou = new Map<string, Set<string>>();
+  for (const t of torres) {
+    const novo = new Set(t.ambientes);
+    for (const uid of etiquetaUids) {
+      if (t.torreId === torreId) novo.add(uid);
+      else novo.delete(uid);
+    }
+    const igual = novo.size === t.ambientes.size && [...novo].every((uid) => t.ambientes.has(uid));
+    if (!igual) mudou.set(t.torreId, novo);
+  }
+  return mudou;
 }
 
 export type SituacaoDoPavimento =

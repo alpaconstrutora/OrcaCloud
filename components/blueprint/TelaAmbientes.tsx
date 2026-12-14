@@ -27,6 +27,8 @@ import type { UsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
 import { useConfirm } from '../ui/confirm';
 import GerenciarUsosDoAmbiente from './GerenciarUsosDoAmbiente';
 import TrazerUnidadesDoEmpreendimento, { type EmpreendimentoDaTela } from './TrazerUnidadesDoEmpreendimento';
+import { useTorresNaTelaAmbientes, type TorresDaTelaAmbientes } from '../../hooks/useTorresNaTelaAmbientes';
+import { escolherTorreDosAmbientes } from '../../utils/blueprintAndaresNaPlanta';
 import DividirPelasPortas, { letraDoGrupo, type EscolhaDoGrupo } from './DividirPelasPortas';
 import { comandosDaDivisao, gruposPelasPortas, sugestaoDeAreaComum, type DestinoDoGrupo, type GrupoPelasPortas } from '../../utils/blueprintDivisaoPelasPortas';
 import { PALETA_CICLICA } from '../../utils/blueprintPaletas';
@@ -95,6 +97,11 @@ export interface PropsDaTelaAmbientes {
    * num empreendimento ligado a OUTRO estudo desfaria a ligação dele.
    */
   empreendimento?: EmpreendimentoDaTela | null;
+  /**
+   * As torres do Empreendimento vinculado (14/12/2026, F0.4): a torre de cada ambiente — da unidade, das vizinhas ou
+   * escolhida em Editar em lote › Torre. Ausente/`null` = sem Empreendimento (a tela não fala de torre).
+   */
+  torres?: TorresDaTelaAmbientes | null;
   /** "Dividir ambiente" (07/12/2026): o separador traçado na planta — o `adicionarLimite` do editor (DIVISA). */
   onAddSeparador?: (a: Point, b: Point) => void;
   /**
@@ -221,6 +228,8 @@ const CAMPO_NA_CELULA =
 
 const NAO_ALTERAR = '__manter__';
 const NOVA = '__nova__';
+/** Torre em Editar em lote (F0.4): vazio = automática (pelas vizinhas). */
+const TORRE_AUTOMATICA = '';
 const SEM_UNIDADE = 'Área comum / sem unidade';
 const A_CLASSIFICAR = ROTULO_A_CLASSIFICAR;
 
@@ -255,6 +264,7 @@ export default function TelaAmbientes({
   onAlternarNomeOriginal,
   usos,
   empreendimento = null,
+  torres = null,
   onAddSeparador,
   onCriarRetangulo,
   espessuraMm = 150,
@@ -318,6 +328,14 @@ export default function TelaAmbientes({
   };
 
   const rotuloDaUnidadeId = useMemo(() => new Map(unidades.map((u) => [u.id, u.rotulo])), [unidades]);
+  /** F0.4: a torre de cada ambiente; null = estudo sem Empreendimento de 2+ torres. */
+  const torresNaTela = useTorresNaTelaAmbientes(model, levelId, empreendimento?.torres ?? null, torres);
+  /** A linha da unidade no agrupamento: com a torre dela, quando há torres ("Un. 101 · Tipo 3 · Torre A"). */
+  const rotuloDoGrupoDaUnidade = (unidadeId: string) => {
+    const base = rotuloDaUnidadeId.get(unidadeId) ?? unidadeId;
+    if (!torresNaTela) return base;
+    return `${base} · ${torresNaTela.torreDaUnidade(unidadeId) ?? 'sem torre'}`;
+  };
 
   // DUPLO CLIQUE NO CÔMODO: a tela abre com ele marcado. Busca e filtro guardados podiam escondê-lo.
   useEffect(() => {
@@ -1341,15 +1359,23 @@ export default function TelaAmbientes({
               opcoes: [
                 { value: 'unidade', label: 'Unidade' },
                 { value: 'uso', label: 'Uso' },
+                ...(torresNaTela ? [{ value: 'torre', label: 'Torre' }] : []),
               ],
               chave: (campo, l) => {
                 if (campo === 'uso') {
                   const o = usoDaLinha(catalogo, l).opcao;
                   return o ? { key: o.chave, label: o.rotulo } : null;
                 }
-                return l.unidadeId ? { key: l.unidadeId, label: rotuloDaUnidadeId.get(l.unidadeId) ?? l.unidadeId } : null;
+                if (campo === 'torre') {
+                  const t = torresNaTela?.torreDe(l.id);
+                  if (!torresNaTela || !t || t.partes.length === 0) return null;
+                  // O grupo é a torre (ou o conjunto, no dividido): "Torre A" e "Torre A (pelas vizinhas)" juntos.
+                  if (t.motivo === 'DIVIDIDO') return { key: t.partes.map((p) => p.torreId).join('|'), label: torresNaTela.textoDe(l.id) };
+                  return { key: t.partes[0].torreId, label: torresNaTela.lista.find((x) => x.id === t.partes[0].torreId)?.nome ?? torresNaTela.textoDe(l.id) };
+                }
+                return l.unidadeId ? { key: l.unidadeId, label: rotuloDoGrupoDaUnidade(l.unidadeId) } : null;
               },
-              semRotulo: (campo) => (campo === 'uso' ? A_CLASSIFICAR : SEM_UNIDADE),
+              semRotulo: (campo) => (campo === 'uso' ? A_CLASSIFICAR : campo === 'torre' ? 'Sem torre' : SEM_UNIDADE),
               padrao: 'unidade',
               title: 'Agrupar os ambientes',
               // Pedido de 07/12/2026: quantos ambientes e a soma da área na linha da unidade (exceção ao
@@ -1425,8 +1451,9 @@ export default function TelaAmbientes({
         quantos={selecionados.size}
         unidades={unidades}
         usos={catalogo.visiveis}
+        torre={torresNaTela ? { opcoes: torresNaTela.opcoes, motivo: torresNaTela.motivoSemEscolher(linhas.filter((l) => selecionados.has(l.id))) } : null}
         onFechar={() => setLoteAberto(false)}
-        onAplicar={({ unidade, novaUnidade, uso }) => {
+        onAplicar={({ unidade, novaUnidade, uso, torre }) => {
           let unidadeId: string | null | undefined = unidade === NAO_ALTERAR ? undefined : unidade || null;
           let criada: { id: string; numero: string } | null = null;
           if (unidade === NOVA) {
@@ -1456,6 +1483,12 @@ export default function TelaAmbientes({
             setErroLocal(criada ? `Unidade ${criada.numero} criada, mas os ambientes não foram atribuídos: ${mensagem(e)}` : mensagem(e));
             return criada?.id;
           }
+          // A torre (F0.4) mora no Empreendimento, não no desenho: grava depois do lote, e a falha aparece na tela.
+          if (torre !== NAO_ALTERAR && torres?.torres && torresNaTela) {
+            const etiquetas = [...selecionados].map((id) => torresNaTela.etiquetaDe(id)).filter((uid): uid is string => !!uid);
+            const mudancas = escolherTorreDosAmbientes(torres.torres, etiquetas, torre || null);
+            if (mudancas.size > 0) void torres.onEscolher(mudancas).catch((e) => setErroLocal(`A torre dos ambientes não foi gravada: ${mensagem(e)}`));
+          }
           setErroLocal(null);
           setLoteAberto(false);
           setSelecionados(new Set());
@@ -1469,6 +1502,7 @@ export default function TelaAmbientes({
               <SheetTitle>{detalhe.rotulo}</SheetTitle>
               <SheetDescription>
                 {m2(detalhe.areaM2)} m² úteis · perímetro {m2(detalhe.perimetroM)} m · {rotuloDoUso(detalhe) ?? A_CLASSIFICAR} · {detalhe.unidadeId ? `unidade ${rotuloDaUnidadeId.get(detalhe.unidadeId) ?? ''}` : SEM_UNIDADE.toLowerCase()}
+                {torresNaTela ? ` · ${torresNaTela.textoDe(detalhe.id)}` : ''}
               </SheetDescription>
             </SheetHeader>
             <SheetPanel className="p-6 space-y-4">{detalhes(detalhe)}</SheetPanel>
@@ -1511,28 +1545,40 @@ function EdicaoEmLote({
   onFechar,
   onAplicar,
   usos,
+  torre: torreDoLote = null,
 }: {
   aberto: boolean;
   quantos: number;
   unidades: { id: string; rotulo: string }[];
   usos: OpcaoDeUso[];
+  /** F0.4: as torres que dá para escolher, e por que não dá (`motivo`). null = sem torres (o campo some). */
+  torre?: { opcoes: { id: string; nome: string }[]; motivo: string | null } | null;
   onFechar: () => void;
   /** Devolve o id da unidade que chegou a ser criada quando o resto do lote foi recusado. */
-  onAplicar: (escolha: { unidade: string; novaUnidade: string; uso: string }) => string | void;
+  onAplicar: (escolha: { unidade: string; novaUnidade: string; uso: string; torre: string }) => string | void;
 }) {
   const [unidade, setUnidade] = useState(NAO_ALTERAR);
   const [novaUnidade, setNovaUnidade] = useState('');
   const [uso, setUso] = useState(NAO_ALTERAR);
+  const [torre, setTorre] = useState(NAO_ALTERAR);
   useEffect(() => {
     if (!aberto) return;
     setUnidade(NAO_ALTERAR);
     setNovaUnidade('');
     setUso(NAO_ALTERAR);
+    setTorre(NAO_ALTERAR);
   }, [aberto]);
+  // Pôr numa unidade agora: a torre passa a ser a dela.
+  const motivoDaTorre = unidade !== NAO_ALTERAR && unidade !== '' ? 'Com unidade, a torre vem da unidade (a ligação com o Comercial)' : (torreDoLote?.motivo ?? null);
+  useEffect(() => {
+    if (motivoDaTorre) setTorre(NAO_ALTERAR);
+  }, [motivoDaTorre]);
 
   const motivo =
-    unidade === NAO_ALTERAR && uso === NAO_ALTERAR
-      ? 'Escolha a unidade ou o uso para aplicar'
+    unidade === NAO_ALTERAR && uso === NAO_ALTERAR && torre === NAO_ALTERAR
+      ? torreDoLote
+        ? 'Escolha a unidade, o uso ou a torre para aplicar'
+        : 'Escolha a unidade ou o uso para aplicar'
       : unidade === NOVA && !novaUnidade.trim()
         ? 'Informe o número da nova unidade'
         : null;
@@ -1574,6 +1620,25 @@ function EdicaoEmLote({
               ))}
             </select>
           </div>
+          {torreDoLote && (
+            <div className="space-y-1.5">
+              <label className={ROTULO} htmlFor="lote-torre">
+                Torre
+              </label>
+              <span title={motivoDaTorre ?? undefined} className="block">
+                <select id="lote-torre" className={CAMPO} value={torre} onChange={(e) => setTorre(e.target.value)} disabled={motivoDaTorre !== null}>
+                  <option value={NAO_ALTERAR}>Não alterar</option>
+                  <option value={TORRE_AUTOMATICA}>Automática (pelas vizinhas)</option>
+                  {torreDoLote.opcoes.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.nome}
+                    </option>
+                  ))}
+                </select>
+              </span>
+              <p className="text-xs text-gray-600">{motivoDaTorre ?? 'A torre fica guardada no Empreendimento: não volta com Ctrl+Z.'}</p>
+            </div>
+          )}
           {unidade === NOVA && (
             <div className="space-y-1.5">
               <label className={ROTULO} htmlFor="lote-nova-unidade">
@@ -1592,7 +1657,7 @@ function EdicaoEmLote({
           <button
             type="button"
             onClick={() => {
-              const criada = onAplicar({ unidade, novaUnidade, uso });
+              const criada = onAplicar({ unidade, novaUnidade, uso, torre });
               if (criada) {
                 setUnidade(criada);
                 setNovaUnidade('');

@@ -20,6 +20,8 @@ import { supabase } from '../lib/supabase';
 import { archiveStudy, createStudy, saveDraft } from './blueprintService';
 import { empreendimentoService } from './empreendimentoService';
 import { montarEstudoDoEmpreendimento, type EstudoDoEmpreendimento } from '../utils/blueprintEstudoDoEmpreendimento';
+import { montarAndaresNaPlanta } from '../utils/blueprintAndaresNaPlanta';
+import { andaresNaPlantaService } from './andaresNaPlantaService';
 import type { EmpreendimentoFloor, EmpreendimentoWithChildren } from '../types/empreendimento';
 
 export interface EstudoCriado {
@@ -56,6 +58,18 @@ export const blueprintEstudoDoEmpreendimento = {
     const avisos = [...montado.avisos];
     if ((await blueprintEstudoDoEmpreendimento.ligarUnidades(montado.chaves)) > 0) {
       avisos.push('Não foi possível gravar a ligação de todas as unidades com a Planta — ao levar as frações ao Empreendimento, confira os pares propostos.');
+    }
+    // De qual torre é cada pavimento (14/12/2026): o mesmo "não desfaz o estudo" — falhou, avisa; religa-se pelo
+    // painel Pavimentos (Importar do Empreendimento, ou ⋮ › Ligar aos andares).
+    const porTorre = new Map<string, Map<number, string>>();
+    for (const v of montado.andares) porTorre.set(v.torreId, (porTorre.get(v.torreId) ?? new Map()).set(v.andar, v.levelUid));
+    for (const [torreId, andares] of porTorre) {
+      const nome = (emp.towers ?? []).find((t) => t.id === torreId)?.name ?? 'torre';
+      try {
+        await andaresNaPlantaService.gravar(torreId, nome, montarAndaresNaPlanta(study.id, andares));
+      } catch (e) {
+        avisos.push(`Os pavimentos da ${nome} não ficaram ligados aos andares (${e instanceof Error ? e.message : String(e)}) — ligue pela seção Pavimentos da Planta.`);
+      }
     }
     return { studyId: study.id, avisos, contagem: montado.contagem };
   },

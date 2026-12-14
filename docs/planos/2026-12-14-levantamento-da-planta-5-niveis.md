@@ -1,0 +1,246 @@
+# Levantamento da Planta no Orçamento: 5 níveis (Global, Torre, Pavimento, Unidade, Ambiente)
+
+## Pedido original
+
+> pelo print observei que é enviado somatorio global. sem divisao por torre, pavimentos etc. verifique e apenas responda
+
+Sessão 76fae81c, 14/12/2026. Mandado com um print do drawer "Planta → Orçamento",
+destino "Garden — cópia F5 (descartável)", com todas as medidas "· total".
+
+> Faça um plano para que o usuário possa escolher importar por 5 níveis. Global (incluso todas as torres) que é o global que esta funcionado atualmente; torres; pavimento; unidade; e por ultimo por ambiente.
+> Talvez inves de drawer, uma tela com os itens importado e salvos para que o usuário possa consultar a qualquer momento e adicionar no orçamento o que ele desejar, essa tela teria uma tabela com tudo importado com até os 5 niveis citados acima e com as funcionalidade padrão do app (filtro agrupamento, classificador, ajuste automatico de largura de colunas, colunas visiveis. barra de pesquisa, verifique se esqueci de algo)
+> Verique o que mais precisa ser incluido e faça sugestões para aprimoramentos
+
+Sessão 76fae81c, 14/12/2026.
+
+Pedidos posteriores que mudaram o rumo, ambos de 14/12, na mesma sessão:
+
+> Para voce entender melhor, inves de usar o modelo analise a planta vinculada ao empreendimento garden cambuhy. Voce vai entender que existem torres, no caso duas, pavimentos, unidades e ambientes.
+> Avalie e retorne o que voce viu das divisoes e se existem essas divisoes
+
+> na planta no painel lateral na sessao pavimentos, as torres são importadas do empreendimento, verifique como a planta enxerga as torres e se ela faz a esses 5 nives de divisão.
+> obs: Esse é um caso bem especifico, pois são torres com separação 0 m um da outra, por isso parece ser um pavimento único, mas mesmo junto deve ser tratados separadamente pela planta inteligente.
+> As torres foram geradas pelo empreendimento, então vale analisá-lo também para certificar como essa importação acontece.
+> analise e me traga o resulto do que voce encontrou.
+
+O segundo pedido veio com um print do painel Pavimentos: "Torre A/B · Pavimento 1…3",
+"Pavimento 1", "Térreo", e o botão "Importar do Empreendimento".
+
+## Decisões tomadas com o usuário
+
+| Data | Pergunta | Resposta |
+|---|---|---|
+| 14/12 | Onde fica a tela com tudo o que veio da Planta? | **Dentro do orçamento.** Tela cheia "Levantamento da Planta", aberta pelo botão Planta do ribbon. Na Planta, "Enviar ao orçamento" vira atalho para ela. |
+| 14/12 | Como as linhas por torre, pavimento, unidade ou ambiente aparecem na EAP? | **Na mesma etapa, com o local preenchido.** O orçamento ganha filtro e agrupamento por local. |
+| 14/12 | Como a Planta sabe a torre de cada peça (torres coladas, 0 m)? | **"Os dois".** No pavimento de uma torre só, o pavimento grava a torre. No pavimento compartilhado, a torre sai da unidade e, para paredes e áreas comuns, da divisão entre as torres desenhada pelo usuário. |
+| 14/12 | Plano aprovado? | Sim. |
+
+## O que a análise encontrou (14/12, origin/main + banco)
+
+### Código
+
+- **Envio de hoje.** O envio é sempre TOTAL: uma linha por medida, com a planta inteira.
+  - O `POR_ELEMENTO` existe (`utils/blueprintBudget.ts:683`), mas a tela não oferece.
+  - O `agrupamento` mora no de-para da ORG (`blueprint_budget_mappings`), não no orçamento.
+- **Local da linha.**
+  - `BudgetEntry.location = {block, tower, floor, room}`, e a Planta só preenche `room`.
+  - O BudgetEditor não filtra nem agrupa por local.
+- **Quem lê os ids `bp:`.**
+  - 4D, por `refDoElemento`, que exige 4 partes.
+  - `custoPorElemento`.
+  - Cronograma: o id da tarefa é o id da linha.
+  - `contract_items.budget_item_id`.
+  - Compras: `bp:{e}:compras:`.
+  - Trocar de nível troca os ids e deixa esses vínculos órfãos. `linhasQueSaemComVinculo` já existe para mostrar isso.
+- **Importar do Empreendimento** (`utils/blueprintPavimentosDoEmpreendimento.ts:54,118`).
+  - Cria um `AddLevel` por andar de cada torre, com nome "Torre X · andar" e a cota do cadastro.
+  - **Não grava vínculo com a torre.** O `Level` não tem campo para isso, e o torreId fica só em memória.
+  - Repetir e vincular a tipo ignoram a torre.
+- **Como a torre é descoberta hoje:**
+  - pelo prefixo do nome (`torreSugerida`, `utils/blueprintTrazerUnidades.ts:86`);
+  - pelo `Bloco` de massa, casado pelo nome;
+  - pelo Espelho, via unidade → `blueprint_unidade_chave` → `tower_id`, com recorte por torre (`utils/espelhoPlantaDaPlanta.ts:644,777`). É o único caminho que separa torres coladas.
+- **Não existe quantidade por torre.** `blueprintEstudoDoEmpreendimento.ts:86` diz que "o rateio por torre ainda não é separado".
+- **Rastreio das medidas.**
+  - Rastreáveis até a peça: medidas por ambiente, parede, abertura, estrutura, guarda-corpo e escada.
+  - Agregadas sem rastro: camadas, esquadria por tipo, tubos e pontos.
+- **Contorno da torre.** `empreendimento_towers.contorno_na_planta` guarda o contorno de cada torre nas coordenadas do desenho. Hoje ele vem do Bloco de massa (`utils/espelhoContornoDaTorre.ts`).
+
+### Garden (empreendimento 011, planta "Planta 06/12/2026", rascunho de 14/12 às 15:25)
+
+- **Comercial.** São 2 torres:
+  - Torre A: 18 unidades, de −6,30 a 8,70 m;
+  - Torre B: 20 unidades, de −12,30 a 8,70 m.
+  - Os contornos gravados estão colados (0 m), mas não coincidem com o desenho atual, que mede 63 × 17 m.
+- **Planta.** São 16 pavimentos:
+  - os 14 "Torre A/B · …" estão vazios, exceto "Torre B · Pavimento 1", com 177 paredes e 63 ambientes em 63 m de largura, sem etiquetas nem unidades;
+  - "Térreo" (185 paredes, 91 ambientes, 8 guarda-corpos) e "Pavimento 1" (185 paredes, 85 ambientes, sem unidades) têm o desenho das duas torres juntas.
+- **Unidades.** São 8, só no Térreo, ligadas ao Comercial:
+  - 101–104 → Torre A, andar 1;
+  - 305–308 → Torre B, andar 1.
+- **Ambientes.** São 176 ambientes, todos com uso e nomes "Ambiente N".
+
+## Plano
+
+Restrições de convivência com a outra sessão que trabalha na Planta:
+
+- **`BlueprintEditor.tsx`:** tocar o mínimo possível. Lógica nova vai em arquivos novos.
+- **Kernel:** **não muda**. O vínculo pavimento↔torre fica do lado do Empreendimento, como já se faz com `blueprint_unidade_chave` e `blueprint_bloco_uid`.
+- **Migrations:**
+  - conferir o prefixo contra todos os nomes do `main`;
+  - não usar o nome `blueprint_study_levantamento`, que já existe e é outra coisa;
+  - aplicar com `db query -f`, só depois de avisar o usuário.
+- **Fluxo de trabalho:**
+  - sem `git stash`;
+  - não editar `conferencias.json`;
+  - vite numa porta própria.
+
+### F0 — A Planta passa a saber a torre de cada peça
+
+- **F0.1 — Migration `empreendimento_floors.blueprint_level_uid text`.**
+  - **O que muda:**
+    - O andar do Empreendimento aponta para o pavimento da Planta.
+    - Se o pavimento é citado por andares de uma torre só, ele é dessa torre. Se é citado por andares de duas ou mais torres, é compartilhado.
+  - **Como sei que terminou:**
+    - a coluna existe no banco;
+    - `segurancaMigrations.test` passa;
+    - o serviço grava e confere a linha devolvida, porque o UPDATE barrado pela RLS é mudo.
+- **F0.2 — Importar grava o vínculo** (`ImportarPavimentosDoEmpreendimento.tsx` e `blueprintPavimentosDoEmpreendimento.ts`).
+  - **O que muda:** o pavimento criado, ou o existente casado por nome, fica ligado ao andar.
+  - **Como sei que terminou:** um teste com uma importação sintética de 2 torres grava 2 vínculos por cota.
+- **F0.3 — Painel Pavimentos mostra e edita o vínculo.**
+  - **O que muda:**
+    - cada pavimento mostra "Torre A · andar 1", "Compartilhado: Torre A e Torre B" ou "Sem torre";
+    - ⋮ › "Ligar aos andares do Empreendimento…" abre um Sheet;
+    - "Vincular a tipo" avisa quando o tipo é de outra torre.
+  - **Como sei que terminou:** teste do componente e `check-ui-standard` = 0.
+- **F0.4 — Contorno das torres no pavimento compartilhado.**
+  - **O que muda:**
+    - a ação desenha ou ajusta o polígono de cada torre;
+    - o polígono vem pré-preenchido pela envoltória das unidades da torre;
+    - grava em `contorno_na_planta`;
+    - um aviso diz que o Espelho 3D usa o mesmo contorno.
+  - **Como sei que terminou:** teste da envoltória e conferência na tela.
+- **F0.5 — `utils/blueprintTorreDaPeca.ts` (puro).**
+  - **O que muda:** a torre de cada peça é decidida nesta ordem:
+    1. pavimento de uma torre só;
+    2. unidade ligada ao Comercial;
+    3. ponto dentro do contorno;
+    4. parede sobre a divisa, dividida meio a meio;
+    5. "Sem torre".
+    - Se unidade e contorno discordarem, gera uma pendência.
+  - **Como sei que terminou:** testes das 5 regras, das torres coladas, da divisa e do conflito.
+
+### F1 — Levantamento com as 4 chaves, congelado por versão
+
+- **F1.1 — `utils/blueprintLevantamento.ts`, `levantamentoDaVersao(model, quant, vinculos)`.**
+  - **O que muda:**
+    - cada linha é uma medida × elemento, com torre, pavimento, andar do Comercial, unidade, ambiente e fórmula;
+    - cada medida declara o nível mais fino a que chega;
+    - os agregados são recalculados por pavimento.
+  - **Como sei que terminou:**
+    - testes: a soma de cada nível bate com o global, e os andares copiados entram;
+    - os níveis indisponíveis vêm com o motivo.
+- **F1.2 — Tabela `blueprint_snapshot_quantitativo`.**
+  - **O que muda:**
+    - é imutável, com RLS por `minhas_orgs_membro()` e anon revogado;
+    - é gravada em `publicarComTopografia`;
+    - se falhar, entra no aviso "faltou".
+    - Versão antiga: o levantamento é calculado e gravado na 1ª abertura.
+  - **Como sei que terminou:**
+    - publicar a planta de teste grava a linha;
+    - o aviso de publicação cita a falha.
+
+### F2 — Tela "Levantamento da Planta" no orçamento (consulta)
+
+- **O que muda:**
+  - **Onde abre:** tela cheia no BudgetEditor, aberta pelo botão "Planta" do ribbon.
+  - **Cabeçalho:** versão publicada, Exportar Excel e "De-para" num Sheet.
+  - **Acima da tabela:**
+    - "Detalhar por: Global · Torre · Pavimento · Unidade · Ambiente";
+    - a faixa recolhida "Pendências do levantamento".
+  - **Tabela:** `StandardTable` completo, com:
+    - busca persistida, filtros, Agrupar asc/desc e ordenação;
+    - autofit, colunas visíveis/arrastar e larguras persistidas;
+    - totais, seleção, paginação, memória de cálculo expandida e vazio que orienta.
+  - **Coluna Situação no orçamento:** No orçamento / Fora / Quantidade mudou / Sem item / Unidade incompatível / Nível indisponível.
+- **Como sei que terminou:**
+  - testes da tela;
+  - `check-ui-standard` = 0;
+  - checklist do guia listado no relatório.
+
+### F3 — Adicionar, retirar e atualizar no orçamento
+
+- **O que muda:**
+  - **Barra de lote azul:** Adicionar, Retirar, Trocar item, Trocar etapa e Atualizar para esta versão.
+  - **Ids novos:** `…:torre~{id|comum}`, `…:pav~{levelUid}` e `…:un~{chave}`. `total` e `{uid}` não mudam.
+    - `refDoElemento` devolve null para os ids com `~`.
+  - **Um nível por medida em cada orçamento**, com prévia dos vínculos que saem.
+  - **`aplicarNoOrcamento`** passa a operar por id.
+  - **Local da linha:** `location.{tower, floor, unit, room}`. `unit` é campo novo.
+  - **Saem:** o drawer e o `PainelOrcamento`. O "Enviar ao orçamento" da Planta abre a tela.
+- **Como sei que terminou:**
+  - testes de que o envio parcial não apaga o resto e de que o MEDIDO fica intocado;
+  - teste de troca de nível com vínculo;
+  - orçamento Fechado desligado com o motivo.
+
+### F4 — O orçamento entende o local
+
+- **O que muda:**
+  - **BudgetEditor:** filtro e coluna Local, e "agrupar por Torre/Pavimento dentro da etapa".
+  - **Modal de detalhes:** campo Unidade.
+  - **`preverCompras`:** parte das linhas do orçamento.
+  - **Cronograma:** tarefas por pavimento.
+- **Como sei que terminou:**
+  - testes de BudgetEditor, compras e `scheduleIdDaLinha`;
+  - `check-ui-standard` = 0.
+
+### F5 — Caso real Garden (critério de pronto)
+
+- **O que muda:**
+  - arrumar a planta com o usuário: ligar os pavimentos, fazer o contorno e publicar;
+  - na cópia descartável, detalhar em cada nível.
+- **Como sei que terminou:**
+  - a soma de cada nível bate com o Global;
+  - A + B + sem torre = total;
+  - a parede da divisa sai meio a meio;
+  - 101–104 caem na A e 305–308 na B;
+  - reenviar não duplica;
+  - as Medições sobrevivem.
+  - O "Garden" real só depois do OK do usuário.
+
+## Sugestões além do pedido
+
+- **Encaixadas nas fases:**
+  - "Quantidade mudou" desde o envio;
+  - Exportar Excel;
+  - memória de cálculo por linha;
+  - pendências do levantamento;
+  - compras e cronograma por pavimento.
+- **Para depois:**
+  - custo por unidade e por torre no Imovib/Viabilidade;
+  - rateio da área comum pela fração ideal;
+  - 4D pintando o pavimento inteiro;
+  - nível padrão por medida como preferência da org.
+
+## Estado
+
+- [x] F0.1 — migration `aplicar_20271214200000_torre_andares_na_planta.sql` (coluna `andares_na_planta` por ANDAR, não por linha de `empreendimento_floors`: "repetir N vezes" vira N andares). Serviço tolerante à coluna ausente. ⏳ Aplicar no banco: aguarda OK do usuário.
+- [x] F0.2 — o "Importar do Empreendimento" liga (o pavimento criado nasce com o uid do vínculo; planta já igual → botão "Ligar às torres"); "Criar estudo de áreas" também grava.
+- [x] F0.3 — painel Pavimentos: linha "Torre A · Térreo" / "Compartilhado: Torre A e Torre B" / "Sem torre"; ⋮ › "Ligar aos andares do Empreendimento…" (Sheet `LigarPavimentoAosAndares`); "Vincular a um tipo" marca o tipo de outra torre.
+- [ ] F0.4 — contorno das torres no pavimento compartilhado (desenho no canvas) — PR seguinte.
+- [x] F0.5 — `utils/blueprintTorreDaPeca.ts` (pavimento → unidade → contorno → divisa meio a meio → sem torre; conflito unidade × contorno).
+- Verificação F0 (sem F0.4): 57/57 + 38/38 + 359/359 (reporter JSON), `tsc` 0, `check-ui-standard` 0 nos 4 `.tsx`.
+- [ ] F1.1 · [ ] F1.2
+- [ ] F2
+- [ ] F3
+- [ ] F4
+- [ ] F5
+
+## Verificação
+
+- **Vitest com dados sintéticos** (o repo é público). Contar só pelo reporter JSON.
+- **`tsc`:** rodar com `node --max-old-space-size=12288 node_modules/typescript/bin/tsc --noEmit`.
+- **Scripts:** `check-ui-standard.sh` nos `.tsx`, `check-project-classification.sh`, `check-system-projects.sh`, `check-org-selector-guard.sh` e `segurancaMigrations.test`.
+- **Banco (leitura):** vínculos do Garden, linha congelada da versão e linhas `bp:` da cópia.
+- **Tela:** roteiro Playwright avulso em `c:/tmp/pwtest/`, com `SO_SESSAO=1`, porta própria e fora de `conferencias.json`.

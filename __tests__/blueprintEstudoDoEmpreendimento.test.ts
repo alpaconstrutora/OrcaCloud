@@ -173,7 +173,9 @@ vi.mock('../lib/supabase', () => ({
       update: (patch: Record<string, unknown>) => ({
         eq: (_col: string, id: string) => ({
           select: async () => {
-            chamadas.push(`${tabela} ${id} ${String(patch.blueprint_unidade_chave)}`);
+            chamadas.push(
+              tabela === 'empreendimento_towers' ? `${tabela} ${id} andares ${Object.keys((patch.andares_na_planta as { andares: object }).andares).join(',')}` : `${tabela} ${id} ${String(patch.blueprint_unidade_chave)}`,
+            );
             if (chavesQueFalham.has(id)) return { data: null, error: { message: 'recusado' } };
             return { data: chavesQueARlsFiltra.has(id) ? [] : [{ id }], error: null };
           },
@@ -196,9 +198,12 @@ describe('serviço: criar estudo sem desenho', () => {
     const r = await blueprintEstudoDoEmpreendimento.criar('e1');
     expect(r.studyId).toBe('std_novo');
     const daUnidade = (c: string) => c.startsWith('empreendimento_units');
-    expect(chamadas.filter((c) => !daUnidade(c))).toEqual(['createStudy org_do_emp Áreas — Residencial', 'saveDraft br_1', 'update e1 {"blueprint_study_id":"std_novo"}']);
+    const daTorre = (c: string) => c.startsWith('empreendimento_towers');
+    expect(chamadas.filter((c) => !daUnidade(c) && !daTorre(c))).toEqual(['createStudy org_do_emp Áreas — Residencial', 'saveDraft br_1', 'update e1 {"blueprint_study_id":"std_novo"}']);
     // A unidade 101 nasce ligada (Fase 9): a chave é o uid da Unidade da Planta.
     expect(chamadas.filter(daUnidade)).toEqual([expect.stringMatching(/^empreendimento_units u-101 \S+$/)]);
+    // E o andar 1 da torre aponta para o pavimento criado para ele (14/12/2026).
+    expect(chamadas.filter(daTorre)).toEqual(['empreendimento_towers t1 andares 1']);
   });
 
   it('recusa quando já há estudo vinculado — não cria nada', async () => {

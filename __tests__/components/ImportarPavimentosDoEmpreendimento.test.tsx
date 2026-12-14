@@ -12,6 +12,7 @@ import { ConfirmProvider } from '../../components/ui/confirm';
 import { applyCommand, emptyModel, point, type BlueprintModel } from '../../utils/blueprintKernel';
 import { estruturasDoEmpreendimento } from '../../utils/blueprintEstruturaDaTorre';
 import type { EmpreendimentoFloor } from '../../types/empreendimento';
+import type { TorreDosVinculos } from '../../utils/blueprintAndaresNaPlanta';
 
 const piso = (name: string, tipo: EmpreendimentoFloor['tipo'], floor_number: number, extra: Partial<EmpreendimentoFloor> = {}): EmpreendimentoFloor =>
   ({ id: `f${floor_number}`, tower_id: 'T', name, tipo, floor_number, repeat_count: 1, sort_order: floor_number, created_at: '', updated_at: '', ...extra }) as EmpreendimentoFloor;
@@ -28,7 +29,7 @@ function planta(): BlueprintModel {
 }
 
 function abrir() {
-  const onAplicar = vi.fn();
+  const onAplicar = vi.fn(() => true);
   const onFechar = vi.fn();
   render(
     <ConfirmProvider>
@@ -80,7 +81,7 @@ describe('Importar pavimentos do Empreendimento', () => {
   it('a leitura do Empreendimento falhou: diz o erro e o Aplicar diz por que está desligado', () => {
     render(
       <ConfirmProvider>
-        <ImportarPavimentosDoEmpreendimento aberto onFechar={() => {}} model={planta()} nomeDoEmpreendimento="X" estruturas={null} erro="sem rede" onAplicar={() => {}} />
+        <ImportarPavimentosDoEmpreendimento aberto onFechar={() => {}} model={planta()} nomeDoEmpreendimento="X" estruturas={null} erro="sem rede" onAplicar={() => true} />
       </ConfirmProvider>,
     );
     expect(screen.getByRole('alert').textContent).toMatch(/sem rede/);
@@ -91,10 +92,83 @@ describe('Importar pavimentos do Empreendimento', () => {
   it('sem pavimentos no Empreendimento: diz isso e não oferece aplicar', () => {
     render(
       <ConfirmProvider>
-        <ImportarPavimentosDoEmpreendimento aberto onFechar={() => {}} model={planta()} nomeDoEmpreendimento="Vazio" estruturas={[]} onAplicar={() => {}} />
+        <ImportarPavimentosDoEmpreendimento aberto onFechar={() => {}} model={planta()} nomeDoEmpreendimento="Vazio" estruturas={[]} onAplicar={() => true} />
       </ConfirmProvider>,
     );
     expect(screen.getByText(/não tem pavimentos cadastrados/)).toBeTruthy();
     expect(aplicar().disabled).toBe(true);
+  });
+
+  describe('liga os pavimentos aos andares da torre (14/12/2026)', () => {
+    const TORRES = (vinculos: [number, string][] = []): TorreDosVinculos[] => [
+      { torreId: 'T', nome: 'Torre única', andaresDoCadastro: [{ numero: -1, nome: 'Garagem' }, { numero: 0, nome: 'Pavimento Térreo' }, { numero: 1, nome: 'Pavimento 1' }], vinculos: new Map(vinculos) },
+    ];
+    function abrirComTorres(torres: TorreDosVinculos[] | null, onAplicar = vi.fn(() => true), model = planta()) {
+      const onVincular = vi.fn(async () => {});
+      const onFechar = vi.fn();
+      render(
+        <ConfirmProvider>
+          <ImportarPavimentosDoEmpreendimento aberto onFechar={onFechar} model={model} nomeDoEmpreendimento="Residencial Teste" estruturas={ESTRUTURAS} onAplicar={onAplicar} torres={torres} onVincular={onVincular} />
+        </ConfirmProvider>,
+      );
+      return { onAplicar, onVincular, onFechar };
+    }
+
+    it('aplicar importa E liga: os 3 andares vão para os pavimentos (o "Térreo" da planta é o Pavimento Térreo)', async () => {
+      const { onAplicar, onVincular, onFechar } = abrirComTorres(TORRES());
+      fireEvent.click(screen.getByRole('radio', { name: 'Acertar e completar' }));
+      expect(screen.getByTestId('andares-a-ligar').textContent).toMatch(/liga 3 andares/);
+      fireEvent.click(aplicar());
+      await waitFor(() => expect(onVincular).toHaveBeenCalledTimes(1));
+      expect(onAplicar).toHaveBeenCalledTimes(1);
+      const mudancas = onVincular.mock.calls[0][0] as Map<string, Map<number, string>>;
+      expect([...mudancas.get('T')!.keys()]).toEqual([-1, 0, 1]);
+      // O pavimento criado nasce com o uid que o vínculo grava.
+      const criados = (onAplicar.mock.calls[0][0] as { type: string; uid?: string }[]).filter((c) => c.type === 'AddLevel').map((c) => c.uid);
+      expect(criados).toContain(mudancas.get('T')!.get(1));
+      await waitFor(() => expect(onFechar).toHaveBeenCalled());
+    });
+
+    it('kernel recusou o lote: nada é ligado e o drawer fica aberto', async () => {
+      const { onVincular, onFechar } = abrirComTorres(TORRES(), vi.fn(() => false));
+      fireEvent.click(screen.getByRole('radio', { name: 'Acertar e completar' }));
+      fireEvent.click(aplicar());
+      await new Promise((r) => setTimeout(r, 0));
+      expect(onVincular).not.toHaveBeenCalled();
+      expect(onFechar).not.toHaveBeenCalled();
+    });
+
+    it('planta já igual: o botão vira "Ligar às torres" e só liga, sem comando', async () => {
+      const igual = applyCommand(
+        applyCommand(applyCommand(emptyModel(), { type: 'AddLevel', name: 'Garagem', elevationMm: -3300, defaultHeightMm: 3000 }).model, { type: 'AddLevel', name: 'Pavimento Térreo', elevationMm: -300, defaultHeightMm: 3000 }).model,
+        { type: 'AddLevel', name: 'Pavimento 1', elevationMm: 2700, defaultHeightMm: 3000 },
+      ).model;
+      const { onAplicar, onVincular } = abrirComTorres(TORRES(), vi.fn(() => true), igual);
+      fireEvent.click(screen.getByRole('radio', { name: 'Só criar os que faltam' }));
+      const botao = screen.getByRole('button', { name: 'Ligar às torres' }) as HTMLButtonElement;
+      expect(botao.disabled).toBe(false);
+      fireEvent.click(botao);
+      await waitFor(() => expect(onVincular).toHaveBeenCalledTimes(1));
+      expect(onAplicar).not.toHaveBeenCalled();
+    });
+
+    it('já ligado e já igual: "Nada muda" diz que os pavimentos já estão ligados', () => {
+      const m = applyCommand(
+        applyCommand(applyCommand(emptyModel(), { type: 'AddLevel', name: 'Garagem', elevationMm: -3300, defaultHeightMm: 3000 }).model, { type: 'AddLevel', name: 'Pavimento Térreo', elevationMm: -300, defaultHeightMm: 3000 }).model,
+        { type: 'AddLevel', name: 'Pavimento 1', elevationMm: 2700, defaultHeightMm: 3000 },
+      ).model;
+      const [g, t, p1] = m.levels;
+      abrirComTorres(TORRES([[-1, g.uid], [0, t.uid], [1, p1.uid]]), vi.fn(() => true), m);
+      fireEvent.click(screen.getByRole('radio', { name: 'Só criar os que faltam' }));
+      expect(aplicar().disabled).toBe(true);
+      expect(aplicar().parentElement!.getAttribute('title')).toMatch(/já estão ligados às torres/);
+    });
+
+    it('torres ainda lendo: espera (o motivo diz carregando)', () => {
+      abrirComTorres(null);
+      fireEvent.click(screen.getByRole('radio', { name: 'Acertar e completar' }));
+      expect(aplicar().disabled).toBe(true);
+      expect(aplicar().parentElement!.getAttribute('title')).toMatch(/Carregando/);
+    });
   });
 });

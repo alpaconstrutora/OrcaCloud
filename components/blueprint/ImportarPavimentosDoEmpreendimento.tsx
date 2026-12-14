@@ -6,6 +6,10 @@
  * que a planta já tem — decisão do usuário: oferecer as três opções, nenhuma marcada. "Aplicar" é um passo só de
  * desfazer; "Substituir tudo" confirma antes, dizendo quais pavimentos somem e quais têm desenho.
  * A conta: `utils/blueprintPavimentosDoEmpreendimento.ts`.
+ *
+ * 14/12/2026 — aplicar também LIGA cada pavimento ao andar da torre (`andares_na_planta`, F0 do plano
+ * docs/planos/2026-12-14-levantamento-da-planta-5-niveis.md): até aqui a torre ficava só no nome do pavimento. Com a
+ * planta já igual ao Empreendimento, sobra só a ligação — e o botão a faz ("Ligar às torres").
  */
 import React, { useMemo, useState } from 'react';
 import type { BlueprintModel, Command } from '../../utils/blueprintKernel';
@@ -19,6 +23,8 @@ import {
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from '../ui/sheet';
 import { useConfirm } from '../ui/confirm';
+import { useToast } from '../../hooks/useToast';
+import { aplicarVinculos, type TorreDosVinculos } from '../../utils/blueprintAndaresNaPlanta';
 
 interface Props {
   aberto: boolean;
@@ -29,7 +35,12 @@ interface Props {
   estruturas: EstruturaDaTorre[] | null;
   /** A leitura do Empreendimento falhou (o hook diz por quê). */
   erro?: string | null;
-  onAplicar: (comandos: Command[]) => void;
+  /** Aplica o lote; false = o kernel recusou (o editor já mostra o erro) e nada é ligado. */
+  onAplicar: (comandos: Command[]) => boolean;
+  /** As torres com o que está ligado hoje (null = ainda lendo, ou banco sem a coluna). Ausente = não liga. */
+  torres?: TorreDosVinculos[] | null;
+  /** Grava as torres que mudaram (torreId → andar → uid do pavimento). */
+  onVincular?: (mudancas: ReadonlyMap<string, ReadonlyMap<number, string>>) => Promise<void>;
 }
 
 const OPCOES: { valor: ModoDeImportarPavimentos; rotulo: string; dica: string }[] = [
@@ -69,8 +80,9 @@ function textoDaAcao(l: LinhaDaImportacaoDePavimentos): string {
   }
 }
 
-export default function ImportarPavimentosDoEmpreendimento({ aberto, onFechar, model, nomeDoEmpreendimento, estruturas, erro, onAplicar }: Props) {
+export default function ImportarPavimentosDoEmpreendimento({ aberto, onFechar, model, nomeDoEmpreendimento, estruturas, erro, onAplicar, torres, onVincular }: Props) {
   const confirmar = useConfirm();
+  const { showToast } = useToast();
   const [modo, setModo] = useState<ModoDeImportarPavimentos | null>(null);
   const propostos = useMemo(() => (estruturas ? pavimentosDoEmpreendimento(estruturas) : null), [estruturas]);
   const plano = useMemo(() => (propostos && modo ? planoDaImportacaoDePavimentos(model, propostos.pavimentos, modo) : null), [model, propostos, modo]);
@@ -78,17 +90,20 @@ export default function ImportarPavimentosDoEmpreendimento({ aberto, onFechar, m
     ? plano.linhas
     : (propostos?.pavimentos ?? []).map((p) => ({ nome: p.nome, acao: 'CRIAR' as const, para: { elevationMm: p.elevationMm, defaultHeightMm: p.defaultHeightMm }, pendente: true }));
   const vazio = propostos !== null && propostos.pavimentos.length === 0;
+  /** As torres cujos andares passam a apontar para outro pavimento (vazio = já ligado, ou sem como ligar). */
+  const ligacoes = useMemo(() => (plano && torres && onVincular ? aplicarVinculos(torres, plano.vinculos) : new Map<string, Map<number, string>>()), [plano, torres, onVincular]);
+  const andaresALigar = [...ligacoes.values()].reduce((n, m) => n + m.size, 0);
 
   const motivo = erro
     ? `Não deu para ler o Empreendimento: ${erro}`
-    : !propostos
+    : !propostos || (onVincular && torres === null)
     ? 'Carregando os pavimentos do Empreendimento…'
     : vazio
       ? 'O Empreendimento não tem pavimentos cadastrados'
       : !modo
         ? 'Escolha o que fazer com os pavimentos que a planta já tem'
-        : plano && plano.comandos.length === 0
-          ? 'Nada muda: a planta já está como o Empreendimento'
+        : plano && plano.comandos.length === 0 && ligacoes.size === 0
+          ? 'Nada muda: a planta já está como o Empreendimento e os pavimentos já estão ligados às torres'
           : null;
 
   const fechar = () => {
@@ -97,7 +112,7 @@ export default function ImportarPavimentosDoEmpreendimento({ aberto, onFechar, m
   };
 
   async function aplicar() {
-    if (!plano || plano.comandos.length === 0) return;
+    if (!plano || (plano.comandos.length === 0 && ligacoes.size === 0)) return;
     const somem = plano.linhas.filter((l) => l.acao === 'REMOVER');
     if (somem.length > 0) {
       const ok = await confirmar({
@@ -108,7 +123,17 @@ export default function ImportarPavimentosDoEmpreendimento({ aberto, onFechar, m
       });
       if (!ok) return;
     }
-    onAplicar(plano.comandos);
+    if (plano.comandos.length > 0 && !onAplicar(plano.comandos)) return;
+    if (ligacoes.size > 0 && onVincular) {
+      try {
+        await onVincular(ligacoes);
+      } catch (e) {
+        // O desenho já mudou (Ctrl+Z desfaz); a ligação falhou e diz por quê — reabrir e aplicar de novo liga.
+        showToast(`Pavimentos importados, mas não ligados às torres: ${e instanceof Error ? e.message : String(e)}`, 'error');
+        fechar();
+        return;
+      }
+    }
     fechar();
   }
 
@@ -150,6 +175,12 @@ export default function ImportarPavimentosDoEmpreendimento({ aberto, onFechar, m
           ))}
         </div>
 
+        {andaresALigar > 0 && (
+          <p className="mt-3 text-xs text-gray-600" data-testid="andares-a-ligar">
+            {andaresALigar === 1 ? 'Aplicar também liga 1 andar' : `Aplicar também liga ${andaresALigar} andares`} das torres aos pavimentos da planta — é o que diz
+            de qual torre é cada pavimento (orçamento por torre, pavimentos compartilhados).
+          </p>
+        )}
         {propostos && propostos.avisos.length > 0 && (
           <ul className="mt-4 space-y-1 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
             {propostos.avisos.map((a) => (
@@ -213,7 +244,9 @@ export default function ImportarPavimentosDoEmpreendimento({ aberto, onFechar, m
             onClick={() => void aplicar()}
             className="h-9 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Aplicar{mudancas > 0 ? ` (${mudancas} mudança${mudancas === 1 ? '' : 's'})` : ''}
+            {mudancas === 0 && andaresALigar > 0
+              ? 'Ligar às torres'
+              : `Aplicar${mudancas > 0 ? ` (${mudancas} mudança${mudancas === 1 ? '' : 's'})` : ''}`}
           </button>
         </span>
       </SheetFooter>

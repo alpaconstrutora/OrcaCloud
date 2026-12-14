@@ -20,7 +20,8 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Copy, MoreVertical, Pencil, Trash2, Check, X, Layers, Link2, Unlink, ChevronRight, Contrast, Eye, EyeOff, Image as ImageIcon, Ruler } from 'lucide-react';
+import { Copy, MoreVertical, Pencil, Trash2, Check, X, Layers, Link2, Unlink, ChevronRight, Contrast, Eye, EyeOff, Image as ImageIcon, Ruler, Building2 } from 'lucide-react';
+import { textoDaSituacao, torresDaSituacao, type SituacaoDoPavimento } from '../../utils/blueprintAndaresNaPlanta';
 import type { BlueprintModel, Command, Level } from '../../utils/blueprintKernel';
 import { useConfirm } from '../ui/confirm';
 import ActionIconButton from '../ui/ActionIconButton';
@@ -154,7 +155,23 @@ interface Props {
   onAdicionando: (v: boolean) => void;
   /** As plantas de fundo do estudo, por pavimento (12/12/2026). Ausente = o painel de antes. */
   fundo?: FundoDosPavimentos;
+  /** De qual torre é cada pavimento (14/12/2026). Ausente = planta sem Empreendimento: nada de torre no painel. */
+  torres?: TorresDosPavimentos;
 }
+
+/**
+ * A torre de cada pavimento — o vínculo com os andares do Empreendimento (`utils/blueprintAndaresNaPlanta.ts`,
+ * F0 do plano docs/planos/2026-12-14-levantamento-da-planta-5-niveis.md). Ligar é um Sheet do editor.
+ */
+export interface TorresDosPavimentos {
+  /** null = ainda lendo as torres (a linha não aparece: "Sem torre" seria falso). */
+  situacaoDe: (levelUid: string) => SituacaoDoPavimento | null;
+  onLigar: (levelId: string) => void;
+  /** Por que não dá para ligar agora (leitor, lendo as torres…); null = pode. */
+  motivoSemLigar: string | null;
+}
+
+const COR_DA_SITUACAO = { TORRE: 'text-slate-600', COMPARTILHADO: 'text-violet-700', SEM_TORRE: 'text-amber-700' } as const;
 
 /** O que o painel precisa saber e fazer com as plantas de fundo — vem de `useBlueprintUnderlay` + estado salvo. */
 export interface FundoDosPavimentos {
@@ -478,6 +495,7 @@ export default function PainelPavimentos({
   adicionando,
   onAdicionando,
   fundo,
+  torres,
 }: Props) {
   const confirmar = useConfirm();
   const [editando, setEditando] = useState<string | null>(null);
@@ -721,6 +739,16 @@ export default function PainelPavimentos({
                   cota {mmParaM(l.elevationMm)} m · pé-direito {mmParaM(l.defaultHeightMm)} m ·{' '}
                   {paredesDe(l.id)} parede(s)
                 </p>
+                {torres && (() => {
+                  const sit = torres.situacaoDe(l.uid);
+                  if (!sit) return null;
+                  return (
+                    <p className={`mt-0.5 flex items-center gap-1 text-[11px] ${COR_DA_SITUACAO[sit.tipo]}`} data-testid={`torre-${l.id}`}>
+                      <Building2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{textoDaSituacao(sit)}</span>
+                    </p>
+                  );
+                })()}
                 {/* PAVIMENTO TIPO (E2.1): a cópia diz de quem é; o tipo diz quantos o copiam. */}
                 {l.tipoDeId !== undefined && (
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] text-blue-700" data-testid={`vinculo-${l.id}`}>
@@ -773,9 +801,17 @@ export default function PainelPavimentos({
                       <option value="">Vincular a…</option>
                       {model.levels
                         .filter((t) => t.id !== l.id && t.tipoDeId === undefined && copiasDe(l.id) === 0)
-                        .map((t) => (
-                          <option key={t.id} value={t.id}>{t.name}</option>
-                        ))}
+                        .map((t) => {
+                          // A cópia viva de um pavimento de OUTRA torre quase sempre é engano (14/12/2026).
+                          const sitL = torres?.situacaoDe(l.uid);
+                          const sitT = torres?.situacaoDe(t.uid);
+                          const minhas = sitL ? torresDaSituacao(sitL) : [];
+                          const dele = sitT ? torresDaSituacao(sitT) : [];
+                          const outra = minhas.length > 0 && dele.length > 0 && !dele.some((x) => minhas.includes(x));
+                          return (
+                            <option key={t.id} value={t.id}>{outra ? `${t.name} (outra torre)` : t.name}</option>
+                          );
+                        })}
                     </select>
                     <span className="text-[11px] text-amber-700">o que este pavimento tem de arquitetura e estrutura será substituído pela cópia</span>
                     <button type="button" onClick={() => setVinculando(null)} className="h-7 px-1 text-[12px] text-slate-500">
@@ -797,6 +833,18 @@ export default function PainelPavimentos({
                           : []),
                       ]
                     : [{ chave: 'desvincular', rotulo: 'Desvincular do tipo', icone: Unlink, onClick: () => desvincular(l), ajuda: 'As cópias ficam, agora editáveis; deixam de acompanhar o tipo' }]),
+                  ...(torres
+                    ? [
+                        {
+                          chave: 'ligar-andares',
+                          rotulo: 'Ligar aos andares do Empreendimento…',
+                          icone: Building2,
+                          desabilitado: torres.motivoSemLigar != null,
+                          ajuda: torres.motivoSemLigar ?? 'Diz de qual torre (e andar) é este pavimento; andares de duas torres = torres desenhadas juntas',
+                          onClick: () => torres.onLigar(l.id),
+                        },
+                      ]
+                    : []),
                   {
                     chave: 'remover',
                     rotulo: 'Remover',

@@ -29,6 +29,7 @@ import {
 import type { EmpreendimentoFloor, EmpreendimentoWithChildren } from '../types/empreendimento';
 import { estruturasDoEmpreendimento } from './blueprintEstruturaDaTorre';
 import { pavimentosDoEmpreendimento } from './blueprintPavimentosDoEmpreendimento';
+import type { VinculoDeAndar } from './blueprintAndaresNaPlanta';
 
 /** Pé-direito usado para ordenar os pavimentos declarados (só ordem; não há geometria). */
 export const PE_DIREITO_DO_ESTUDO_DECLARADO_MM = 3000;
@@ -41,6 +42,11 @@ export interface EstudoDoEmpreendimento {
    * grava em `empreendimento_units.blueprint_unidade_chave`.
    */
   chaves: { unitId: string; chave: string }[];
+  /**
+   * Andar de cada torre → uid do pavimento criado para ele (14/12/2026): também FATO, gravado na torre
+   * (`empreendimento_towers.andares_na_planta`). Sem isso a torre ficava só no nome do pavimento.
+   */
+  andares: VinculoDeAndar[];
   avisos: string[];
   contagem: { pavimentos: number; unidades: number; ambientes: number; privativaM2: number };
 }
@@ -77,6 +83,7 @@ export function montarEstudoDoEmpreendimento(
     return {
       model,
       chaves: [],
+      andares: [],
       avisos: ['O Empreendimento não tem torres nem unidades cadastradas: o estudo nasceu com um pavimento vazio — crie as unidades e declare as áreas na tabela.'],
       contagem: { pavimentos: 1, unidades: 0, ambientes: 0, privativaM2: 0 },
     };
@@ -132,6 +139,7 @@ export function montarEstudoDoEmpreendimento(
     }),
   ).model;
   const levelIdDe = new Map(andares.map((a, i) => [chave(a.torreId, a.andar), model.levels[i].id] as const));
+  const vinculosDosAndares: VinculoDeAndar[] = andares.map((a, i) => ({ torreId: a.torreId, andar: a.andar, levelUid: model.levels[i].uid }));
 
   // ── unidades: número único de até 16 caracteres; tipologia até 40.
   const usados = new Set<string>();
@@ -222,6 +230,7 @@ export function montarEstudoDoEmpreendimento(
   return {
     model,
     chaves,
+    andares: vinculosDosAndares,
     avisos,
     contagem: { pavimentos: model.levels.length, unidades: model.unidades.length, ambientes: (model.ambientesDeclarados ?? []).length, privativaM2 },
   };

@@ -94,8 +94,26 @@ function montar(over: { torres?: Partial<TorresDaTelaAmbientes> | null; corredor
 describe('Tela Ambientes — a torre de cada ambiente', () => {
   it('a linha da unidade diz a torre dela (a do Comercial)', () => {
     montar();
-    expect(screen.getByText(/101 · Torre A/)).toBeInTheDocument();
-    expect(screen.getByText(/201 · Torre B/)).toBeInTheDocument();
+    // A linha do grupo (agrupado por Unidade, o padrão): o rótulo com a torre no título.
+    expect(screen.getByTitle('101 · Torre A')).toBeInTheDocument();
+    expect(screen.getByTitle('201 · Torre B')).toBeInTheDocument();
+  });
+
+  it('a coluna Torre mostra a torre de cada ambiente sem precisar agrupar (pedido: "a tela ambientes ainda nao mostra torre")', () => {
+    const { props } = montar();
+    const [salaA, corredor, salaB] = props.linhas.map((l) => l.id);
+    expect(screen.getByRole('columnheader', { name: /Torre/ })).toBeInTheDocument();
+    expect(screen.getByTestId(`torre-${salaA}`)).toHaveTextContent('Torre A');
+    expect(screen.getByTestId(`torre-${salaB}`)).toHaveTextContent('Torre B');
+    expect(screen.getByTestId(`torre-${corredor}`)).toHaveTextContent('Dividido');
+    expect(screen.getByTestId(`torre-${corredor}`)).toHaveAttribute('title', 'Dividido: Torre A e Torre B');
+  });
+
+  it('os botões de unidade e as opções de Unidade dizem a torre', () => {
+    montar();
+    expect(screen.getByRole('button', { name: 'Atribuir à unidade 101' })).toHaveTextContent('101 · Torre A');
+    const seletor = screen.getByLabelText('Unidade do ambiente Corredor');
+    expect([...(seletor as HTMLSelectElement).options].map((o) => o.text)).toEqual(['Área comum / sem unidade', '101 · Torre A', '201 · Torre B']);
   });
 
   it('o corredor que encosta nas duas torres aparece dividido nos detalhes', async () => {
@@ -165,6 +183,7 @@ describe('Tela Ambientes — a torre de cada ambiente', () => {
     const user = userEvent.setup();
     montar({ torres: null });
     expect(screen.queryByText(/· Torre A/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /Torre/ })).not.toBeInTheDocument();
     await user.click(screen.getByLabelText('Selecionar Corredor'));
     await user.click(screen.getByRole('button', { name: 'Editar em lote' }));
     expect(screen.queryByLabelText('Torre', { selector: 'select' })).not.toBeInTheDocument();

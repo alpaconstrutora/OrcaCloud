@@ -242,6 +242,7 @@ Restrições de convivência com a outra sessão que trabalha na Planta:
 - F0.1–F0.3 e F0.5 (1ª versão) no ar: #1092 (14/12). Verificação: 57/57 + 38/38 + 359/359 (reporter JSON), `tsc` 0, `check-ui-standard` 0 nos 4 `.tsx`.
 - [x] F0.4 — a torre pelos ambientes (`utils/blueprintTorresDosAmbientes.ts`, `hooks/useTorresNaTelaAmbientes.ts`, Editar em lote › Torre); `andares_na_planta.ambientes`.
 - [x] F0.5 — revisada: pavimento → unidade → ambiente → parede → sem torre (o contorno saiu).
+- F0.4 no ar: #1093 (14/12). Retorno do usuário, com print da tela de Ambientes do Garden: *"a tela ambientes ainda nao mostra torre"* — a torre estava só na linha do grupo, nos detalhes e no lote. Correção: coluna **Torre** na tabela (chave de preferência própria `blueprint:tela-ambientes:torres`, senão a coluna nova nascia escondida) e a torre nos botões/opções de Unidade ("Un. 101 · Tipo 3 · Torre A").
 - Verificação F0.4: 535/535 (TelaAmbientes, TorresNaTelaAmbientes, Pavimentos, Importar, estudo, grafo espacial, regras, orgContextGuard, BlueprintEditor — reporter JSON), `tsc` 0, `check-ui-standard` 0 em TelaAmbientes e BlueprintEditor.
 - [ ] F1.1 · [ ] F1.2
 - [ ] F2

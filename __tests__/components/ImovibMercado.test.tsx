@@ -15,11 +15,18 @@ const svc = vi.hoisted(() => ({
     excluirComparavel: vi.fn(),
     listarEmpreendimentosParaVincular: vi.fn(),
     listarDueDiligence: vi.fn(),
+    listarLeituras: vi.fn(),
+    salvarLeituras: vi.fn(),
+    removerLeitura: vi.fn(),
 }));
-const market = vi.hoisted(() => ({ getTerrainStudy: vi.fn() }));
+const market = vi.hoisted(() => ({
+    getTerrainStudy: vi.fn(), listCities: vi.fn(), listListings: vi.fn(), listNeighborhoods: vi.fn(),
+    getCityConfig: vi.fn(), listarSaidasDoAr: vi.fn(), listarHistoricoDePreco: vi.fn(),
+}));
 vi.mock('../../services/imovibService', () => ({ imovibService: svc }));
 vi.mock('../../services/opuraMarketService', () => ({ opuraMarketService: market }));
 vi.mock('../../services/empreendimentoService', () => ({ empreendimentoService: { listRegulatoryZonesByImovibStudy: vi.fn().mockResolvedValue([]), getById: vi.fn().mockResolvedValue(null) } }));
+vi.mock('../../services/cubService', () => ({ cubDoPadrao: vi.fn().mockRejectedValue(new Error('sem CUB')) }));
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn(), functions: { invoke: vi.fn() } } }));
 
 import ImovibPremisesForm from '../../components/ImovibPremisesForm';
@@ -55,7 +62,27 @@ beforeEach(() => {
     svc.listarComparaveis.mockResolvedValue(COMPARAVEIS);
     svc.listarEmpreendimentosParaVincular.mockResolvedValue([]);
     svc.listarDueDiligence.mockResolvedValue([]);
+    svc.listarLeituras.mockResolvedValue([]);
+    svc.salvarLeituras.mockImplementation(async (_id: string, ls: Record<string, unknown>[]) => ls.map((l, i) => ({ ...l, id: `l${i}`, lida_em: '2026-12-14T12:00:00Z' })));
+    market.listCities.mockResolvedValue([{ id: 'c1', name: 'Cambuí', state: 'MG' }]);
+    market.listListings.mockResolvedValue(ANUNCIOS);
+    market.listNeighborhoods.mockResolvedValue([{ id: 'b1', name: 'Centro', cityId: 'c1' }, { id: 'b2', name: 'Jardim', cityId: 'c1' }]);
+    market.getCityConfig.mockResolvedValue(null);
+    market.listarSaidasDoAr.mockResolvedValue([]);
+    market.listarHistoricoDePreco.mockResolvedValue([]);
 });
+
+// Praça de Cambuí: Centro com 5 apartamentos a R$ 6.000/m² e 5 a R$ 9.000/m² (Luxo na régua padrão).
+let seq = 0;
+const anuncio = (o: Record<string, unknown>) => ({
+    id: `a${++seq}`, cityId: 'c1', neighborhoodId: 'b1', source: 'Sul Minas', propertyType: 'Apartamento', areaPrivate: 100, areaTotal: 120,
+    bedrooms: 3, price: 600_000, pricePerM2: 6_000, constructionStandard: null, listingStatus: 'active',
+    capturedAt: '2026-12-01T00:00:00Z', lastSeenAt: '2026-12-12T00:00:00Z', createdAt: '2026-12-01T00:00:00Z', ...o,
+});
+const ANUNCIOS = [
+    ...Array.from({ length: 5 }, () => anuncio({})),
+    ...Array.from({ length: 5 }, () => anuncio({ pricePerM2: 9_000, price: 900_000 })),
+];
 
 describe('Premissas › Mercado', () => {
     it('7.1 — posição do preço e VSO média; "Usar na curva de vendas" preenche a VSO e grava com "Salvar Premissas"', async () => {
@@ -136,5 +163,72 @@ describe('Premissas › Mercado', () => {
         expect(novo.getAttribute('title')).toBe('Sem permissão');
         expect(screen.getByRole('button', { name: 'Usar a VSO dos comparáveis na curva de vendas' }).getAttribute('title')).toBe('Sem permissão');
         expect(svc.updateStudy).not.toHaveBeenCalled();
+    });
+
+    describe('Painel do mercado (plano 2026-12-14)', () => {
+        const comLugar = { market_city_id: 'c1', market_neighborhood_id: 'b1' };
+
+        it('sem Empreendimento: a praça e o bairro escolhidos no estudo; a posição do preço na régua e a concorrência', async () => {
+            await tela(comLugar);
+            const card = screen.getByRole('region', { name: 'Leitura do bairro (Ópura Market)' });
+            expect(await within(card).findByText('R$ 10.000/m²', {}, { timeout: 3000 })).toBeTruthy();
+            expect(within(card).getByText(/faixa Luxo/)).toBeTruthy();
+            // Mediana do Centro: (6.000 + 9.000) / 2 = 7.500 → estudo +33,3%.
+            expect(within(card).getByText(/estudo \+33,3%/)).toBeTruthy();
+            expect(within(card).getByText('5 no bairro')).toBeTruthy();
+            expect(within(card).getByText(/escolha a praça e o bairro do Market/)).toBeTruthy();
+        });
+
+        it('"Registrar leitura" grava a posição de hoje e a lista aparece acima dos comparáveis', async () => {
+            const user = await tela(comLugar);
+            const card = screen.getByRole('region', { name: 'Leitura do bairro (Ópura Market)' });
+            await within(card).findByText(/faixa Luxo/, {}, { timeout: 3000 });
+            await user.click(within(card).getByRole('button', { name: 'Registrar leitura' }));
+            expect(svc.salvarLeituras).toHaveBeenCalledWith('estudo-teste', [expect.objectContaining({ leitura: 'posicao_do_estudo', titulo: 'Posição do preço do estudo' })], null);
+            const secao = await screen.findByRole('button', { name: /Leituras do Painel do mercado/ });
+            const comparaveis = screen.getByRole('region', { name: 'Comparáveis' });
+            expect(secao.compareDocumentPosition(comparaveis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        });
+
+        it('"Importar do Painel do mercado": marca o card, vê a prévia e grava a leitura congelada', async () => {
+            const user = await tela(comLugar);
+            const card = screen.getByRole('region', { name: 'Leitura do bairro (Ópura Market)' });
+            await within(card).findByText(/faixa Luxo/, {}, { timeout: 3000 });
+            await user.click(within(card).getByRole('button', { name: 'Importar do Painel do mercado' }));
+            const importar = screen.getByRole('button', { name: /Importar leituras/ });
+            expect(importar.closest('span')?.getAttribute('title')).toBe('Marque ao menos uma leitura disponível neste recorte.');
+            await user.click(screen.getByRole('checkbox', { name: 'Importar Produto típico' }));
+            await user.click(screen.getAllByRole('button', { name: 'Ver prévia' })[0]);
+            expect(screen.getByRole('table', { name: 'Prévia: Indicadores do mercado' })).toBeTruthy();
+            await user.click(screen.getByRole('button', { name: /Importar 1 leitura/ }));
+            expect(svc.salvarLeituras).toHaveBeenCalledWith('estudo-teste', [expect.objectContaining({
+                leitura: 'produto_tipico', n_anuncios: 10,
+                recorte: expect.objectContaining({ praca: { id: 'c1', nome: 'Cambuí' }, bairro: { id: 'b1', nome: 'Centro' }, tipo: 'Apartamento' }),
+            })], null);
+        });
+
+        it('leituras gravadas: título, recorte, data e a tabela', async () => {
+            svc.listarLeituras.mockResolvedValue([{
+                id: 'l1', study_id: 'estudo-teste', leitura: 'm2_por_bairro', titulo: 'R$/m² por bairro',
+                recorte: { praca: { id: 'c1', nome: 'Cambuí' }, bairro: null, tipo: 'Apartamento', padrao: 'Todos' },
+                tabela: { colunas: ['Bairro', 'R$/m² mediano'], linhas: [['Centro', 'R$ 7.500']] }, nota: null,
+                n_anuncios: 10, lida_em: '2026-12-14T12:00:00Z', criado_por: null, ordem: 0, created_at: '2026-12-14T12:00:00Z',
+            }]);
+            const user = await tela(comLugar);
+            await user.click(await screen.findByRole('button', { name: /Leituras do Painel do mercado · 1 leitura gravada/ }, { timeout: 3000 }));
+            expect(screen.getByText(/Cambuí \(cidade toda\) · Apartamento · todos os padrões · lida em 14\/12\/2026 · 10 anúncios/)).toBeTruthy();
+            expect(screen.getByRole('table', { name: 'R$/m² por bairro' })).toBeTruthy();
+        });
+
+        it('só leitura: registrar e importar desligados com o motivo', async () => {
+            await tela(comLugar, true);
+            const card = screen.getByRole('region', { name: 'Leitura do bairro (Ópura Market)' });
+            await within(card).findByText(/faixa Luxo/, {}, { timeout: 3000 });
+            for (const nome of ['Registrar leitura', 'Importar do Painel do mercado']) {
+                const b = within(card).getByRole('button', { name: nome });
+                expect(b.hasAttribute('disabled')).toBe(true);
+                expect(b.closest('span')?.getAttribute('title')).toBe('Sem permissão');
+            }
+        });
     });
 });

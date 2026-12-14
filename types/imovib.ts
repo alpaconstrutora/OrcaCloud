@@ -699,6 +699,12 @@ export interface ImovibStudy {
     tax_hypotheses?: Partial<Record<string, number>> | null;
     /** Estudo de terreno do Ópura Market de origem (migration aplicar_20271112310000, item 7.2). */
     opura_terrain_study_id?: string | null;
+    /**
+     * Praça e bairro do Ópura Market do estudo SEM Empreendimento vinculado (aplicar_20271214100000).
+     * Com vínculo, o lugar vem do endereço do Empreendimento (utils/imovibLugarDoMercado.ts).
+     */
+    market_city_id?: string | null;
+    market_neighborhood_id?: string | null;
     /** De onde veio a VSO da região (item 7.3). Vazio = digitada. */
     vso_regional_source?: 'digitada' | 'comparaveis' | 'market' | null;
     /** Veículo da incorporação (migration aplicar_20271112400000, item 9.1). Vazio = não informado. */
@@ -821,3 +827,23 @@ export interface ImovibUnitInstance {
 }
 
 export type ImovibUnitInstanceInsert = Omit<ImovibUnitInstance, 'id' | 'created_at' | 'updated_at' | 'fora_do_vgv'>;
+
+/**
+ * Leitura congelada do Painel do mercado no estudo (imovib_market_readings,
+ * aplicar_20271214100000; plano docs/planos/2026-12-14-imovib-mercado-do-painel.md).
+ * `recorte` é um RecorteDaLeitura e `tabela` uma TabelaDoRelatorio (utils/opuraMarketLeituras.ts).
+ */
+export interface ImovibLeituraDoMercado {
+    id: string;
+    study_id: string;
+    leitura: string;
+    titulo: string;
+    recorte: Record<string, unknown>;
+    tabela: { titulo?: string; colunas: string[]; linhas: string[][] };
+    nota: string | null;
+    n_anuncios: number;
+    lida_em: string;
+    criado_por: string | null;
+    ordem: number;
+    created_at: string;
+}

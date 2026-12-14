@@ -28,7 +28,7 @@ import { baseStudy } from './fixtures/imovibEstudos';
 
 beforeEach(() => {
     chamadas.rpc = []; chamadas.ops = []; chamadas.erro = null;
-    for (const f of ['listarCenarios', 'listarRiscos', 'listarDueDiligence', 'listarComparaveis', 'listarSocios'] as const) {
+    for (const f of ['listarCenarios', 'listarRiscos', 'listarDueDiligence', 'listarComparaveis', 'listarSocios', 'listarLeituras'] as const) {
         vi.spyOn(imovibService, f).mockResolvedValue([] as never);
     }
 });
@@ -41,7 +41,7 @@ describe('editar versão pelo estudo', () => {
         expect(args.p_version_id).toBe('v1');
         const backup = args.p_backup as Record<string, unknown>;
         expect(backup.name).toBe('Estudo teste');
-        expect(backup.relatorio).toEqual({ comparaveis: [], riscos: [], dueDiligence: [], socios: [] });
+        expect(backup.relatorio).toEqual({ comparaveis: [], riscos: [], dueDiligence: [], socios: [], leituras: [] });
         expect(backup.cenarios).toEqual([]);
     });
 

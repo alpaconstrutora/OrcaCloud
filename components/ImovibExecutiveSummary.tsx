@@ -6,7 +6,8 @@ import { useImovibMath, type IrParaImovib, baseDaRubrica } from '../hooks/useImo
 import type { ImovibMathResult } from '../hooks/useImovibMath';
 import type { GravidadeDoAchado } from '../utils/imovibAuditoria';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
-import type { ImovibCapexBase } from '../types';
+import type { ImovibCapexBase, ImovibLeituraDoMercado } from '../types';
+import { descreverRecorte, type RecorteDaLeitura } from '../utils/opuraMarketLeituras';
 import ImovibAvisosBanner from './ImovibAvisosBanner';
 import ImovibPontosDeEquilibrioCard from './ImovibPontosDeEquilibrioCard';
 import { calcularIndicadores, motivoSemPayback } from '../utils/imovibIndicadores';
@@ -186,6 +187,17 @@ export function montarPlanilhaImovib(study: ImovibStudy, m: ImovibMathResult, op
 }
 
 
+/** Aba "Mercado": as leituras congeladas do Painel do mercado, uma tabela embaixo da outra (plano 2026-12-14). */
+function linhasDasLeituras(leituras: readonly ImovibLeituraDoMercado[]): Linha[] {
+    return leituras.flatMap((l): Linha[] => [
+        [`${l.titulo} · ${descreverRecorte(l.recorte as unknown as RecorteDaLeitura)} · lida em ${new Date(l.lida_em).toLocaleDateString('pt-BR')} (${l.n_anuncios} anúncios)`],
+        l.tabela.colunas,
+        ...l.tabela.linhas,
+        ...(l.nota ? [[l.nota]] : []),
+        [],
+    ]);
+}
+
 const abaDoExcel = (linhas: Linha[], larguras: number[]) => {
     const ws = XLSX.utils.aoa_to_sheet(linhas);
     ws['!cols'] = larguras.map(wch => ({ wch }));
@@ -261,15 +273,17 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
     const regua = useMemo(() => reguaDosIndicadores(indicadoresDoResultado(cashFlowData, tma), cashFlowData.monthlyFlows.length), [cashFlowData, tma]);
     const mesDoEstudo = (m: number | null) => (m == null ? '—' : `Mês ${m}`);
 
-    const exportToExcel = () => {
+    const exportToExcel = async () => {
         try {
             const planilha = montarPlanilhaImovib(study, cashFlowData, { margemAlvoPct: parseFloat(margemAlvo) });
+            const leituras = await imovibService.listarLeituras(study.id);
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, abaDoExcel(planilha.indicadores, [46, 18, 10, 48]), 'Indicadores');
             XLSX.utils.book_append_sheet(wb, abaDoExcel(planilha.parecer, [34, 40, 18, 16, 10]), 'Parecer');
             XLSX.utils.book_append_sheet(wb, abaDoExcel(planilha.premissas, [22, 36, 12, 10, 60, 30, 12]), 'Premissas');
             XLSX.utils.book_append_sheet(wb, abaDoExcel(planilha.fluxo, [16, 12, 18, 18, ...planilha.fluxo[0].slice(4, -4).map(() => 20), 24, 24, 24, 24]), 'Fluxo de caixa');
             XLSX.utils.book_append_sheet(wb, abaDoExcel(planilha.aportes, [10, 18, 20, 34, 26]), 'Aportes');
+            if (leituras.length > 0) XLSX.utils.book_append_sheet(wb, abaDoExcel(linhasDasLeituras(leituras), [40, 18, 18, 18, 18, 18, 18, 18, 18]), 'Mercado');
             XLSX.writeFile(wb, `Imovib_${nomeDeArquivo(study.name)}_Viabilidade.xlsx`);
         } catch (err) {
             console.error('Error exporting Excel:', err);
@@ -284,16 +298,17 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
         setGerandoRelatorio(true);
         try {
             // Plano 2026-11-15, Fase 3: com capa (organização) e os gráficos de cada seção.
-            const [comparaveis, riscos, cenarios, dueDiligence, socios, organizacao, { gerarRelatorioCompleto }] = await Promise.all([
+            const [comparaveis, riscos, cenarios, dueDiligence, socios, leituras, organizacao, { gerarRelatorioCompleto }] = await Promise.all([
                 imovibService.listarComparaveis(study.id),
                 imovibService.listarRiscos(study.id),
                 imovibService.listarCenarios(study.id),
                 imovibService.listarDueDiligence(study.id),
                 imovibService.listarSocios(study.id),
+                imovibService.listarLeituras(study.id),
                 imovibService.organizacaoDoEstudo(study.organization_id),
                 import('./ImovibGraficosParaPdf'),
             ]);
-            const pdf = await gerarRelatorioCompleto({ study, comparaveis, riscos, cenarios, dueDiligence, socios }, { organizacao });
+            const pdf = await gerarRelatorioCompleto({ study, comparaveis, riscos, cenarios, dueDiligence, socios, leituras }, { organizacao });
             pdf.save(`Relatorio_${nomeDeArquivo(study.name)}.pdf`);
         } catch (err) {
             showToast(`Erro ao gerar o relatório completo: ${(err as Error).message}`, 'error');
@@ -376,7 +391,7 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
                         Calcular pelo alvo
                     </button>
                     <button
-                        onClick={exportToExcel}
+                        onClick={() => void exportToExcel()}
                         className="flex items-center gap-1.5 h-9 px-3.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-[6px] font-medium text-[13px] transition-all active:scale-95"
                     >
                         <FileText className="w-[15px] h-[15px]" />

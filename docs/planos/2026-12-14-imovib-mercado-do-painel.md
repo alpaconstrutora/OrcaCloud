@@ -1,0 +1,165 @@
+# Imovib × Ópura Market: Premissas › Mercado lê o Painel do mercado
+
+**Pedido literal (14/12/2026):** "Fsca plano para conexao entre incorporacao > intelugencia de mercado e incorporacao > estudos de viabilidade > aba premissas > aba mercado"
+
+**Escolhas do usuário:**
+- Itens: "Leitura do bairro", "Importar anúncios como comparáveis", "Concorrência no padrão",
+  "Foto datada no relatório" e "Tudo do paibel do mercado, inclusive cruzamentos. O usuario
+  escolhe o que ele quer importar /importar entao pose ser feito nas duas pintas".
+- Bairro: "Do Empreendimento; seletor se não houver".
+
+**O que já existe** (origin/main d8cb72dc8):
+- `components/ImovibPremisesForm.tsx`, sub-aba "1. Mercado", com:
+  - textos livres;
+  - VSO da região;
+  - `ImovibComparaveisCard`, com tabela e a importação `ImovibImportarDoMarketSheet`, que só lê
+    os concorrentes de um estudo de terreno;
+  - `ImovibMercadoDeOrigemCard`, que só aparece se o estudo nasceu de um estudo de terreno do
+    Market.
+- Nada disso lê o Painel do mercado: régua da praça, medianas por bairro, cruzamentos, tempo no ar.
+
+**Caso real (Garden Cambuhy):**
+- É o único estudo do banco, na mesma organização do Market (Construção do Edifício Garden
+  Cambuhy SPE, com 808 anúncios).
+- Está ligado ao Empreendimento "011 - Garden Cambuhy", no Centro de Cambuí, e não nasceu de
+  estudo de terreno.
+- Os 9 comparáveis foram digitados à mão a partir de anúncios que o Market já coletou.
+- O preço do estudo é R$ 8.000/m². Pela régua da praça, isso é Luxo (acima de 7.400). A mediana
+  dos apartamentos do Centro é R$ 6.198/m² (49 anúncios).
+
+**Decisão de implementação (14/12):** as leituras entram no relatório interno (PDF e Excel) e na
+versão congelada, mas NÃO na edição do investidor por enquanto: o portal do investidor é montado
+no banco (`fn_investor_portal_get_versao`) e as leituras citam anúncios de imobiliárias. Levar ao
+investidor é uma decisão a pedir ao usuário.
+
+## Desenho
+
+**Uma leitura = uma tabela congelada.** Cada card do Painel vira uma `TabelaDoRelatorio`
+(`utils/imovibRelatorio.ts:28`, com `colunas` e `linhas` de texto). O relatório, o Excel e a tela já
+desenham esse formato. A leitura gravada guarda:
+- o recorte: praça, bairro, tipo, padrão, fonte e, no cruzamento, linha × coluna × medida;
+- a data e o número de anúncios.
+
+Ela não muda quando o Market atualiza. Isso também resolve a visibilidade: quem vê o estudo vê a
+leitura, mesmo sem ser membro da organização que detém os anúncios, porque o RLS de
+`opura_market_listings` é por membro.
+
+**Um conversor só, usado pelas duas pontas:** `utils/opuraMarketLeituras.ts` (novo, puro).
+- `CATALOGO_DE_LEITURAS`: id, título e uma função `(dados, recorte) => TabelaDoRelatorio`.
+- Ele chama as mesmas funções do Painel (`utils/opuraMarketPainel.ts`,
+  `utils/opuraMarketCruzamento.ts`), então os números batem com a tela do Market.
+- Conta que hoje vive dentro de `MarketPainelMercado.tsx` (CUB por bairro, série mês a mês,
+  reduções de preço) desce para utils, para não ficar duplicada.
+
+**Catálogo** (todo card do Painel, menos Qualidade dos dados, que é manutenção do Market):
+Indicadores · R$/m² por bairro · Anúncios por bairro · Faixas de preço · Produto típico · Padrão
+pela régua da praça · Viabilidade por bairro (terreno × produto × CUB) · Cruzamento (linha ×
+coluna × medida escolhidos) · Oportunidades · Tempo no ar · Velocidade de saída · R$/m² mês a mês ·
+Reduções de preço · Participação por fonte · Comodidades.
+
+**Dados de uma praça fora do Market:** `hooks/useDadosDoMercado.ts` (novo). Lê anúncios,
+bairros, Regras da Praça, saídas do ar, histórico de preço e CUB, com os mesmos métodos de
+`services/opuraMarketService.ts` que o Market usa.
+
+**Praça e bairro do estudo:** `utils/imovibLugarDoMercado.ts` (novo).
+- Com Empreendimento vinculado, usa o endereço dele: `terreno_city`/`terreno_neighborhood`, ou
+  `endereco_*` se esses estiverem vazios. Compara com as praças e os bairros do Market pelo nome
+  normalizado (sem acento e sem caixa). Esse endereço se edita no Empreendimento, e só lá.
+- Sem vínculo, ou se o nome não bater, o card mostra seletores de praça e bairro, gravados no
+  estudo (colunas novas). O texto diz por que o seletor apareceu.
+
+## Migration única (o usuário aplica antes do 1º merge; nunca `db push`)
+`supabase/migrations/aplicar_<prefixo livre, conferido contra todos os nomes>_imovib_leituras_do_mercado.sql`:
+1. `imovib_studies`: duas colunas, ambas com FK `on delete set null`:
+   - `market_city_id uuid`;
+   - `market_neighborhood_id uuid`.
+2. `imovib_market_readings`, com:
+   - `id`;
+   - `study_id`, com FK em cascata;
+   - `leitura` (o id do catálogo) e `titulo`;
+   - `recorte jsonb`, `tabela jsonb` e `nota text`;
+   - `n_anuncios int`, `lida_em timestamptz`, `criado_por text` e `ordem int`.
+
+   RLS igual à de `imovib_market_comparables`: `imovib_unit_instance_org_check(study_id)` em
+   SELECT, UPDATE e DELETE, e WITH CHECK no INSERT. Sem acesso anônimo.
+3. `imovib_market_comparables.market_listing_id uuid`, com FK `on delete set null` e índice único
+   parcial `(study_id, market_listing_id)`. Ele impede importar o mesmo anúncio duas vezes, nas
+   duas pontas.
+
+Não há função nova, então não há REVOKE. Rodar `verificar-views-anon.sh` mesmo assim.
+
+## Fases (uma frente e um PR por fase; merge só com todos os jobs verdes)
+
+### F1: leitura ao vivo e leituras gravadas, na ponta da viabilidade
+- **Card "Leitura do bairro" (ao vivo)** em Premissas › Mercado:
+  - praça e bairro do estudo; tipo Apartamento por padrão, num seletor;
+  - KPIs com o R$/m² mediano do bairro e da cidade (P25–P75 e número de anúncios);
+  - o preço do estudo (`r.produto.vgvPorM2Privativo`) com a faixa da régua, o percentil no bairro
+    e o "% acima ou abaixo da mediana";
+  - **Concorrência no padrão**: oferta ativa na mesma faixa (bairro e cidade), % com mais de 90
+    dias no ar e o produto típico por dormitório dessa faixa;
+  - botão "Registrar leitura", que grava a foto (vira uma leitura do catálogo).
+- **Seção "Leituras do Painel do mercado"**:
+  - fica recolhível, mostra a contagem e some quando vazia (`SecaoRecolhivel`);
+  - lista as leituras gravadas, cada uma com título, recorte, a frase "lida em dd/mm/aaaa · N
+    anúncios", a tabela e a opção de remover;
+  - o botão **"Importar do Painel do mercado"** abre um Sheet com:
+    - o recorte: bairro do estudo ou cidade toda, tipo e padrão;
+    - a lista do catálogo com caixas de marcar e a prévia de cada tabela;
+    - os seletores do Cruzamento (reaproveitando os de `MarketCruzamentos.tsx`).
+
+    O usuário marca o que quer e clica em "Importar N leituras".
+- **Ordem da sub-aba** (regra "nada abaixo de tabela"): textos e VSO → Leitura do bairro →
+  Leituras do Painel → Mercado de origem → Análise de concorrentes (texto) → Comparáveis (a tabela
+  que cresce) por último. Hoje há dois cards abaixo da tabela de comparáveis.
+- **Relatório e Excel** (`utils/imovibRelatorio.ts`, seção 4 "Mercado"): as leituras entram
+  depois dos comparáveis, com a frase "Ópura Market, lido em …". O Excel vem da mesma seção.
+  Conferir se o Portal do Investidor mostra a seção Mercado e manter a regra atual dele.
+- `services/imovibService.ts`: `listarLeituras`, `salvarLeituras` e `removerLeitura`.
+
+### F2: a ponta do Market
+- Em Market › Painel do mercado, cada card ganha "Enviar ao estudo de viabilidade" (ícone no
+  cabeçalho do `ChartCard`, com title). O topo ganha "Enviar várias…", com a mesma lista do
+  catálogo.
+- O Sheet de destino lista os estudos da organização selecionada no topo (REGRA #5, sem
+  `if (!organizationId) return`). Com "Todas", o botão fica desligado e diz o motivo. Estudo sem
+  permissão de edição também fica desligado e diz por quê (`useImovibEdicao`).
+- Grava com o recorte atual do Painel (filtros do topo e o cruzamento como está na tela), pelo
+  mesmo `salvarLeituras`.
+
+### F3: anúncios viram comparáveis, nas duas pontas
+- **Viabilidade:** `ImovibImportarDoMarketSheet` ganha a origem "Anúncios do bairro", do mesmo
+  tipo, com filtro pela faixa da régua. Cada anúncio vira um comparável com nome, R$/m², área,
+  fonte e link, e com `market_listing_id`. Os já importados aparecem marcados.
+- **Market:** na Tabela de Ocorrências (seleção de linhas) e nas Oportunidades, o botão "Enviar
+  como comparável…" abre o mesmo Sheet de destino da F2.
+- A conversão anúncio → comparável fica numa função só, em `utils/marketConcorrentes.ts`, ao
+  lado de `comparavelDoConcorrente`. A deduplicação passa a usar `market_listing_id` (e
+  `jaEhComparavel`, por nome e endereço, para os antigos).
+
+### F4: "Atualizar leituras"
+- Na seção de leituras, o botão relê todas com o mesmo recorte e grava a data nova. Não acumula
+  versões: a anterior é substituída e o título diz "atualizada em".
+- Se o recorte não existir mais (bairro apagado, por exemplo), avisa em vez de gravar vazio.
+
+## Verificação
+- **Testes de utils:**
+  - `__tests__/opuraMarketLeituras.test.ts`: cada item do catálogo dá a mesma conta da função do
+    Painel com o mesmo recorte; cruzamento congelado; amostra menor que 5 sai "—".
+  - `__tests__/imovibLugarDoMercado.test.ts`: casamento de nomes com acento e caixa; Empreendimento
+    sem bairro cai no seletor.
+- **Testes de tela** (`// @vitest-environment jsdom`):
+  - card ao vivo;
+  - Sheet de importação (marcar, prévia, gravar);
+  - seção recolhível;
+  - envio pelo Painel com "Todas" desligado e o motivo;
+  - relatório com as leituras.
+- `npm run -s typecheck`, `check-ui-standard.sh` nos componentes novos, `campoFundoBrancoGuard` e
+  `verificar-views-anon.sh`.
+- **Caso real (Garden):** harness com os dados de 13/12 e um estudo-fixture com as Torres a
+  R$ 8.000. O card deve mostrar Centro / Apartamento, faixa Luxo, mediana R$ 6.198 (49) e o estudo
+  29% acima. O cruzamento bairro × padrão importado deve bater com a tela do Market.
+- Depois do merge, conferir na produção (`conferir-producao.sh`) e pedir ao usuário que importe
+  as leituras no Garden de verdade.
+- O plano do repositório vai em `docs/planos/2026-12-14-imovib-mercado-do-painel.md`, com o
+  pedido literal (REGRA #6).

@@ -4,7 +4,7 @@ import {
     ImovibBlock, ImovibBlockInsert, ImovibBlockUpdate,
     ImovibUnit, ImovibUnitInsert, ImovibUnitUpdate,
     ImovibCapexItem, ImovibCapexItemInsert, ImovibUnitInstance, ImovibScenario, ImovibRisk, ImovibFundingSource,
-    ImovibLandChecklistItem,
+    ImovibLandChecklistItem, ImovibLeituraDoMercado,
 } from '../types';
 import { fetchAllPages } from '../lib/supabasePaginate';
 import {
@@ -47,6 +47,7 @@ const SOCIO_COLS = 'id, study_id, name, share_percent, capital_percent, notes, c
 const FONTE_COLS = 'id, study_id, name, kind, amount, entry_month, remuneration, rate_annual, profit_share_percent, amortization, term_months, grace_months, sort_order, created_at';
 
 // Comparáveis de mercado (aplicar_20271112300000).
+const LEITURA_COLS = 'id, study_id, leitura, titulo, recorte, tabela, nota, n_anuncios, lida_em, criado_por, ordem, created_at';
 const COMPARAVEL_COLS = 'id, study_id, name, developer, address, distance_km, launch_date, total_units, sold_units, typical_area, price_sqm, ticket, appreciation_pct, source, collected_at, notes, sort_order, created_at';
 
 // Riscos do estudo (aplicar_20271111910000 + aplicar_20271121950000: causa, consequência, tendência, contingência, prazo).
@@ -1014,6 +1015,45 @@ export const imovibService = {
         if (!data?.length) throw new Error('Sem permissão para excluir comparáveis deste estudo.');
     },
 
+    // ── Leituras do Painel do mercado (plano 2026-12-14-imovib-mercado-do-painel) ──
+
+    async listarLeituras(studyId: string): Promise<ImovibLeituraDoMercado[]> {
+        const { data, error } = await supabase
+            .from('imovib_market_readings')
+            .select(LEITURA_COLS)
+            .eq('study_id', studyId)
+            .order('ordem', { ascending: true })
+            .order('lida_em', { ascending: true });
+        if (error) throw new Error(`Falha ao ler as leituras do mercado: ${error.message}`);
+        return (data || []) as ImovibLeituraDoMercado[];
+    },
+
+    /** Grava leituras novas no fim da lista. `.select()` confere que a escrita passou na RLS. */
+    async salvarLeituras(
+        studyId: string,
+        leituras: readonly Pick<ImovibLeituraDoMercado, 'leitura' | 'titulo' | 'recorte' | 'tabela' | 'nota' | 'n_anuncios'>[],
+        criadoPor: string | null,
+    ): Promise<ImovibLeituraDoMercado[]> {
+        if (leituras.length === 0) return [];
+        const { data: ultima } = await supabase
+            .from('imovib_market_readings').select('ordem').eq('study_id', studyId)
+            .order('ordem', { ascending: false }).limit(1);
+        const base = ((ultima?.[0] as { ordem?: number } | undefined)?.ordem ?? -1) + 1;
+        const { data, error } = await supabase
+            .from('imovib_market_readings')
+            .insert(leituras.map((l, i) => ({ ...l, study_id: studyId, criado_por: criadoPor, ordem: base + i })))
+            .select(LEITURA_COLS);
+        if (error) throw new Error(`Falha ao gravar as leituras do mercado: ${error.message}`);
+        if (!data?.length) throw new Error('Sem permissão para gravar leituras neste estudo.');
+        return data as ImovibLeituraDoMercado[];
+    },
+
+    async removerLeitura(id: string): Promise<void> {
+        const { data, error } = await supabase.from('imovib_market_readings').delete().eq('id', id).select('id');
+        if (error) throw new Error(`Falha ao remover a leitura: ${error.message}`);
+        if (!data?.length) throw new Error('Sem permissão para remover leituras deste estudo.');
+    },
+
     // ── Sócios do estudo (item 9.2 do plano 2026-11-11) ─────────────────────
 
     async listarSocios(studyId: string): Promise<ImovibPartner[]> {
@@ -1099,12 +1139,13 @@ export const imovibService = {
      * A edição em aberto (`edicao_versao`) nunca entra na cópia.
      */
     async montarCopiaDoEstudo(study: ImovibStudy, label?: string): Promise<{ snapshot: Record<string, unknown>; results: ResultadosDaVersao }> {
-        const [cenarios, comparaveis, riscos, dueDiligence, socios] = await Promise.all([
+        const [cenarios, comparaveis, riscos, dueDiligence, socios, leituras] = await Promise.all([
             this.listarCenarios(study.id),
             this.listarComparaveis(study.id),
             this.listarRiscos(study.id),
             this.listarDueDiligence(study.id),
             this.listarSocios(study.id),
+            this.listarLeituras(study.id),
         ]);
         let calculo: unknown;
         if (label !== undefined) {
@@ -1112,14 +1153,14 @@ export const imovibService = {
             // import(): o cálculo traz o gerador do relatório, que o resto do app não precisa carregar.
             const { calculoDaVersao } = await import('../utils/imovibCalculoDaVersao');
             calculo = calculoDaVersao(
-                { study, comparaveis, riscos, cenarios, dueDiligence, socios, hoje: diaDeBrasilia(agora) },
+                { study, comparaveis, riscos, cenarios, dueDiligence, socios, leituras, hoje: diaDeBrasilia(agora) },
                 { label, created_at: agora },
             );
         }
         // Comitê ligado/desligado é configuração do estudo, não número: fora da cópia, restaurar uma versão não o muda.
         const { edicao_versao: _semEdicao, comite_ativo: _semComite, ...semEdicao } = study as ImovibStudy & { edicao_versao?: unknown };
         const snapshot = JSON.parse(JSON.stringify({
-            ...semEdicao, cenarios, relatorio: { comparaveis, riscos, dueDiligence, socios }, ...(calculo !== undefined ? { calculo } : {}),
+            ...semEdicao, cenarios, relatorio: { comparaveis, riscos, dueDiligence, socios, leituras }, ...(calculo !== undefined ? { calculo } : {}),
         }));
         return { snapshot, results: resultadosDoEstudo(study) };
     },

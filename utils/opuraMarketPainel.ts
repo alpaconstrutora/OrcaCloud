@@ -1,4 +1,5 @@
 import type { OpuraMarketListing, PrecoObservado, OpuraMarketRule, OpuraMarketCityConfig } from '../types';
+import type { CubDoPadrao } from '../services/cubService';
 import { chaveDeRepeticao, normalizarPadrao, PADROES_DO_MARKET } from '../supabase/functions/opura-market-import/logica';
 import { REGRAS_PADRAO } from './opuraMarketVocacao';
 
@@ -876,3 +877,103 @@ export function idsParaRemover(grupos: readonly GrupoRepetido[], monitorados: Re
   }
   return ids;
 }
+
+// ── O painel inteiro de um recorte ──────────────────────────────────────────
+
+/** Quantos meses de saídas do ar o painel lê (o mês corrente incluído). */
+export const MESES_DE_SAIDAS = 6;
+
+/** CUB/m² dos três padrões da venda (services/cubService.ts); falta = sem CUB daquele padrão. */
+export type CubsDoPainel = Partial<Record<'R8-B' | 'R8-N' | 'R8-A', Pick<CubDoPadrao, 'valorM2' | 'referencia'>>>;
+
+/**
+ * Os dados de uma praça que o Painel do mercado lê. Os mesmos alimentam as
+ * leituras do estudo de viabilidade (utils/opuraMarketLeituras.ts), para os
+ * números baterem nas duas telas.
+ */
+export interface DadosDoPainel {
+  /** Anúncios ativos da praça (já recortados pela fonte, quando a tela tem esse filtro). */
+  listings: readonly OpuraMarketListing[];
+  nomes: ReadonlyMap<string, string>;
+  /** Regras da Praça da organização (null = nenhuma salva: vale a régua padrão no apartamento). */
+  cityConfig: Pick<OpuraMarketCityConfig, 'rules' | 'rulesCasa'> | null;
+  /** Saídas do ar dos últimos MESES_DE_SAIDAS meses; null = ainda não lidas (a velocidade fica sem número). */
+  saidas: readonly OpuraMarketListing[] | null;
+  /** Histórico de preço (vazio enquanto não lido). */
+  fotos: readonly PrecoObservado[];
+  cubs: CubsDoPainel;
+  agora: Date;
+}
+
+/** O recorte escolhido no topo do painel. */
+export interface RecorteDoPainel {
+  tipo: string;
+  padrao: string;
+  bairroId: string;
+}
+
+/**
+ * Todas as séries do Painel do mercado para um recorte. Regras de recorte que
+ * valem aqui e em nenhum outro lugar:
+ * - "Todos os tipos": o que é R$/m² vira "por tipo" (terreno ≈ R$ 320, apartamento ≈ R$ 5.700);
+ * - a régua do tipo (Padrão pela régua) não segue o filtro de padrão: o padrão ali é o do preço;
+ * - a viabilidade cruza os tipos: o terreno não segue o padrão construtivo escolhido;
+ * - o R$/m² mês a mês conta também quem saiu do ar depois do mês.
+ */
+export function calcularPainel(d: DadosDoPainel, rc: RecorteDoPainel) {
+  const reguaApto = reguaDoTipo('Apartamento', d.cityConfig);
+  const reguaCasa = reguaDoTipo('Casa', d.cityConfig);
+  const reguas = [reguaApto, reguaCasa].filter((r): r is ReguaDoTipo => r != null);
+  const filtros: FiltrosDoPainel = { ...rc, reguas };
+  const recorte = filtrarParaPainel(d.listings, filtros);
+  const r = resumo(recorte, d.agora);
+  const todosOsTipos = rc.tipo === TODOS;
+  const ehTerreno = rc.tipo === 'Terreno';
+
+  // CUB: com um padrão escolhido, o dele; em "Todos os padrões", cada bairro usa o
+  // do padrão em que o R$/m² de venda dele cai na régua da praça.
+  const codigoCub = codigoDoCub(rc.padrao);
+  const cub = d.cubs[codigoCub] ?? null;
+  const cubDaVenda: CubDaVenda = (vendaM2, tipoDaVenda) => {
+    const regua = tipoDaVenda === 'Apartamento' ? reguaApto : reguaCasa;
+    const codigo = regua ? codigoDoCub(faixaDaRegua(vendaM2, regua.regras).standard) : 'R8-N';
+    const c = d.cubs[codigo];
+    return c ? { codigo, valorM2: c.valorM2 } : null;
+  };
+
+  const reguaDoRecorte = rc.tipo === 'Apartamento' ? reguaApto : rc.tipo === 'Casa' ? reguaCasa : null;
+  const saidasDoRecorte = d.saidas ? filtrarParaPainel(d.saidas, filtros) : null;
+  const produto = todosOsTipos ? produtoPorTipo(recorte) : ehTerreno ? produtoPorAreaDeTerreno(recorte) : produtoPorDormitorios(recorte);
+
+  return {
+    reguaApto, reguaCasa, reguas, reguaDoRecorte,
+    recorte, r, todosOsTipos, ehTerreno, codigoCub, cub,
+    bairros: porBairro(recorte, d.nomes),
+    oferta: todosOsTipos ? ofertaPorBairro(recorte, d.nomes) : [],
+    faixas: faixasDePreco(recorte),
+    produto,
+    /** Tipologias sugeridas: a regra do padrão em que cai o R$/m² mediano do apartamento. */
+    regraDoProduto: rc.tipo === 'Apartamento' && reguaApto && r.m2Mediano != null ? faixaDaRegua(r.m2Mediano, reguaApto.regras) : null,
+    porRegua: reguaDoRecorte ? porFaixaDaRegua(filtrarParaPainel(d.listings, { ...filtros, padrao: TODOS }), reguaDoRecorte, d.agora) : null,
+    viabilidade: viabilidadePorBairro(
+      d.listings.filter(l =>
+        (rc.bairroId === TODOS || l.neighborhoodId === rc.bairroId)
+        && (l.propertyType === 'Terreno' || rc.padrao === TODOS
+          || (rc.padrao === SEM_PADRAO ? !padraoEfetivo(l, reguas) : padraoEfetivo(l, reguas) === rc.padrao))),
+      d.nomes, rc.padrao === TODOS ? cubDaVenda : cub?.valorM2 ?? null,
+    ),
+    oportunidades: oportunidades(recorte),
+    suspeitos: precosSuspeitos(recorte),
+    tempo: tempoNoAr(recorte, d.agora),
+    velocidade: saidasDoRecorte ? velocidade(recorte.length, saidasDoRecorte, d.agora, MESES_DE_SAIDAS) : null,
+    reducoes: reducoesDePreco(recorte, d.fotos),
+    meses: variacaoMensal([...recorte, ...(saidasDoRecorte ?? [])], d.fotos, d.agora),
+    fontes: porFonte(recorte),
+    comodidades: comodidadesMaisFrequentes(recorte),
+    qualidade: qualidadeDosDados(recorte),
+    foraDaFaixa: padraoForaDaFaixa(recorte, reguas),
+    repetidos: anunciosRepetidos(recorte),
+  };
+}
+
+export type CalculoDoPainel = ReturnType<typeof calcularPainel>;

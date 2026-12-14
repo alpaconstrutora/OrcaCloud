@@ -200,14 +200,14 @@ Em `utils/blueprintKernel/` (`model.ts`, `commands.ts`, `canonical.ts`, `units.t
   elevação do pavimento → `SetOrigemDoProjeto.cotaM`; vértices com nome/tipo/cota); escolha da cota na importação;
   pergunta "Trocar a cota do zero?" quando já havia outra; coluna "Cota (m)" no Quadro de divisas; botão "Levantamento"
   primeiro no grupo Lote. ⚠️ "meio da frente" não dá na importação (o lote novo ainda não tem frente): fica o 1º marco.
-- [ ] L3a — ponto de origem nas importações — em revisão (14/12): Posição "Ponto de origem do projeto"
+- [x] L3a — ponto de origem nas importações — no ar: #1106 (30650ed65, 14/12): Posição "Ponto de origem do projeto"
   (`PONTO_DE_ORIGEM`, `dx,dy = −origem·1000`) no DXF/DWG, IFC, SketchUp e na topografia (AUTO usa a origem quando há);
   sem origem, a primeira importação a define (caixinha marcada, `SetOrigemDoProjeto` com o ponto do arquivo que foi
   para o zero; `components/blueprint/OrigemDaImportacao.tsx`); o levantamento que lança o lote grava a origem junto da
   cota; painel "Ponto de origem do projeto" em Dados do lote › Onde fica (X/Y do arquivo, sistema — com nome é UTM,
   vazio é local —, cota do zero, Limpar). De passagem: com lote FECHADO a topografia não oferecia lançar outro (lacuna
   do L1) — passa a oferecer e perguntar.
-- [ ] L3b — "Por um ponto" — em revisão (14/12): Posição "Por um ponto" no DXF/DWG; o canto do arquivo apontado na
+- [x] L3b — "Por um ponto" — no ar: #1108 (8bc4b9627, 14/12): Posição "Por um ponto" no DXF/DWG; o canto do arquivo apontado na
   prévia (encaixa no canto do arquivo mais perto, até 50 cm) e o canto do desenho apontado com o ímã do editor (o clique
   armado do canvas passa a devolver também o ponto encaixado), ou os dois digitados em m; o Importar espera os dois e
   diz qual falta. Qualquer posição que jogue o desenho a mais de 900 m do zero é recusada na tela (antes só "Manter as

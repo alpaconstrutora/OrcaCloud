@@ -706,6 +706,9 @@ import type { FatiaDoPiso } from '../../utils/blueprintMassaNaVista';
 import type { PapelDoBloco } from '../../utils/blueprintAjusteAoEmpreendimento';
 import { loteDaFichaParaLancar, passosDaCasaPeloEmpreendimento, passosDoPredioPeloEmpreendimento, tipoDoEmpreendimento, type PassoDaCasa } from '../../utils/blueprintCasaPeloEmpreendimento';
 import { useUnidadesDoEmpreendimento } from '../../hooks/useUnidadesDoEmpreendimento';
+import { useAndaresNaPlanta } from '../../hooks/useAndaresNaPlanta';
+import LigarPavimentoAosAndares from './LigarPavimentoAosAndares';
+import { situacaoDoPavimento } from '../../utils/blueprintAndaresNaPlanta';
 import { blueprintEstudoDoEmpreendimento } from '../../services/blueprintEstudoDoEmpreendimento';
 import type { EmpreendimentoDaTela } from './TrazerUnidadesDoEmpreendimento';
 import type { EmpreendimentoUnit } from '../../types/empreendimento';
@@ -1788,6 +1791,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const [adicionandoPavimento, setAdicionandoPavimento] = useState(false);
   /** "Importar do Empreendimento" da seção Pavimentos (09/12/2026): o drawer aberto. */
   const [importandoPavimentos, setImportandoPavimentos] = useState(false);
+  /** O pavimento no Sheet "Ligar aos andares do Empreendimento" (id), ou null (14/12/2026). */
+  const [ligandoPavimento, setLigandoPavimento] = useState<string | null>(null);
 
   // Largura arrastável do painel. Persistida, com limites e duplo clique para
   // voltar ao padrão — mesmo gesto da régua de coluna das tabelas.
@@ -10179,7 +10184,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   // pavimento nas unidades dele. Abrir uma das telas relê (`recarga`): as unidades mudam em outra tela.
   const unidadesDoEmpreendimento = useUnidadesDoEmpreendimento(
     empreendimentoDaCasa,
-    telaAberta === 'casa' || telaAberta === 'produto' || telaAberta === 'gerar-massa' || telaAberta === 'casas-lotes' || telaAberta === 'ambientes' || importandoPavimentos || !!blocoSel || (editor.model.blocos ?? []).length > 0,
+    // 14/12/2026: com Empreendimento VINCULADO lê sempre — o painel Pavimentos mostra de qual torre é cada pavimento.
+    telaAberta === 'casa' || telaAberta === 'produto' || telaAberta === 'gerar-massa' || telaAberta === 'casas-lotes' || telaAberta === 'ambientes' || importandoPavimentos || !!blocoSel || (editor.model.blocos ?? []).length > 0 || !!empreendimentoVinculado,
     `${telaAberta}|${recargaDasUnidades}|${importandoPavimentos}`,
   );
   const torresDoEmpreendimento = unidadesDoEmpreendimento.carregadoDe === empreendimentoDaCasa ? unidadesDoEmpreendimento.torres : null;
@@ -10220,6 +10226,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const estruturasDaCasa = useMemo(
     () => (torresDoEmpreendimento ? estruturasDoEmpreendimento(torresDoEmpreendimento, unidadesDoEmpreendimento.pavimentosPorTorre) : null),
     [torresDoEmpreendimento, unidadesDoEmpreendimento.pavimentosPorTorre],
+  );
+  /**
+   * De qual torre (e andar) é cada pavimento — só do Empreendimento VINCULADO: o vínculo é gravado na torre dele
+   * (14/12/2026, F0 de docs/planos/2026-12-14-levantamento-da-planta-5-niveis.md).
+   */
+  const andaresNaPlanta = useAndaresNaPlanta(
+    study.id,
+    empreendimentoVinculado && unidadesDoEmpreendimento.carregadoDe === empreendimentoVinculado.id ? estruturasDaCasa : null,
   );
   /** Por que "Importar do Empreendimento" (seção Pavimentos) está desligado — botão desligado sempre diz o motivo. */
   const motivoSemImportarPavimentos = somenteLeitura
@@ -19751,6 +19765,21 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   }),
                 ocupado: fundo.ocupado,
               }}
+              torres={
+                empreendimentoVinculado
+                  ? {
+                      situacaoDe: (uid) => (andaresNaPlanta.torres ? situacaoDoPavimento(andaresNaPlanta.situacoes, uid) : null),
+                      onLigar: setLigandoPavimento,
+                      motivoSemLigar: somenteLeitura
+                        ? 'Você é leitor deste estudo: pode ver tudo, mas não alterar.'
+                        : !andaresNaPlanta.torres
+                          ? andaresNaPlanta.erro
+                            ? `Não deu para ler as torres do Empreendimento: ${andaresNaPlanta.erro}`
+                            : 'Carregando as torres do Empreendimento…'
+                          : null,
+                    }
+                  : undefined
+              }
             />
             <ImportarPavimentosDoEmpreendimento
               aberto={importandoPavimentos}
@@ -19759,7 +19788,20 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               nomeDoEmpreendimento={empreendimentoVinculado?.name ?? ''}
               estruturas={empreendimentoVinculado && unidadesDoEmpreendimento.carregadoDe === empreendimentoVinculado.id ? estruturasDaCasa : null}
               erro={unidadesDoEmpreendimento.erro ?? null}
-              onAplicar={(comandos) => editor.runBatch(comandos)}
+              onAplicar={(comandos) => editor.tentarLote(comandos).ok}
+              torres={empreendimentoVinculado ? andaresNaPlanta.torres : undefined}
+              onVincular={empreendimentoVinculado ? andaresNaPlanta.gravar : undefined}
+            />
+            <LigarPavimentoAosAndares
+              pavimento={(() => {
+                const l = ligandoPavimento ? editor.model.levels.find((x) => x.id === ligandoPavimento) : null;
+                return l ? { uid: l.uid, nome: l.name } : null;
+              })()}
+              onFechar={() => setLigandoPavimento(null)}
+              torres={andaresNaPlanta.torres}
+              nomeDoPavimento={(uid) => editor.model.levels.find((x) => x.uid === uid)?.name ?? null}
+              onGravar={andaresNaPlanta.gravar}
+              somenteLeitura={somenteLeitura}
             />
           </SecaoAccordion>
           )}

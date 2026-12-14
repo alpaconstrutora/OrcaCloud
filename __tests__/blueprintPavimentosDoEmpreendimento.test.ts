@@ -134,3 +134,30 @@ describe('planoDaImportacaoDePavimentos', () => {
     expect(r.comandos).toEqual([]);
   });
 });
+
+describe('planoDaImportacaoDePavimentos · vínculos com os andares das torres (14/12/2026)', () => {
+  it('cada andar de cada torre aponta para o pavimento que o desenha: o criado nasce com o uid do vínculo, o casado usa o dele', () => {
+    // A planta já tem "Torre A · Térreo" (casa com "Torre A · Pavimento Térreo"); o resto é criado.
+    const m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Torre A · Térreo', elevationMm: -300, defaultHeightMm: 3000 }).model;
+    const existente = m.levels[0];
+    const r = planoDaImportacaoDePavimentos(m, pavimentosDoEmpreendimento(duasTorres()).pavimentos, 'ACERTAR');
+    expect(r.vinculos).toHaveLength(7);
+    expect(r.vinculos.find((v) => v.torreId === 'A' && v.andar === 0)!.levelUid).toBe(existente.uid);
+    // Mesmo nome de andar nas duas torres: pavimentos diferentes.
+    const pav1A = r.vinculos.find((v) => v.torreId === 'A' && v.andar === 1)!.levelUid;
+    const pav1B = r.vinculos.find((v) => v.torreId === 'B' && v.andar === 1)!.levelUid;
+    expect(pav1A).not.toBe(pav1B);
+    // Aplicado, o pavimento criado tem exatamente o uid que o vínculo grava.
+    const depois = applyBatch(m, r.comandos).model;
+    for (const v of r.vinculos) expect(depois.levels.some((l) => l.uid === v.levelUid)).toBe(true);
+    expect(depois.levels.find((l) => l.uid === pav1B)!.name).toBe('Torre B · Pavimento 1');
+  });
+
+  it('planta já igual ao Empreendimento: nenhum comando, mas os vínculos saem (a tela liga sem mexer no desenho)', () => {
+    const propostos = pavimentosDoEmpreendimento(duasTorres()).pavimentos;
+    const m = applyBatch(emptyModel(), propostos.map((p) => ({ type: 'AddLevel' as const, name: p.nome, elevationMm: p.elevationMm, defaultHeightMm: p.defaultHeightMm }))).model;
+    const r = planoDaImportacaoDePavimentos(m, propostos, 'COMPLETAR');
+    expect(r.comandos).toEqual([]);
+    expect(r.vinculos.map((v) => m.levels.find((l) => l.uid === v.levelUid)!.name)).toEqual(propostos.map((p) => p.nome));
+  });
+});

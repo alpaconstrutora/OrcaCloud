@@ -16,8 +16,13 @@
  *   COMPLETAR  — só cria o que falta; o existente fica como está.
  *   SUBSTITUIR — ACERTAR + remove o que o Empreendimento não tem (a tela confirma, dizendo quais têm desenho).
  * O nome casa sem caixa, sem acento e sem a palavra "Pavimento" ("Térreo" = "Pavimento Térreo").
+ *
+ * 14/12/2026 — o plano devolve também os VÍNCULOS (andar da torre → uid do pavimento) que a tela grava na torre
+ * (`utils/blueprintAndaresNaPlanta.ts`): até aqui a torre ficava só no nome. O pavimento criado nasce com o uid já
+ * escolhido (o `AddLevel` aceita), para o vínculo não depender de reler o desenho depois de aplicar.
  */
-import type { BlueprintModel, Command } from './blueprintKernel';
+import { novoUid, type BlueprintModel, type Command } from './blueprintKernel';
+import type { VinculoDeAndar } from './blueprintAndaresNaPlanta';
 import type { EstruturaDaTorre, PisoDaTorre } from './blueprintEstruturaDaTorre';
 
 export const ALTURA_PRESUMIDA_MM = 3000;
@@ -97,7 +102,7 @@ export function planoDaImportacaoDePavimentos(
   model: BlueprintModel,
   propostos: readonly PavimentoDoEmpreendimento[],
   modo: ModoDeImportarPavimentos,
-): { linhas: LinhaDaImportacaoDePavimentos[]; comandos: Command[] } {
+): { linhas: LinhaDaImportacaoDePavimentos[]; comandos: Command[]; vinculos: VinculoDeAndar[] } {
   const livres = new Map<string, BlueprintModel['levels'][number]>();
   for (const l of model.levels) {
     const k = chaveDoNomeDoPavimento(l.name);
@@ -108,17 +113,21 @@ export function planoDaImportacaoDePavimentos(
   const criar: Command[] = [];
   const acertar: Command[] = [];
   const remover: Command[] = [];
+  const vinculos: VinculoDeAndar[] = [];
 
   for (const p of propostos) {
     const para = { elevationMm: p.elevationMm, defaultHeightMm: p.defaultHeightMm };
     const k = chaveDoNomeDoPavimento(p.nome);
     const existente = livres.get(k);
     if (!existente || usados.has(existente.id)) {
+      const uid = novoUid();
       linhas.push({ nome: p.nome, acao: 'CRIAR', para });
-      criar.push({ type: 'AddLevel', name: p.nome, ...para });
+      criar.push({ type: 'AddLevel', name: p.nome, ...para, uid });
+      vinculos.push({ torreId: p.torreId, andar: p.numero, levelUid: uid });
       continue;
     }
     usados.add(existente.id);
+    vinculos.push({ torreId: p.torreId, andar: p.numero, levelUid: existente.uid });
     const de = { elevationMm: existente.elevationMm, defaultHeightMm: existente.defaultHeightMm };
     const igual = de.elevationMm === para.elevationMm && de.defaultHeightMm === para.defaultHeightMm;
     if (igual || modo === 'COMPLETAR') {
@@ -140,5 +149,5 @@ export function planoDaImportacaoDePavimentos(
     }
   }
   // Criar ANTES de remover: o kernel não remove o último pavimento.
-  return { linhas, comandos: [...criar, ...acertar, ...remover] };
+  return { linhas, comandos: [...criar, ...acertar, ...remover], vinculos };
 }

@@ -115,3 +115,41 @@ describe('par entre camadas marcadas, só com o que sobrou', () => {
     expect(paredes.map((p) => p.espessuraMm).sort()).toEqual([150, 200]);
   });
 });
+
+describe('empate de cobertura decidido pela distância, não pelo arredondamento (14/12/2026)', () => {
+  it('⚠️ caixa de churrasqueira de 10 cm: as laterais saem com 100 mm, sem "parede" de 500 mm entre as faces internas', () => {
+    // Os traços REAIS da camada "Parede 10 cm" do `tipo limpa tipos.dwg` (em METRO, com as casas do arquivo):
+    // caixa de 70 × 70 cm com paredes de 10 cm e uma prateleira de 10 cm no meio. O par certo (faces a 100 mm) e
+    // o errado (as duas faces internas, a 500 mm) cobrem 100% cada; em ponto flutuante o errado saía com uma
+    // cobertura um fio MAIOR, o desempate pela distância nunca era usado — nascia um bloco de 500 mm e a lateral
+    // esquerda sumia.
+    const c = 'Parede 10 cm';
+    const segs = [
+      seg(c, 44.57641735270636, 3.704151868982535, 44.5764173527059, 4.404151868982467),
+      seg(c, 44.47641735270599, 4.00415186898249, 44.47641735270599, 4.404151868982467),
+      seg(c, 43.87641726831998, 3.704151868982535, 43.87641726831998, 4.404151868982581),
+      seg(c, 43.97641735270599, 3.704151868982535, 43.97641735270599, 3.904151868982581),
+      seg(c, 43.97641735270599, 4.00415186898249, 43.97641735270599, 4.404151868982467),
+      seg(c, 43.97641735270599, 3.904151868982581, 44.47641735270599, 3.904151868982581),
+      seg(c, 43.97641735270599, 4.00415186898249, 44.47641735270599, 4.00415186898249),
+      seg(c, 43.87641726831998, 4.404151868982467, 44.57641735270636, 4.404151868982467),
+      seg(c, 44.47641726831944, 3.904151868982581, 44.47641726831989, 3.704151868982876),
+      // A churrasqueira espelhada da outra unidade, 12 m acima: as faces dela caem no MESMO grupo de reta e
+      // mudam o resíduo — só com as duas o defeito aparece (a de cima sozinha saía certa).
+      seg(c, 43.87628325517562, 16.87568020306571, 43.87628325517608, 16.17568020306578),
+      seg(c, 43.97628325517599, 16.87568020306571, 43.97628325517599, 16.67568020306567),
+      seg(c, 44.576283339562, 16.87568020306571, 44.576283339562, 16.17568020306567),
+      seg(c, 44.47628325517599, 16.87568020306571, 44.47628325517599, 16.67568020306567),
+      seg(c, 44.47628325517599, 16.67568020306567, 43.97628325517599, 16.67568020306567),
+      seg(c, 44.47628325517599, 16.57568020306576, 43.97628325517599, 16.57568020306576),
+      seg(c, 44.576283339562, 16.17568020306578, 43.87628325517562, 16.17568020306578),
+      seg(c, 44.47628325517599, 16.57568020306576, 44.47628325517599, 16.17568020306578),
+      seg(c, 43.97628325517599, 16.57568020306576, 43.97628325517599, 16.17568020306578),
+    ];
+    const paredes = paredesDasCamadas(segs, [c], 1000);
+    expect(paredes.map((p) => p.espessuraMm).filter((e) => e > 150)).toEqual([]);
+    const verticaisDeBaixo = paredes.filter((p) => p.a.x === p.b.x && p.a.y < 10000).map((p) => p.a.x);
+    expect(verticaisDeBaixo).toContain(43926);
+    expect(verticaisDeBaixo).toContain(44526);
+  });
+});

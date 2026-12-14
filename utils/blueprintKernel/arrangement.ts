@@ -558,42 +558,59 @@ function trechosDoGuardaCorpo(model: BlueprintModel, level: Level): Segment[] {
  * diferença de espessura). A ponte fica dentro do corpo da grossa: nada anda nem gira. Mesma espessura deslocada
  * de lado NÃO entra — é a junta paralela desfeita do DXF, que `juncoesParalelasProximas` conserta.
  */
+function encostaEmLinha(w: Wall, p: Point, longeW: Point, o: Wall, q: Point, longeO: Point, tolerance: number): boolean {
+  const ux = p.x - longeW.x;
+  const uy = p.y - longeW.y;
+  const cw = Math.hypot(ux, uy);
+  const vx = longeO.x - q.x;
+  const vy = longeO.y - q.y;
+  const co = Math.hypot(vx, vy);
+  if (cw === 0 || co === 0) return false;
+  // Paralelas, e a outra SEGUE para o lado de fora (lado a lado não é continuação).
+  if (Math.abs(ux * vy - uy * vx) / (cw * co) >= SENO_MINIMO_CANTO) return false;
+  if (ux * vx + uy * vy <= 0) return false;
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  // Ao longo do eixo: encostada (até a tolerância de folga) ou ENTRANDO no corpo da outra até uma espessura da
+  // grossa (0.116.0 — no rascunho real, encostada arrastando, a de 15 cm entrou 18 mm na de 20 cm). Mais que
+  // isso já é correr lado a lado.
+  const aoLongo = (dx * ux + dy * uy) / cw;
+  if (aoLongo > tolerance || aoLongo < -Math.max(w.thicknessMm, o.thicknessMm)) return false;
+  const lateral = Math.abs((dx * uy - dy * ux) / cw);
+  // Até a tolerância o snap já une; além da meia diferença, a fina sai da largura da grossa.
+  const folgaLateral = Math.abs(w.thicknessMm - o.thicknessMm) / 2 + tolerance;
+  return lateral > tolerance && lateral <= folgaLateral;
+}
+
 function pontesEmLinha(paredes: readonly Wall[], tolerance: number): Segment[] {
   const pontes: Segment[] = [];
   for (let i = 0; i < paredes.length; i++) {
     const w = paredes[i];
     for (const [p, longeW] of [[w.a, w.b], [w.b, w.a]] as const) {
-      const ux = p.x - longeW.x;
-      const uy = p.y - longeW.y;
-      const cw = Math.hypot(ux, uy);
-      if (cw === 0) continue;
       for (let j = i + 1; j < paredes.length; j++) {
         const o = paredes[j];
-        const folgaLateral = Math.abs(w.thicknessMm - o.thicknessMm) / 2 + tolerance;
         for (const [q, longeO] of [[o.a, o.b], [o.b, o.a]] as const) {
-          const vx = longeO.x - q.x;
-          const vy = longeO.y - q.y;
-          const co = Math.hypot(vx, vy);
-          if (co === 0) continue;
-          // Paralelas, e a outra SEGUE para o lado de fora (lado a lado não é continuação).
-          if (Math.abs(ux * vy - uy * vx) / (cw * co) >= SENO_MINIMO_CANTO) continue;
-          if (ux * vx + uy * vy <= 0) continue;
-          const dx = q.x - p.x;
-          const dy = q.y - p.y;
-          // Ao longo do eixo: encostada (até a tolerância de folga) ou ENTRANDO no corpo da outra até uma espessura da
-          // grossa (0.116.0 — no rascunho real, encostada arrastando, a de 15 cm entrou 18 mm na de 20 cm). Mais que
-          // isso já é correr lado a lado.
-          const aoLongo = (dx * ux + dy * uy) / cw;
-          if (aoLongo > tolerance || aoLongo < -Math.max(w.thicknessMm, o.thicknessMm)) continue;
-          const lateral = Math.abs((dx * uy - dy * ux) / cw);
-          // Até a tolerância o snap já une; além da meia diferença, a fina sai da largura da grossa.
-          if (lateral <= tolerance || lateral > folgaLateral) continue;
-          pontes.push({ a: { ...p }, b: { ...q } });
+          if (encostaEmLinha(w, p, longeW, o, q, longeO, tolerance)) pontes.push({ a: { ...p }, b: { ...q } });
         }
       }
     }
   }
   return pontes;
+}
+
+/**
+ * A parede em que a ponta `end` de `w` CONTINUA — a mesma regra das pontes em linha (14/12/2026). O desenho da planta
+ * fecha cada ponta com uma linha; na continuação alinhada pela face (20 + 15 cm, eixos a 25 mm) essa linha atravessava
+ * o encontro — a varanda do Garden: "a parede de 20 e 15 não se uniram". Quem desenha pergunta aqui se a ponta segue.
+ */
+export function paredeQueContinuaNaPonta(paredes: readonly Wall[], w: Wall, end: 'a' | 'b', tolerance = DEFAULT_TOLERANCE_MM): Wall | null {
+  const p = w[end];
+  const longeW = end === 'a' ? w.b : w.a;
+  for (const o of paredes) {
+    if (o.id === w.id) continue;
+    if (encostaEmLinha(w, p, longeW, o, o.a, o.b, tolerance) || encostaEmLinha(w, p, longeW, o, o.b, o.a, tolerance)) return o;
+  }
+  return null;
 }
 
 function segmentosDoNivel(model: BlueprintModel, level: Level, tolerance = DEFAULT_TOLERANCE_MM): Segment[] {

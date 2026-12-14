@@ -122,6 +122,45 @@ describe('porta ENTRE DOIS COLUNETES, fora da linha da parede de cima (a porta d
   });
 });
 
+describe('porta entre colunetes com a TAMPA de um toco em linha (tipo, 14/12/2026)', () => {
+  // O recorte do `tipo-limpa.dxf` (origem no meio da porta): um toco de 15 cm em linha com a porta, de x=−924 (eixo da
+  // vertical da esquerda) a −349 — a tampa dele —, e um colunete de 5 cm de 351 a 401, encostado na vertical de 20 cm
+  // (eixo x=501). Vão de 70 cm de tampa a tampa. A parede ATRÁS da tampa do toco é o próprio toco, em linha com a
+  // porta: a busca só aceitava parede atravessada, e a porta só nascia porque o pareamento também lia o toco "em pé"
+  // (500 × 150, pelas tampas). Sem esse fantasma a porta caía na linha de soleira da camada PORTAS (−299): 65 cm.
+  const camadas = ['Parede 15cm', 'Parede 20cm'];
+  const pd = (ax: number, ay: number, bx: number, by: number, e: number): ParedeDoDxf => ({
+    a: { x: ax, y: ay }, b: { x: bx, y: by }, espessuraMm: e, comprimentoMm: Math.round(Math.hypot(bx - ax, by - ay)), camada: e === 200 ? 'Parede 20cm' : 'Parede 15cm',
+  });
+  const seg = (x1: number, y1: number, x2: number, y2: number, camada = 'Parede 15cm') => ({ camada, a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
+
+  it('a porta vai de tampa a tampa (70 cm) e o toco é esticado até a parede de trás do colunete', () => {
+    const { paredes } = aberturasDoDxf(
+      [pd(-924, -79, -924, 2591, 150), pd(-924, -4, -349, -4, 150), pd(501, -1054, 501, 2591, 200), pd(-3699, -1054, 501, -1054, 150)],
+      {
+        segmentos: [
+          seg(-849, -79, -349, -79), seg(-849, 71, -349, 71), seg(-349, 71, -349, -79),
+          seg(351, -79, 401, -79), seg(351, -79, 351, 71), seg(401, 71, 351, 71),
+          seg(-299, -79, 401, -79, 'PORTAS'),
+          seg(357, 871, 357, 71, 'PORTAS'), seg(357, 71, 401, 71, 'PORTAS'), seg(401, 71, 401, 871, 'PORTAS'), seg(401, 871, 357, 871, 'PORTAS'),
+        ],
+        arcos: [{ camada: 'PORTAS', centro: { x: 447, y: 129 }, raio: 748, anguloInicial: 96.86299018631713, anguloFinal: 184.412095582607 }],
+      },
+      1,
+      camadas,
+      2800,
+      HIPOTESES_ESQUADRIAS_PADRAO,
+    );
+    const comPorta = paredes.filter((p) => p.aberturas.some((a) => a.kind === 'door'));
+    expect(comPorta).toHaveLength(1);
+    const w = comPorta[0];
+    expect([Math.min(w.a.x, w.b.x), Math.max(w.a.x, w.b.x), w.a.y, w.b.y]).toEqual([-924, 501, -4, -4]);
+    const ab = w.aberturas.find((a) => a.kind === 'door')!;
+    const ini = Math.min(w.a.x, w.b.x) + ab.offsetMm;
+    expect([ini, ab.widthMm]).toEqual([-349, 700]);
+  });
+});
+
 describe('porta no canto com a FOLHA desenhada: a largura é a da folha (o vão), não a do arco (tipo v2, 04/12/2026)', () => {
   // A mesma família de bloco: folha de 90 cm desenhada aberta (retângulo de 900 × 50), arco de raio 858 com o centro
   // 4 cm fora da quina. Parede vertical (eixo x=0, 15 cm) parando no batente em y=−429; a de 20 cm passa em cima

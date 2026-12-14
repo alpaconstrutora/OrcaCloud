@@ -10,6 +10,7 @@ import {
   circuitosDoTrecho,
   travarOrtogonal,
   isFreeWallEnd,
+  paredeQueContinuaNaPonta,
   extensaoDeCanto,
   cantosDaParede,
   eixoDaParede,
@@ -4548,8 +4549,16 @@ export default function BlueprintCanvas({
       //
       // A mesma conta serve para a ponta livre, onde `ext` é 0 e o resultado fica
       // negativo — ou seja, recua e deixa borda fechando a extremidade.
-      const recA = t.emendaA ? LINHA_PAREDE_PX : t.extA - LINHA_PAREDE_PX;
-      const recB = t.emendaB ? LINHA_PAREDE_PX : t.extB - LINHA_PAREDE_PX;
+      //
+      // CONTINUAÇÃO EM LINHA (14/12/2026, varanda do Garden): a ponta que segue numa paralela tão ou mais grossa
+      // (20 + 15 cm alinhadas pela face) passa o miolo por cima da linha que fecha a outra — senão um risco atravessa
+      // o encontro, que no CAD é uma face só. A mais grossa mantém a linha: é o degrau que sobra ao lado da fina.
+      const continuaNaGrossa = (end: 'a' | 'b') => {
+        const o = paredeQueContinuaNaPonta(paredesDoNivel, t.w, end);
+        return !!o && o.thicknessMm >= t.w.thicknessMm;
+      };
+      const recA = t.emendaA ? LINHA_PAREDE_PX : continuaNaGrossa('a') ? Math.max(LINHA_PAREDE_PX, t.extA - LINHA_PAREDE_PX) : t.extA - LINHA_PAREDE_PX;
+      const recB = t.emendaB ? LINHA_PAREDE_PX : continuaNaGrossa('b') ? Math.max(LINHA_PAREDE_PX, t.extB - LINHA_PAREDE_PX) : t.extB - LINHA_PAREDE_PX;
       if (t.comp + recA + recB <= 0) continue;
 
       ctx.lineWidth = miolo;

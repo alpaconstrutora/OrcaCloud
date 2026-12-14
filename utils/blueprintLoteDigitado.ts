@@ -29,6 +29,7 @@
  */
 import type { BlueprintModel, Boundary, BoundaryPapel, Command, Georreferencia, Point, VerticeDoTerreno } from './blueprintKernel';
 import { applyBatch, isSimplePolygon, signedArea } from './blueprintKernel';
+import { comandosParaApagarLote, loteDoEstudo } from './blueprintSubstituirLote';
 import { lerAngulo, roteiroPerimetrico, verticeNoPonto } from './blueprintRoteiroPerimetrico';
 import { azimuteTexto } from './geo';
 import { importarPontos, numeroFlexivel } from './blueprintTopografiaImportacao';
@@ -513,17 +514,13 @@ export function comandosDoLote(
   model: BlueprintModel,
   levelId: string,
   lote: LoteFechado,
-  opcoes: { substituir?: boolean; medidasDaEscritura?: boolean } = {},
+  opcoes: { substituir?: boolean; medidasDaEscritura?: boolean; apagarMuros?: boolean } = {},
 ): Command[] {
   if (lote.problema) throw new Error(lote.problema);
-  const atuais = (model.boundaries ?? []).filter((b) => b.kind === 'TERRENO');
-  if (atuais.length > 0 && !opcoes.substituir) throw new Error('O estudo já tem divisas de lote: marque "Substituir o lote atual" para trocar.');
-  const apagar: Command[] = opcoes.substituir
-    ? [
-        ...atuais.map((b) => ({ type: 'DeleteBoundary' as const, boundaryId: b.id })),
-        ...(model.verticesDoTerreno ?? []).map((v) => ({ type: 'RemoverVerticeDoTerreno' as const, ponto: v.ponto })),
-      ]
-    : [];
+  if (loteDoEstudo(model) && !opcoes.substituir) throw new Error('O estudo já tem um lote: escolha "Substituir o lote" para trocar.');
+  // UM LOTE POR ESTUDO (L1, 14/12/2026): o mesmo bloco de apagar de todo caminho — o estudo inteiro, e os muros só
+  // se o usuário escolheu.
+  const apagar: Command[] = opcoes.substituir ? comandosParaApagarLote(model, { muros: opcoes.apagarMuros }) : [];
   const n = lote.anel.length;
   const criar: Command[] = lote.anel.map((a, i) => ({
     type: 'AddBoundary' as const,

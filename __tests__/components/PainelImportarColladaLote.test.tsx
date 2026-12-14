@@ -8,6 +8,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import PainelImportarCollada from '../../components/blueprint/PainelImportarCollada';
+import { ConfirmProvider } from '../../components/ui/confirm';
 import { applyBatch, applyCommand, emptyModel, point, type Command } from '../../utils/blueprintKernel';
 import { gerarCollada } from '../../utils/blueprintCollada';
 
@@ -59,5 +60,54 @@ describe('importar SketchUp · lote/terreno pelo grupo (09/12/2026)', () => {
     expect(screen.queryByText(/600,00 m²/)).toBeNull();
     fireEvent.change(sel, { target: { value: 'TERRENO' } });
     expect(screen.getByText(/600,00 m²/)).toBeTruthy();
+  });
+});
+
+describe('um lote por estudo (L1, 14/12/2026)', () => {
+  /** A casa de `casaComTerreno` com um lote de 10 × 10 m já desenhado num OUTRO pavimento. */
+  function comLoteNoPav1() {
+    const base = casaComTerreno();
+    const comPav = applyCommand(base.model, { type: 'AddLevel', name: 'Pavimento 1', elevationMm: 3000, defaultHeightMm: 2800 }).model;
+    const pav1 = comPav.levels[1].id;
+    const anel = [point(0, 0), point(10000, 0), point(10000, 10000), point(0, 10000)];
+    const model = applyBatch(comPav, anel.map((a, i): Command => ({ type: 'AddBoundary', levelId: pav1, a, b: anel[(i + 1) % 4], kind: 'TERRENO' }))).model;
+    return { ...base, model };
+  }
+  type Cmd = { type: string; kind?: string };
+
+  it('sem quem pergunte (painel sozinho): o lote atual fica e o do arquivo não entra — nunca substitui calado', async () => {
+    const { xml, model, levelId } = comLoteNoPav1();
+    const { onImportar } = await abrir(xml, model, levelId);
+    expect(screen.getByTestId('contornos-lote-substitui').textContent).toMatch(/pergunta se substitui/);
+    fireEvent.click(screen.getByRole('radio', { name: 'Manter como no arquivo' }));
+    fireEvent.click(screen.getByTestId('importar-collada'));
+    await waitFor(() => expect(onImportar).toHaveBeenCalled());
+    const cmds = onImportar.mock.calls[0][0] as Cmd[];
+    expect(cmds.filter((c) => c.type === 'AddWall')).toHaveLength(4);
+    expect(cmds.filter((c) => c.type === 'AddBoundary' || c.type === 'DeleteBoundary')).toHaveLength(0);
+  });
+
+  it('com a pergunta: "Substituir o lote" tira o lote do outro pavimento e põe o do arquivo', async () => {
+    const { xml, model, levelId } = comLoteNoPav1();
+    const onImportar = vi.fn();
+    const { container } = render(
+      <ConfirmProvider>
+        <PainelImportarCollada model={model} levelIdAtivo={levelId} onImportar={onImportar} />
+      </ConfirmProvider>,
+    );
+    const input = container.querySelector('#importar-collada-arquivo') as HTMLInputElement;
+    const arquivo = new File([xml], 'casa.dae', { type: 'model/vnd.collada+xml' });
+    Object.defineProperty(arquivo, 'text', { value: async () => xml });
+    fireEvent.change(input, { target: { files: [arquivo] } });
+    await waitFor(() => expect(screen.getByTestId('paredes-collada')).toBeTruthy());
+    fireEvent.click(screen.getByRole('radio', { name: 'Manter como no arquivo' }));
+    fireEvent.click(screen.getByTestId('importar-collada'));
+    expect(await screen.findByText('Substituir o lote atual?')).toBeTruthy();
+    expect(screen.getByText(/em Pavimento 1 \(4 divisas\)/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Substituir o lote/ }));
+    await waitFor(() => expect(onImportar).toHaveBeenCalled());
+    const cmds = onImportar.mock.calls[0][0] as Cmd[];
+    expect(cmds.filter((c) => c.type === 'DeleteBoundary')).toHaveLength(4);
+    expect(cmds.filter((c) => c.type === 'AddBoundary' && c.kind === 'TERRENO')).toHaveLength(4);
   });
 });

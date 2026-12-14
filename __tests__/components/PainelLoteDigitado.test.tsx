@@ -40,16 +40,16 @@ describe('PainelLoteDigitado', () => {
     expect(opcoes).toEqual({ substituir: false, medidasDaEscritura: true, editando: false });
   });
 
-  it('com lote existente: desligado até marcar "Substituir", e diz por quê', async () => {
+  it('com lote existente (L1, 14/12/2026): sem caixinha — avisa que o app pergunta, e quem lança decide', async () => {
     const { onLancar, user } = montar({ temLote: true });
+    expect(screen.queryByRole('checkbox', { name: /Substituir o lote atual/ })).toBeNull();
+    expect(screen.getByTestId('aviso-lote-existente').textContent).toMatch(/pergunta se substitui o atual/);
     await user.type(screen.getByLabelText('Frente (m)'), '10');
     await user.type(screen.getByLabelText('Profundidade (m)'), '20');
-    expect(lancar()).toBeDisabled();
-    expect(lancar()).toHaveAttribute('title', expect.stringMatching(/Substituir o lote atual/));
-    await user.click(screen.getByRole('checkbox', { name: /Substituir o lote atual/ }));
     expect(lancar()).toBeEnabled();
     await user.click(lancar());
-    expect(onLancar.mock.calls[0][1]).toEqual({ substituir: true, medidasDaEscritura: true, editando: false });
+    // `substituir` só no editar: o lote novo pergunta no editor (`decidirSobreOLote`).
+    expect(onLancar.mock.calls[0][1]).toEqual({ substituir: false, medidasDaEscritura: true, editando: false });
   });
 
   it('azimutes que não fecham: a escolha aparece; a divisa de ajuste entra como 5º lado', async () => {

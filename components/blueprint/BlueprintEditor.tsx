@@ -387,6 +387,7 @@ import { ALTURA_DO_CORTE_DA_PLANTA_MM, matrizDaReferencia, type SegmentoEmPlanta
 import { useBlueprintReferencias } from '../../hooks/useBlueprintReferencias';
 import PainelImportarDxf from './PainelImportarDxf';
 import { comandosDaLinhaParaTerreno, comandosDoLoteImportado, comandosDoTerreno } from '../../utils/blueprintLoteDeLinhas';
+import { comandosParaApagarLote, decidirSobreOLote as decidirSobreOLoteDoEstudo, loteDoEstudo, type DecisaoDoLote } from '../../utils/blueprintSubstituirLote';
 import PainelImportarBcf from './PainelImportarBcf';
 import PainelComentarios from './PainelComentarios';
 import { listarComentarios } from '../../services/blueprintCommentService';
@@ -2369,11 +2370,40 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * só — um passo de desfazer. Papel de cada lado e medida da escritura ficam
    * para o Quadro de divisas, que abre sozinho quando o contorno fecha.
    */
-  function lancarLoteDoArquivo(pontos: { x: number; y: number }[]) {
+  /**
+   * UM LOTE POR ESTUDO (L1, 14/12/2026): *"Quando ja existir um lote criado e o usuário importe ou crie outro de alguma
+   * [maneira] o app deve perguntar se ele quer substituir o lote existente."* A pergunta ÚNICA de todo caminho que
+   * cria lote (`perguntaDeSubstituirLote`). Sem lote no estudo: segue sem perguntar. `null` = cancelou.
+   * `juntar` só faz sentido com o lote no pavimento ativo (Linha → Terreno).
+   */
+  async function decidirSobreOLote(opcoes: { juntar?: boolean } = {}): Promise<DecisaoDoLote | null> {
+    const novo = levelId ? modeloRef.current.levels.find((l) => l.id === levelId) : null;
+    const d = await decidirSobreOLoteDoEstudo(modeloRef.current, escolher, { juntar: opcoes.juntar, levelIdNovo: levelId, nomeDoPavimentoNovo: novo?.name ?? null });
+    // 'MANTER' só sem provedor de escolha — o editor sempre tem (`useEscolha`).
+    return d === 'MANTER' ? null : d;
+  }
+  /**
+   * A FERRAMENTA TERRENO (L1): antes somava lados ao lote que já existia, calada. Agora, com lote FECHADO ou em outro
+   * pavimento, pergunta ao armar; substituir apaga o atual já (Ctrl+Z devolve) e a pessoa desenha o novo. Lote ABERTO
+   * neste pavimento continua sendo desenhado, sem pergunta.
+   */
+  async function armarFerramentaTerreno() {
+    if (editor.tool === 'terreno') return;
+    const lote = loteDoEstudo(modeloRef.current);
+    if (lote && !(lote.levelId === levelId && !terreno?.fechado)) {
+      const decisao = await decidirSobreOLote();
+      if (!decisao) return;
+      if (decisao.substituir) editor.runBatch(comandosParaApagarLote(modeloRef.current, { muros: decisao.apagarMuros }));
+    }
+    editor.setTool('terreno');
+  }
+  async function lancarLoteDoArquivo(pontos: { x: number; y: number }[]) {
     if (pontos.length < 3 || !levelId) return;
+    const decisao = await decidirSobreOLote();
+    if (!decisao) return;
     try {
       // A mesma conta dos importadores (09/12/2026): um lado por aresta, fechando no primeiro.
-      editor.runBatch(comandosDoTerreno(editor.model, levelId, pontos, { substituir: false }));
+      editor.runBatch(comandosDoTerreno(modeloRef.current, levelId, pontos, decisao));
     } catch (e) {
       setAvisoConexaoT(
         e instanceof Error ? `O desenho recusou o contorno do arquivo: ${e.message}` : 'O desenho recusou o contorno do arquivo.',
@@ -2386,12 +2416,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    */
   async function lancarContornosDoLote(aneis: Point[][], escolha: { terreno: number | null; criarLotes: boolean }) {
     if (!levelId) return;
-    const jaTem = editor.model.boundaries.some((b) => b.levelId === levelId && b.kind === 'TERRENO');
-    if (escolha.terreno !== null && jaTem) {
-      const ok = await confirmar({ title: 'Substituir o terreno atual?', message: 'O pavimento já tem terreno. O contorno clicado toma o lugar dele (Ctrl+Z desfaz).', confirmLabel: 'Substituir', variant: 'warning' });
-      if (!ok) return;
-    }
-    importarDoIfc(comandosDoLoteImportado(editor.model, levelId, aneis, { ...escolha, substituir: true }));
+    // Só o contorno que vira o LOTE pergunta; lotes do loteamento não substituem nada.
+    const decisao = escolha.terreno !== null ? await decidirSobreOLote() : { substituir: false, apagarMuros: false };
+    if (!decisao) return;
+    importarDoIfc(comandosDoLoteImportado(modeloRef.current, levelId, aneis, { ...escolha, ...decisao }));
   }
   function importarLevantamento() {
     topografia.setFonteCodigo('PONTOS_COTADOS');
@@ -5552,18 +5580,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         empreendimentoDoTerreno.id === empreendimentoVinculado?.id
           ? [avisoEscrituraAutomatica, avisoFichaAutomatica].filter(Boolean).join(' ') || null
           : null,
-      // "Criar lote pela ficha" (22/10/2026): só enquanto não há lote; desligado diz o que falta na ficha.
-      criarLote: (editor.model.boundaries ?? []).some((b) => b.kind === 'TERRENO')
-        ? null
-        : {
-            motivo: dadosDaFicha.lote
-              ? null
-              : !empreendimentoDoTerreno.terreno_frente
-                ? 'A ficha não tem a testada/frente — preencha em Torres & Unidades › Terreno.'
-                : 'A ficha não tem profundidade nem área total — preencha uma das duas em Torres & Unidades › Terreno.',
-          },
+      // "Criar lote pela ficha" (22/10/2026): desligado diz o que falta na ficha. Com lote no estudo o botão continua
+      // (L1, 14/12/2026): o Digitar que ele abre pergunta "Substituir o lote atual?" ao lançar.
+      criarLote: {
+        motivo: dadosDaFicha.lote
+          ? null
+          : !empreendimentoDoTerreno.terreno_frente
+            ? 'A ficha não tem a testada/frente — preencha em Torres & Unidades › Terreno.'
+            : 'A ficha não tem profundidade nem área total — preencha uma das duas em Torres & Unidades › Terreno.',
+      },
     };
-  }, [empreendimentoDoTerreno, empreendimentoVinculado, medidasDaPlanta, terreno, avisoFichaAutomatica, avisoEscrituraAutomatica, dadosDaFicha.lote, editor.model.boundaries]);
+  }, [empreendimentoDoTerreno, empreendimentoVinculado, medidasDaPlanta, terreno, avisoFichaAutomatica, avisoEscrituraAutomatica, dadosDaFicha.lote]);
   /**
    * OS PRÉDIOS DO MAPA NO SOL E NO ESPELHO (13/12/2026, fase 2 de docs/planos/2026-12-13-vizinhos-do-mapa-overture.md):
    * a lista gravada por "Buscar prédios do mapa", no desenho pela georreferência de agora, sem os que estão DENTRO do
@@ -9241,24 +9268,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const ids = [...editor.selectedIds];
     const modelo = modeloRef.current;
     if (comandosDaLinhaParaTerreno(modelo, levelId, ids, { substituir: false }).comandos.length === 0) return;
-    let substituir = false;
-    if (modelo.boundaries.some((b) => b.levelId === levelId && b.kind === 'TERRENO')) {
-      const r = await escolher<'SUBSTITUIR' | 'JUNTAR'>({
-        title: 'O pavimento já tem terreno',
-        message: 'A linha passa para a camada Lote/Terreno. Ctrl+Z desfaz.',
-        opcoes: [
-          { valor: 'JUNTAR', rotulo: 'Juntar ao terreno atual', descricao: 'As divisas que já existem ficam; a linha entra como mais lados do terreno.' },
-          { valor: 'SUBSTITUIR', rotulo: 'Substituir o terreno atual', descricao: 'As divisas do terreno atual saem; o terreno passa a ser só esta linha.' },
-        ],
-      });
-      if (r == null) return;
-      if (modeloRef.current !== modelo) {
-        setAvisoConexaoT('O desenho mudou enquanto a pergunta estava aberta — nada foi alterado. Selecione a linha de novo.');
-        return;
-      }
-      substituir = r === 'SUBSTITUIR';
+    // UM LOTE POR ESTUDO (L1): a pergunta única, com "Juntar" quando o lote está neste pavimento.
+    const decisao = await decidirSobreOLote({ juntar: true });
+    if (!decisao) return;
+    if (modeloRef.current !== modelo) {
+      setAvisoConexaoT('O desenho mudou enquanto a pergunta estava aberta — nada foi alterado. Selecione a linha de novo.');
+      return;
     }
-    const { comandos, fecha, faltamM } = comandosDaLinhaParaTerreno(modelo, levelId, ids, { substituir });
+    const substituir = decisao.substituir;
+    const { comandos, fecha, faltamM } = comandosDaLinhaParaTerreno(modelo, levelId, ids, decisao);
     try {
       editor.runBatch(comandos);
       selecionar([]);
@@ -10870,7 +10888,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const [etapaDoPredioDaCasa, setEtapaDoPredioDaCasa] = useState<'BLOCOS' | 'AJUSTE' | 'ABRIR' | null>(null);
   const [gerarPredioPendente, setGerarPredioPendente] = useState(false);
   const torreEscolhidaDaCasa = torresDoPredioDaCasa.find((t) => t.id === torreDoPredioDaCasa) ?? (torresDoPredioDaCasa.length === 1 ? torresDoPredioDaCasa[0] : null);
-  const construirPredioPeloEmpreendimento = () => {
+  const construirPredioPeloEmpreendimento = async () => {
     setMensagemDoConstruir(null);
     const feitos: string[] = [];
     for (const x of passosDoPredio.passos) {
@@ -10878,9 +10896,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       if (x.estado !== 'FAZER') continue;
       if (x.passo === 'LOTE' && levelId && dadosDaFicha.lote) {
         const lote = loteDaFichaParaLancar(dadosDaFicha.lote, rotacaoDoNorte(editor.model));
+        // Lote em OUTRO pavimento (neste o passo já está feito): pergunta em vez de dar erro (L1, 14/12/2026).
+        const decisao = lote.problema ? { substituir: false, apagarMuros: false } : await decidirSobreOLote();
+        if (!decisao) return;
         try {
           if (lote.problema) throw new Error(lote.problema);
-          editor.runBatch(comandosDoLote(editor.model, levelId, lote, { medidasDaEscritura: true }));
+          editor.runBatch(comandosDoLote(modeloRef.current, levelId, lote, { medidasDaEscritura: true, ...decisao }));
         } catch (e) {
           setMensagemDoConstruir({ texto: `O lote da ficha não entrou: ${e instanceof Error ? e.message : String(e)}`, erro: true });
           return;
@@ -10955,7 +10976,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     } else if (passo === 'UNIDADE') window.setTimeout(() => document.querySelector<HTMLSelectElement>('[data-testid="unidade-da-casa"]')?.focus(), 0);
     else if (passo === 'TORRE') window.setTimeout(() => document.querySelector<HTMLSelectElement>('[data-testid="torre-do-predio"]')?.focus(), 0);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const construirCasaPeloEmpreendimento = () => {
+  const construirCasaPeloEmpreendimento = async () => {
     setMensagemDoConstruir(null);
     const feitos: string[] = [];
     for (const x of passosDaCasa.passos) {
@@ -10963,9 +10984,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       if (x.estado !== 'FAZER') continue;
       if (x.passo === 'LOTE' && levelId && dadosDaFicha.lote) {
         const lote = loteDaFichaParaLancar(dadosDaFicha.lote, rotacaoDoNorte(editor.model));
+        // Lote em OUTRO pavimento (neste o passo já está feito): pergunta em vez de dar erro (L1, 14/12/2026).
+        const decisao = lote.problema ? { substituir: false, apagarMuros: false } : await decidirSobreOLote();
+        if (!decisao) return;
         try {
           if (lote.problema) throw new Error(lote.problema);
-          editor.runBatch(comandosDoLote(editor.model, levelId, lote, { medidasDaEscritura: true }));
+          editor.runBatch(comandosDoLote(modeloRef.current, levelId, lote, { medidasDaEscritura: true, ...decisao }));
         } catch (e) {
           setMensagemDoConstruir({ texto: `O lote da ficha não entrou: ${e instanceof Error ? e.message : String(e)}`, erro: true });
           return;
@@ -12677,7 +12701,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           // Só se oferece lançar o lote quando ainda não há um: trocar um
           // contorno existente por outro é destruir divisa desenhada, e isso
           // tem de passar pela ferramenta Terreno, não por um checkbox.
-          onLancarLote={anelDoLoteFechado === null ? lancarLoteDoArquivo : undefined}
+          // L1 (14/12/2026): com lote no estudo a opção não some mais — lançar pergunta se substitui.
+          onLancarLote={(pontos) => void lancarLoteDoArquivo(pontos)}
           inundacao={
             topografia.selecionada
               ? {
@@ -16065,7 +16090,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 valor="terreno"
                 icone={LandPlot}
                 rotulo="Terreno"
-                onClick={editor.setTool}
+                onClick={() => void armarFerramentaTerreno()}
               />
               {/* 03/10/2026: o lote também nasce DIGITADO — frente × fundo, lados e
                   ângulos, azimutes, coordenadas ou o memorial colado. */}
@@ -16085,11 +16110,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 icone={MapPinned}
                 rotulo="Mapa"
                 ativo={relatorioAberto === 'mapa-do-lote'}
-                disabled={roteiro.lados.length > 0}
                 onClick={() => (relatorioAberto === 'mapa-do-lote' ? setRelatorio(null) : abrirMapaDoLote())}
                 ajuda={
                   roteiro.lados.length > 0
-                    ? 'Já há um lote: o mapa cria lote novo. Para trocar o contorno, use Terreno ou Digitar'
+                    ? 'Desenhar um lote novo no mapa — ao usar, o app pergunta se substitui o lote atual'
                     : 'Desenhar o lote no mapa: procurar o endereço ou colar a coordenada, marcar os cantos — o lote nasce georreferenciado, pronto para as curvas de nível (Copernicus 30 m)'
                 }
               />
@@ -23317,9 +23341,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               onLancarLote={(aneis, escolha) => void lancarContornosDoLote(aneis, escolha)}
               onTracarTerreno={() => {
                 setTarefa(null);
-                editor.setTool('terreno');
+                void armarFerramentaTerreno();
               }}
-              jaTemTerreno={!!levelId && editor.model.boundaries.some((b) => b.levelId === levelId && b.kind === 'TERRENO')}
+              jaTemTerreno={editor.model.boundaries.some((b) => b.kind === 'TERRENO')}
               onPreviaDoLote={setContornosDoLoteImportado}
               onPreviaDasParedes={setParedesDaImportacao}
             />
@@ -24082,22 +24106,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 temLote={(editor.model.boundaries ?? []).some((b) => b.kind === 'TERRENO')}
                 onLancar={async (lote, opcoes) => {
                   if (!levelId) return 'Crie um pavimento antes: as divisas moram num pavimento.';
+                  // Editar não pergunta: o contorno muda, mas papel, escritura, SIGEF e vértices vão junto — e Ctrl+Z desfaz.
+                  // Lote novo com lote no estudo: a pergunta única (L1, 14/12/2026).
+                  const decisao = opcoes.editando ? { substituir: true, apagarMuros: false } : await decidirSobreOLote();
+                  if (!decisao) return null;
                   let comandos;
                   try {
-                    comandos = comandosDoLote(editor.model, levelId, lote, opcoes);
+                    comandos = comandosDoLote(modeloRef.current, levelId, lote, { ...opcoes, ...decisao });
                   } catch (e) {
                     return e instanceof Error ? e.message : String(e);
-                  }
-                  // Editar não pergunta: o contorno muda, mas papel, escritura, SIGEF e vértices vão junto — e Ctrl+Z desfaz.
-                  if (opcoes.substituir && !opcoes.editando) {
-                    // §14 do guia: nunca o confirm nativo.
-                    const ok = await confirmar({
-                      title: 'Substituir o lote atual?',
-                      message: 'As divisas do lote atual, as medidas de escritura e os nomes dos vértices saem, e o contorno digitado entra no lugar. Ctrl+Z desfaz.',
-                      confirmLabel: 'Substituir',
-                      variant: 'warning',
-                    });
-                    if (!ok) return null;
                   }
                   try {
                     editor.runBatch(comandos);
@@ -24121,14 +24138,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               <PainelMapaDoLote
                 georreferencia={editor.model.georreferencia ?? null}
                 buscaInicial={dadosDaFicha.endereco}
-                onUsar={(area) => {
+                onUsar={async (area) => {
                   if (!levelId) return 'Crie um pavimento antes: as divisas moram num pavimento.';
-                  if ((editor.model.boundaries ?? []).some((b) => b.kind === 'TERRENO')) {
-                    return 'Já há um lote. Para trocar o contorno, use a ferramenta Terreno ou Digitar.';
-                  }
+                  // Lote no estudo: a pergunta única (L1, 14/12/2026) — antes o mapa recusava.
+                  const decisao = await decidirSobreOLote();
+                  if (!decisao) return null;
                   const pts = area.pontosMm;
                   // Georreferência e divisas num lote só: um Ctrl+Z desfaz o lote E o "Onde fica" que nasceu com ele.
                   const comandos: Command[] = [
+                    ...(decisao.substituir ? comandosParaApagarLote(modeloRef.current, { muros: decisao.apagarMuros }) : []),
                     ...(area.georreferenciaNova ? [{ type: 'SetGeorreferencia' as const, georreferencia: area.georreferencia }] : []),
                     ...pts.map((a, i) => ({ type: 'AddBoundary' as const, levelId, a, b: pts[(i + 1) % pts.length], kind: 'TERRENO' as const })),
                   ];

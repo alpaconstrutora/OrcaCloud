@@ -99,7 +99,8 @@ const numeroBr = (v: number, casas = 0) => v.toLocaleString('pt-BR', { minimumFr
 interface Props {
   georreferencia: Georreferencia | null;
   /** Lança o lote. Devolve a mensagem de erro, ou `null` quando deu certo. */
-  onUsar: (area: Extract<AreaParaLote, { ok: true }>) => string | null;
+  /** Pode perguntar antes ("Substituir o lote atual?"): devolve o erro, ou null quando lançou ou a pessoa cancelou. */
+  onUsar: (area: Extract<AreaParaLote, { ok: true }>) => string | null | Promise<string | null>;
   /** Injetável para o teste não sair para a rede. */
   buscar?: (texto: string) => Promise<ResultadoDaBusca[]>;
   /** Injetável para o teste: o Leaflet de verdade não desenha no jsdom. */
@@ -298,9 +299,9 @@ export default function PainelMapaDoLote({
           ? area.erro
           : null;
 
-  const usar = () => {
+  const usar = async () => {
     if (!area || !area.ok) return;
-    setErroAoUsar(onUsar(area));
+    setErroAoUsar(await onUsar(area));
   };
 
   return (

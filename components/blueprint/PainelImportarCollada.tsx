@@ -15,7 +15,8 @@ import { caixaDePontos, caixaDoDesenho, deslocamentoDaImportacao, type Ancoragem
 import { encostarNasFaces } from '../../utils/ifcEncostarParedes';
 import { IGNORAR_NOS_PADRAO, OPCOES_PADRAO, prepararCollada, type ColladaPreparado, type OpcoesDeReconhecimento } from '../../utils/colladaParaKernel';
 import { comandosDoLoteImportado, contornoDosTriangulos, medidasDoAnel, NOME_DE_CAMADA_DE_LOTE } from '../../utils/blueprintLoteDeLinhas';
-import { useConfirmOuNulo } from '../ui/confirm';
+import { useEscolhaOuNulo } from '../ui/confirm';
+import { decidirSobreOLote, loteDoEstudo, type DecisaoDoLote } from '../../utils/blueprintSubstituirLote';
 import ContornosDoLoteImportado from './ContornosDoLoteImportado';
 import { usePreviaDasParedes, type ParedeProposta } from './usePreviaDasParedes';
 import PerguntaDoEsquadro, { grausDoEsquadro, MOTIVO_SEM_ESCOLHA_DO_ESQUADRO, type EscolhaDoEsquadro } from './PerguntaDoEsquadro';
@@ -75,7 +76,7 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
   const [escolhaDoEsquadro, setEscolhaDoEsquadro] = useState<EscolhaDoEsquadro>(null);
   const [limiteDoEsquadro, setLimiteDoEsquadro] = useState(LIMITE_DO_ESQUADRO_GRAUS);
   const graus = grausDoEsquadro(escolhaDoEsquadro, limiteDoEsquadro);
-  const confirmar = useConfirmOuNulo();
+  const escolher = useEscolhaOuNulo();
 
   const preparar = useCallback(async (arquivo: File) => {
     setLendo(true);
@@ -136,7 +137,8 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
     onPreviaDoLote(aneis.length > 0 ? aneis : null);
   }, [chaveDaPrevia, onPreviaDoLote]);
   useEffect(() => () => onPreviaDoLote?.(null), [onPreviaDoLote]);
-  const jaTemTerreno = !!levelIdAtivo && model.boundaries.some((b) => b.levelId === levelIdAtivo && b.kind === 'TERRENO');
+  // O lote é do ESTUDO (L1, 14/12/2026): o de outro pavimento também conta.
+  const jaTemTerreno = useMemo(() => loteDoEstudo(model) !== null, [model]);
   const longe = !!pegada && Math.max(Math.abs(pegada.minX), Math.abs(pegada.maxX), Math.abs(pegada.minY), Math.abs(pegada.maxY)) > 900_000;
 
   /** O pavimento do desenho a meio metro da cota lida (a sugestão); sem nenhum, CRIAR na cota (P2.32). Quem confirma é a pessoa. */
@@ -148,10 +150,15 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
 
   async function importar() {
     if (!r || paredes.length + doLoteQueEntra === 0 || faltaEscolherEsquadro) return;
-    // LOTE: substituir o terreno do pavimento é perguntado antes de qualquer coisa entrar (guia §14).
-    if (terrenoValido !== null && jaTemTerreno && confirmar) {
-      const ok = await confirmar({ title: 'Substituir o terreno atual?', message: 'O pavimento já tem terreno. O contorno importado toma o lugar dele (Ctrl+Z desfaz).', confirmLabel: 'Substituir', variant: 'warning' });
-      if (!ok) return;
+    // LOTE (L1, 14/12/2026): a pergunta única, olhando o estudo inteiro, ANTES de qualquer coisa entrar (guia §14).
+    // Sem provedor de escolha (painel sozinho, em teste) o lote atual fica e o do arquivo não entra.
+    let decisaoDoLote: DecisaoDoLote = { substituir: false, apagarMuros: false };
+    let semOLote = false;
+    if (terrenoValido !== null && jaTemTerreno) {
+      const d = await decidirSobreOLote(model, escolher, { levelIdNovo: levelIdAtivo, nomeDoPavimentoNovo: model.levels.find((l) => l.id === levelIdAtivo)?.name ?? null });
+      if (d === null) return;
+      if (d === 'MANTER') semOLote = true;
+      else decisaoDoLote = d;
     }
     const comandos: Command[] = [];
     r.pavimentos.forEach((pav, i) => {
@@ -194,8 +201,8 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
         }
       }
     });
-    if (doLoteQueEntra > 0 && levelIdAtivo) {
-      comandos.push(...comandosDoLoteImportado(model, levelIdAtivo, aneisNoModelo, { terreno: terrenoValido, criarLotes, substituir: true }));
+    if (doLoteQueEntra > 0 && levelIdAtivo && !semOLote) {
+      comandos.push(...comandosDoLoteImportado(model, levelIdAtivo, aneisNoModelo, { terreno: terrenoValido, criarLotes, ...decisaoDoLote }));
     }
     onImportar(comandos);
     setTexto(null);

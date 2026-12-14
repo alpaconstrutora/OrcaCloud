@@ -320,7 +320,7 @@ describe('comandos para o kernel', () => {
     const velho = fecharLote(lotePorAzimutes([0, 90, 180, 270].map((azimute, i) => ({ azimute, distanciaMm: 10000, verticeNome: `V${i + 1}` }))));
     const m = applyBatch(m0, comandosDoLote(m0, levelId, velho)).model;
     const novo = fecharLote(loteRetangular({ frenteMm: 12000, profundidadeMm: 30000 }));
-    expect(() => comandosDoLote(m, levelId, novo)).toThrow(/Substituir o lote atual/);
+    expect(() => comandosDoLote(m, levelId, novo)).toThrow(/já tem um lote: escolha "Substituir o lote"/);
     const r = applyBatch(m, comandosDoLote(m, levelId, novo, { substituir: true })).model;
     const terreno = r.boundaries.filter((b) => b.kind === 'TERRENO');
     expect(terreno).toHaveLength(4);

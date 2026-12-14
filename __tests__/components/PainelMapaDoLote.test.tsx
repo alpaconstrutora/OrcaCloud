@@ -127,7 +127,8 @@ describe('PainelMapaDoLote', () => {
     clicar(NE.lat, NE.lon);
     clicar(SE.lat, SE.lon);
     fireEvent.click(botaoUsar());
-    expect(screen.getByText('Já há um lote.')).toBeTruthy();
+    // `onUsar` pode perguntar antes (L1, 14/12/2026): o erro chega depois do await.
+    expect(await screen.findByText('Já há um lote.')).toBeTruthy();
   });
 
   it('coordenada colada vai direto, sem buscar na rede', async () => {

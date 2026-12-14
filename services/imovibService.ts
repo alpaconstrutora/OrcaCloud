@@ -1065,6 +1065,24 @@ export const imovibService = {
         return data as ImovibLeituraDoMercado[];
     },
 
+    /**
+     * "Atualizar leituras" (F4): substitui a leitura pela refeita hoje, no mesmo lugar da lista
+     * (mesmo id e ordem; sem acumular versões). `lida_em` anda; `created_at` guarda quando foi gravada.
+     */
+    async atualizarLeitura(
+        id: string,
+        leitura: Pick<ImovibLeituraDoMercado, 'leitura' | 'titulo' | 'recorte' | 'tabela' | 'nota' | 'n_anuncios'>,
+    ): Promise<ImovibLeituraDoMercado> {
+        const { data, error } = await supabase
+            .from('imovib_market_readings')
+            .update({ titulo: leitura.titulo, recorte: leitura.recorte, tabela: leitura.tabela, nota: leitura.nota, n_anuncios: leitura.n_anuncios, lida_em: new Date().toISOString() })
+            .eq('id', id)
+            .select(LEITURA_COLS);
+        if (error) throw new Error(`Falha ao atualizar a leitura: ${error.message}`);
+        if (!data?.length) throw new Error('Sem permissão para atualizar leituras deste estudo.');
+        return data[0] as ImovibLeituraDoMercado;
+    },
+
     async removerLeitura(id: string): Promise<void> {
         const { data, error } = await supabase.from('imovib_market_readings').delete().eq('id', id).select('id');
         if (error) throw new Error(`Falha ao remover a leitura: ${error.message}`);

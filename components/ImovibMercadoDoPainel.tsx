@@ -1,5 +1,5 @@
 import React from 'react';
-import { LineChart, Loader2, Ruler, MapPin, Users, Clock } from 'lucide-react';
+import { LineChart, Loader2, Ruler, MapPin, Users, Clock, RefreshCw } from 'lucide-react';
 import type { ImovibStudy, ImovibLeituraDoMercado } from '../types';
 import { imovibService } from '../services/imovibService';
 import { useImovibEdicao } from '../hooks/useImovibEdicao';
@@ -7,14 +7,18 @@ import { useImovibMath } from '../hooks/useImovibMath';
 import { useToast } from '../hooks/useToast';
 import { useStore } from '../store/useStore';
 import { useMercadoDoEstudo } from '../hooks/useMercadoDoEstudo';
+import { lerDadosDoMercado } from '../hooks/useDadosDoMercado';
 import { usePersistedState } from './ui/TableUtils';
 import { KpiCard } from './ui/KpiCard';
 import { InlineDisclosureMenu } from './ui/inline-disclosure-menu';
 import { SecaoRecolhivel } from './reconciliation/SecaoRecolhivel';
 import TabelaDaLeitura from './market/TabelaDaLeitura';
 import ImovibImportarDoPainelSheet from './ImovibImportarDoPainelSheet';
-import { tipoDoPainel, TODOS, LIMIAR_DIAS_NO_AR, AMOSTRA_MINIMA } from '../utils/opuraMarketPainel';
-import { posicaoDoEstudo, leituraDaPosicao, descreverRecorte, linhaDaLeitura, type LeituraMontada, type RecorteDaLeitura } from '../utils/opuraMarketLeituras';
+import { tipoDoPainel, TODOS, LIMIAR_DIAS_NO_AR, AMOSTRA_MINIMA, type DadosDoPainel } from '../utils/opuraMarketPainel';
+import {
+    posicaoDoEstudo, leituraDaPosicao, descreverRecorte, linhaDaLeitura, releituraDa, foiAtualizada,
+    type LeituraMontada, type RecorteDaLeitura,
+} from '../utils/opuraMarketLeituras';
 
 /**
  * Premissas › Mercado: a conexão com o Painel do mercado do Ópura Market (plano
@@ -22,6 +26,7 @@ import { posicaoDoEstudo, leituraDaPosicao, descreverRecorte, linhaDaLeitura, ty
  * - "Leitura do bairro": ao vivo, onde o preço/m² do estudo fica no mercado do
  *   bairro e da cidade, e a concorrência na mesma faixa da régua da praça.
  * - "Leituras do Painel do mercado": tabelas congeladas com data, que vão ao relatório.
+ *   "Atualizar leituras" (F4) refaz todas com o recorte gravado e substitui no lugar.
  *
  * Praça e bairro: do endereço do Empreendimento vinculado (editado lá); sem
  * vínculo ou sem casar com o Market, escolhidos aqui e gravados com "Salvar Premissas".
@@ -100,6 +105,51 @@ const ImovibMercadoDoPainel: React.FC<Props> = ({ study, marketCityId, marketNei
             showToast((e as Error).message, 'error');
         }
     };
+
+    // ── F4: "Atualizar leituras" — refaz cada uma com o recorte gravado e os dados de hoje.
+    // A que não dá para refazer (recorte sumiu, ou hoje dá vazio) fica como estava, com o motivo à vista.
+    const [atualizando, setAtualizando] = React.useState(false);
+    const [naoAtualizadas, setNaoAtualizadas] = React.useState<{ id: string; titulo: string; motivo: string }[]>([]);
+    const atualizarLeituras = async () => {
+        setAtualizando(true);
+        setNaoAtualizadas([]);
+        const falhas: { id: string; titulo: string; motivo: string }[] = [];
+        const refeitas = new Map<string, ImovibLeituraDoMercado>();
+        try {
+            // Uma leitura do Market por praça (as leituras podem vir de praças diferentes).
+            const porPraca = new Map<string, DadosDoPainel | string>();
+            for (const id of new Set(leituras.map(l => (l.recorte as unknown as RecorteDaLeitura).praca?.id).filter((x): x is string => !!x))) {
+                const praca = (cidades ?? []).find(c => c.id === id);
+                if (!praca) { porPraca.set(id, 'A praça não existe mais no Market.'); continue; }
+                try {
+                    const { dados: lidos } = await lerDadosDoMercado(praca.id, praca.state, study.organization_id ?? null);
+                    porPraca.set(id, lidos.listings.length > 0 ? lidos
+                        : 'Nenhum anúncio ativo visível nesta praça (os anúncios só aparecem para quem é membro da organização que os coletou).');
+                } catch (e) {
+                    porPraca.set(id, `Não foi possível ler o Market: ${(e as Error).message}`);
+                }
+            }
+            for (const l of leituras) {
+                const daPraca = porPraca.get((l.recorte as unknown as RecorteDaLeitura).praca?.id ?? '');
+                if (daPraca == null || typeof daPraca === 'string') { falhas.push({ id: l.id, titulo: l.titulo, motivo: daPraca ?? 'A leitura não guardou a praça.' }); continue; }
+                const r = releituraDa(l, daPraca, { nome: study.name, precoM2: precoDoEstudo || null });
+                if (!r.ok) { falhas.push({ id: l.id, titulo: l.titulo, motivo: r.motivo }); continue; }
+                try {
+                    refeitas.set(l.id, await imovibService.atualizarLeitura(l.id, linhaDaLeitura(r.leitura)));
+                } catch (e) {
+                    falhas.push({ id: l.id, titulo: l.titulo, motivo: (e as Error).message });
+                }
+            }
+        } finally {
+            if (refeitas.size) setLeituras(prev => prev.map(x => refeitas.get(x.id) ?? x));
+            setNaoAtualizadas(falhas);
+            setAtualizando(false);
+        }
+        const feitas = refeitas.size === 1 ? '1 leitura atualizada' : `${refeitas.size} leituras atualizadas`;
+        if (falhas.length === 0) showToast(`${feitas} com os anúncios de hoje.`, 'success');
+        else showToast(`${feitas}; ${falhas.length === 1 ? '1 ficou' : `${falhas.length} ficaram`} como estava${falhas.length === 1 ? '' : 'm'} (veja o motivo acima das leituras).`, refeitas.size ? 'success' : 'error');
+    };
+    const motivoAtualizar = !pode ? motivo : atualizando ? 'Atualizando as leituras…' : gravando ? 'Gravando…' : cidades == null ? 'Lendo as praças do Market…' : undefined;
 
     const semDados = estado === 'carregando' ? 'Lendo o Market…' : estado !== 'pronto' ? 'Escolha a praça do estudo.' : undefined;
     const motivoRegistrar = !pode ? motivo : gravando ? 'Gravando…' : semDados ?? (!precoDoEstudo ? 'O estudo ainda não tem preço por m² (aba Receitas).' : !posicao ? 'Sem leitura para registrar.' : undefined);
@@ -234,10 +284,28 @@ const ImovibMercadoDoPainel: React.FC<Props> = ({ study, marketCityId, marketNei
             </section>
 
             {erroDasLeituras && <p className="text-sm text-red-700">{erroDasLeituras}</p>}
+            {naoAtualizadas.length > 0 && (
+                <div role="status" className="rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 space-y-1">
+                    <p className="font-medium">
+                        {naoAtualizadas.length === 1 ? '1 leitura não foi atualizada e continua' : `${naoAtualizadas.length} leituras não foram atualizadas e continuam`} com a data antiga:
+                    </p>
+                    <ul className="list-disc pl-5 space-y-0.5">
+                        {naoAtualizadas.map(f => <li key={f.id}><span className="font-medium">{f.titulo}</span>: {f.motivo}</li>)}
+                    </ul>
+                </div>
+            )}
             {leituras.length > 0 && (
                 <SecaoRecolhivel chave={`imovib-leituras-${study.id}`} icone={<LineChart className="w-4 h-4 text-indigo-500 shrink-0" />}
                     titulo="Leituras do Painel do mercado"
-                    resumo={`${leituras.length === 1 ? '1 leitura gravada' : `${leituras.length} leituras gravadas`} · a mais recente de ${dataBR(leituras.reduce((a, l) => (l.lida_em > a ? l.lida_em : a), leituras[0].lida_em))} · vão ao relatório`}>
+                    resumo={`${leituras.length === 1 ? '1 leitura gravada' : `${leituras.length} leituras gravadas`} · a mais recente de ${dataBR(leituras.reduce((a, l) => (l.lida_em > a ? l.lida_em : a), leituras[0].lida_em))} · vão ao relatório`}
+                    acoes={(
+                        <span className="inline-flex" title={motivoAtualizar ?? 'Refaz todas as leituras com o mesmo recorte (praça, bairro, tipo, padrão, fonte e cruzamento) e os anúncios de hoje. Cada uma é substituída no lugar; as versões já congeladas do estudo guardam os números antigos.'}>
+                            <button type="button" className={BOTAO} disabled={!!motivoAtualizar} onClick={() => void atualizarLeituras()}>
+                                {atualizando ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                                Atualizar leituras
+                            </button>
+                        </span>
+                    )}>
                     <ul className="divide-y divide-gray-100">
                         {leituras.map(l => (
                             <li key={l.id} className="px-4 py-3 space-y-2">
@@ -245,7 +313,7 @@ const ImovibMercadoDoPainel: React.FC<Props> = ({ study, marketCityId, marketNei
                                     <div className="min-w-0">
                                         <p className="text-sm font-medium text-gray-900">{l.titulo}</p>
                                         <p className="text-xs text-gray-500">
-                                            {descreverRecorte(l.recorte as unknown as RecorteDaLeitura)} · lida em {dataBR(l.lida_em)} · {l.n_anuncios === 1 ? '1 anúncio' : `${l.n_anuncios} anúncios`}
+                                            {descreverRecorte(l.recorte as unknown as RecorteDaLeitura)} · {foiAtualizada(l) ? `atualizada em ${dataBR(l.lida_em)} (gravada em ${dataBR(l.created_at)})` : `lida em ${dataBR(l.lida_em)}`} · {l.n_anuncios === 1 ? '1 anúncio' : `${l.n_anuncios} anúncios`}
                                         </p>
                                     </div>
                                     {pode && <InlineDisclosureMenu showDelete onDelete={() => void remover(l)} />}

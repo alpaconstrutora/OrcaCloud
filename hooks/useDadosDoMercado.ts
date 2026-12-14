@@ -14,6 +14,26 @@ import { MESES_DE_SAIDAS, type DadosDoPainel, type CubsDoPainel } from '../utils
  * O RLS dos anúncios é por membro da organização que os coletou: quem não é
  * membro dela lê a praça vazia.
  */
+/**
+ * A leitura em si, sem estado de tela: o hook abaixo e o "Atualizar leituras" do
+ * estudo (F4, que pode precisar de mais de uma praça) leem por aqui.
+ */
+export async function lerDadosDoMercado(cityId: string, uf: string | null, organizationId: string | null): Promise<{ dados: DadosDoPainel; bairros: OpuraMarketNeighborhood[] }> {
+    const agora = new Date();
+    const desde = new Date(agora.getFullYear(), agora.getMonth() - (MESES_DE_SAIDAS - 1), 1);
+    const codigos = ['R8-B', 'R8-N', 'R8-A'] as const;
+    const [listings, nbs, cityConfig, saidas, fotos, cubsLidos] = await Promise.all([
+        opuraMarketService.listListings(cityId),
+        opuraMarketService.listNeighborhoods(cityId),
+        organizationId ? opuraMarketService.getCityConfig(organizationId, cityId) : Promise.resolve(null),
+        opuraMarketService.listarSaidasDoAr(cityId, desde),
+        opuraMarketService.listarHistoricoDePreco(cityId),
+        uf ? Promise.all(codigos.map(c => cubDoPadrao(uf, c).catch(() => null))) : Promise.resolve([]),
+    ]);
+    const cubs: CubsDoPainel = Object.fromEntries(codigos.flatMap((c, i) => (cubsLidos[i] ? [[c, cubsLidos[i]]] : [])));
+    return { dados: { listings, nomes: new Map(nbs.map(n => [n.id, n.name])), cityConfig, saidas, fotos, cubs, agora }, bairros: nbs };
+}
+
 export type EstadoDosDados = 'sem_praca' | 'carregando' | 'pronto' | 'erro';
 
 export function useDadosDoMercado(cityId: string | null, uf: string | null, organizationId: string | null) {
@@ -28,22 +48,11 @@ export function useDadosDoMercado(cityId: string | null, uf: string | null, orga
         let vivo = true;
         setEstado('carregando');
         setErro(null);
-        const agora = new Date();
-        const desde = new Date(agora.getFullYear(), agora.getMonth() - (MESES_DE_SAIDAS - 1), 1);
-        const codigos = ['R8-B', 'R8-N', 'R8-A'] as const;
-        Promise.all([
-            opuraMarketService.listListings(cityId),
-            opuraMarketService.listNeighborhoods(cityId),
-            organizationId ? opuraMarketService.getCityConfig(organizationId, cityId) : Promise.resolve(null),
-            opuraMarketService.listarSaidasDoAr(cityId, desde),
-            opuraMarketService.listarHistoricoDePreco(cityId),
-            uf ? Promise.all(codigos.map(c => cubDoPadrao(uf, c).catch(() => null))) : Promise.resolve([]),
-        ])
-            .then(([listings, nbs, cityConfig, saidas, fotos, cubsLidos]) => {
+        lerDadosDoMercado(cityId, uf, organizationId)
+            .then(({ dados: lidos, bairros: nbs }) => {
                 if (!vivo) return;
-                const cubs: CubsDoPainel = Object.fromEntries(codigos.flatMap((c, i) => (cubsLidos[i] ? [[c, cubsLidos[i]]] : [])));
                 setBairros(nbs);
-                setDados({ listings, nomes: new Map(nbs.map(n => [n.id, n.name])), cityConfig, saidas, fotos, cubs, agora });
+                setDados(lidos);
                 setEstado('pronto');
             })
             .catch(e => {

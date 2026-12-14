@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { calcularPainel, porBairro, TODOS, type DadosDoPainel } from '../utils/opuraMarketPainel';
 import { cruzar } from '../utils/opuraMarketCruzamento';
 import {
-  montarLeitura, posicaoDoEstudo, leituraDaPosicao, descreverRecorte, CATALOGO_DE_LEITURAS, type RecorteDaLeitura,
+  montarLeitura, posicaoDoEstudo, leituraDaPosicao, descreverRecorte, releituraDa, foiAtualizada, CATALOGO_DE_LEITURAS, type RecorteDaLeitura,
 } from '../utils/opuraMarketLeituras';
 import { lugarDoMercado, normalizarNome } from '../utils/imovibLugarDoMercado';
 import { secoesDoRelatorio } from '../utils/imovibRelatorio';
@@ -110,6 +110,57 @@ describe('posição do preço do estudo', () => {
     expect(l.leitura).toBe('posicao_do_estudo');
     expect(sp(l.tabela.linhas[0])).toEqual(['Preço do estudo (Garden)', 'R$ 6.500/m²']);
     expect(sp(l.tabela.linhas)).toContainEqual(['Contra a mediana do bairro', '+30,0%']);
+  });
+});
+
+describe('atualizar leituras (F4): refaz com o recorte gravado', () => {
+  const gravada = (leitura: string, recorte: RecorteDaLeitura) => ({ leitura, recorte: recorte as unknown as Record<string, unknown> });
+  const ESTUDO = { nome: 'Torres', precoM2: 8000 };
+  const NO_CENTRO: RecorteDaLeitura = { ...CIDADE, bairro: { id: 'b1', nome: 'Centro' } };
+
+  it('a mesma conta de montarLeitura com o recorte gravado e os dados de hoje', () => {
+    const hoje = dados({ listings: [...LISTINGS, ...varios(5, { pricePerM2: 7000 })] });
+    const r = releituraDa(gravada('indicadores', NO_CENTRO), hoje, ESTUDO);
+    expect(r).toEqual(montarLeitura('indicadores', hoje, NO_CENTRO));
+    expect(r.ok && r.leitura.nAnuncios).toBe(15);
+  });
+
+  it('o cruzamento volta com a mesma linha × coluna × medida', () => {
+    const recorte = { ...CIDADE, cruzamento: { linha: 'bairro' as const, coluna: 'padrao' as const, medida: 'm2' as const } };
+    const r = releituraDa(gravada('cruzamento', recorte), dados(), ESTUDO);
+    expect(r).toEqual(montarLeitura('cruzamento', dados(), recorte));
+  });
+
+  it('bairro renomeado: leva o nome novo; bairro apagado: falha com o motivo (nunca grava vazio)', () => {
+    const renomeado = releituraDa(gravada('indicadores', NO_CENTRO), dados({ nomes: new Map([['b1', 'Centro Histórico'], ['b2', 'Jardim']]) }), ESTUDO);
+    expect(renomeado.ok && renomeado.leitura.recorte.bairro).toEqual({ id: 'b1', nome: 'Centro Histórico' });
+    const apagado = releituraDa(gravada('indicadores', NO_CENTRO), dados({ nomes: new Map([['b2', 'Jardim']]) }), ESTUDO);
+    expect(apagado).toEqual({ ok: false, motivo: 'O bairro Centro não existe mais no Market.' });
+  });
+
+  it('recortada por fonte: só os anúncios dela; fonte que sumiu falha', () => {
+    const outra = varios(5, { source: 'Site Arbo', pricePerM2: 9000 });
+    const daFonte = releituraDa(gravada('indicadores', { ...CIDADE, fonte: 'Site Arbo' }), dados({ listings: [...LISTINGS, ...outra] }), ESTUDO);
+    expect(daFonte.ok && daFonte.leitura.nAnuncios).toBe(5);
+    const sumiu = releituraDa(gravada('indicadores', { ...CIDADE, fonte: 'Site Arbo' }), dados(), ESTUDO);
+    expect(sumiu).toEqual({ ok: false, motivo: 'A fonte Arbo não tem mais anúncios ativos nesta praça.' });
+  });
+
+  it('recorte que hoje dá vazio falha com o motivo de montarLeitura', () => {
+    const r = releituraDa(gravada('indicadores', { ...CIDADE, tipo: 'Casa' }), dados(), ESTUDO);
+    expect(r.ok).toBe(false);
+  });
+
+  it('posição do estudo: refeita com o preço de hoje; sem preço, falha', () => {
+    const r = releituraDa(gravada('posicao_do_estudo', NO_CENTRO), dados(), ESTUDO);
+    expect(r).toEqual({ ok: true, leitura: leituraDaPosicao(posicaoDoEstudo(dados(), 'Apartamento', 'b1', 8000), NO_CENTRO, 'Torres') });
+    expect(releituraDa(gravada('posicao_do_estudo', NO_CENTRO), dados(), { nome: 'Torres', precoM2: null }).ok).toBe(false);
+  });
+
+  it('leitura fora do catálogo falha; "atualizada" só quando lida_em anda depois de gravada', () => {
+    expect(releituraDa(gravada('nao_existe', CIDADE), dados(), ESTUDO)).toEqual({ ok: false, motivo: 'Esta leitura não existe mais no Painel do mercado.' });
+    expect(foiAtualizada({ created_at: '2026-12-14T10:00:00Z', lida_em: '2026-12-14T10:00:00.5Z' })).toBe(false);
+    expect(foiAtualizada({ created_at: '2026-12-14T10:00:00Z', lida_em: '2026-12-20T09:00:00Z' })).toBe(true);
   });
 });
 

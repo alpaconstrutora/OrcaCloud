@@ -15,7 +15,11 @@ import {
 import { PADROES_CONSTRUTIVOS } from './MarketTabelaOcorrencias';
 import { opuraMarketService } from '../../services/opuraMarketService';
 import { cubDoPadrao } from '../../services/cubService';
-import MarketCruzamentos from './MarketCruzamentos';
+import MarketCruzamentos, { useEscolhaDoCruzamento } from './MarketCruzamentos';
+import MarketEnviarAoEstudoSheet from './MarketEnviarAoEstudoSheet';
+import ActionIconButton from '../ui/ActionIconButton';
+import Button from '../ui/Button';
+import type { IdDaLeitura, RecorteDaLeitura } from '../../utils/opuraMarketLeituras';
 import {
   calcularPainel, rotuloDaFaixa, tipoDoPainel, areaDo, LIMITE_DE_PRECO_SUSPEITO,
   CASA_AREA_GRANDE, AREA_DE_CASA_GRANDE, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, MESES_DE_SAIDAS, SEM_BAIRRO, SEM_PADRAO, TODOS,
@@ -39,6 +43,10 @@ interface Props {
   listings: OpuraMarketListing[];
   neighborhoods: OpuraMarketNeighborhood[];
   cityId: string;
+  /** Nome da praça, para o recorte das leituras enviadas ao estudo de viabilidade. */
+  nomeDaPraca: string;
+  /** Fonte escolhida no seletor (null = todas), para o recorte das leituras. */
+  fonte: string | null;
   /** UF da praça, para o CUB. */
   uf: string | null;
   /** Regras da Praça da organização selecionada (null = nenhuma salva, ou "Todas" no topo). */
@@ -66,7 +74,7 @@ const curto = (t: string, max = 26) => (t.length > max ? `${t.slice(0, max - 1)}
 /** Altura de gráfico de barras horizontais: por linha, nunca fixa (§28.2). */
 const alturaPorLinhas = (n: number) => n * 32 + 16;
 
-const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId, uf, cityConfig, filtroFonte, onDetalhes, onVerNaTabela, onRemoverRepetidos, motivoSemRemover }) => {
+const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId, nomeDaPraca, fonte, uf, cityConfig, filtroFonte, onDetalhes, onVerNaTabela, onRemoverRepetidos, motivoSemRemover }) => {
   const [tipo, setTipo] = usePersistedState<string>('opuraMarket:painel:tipo', 'Apartamento');
   const [padrao, setPadrao] = usePersistedState<string>('opuraMarket:painel:padrao', TODOS);
   const [bairroId, setBairroId] = usePersistedState<string>('opuraMarket:painel:bairro', TODOS);
@@ -125,10 +133,26 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
   }, [uf]);
   // ── Séries: todas as contas do recorte numa função só (utils/opuraMarketPainel.ts),
   // a mesma que as leituras do estudo de viabilidade usam. ──
-  const calc = React.useMemo(() => calcularPainel(
-    { listings, nomes, cityConfig, saidas: estadoSaidas === 'ready' ? saidas : null, fotos, cubs, agora },
-    { tipo, padrao, bairroId },
-  ), [listings, nomes, cityConfig, saidas, estadoSaidas, fotos, cubs, agora, tipo, padrao, bairroId]);
+  const dados = React.useMemo(
+    () => ({ listings, nomes, cityConfig, saidas: estadoSaidas === 'ready' ? saidas : null, fotos, cubs, agora }),
+    [listings, nomes, cityConfig, saidas, estadoSaidas, fotos, cubs, agora],
+  );
+  const calc = React.useMemo(() => calcularPainel(dados, { tipo, padrao, bairroId }), [dados, tipo, padrao, bairroId]);
+
+  // ── Enviar ao estudo de viabilidade (plano 2026-12-14, F2): o recorte é o da tela,
+  // inclusive o cruzamento como está. undefined = fechado; null = aberto pelo topo. ──
+  const escolha = useEscolhaDoCruzamento();
+  const [enviar, setEnviar] = React.useState<Exclude<IdDaLeitura, 'posicao_do_estudo'> | null | undefined>(undefined);
+  const recorteDaLeitura = React.useMemo<RecorteDaLeitura>(() => ({
+    praca: { id: cityId, nome: nomeDaPraca },
+    bairro: bairroId === TODOS ? null
+      : { id: bairroId, nome: bairroId === SEM_BAIRRO ? 'Sem bairro' : nomes.get(bairroId) ?? 'Bairro sem nome' },
+    tipo, padrao, fonte,
+    cruzamento: { linha: escolha.linha, coluna: escolha.col, medida: escolha.medida },
+  }), [cityId, nomeDaPraca, bairroId, nomes, tipo, padrao, fonte, escolha.linha, escolha.col, escolha.medida]);
+  const enviarCard = (id: Exclude<IdDaLeitura, 'posicao_do_estudo'>) => (
+    <ActionIconButton kind="send" title="Enviar ao estudo de viabilidade" onClick={() => setEnviar(id)} />
+  );
   const {
     reguaApto, reguaCasa, reguas, reguaDoRecorte, recorte, r, todosOsTipos, ehTerreno, codigoCub, cub,
     bairros, oferta, faixas, produto, regraDoProduto, porRegua, viabilidade, suspeitos, tempo, reducoes, meses,
@@ -167,6 +191,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
           {bairrosComAnuncio.map(b => <option key={b.id} value={b.id}>{b.nome}</option>)}
           <option value={SEM_BAIRRO}>Sem bairro</option>
         </select>
+        <Button variant="secondary" onClick={() => setEnviar(null)}>Enviar ao estudo…</Button>
         <p className="text-xs text-gray-500">
           {plural(recorte.length, 'anúncio ativo', 'anúncios ativos')}. Preços pela mediana, nunca pela média; grupo com menos de {AMOSTRA_MINIMA} anúncios não vira número.
           {(tipo === 'Casa' || tipo === CASA_AREA_GRANDE) && ` Casa em terreno de mais de ${decimalBR(AREA_DE_CASA_GRANDE, 0)} m² (chácara, sítio) fica num tipo à parte: o preço dela é sobretudo terra.`}
@@ -183,7 +208,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         ) : (
           <KpiCard destaque label="R$/m² mediano" icon={<Ruler />}
             value={orDash(r.m2Mediano, moneyBRL)}
-            sub={r.m2Mediano != null ? `metade entre ${moneyBRL(r.m2P25!)} e ${moneyBRL(r.m2P75!)} · ${plural(r.comM2, 'anúncio', 'anúncios')}` : 'nenhum anúncio com preço e área'} />
+            sub={r.m2Mediano != null ? `metade entre ${moneyBRL(r.m2P25!)} e ${moneyBRL(r.m2P75!)} · ${r.comM2} com R$/m²` : 'nenhum anúncio com preço e área'} />
         )}
         <KpiCard destaque label="Preço mediano" icon={<DollarSign />}
           value={orDash(r.precoMediano, moneyBRL)}
@@ -201,7 +226,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         {/* R$/m² por bairro ("Todos os tipos": quantos anúncios por bairro) */}
         {todosOsTipos ? (
-        <ChartCard title="Anúncios por bairro"
+        <ChartCard acao={enviarCard('anuncios_por_bairro')} title="Anúncios por bairro"
           subtitle={`Quantos anúncios de todos os tipos cada bairro tem${oferta.length > MAX_BAIRROS_NO_GRAFICO ? ` (os ${MAX_BAIRROS_NO_GRAFICO} com mais)` : ''}. O R$/m² por bairro aparece ao escolher um tipo: terreno e apartamento não se medem juntos. Clique na barra para recortar o painel pelo bairro.`}>
           {oferta.length === 0 ? (
             <ChartEmpty>Nenhum anúncio deste recorte tem bairro.{r.semBairro ? ` ${plural(r.semBairro, 'anúncio está', 'anúncios estão')} sem bairro.` : ''}</ChartEmpty>
@@ -226,7 +251,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
           })()}
         </ChartCard>
         ) : (
-        <ChartCard title="R$/m² por bairro"
+        <ChartCard acao={enviarCard('m2_por_bairro')} title="R$/m² por bairro"
           subtitle={`Mediana do R$/m² de ${doTipo} em cada bairro com ${AMOSTRA_MINIMA} ou mais anúncios${bairros.pequenos ? `; ${plural(bairros.pequenos, 'bairro com menos ficou', 'bairros com menos ficaram')} de fora` : ''}. Clique na barra para recortar o painel pelo bairro.`}>
           {bairros.linhas.length === 0 ? (
             <ChartEmpty>Nenhum bairro tem {AMOSTRA_MINIMA} anúncios de {doTipo} com R$/m².{r.semBairro ? ` ${plural(r.semBairro, 'anúncio ainda está', 'anúncios ainda estão')} sem bairro.` : ''}</ChartEmpty>
@@ -257,7 +282,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         )}
 
         {/* Faixas de preço */}
-        <ChartCard title="Faixas de preço" subtitle={`Quantos anúncios de ${doTipo} em cada faixa de preço pedido: mostra onde a oferta se concentra.`}>
+        <ChartCard acao={enviarCard('faixas_de_preco')} title="Faixas de preço" subtitle={`Quantos anúncios de ${doTipo} em cada faixa de preço pedido: mostra onde a oferta se concentra.`}>
           {faixas.length === 0 ? <ChartEmpty>Nenhum anúncio de {doTipo} neste recorte.</ChartEmpty> : (
             <div style={{ height: alturaPorLinhas(faixas.length) }} role="img"
               aria-label={`Anúncios por faixa de preço: ${faixas.map(f => `${f.rotulo}, ${f.n}`).join('; ')}.`}>
@@ -275,7 +300,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         </ChartCard>
 
         {/* Produto típico */}
-        <ChartCard title={todosOsTipos ? 'Produto típico por tipo' : ehTerreno ? 'Terrenos por tamanho do lote' : 'Produto típico por dormitórios'}
+        <ChartCard acao={enviarCard('produto_tipico')} title={todosOsTipos ? 'Produto típico por tipo' : ehTerreno ? 'Terrenos por tamanho do lote' : 'Produto típico por dormitórios'}
           subtitle={todosOsTipos
             ? 'Quantidade, área, preço e R$/m² medianos de cada tipo de imóvel, cada um com a sua mediana.'
             : ehTerreno
@@ -299,7 +324,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         </ChartCard>
 
         {/* Padrão pela régua da praça (+ lacuna de produto) */}
-        <ChartCard title="Padrão pela régua da praça"
+        <ChartCard acao={enviarCard('padrao_pela_regua')} title="Padrão pela régua da praça"
           subtitle={reguaDoRecorte
             ? `${tipo} por faixa de R$/m² da régua ${reguaDoRecorte.origem === 'praca' ? 'salva nas Regras da Praça' : 'padrão do sistema (nenhuma salva nas Regras da Praça desta organização)'}. Faixa com pouca oferta e pouco tempo no ar aponta produto que falta na praça.${tipo === 'Apartamento' ? ' Abaixo do ticket, o sugerido pela regra: R$/m² mediano da faixa × área média das tipologias.' : ''} Não segue o filtro de padrão acima.`
             : 'Oferta por padrão construtivo, classificada pelo R$/m² na régua das Regras da Praça.'}>
@@ -313,7 +338,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         </ChartCard>
 
         {/* Viabilidade por bairro */}
-        <ChartCard className="lg:col-span-2" title="Viabilidade por bairro: terreno × produto pronto × custo"
+        <ChartCard acao={enviarCard('viabilidade_por_bairro')} className="lg:col-span-2" title="Viabilidade por bairro: terreno × produto pronto × custo"
           subtitle={`R$/m² mediano de cada tipo no bairro (${AMOSTRA_MINIMA}+ anúncios). Venda ÷ CUB = R$/m² do apartamento (ou da casa, sem apartamento) dividido pelo CUB ${padrao === TODOS
             ? `do padrão em que esse R$/m² cai na régua da praça (R8-B, R8-N ou R8-A${reguaCasa ? '' : '; casa sem régua usa R8-N'})${cubs['R8-N']?.referencia ? `, referência ${cubs['R8-N'].referencia}` : ''}`
             : `${codigoCub}${cub ? ` de ${m2BRL(cub.valorM2)}${cub.referencia ? ` (${cub.referencia})` : ' (estimado)'}` : ''}`}. É um indicador de margem bruta: não desconta terreno, impostos, projeto nem corretagem.`}>
@@ -344,10 +369,11 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         </ChartCard>
 
         {/* Cruzamentos: o usuário escolhe linha × coluna × medida */}
-        <MarketCruzamentos anuncios={recorte} reguas={reguas} nomes={nomes} agora={agora} todosOsTipos={todosOsTipos} doTipo={doTipo} />
+        <MarketCruzamentos anuncios={recorte} reguas={reguas} nomes={nomes} agora={agora} todosOsTipos={todosOsTipos} doTipo={doTipo}
+          escolha={escolha} acao={enviarCard('cruzamento')} />
 
         {/* Oportunidades */}
-        <ChartCard title="Oportunidades"
+        <ChartCard acao={enviarCard('oportunidades')} title="Oportunidades"
           subtitle={`Os ${ops.length || 10} anúncios de ${doTipo} com R$/m² mais abaixo da mediana do mesmo bairro${todosOsTipos ? ' e do mesmo tipo' : ''}: terreno na mesma faixa de lote; casa e apartamento com o mesmo número de dormitórios quando há ${AMOSTRA_MINIMA}+ para comparar. Mais de ${percent1(LIMITE_DE_PRECO_SUSPEITO)} abaixo vai para "conferir preço" em Qualidade dos dados. Clique para abrir o anúncio.`}>
           {ops.length === 0 ? (
             <ChartEmpty>Nenhum bairro tem {AMOSTRA_MINIMA} anúncios de {doTipo} para comparar.{r.semBairro ? ` Anúncio sem bairro não entra: ${r.semBairro} neste recorte.` : ''}</ChartEmpty>
@@ -376,7 +402,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         </ChartCard>
 
         {/* Tempo no ar */}
-        <ChartCard title="Tempo no ar"
+        <ChartCard acao={enviarCard('tempo_no_ar')} title="Tempo no ar"
           subtitle={`Dias desde a publicação na imobiliária; ${r.comData} de ${plural(recorte.length, 'anúncio informa', 'anúncios informam')} a data. Pesquisa FipeZap: oferta com mais de ${LIMIAR_DIAS_NO_AR} dias tende a fechar com desconto maior.`}>
           {tempo.length === 0 ? <ChartEmpty>Nenhuma fonte deste recorte publica a data do anúncio, então não dá para medir o tempo no ar.</ChartEmpty> : (
             <>
@@ -401,7 +427,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         </ChartCard>
 
         {/* Velocidade aproximada */}
-        <ChartCard title="Velocidade de saída (aproximada)"
+        <ChartCard acao={enviarCard('velocidade')} title="Velocidade de saída (aproximada)"
           subtitle={`Anúncios de ${doTipo} que saíram do ar por mês, nos últimos ${MESES_DE_SAIDAS} meses. Sair do ar não é vender: o anúncio pode ter sido retirado. É a aproximação possível do VSO (vendas ÷ oferta).`}>
           {estadoSaidas !== 'ready' ? (
             <ChartSourceState state={estadoSaidas} onRetry={() => setTentativa(t => t + 1)} what="os anúncios que saíram do ar" />
@@ -434,7 +460,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         </ChartCard>
 
         {/* Reduções de preço */}
-        <ChartCard title="Reduções de preço"
+        <ChartCard acao={enviarCard('reducoes_de_preco')} title="Reduções de preço"
           subtitle={`Anúncios de ${doTipo} cujo preço mudou desde que o histórico começou${meses[0] ? ` (${meses[0].rotulo})` : ''}: o preço atual contra o anterior. É o desconto no preço pedido que o FipeZap acompanha. Clique para abrir o anúncio.`}>
           {estadoFotos !== 'ready' ? (
             <ChartSourceState state={estadoFotos} onRetry={() => setTentativaFotos(t => t + 1)} what="o histórico de preço" />
@@ -476,7 +502,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         </ChartCard>
 
         {/* Variação mensal */}
-        <ChartCard title="R$/m² mediano mês a mês"
+        <ChartCard acao={enviarCard('m2_mes_a_mes')} title="R$/m² mediano mês a mês"
           subtitle={`Mediana do R$/m² de ${doTipo} em cada mês, com o último preço visto até o fim do mês; entra quem estava no ar no mês. A série começa na primeira foto de preço guardada: antes dela o preço não foi registrado.`}>
           {estadoFotos !== 'ready' ? (
             <ChartSourceState state={estadoFotos} onRetry={() => setTentativaFotos(t => t + 1)} what="o histórico de preço" />
@@ -530,7 +556,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         </ChartCard>
 
         {/* Fontes */}
-        <ChartCard title="Participação por fonte" subtitle={todosOsTipos
+        <ChartCard acao={enviarCard('participacao_por_fonte')} title="Participação por fonte" subtitle={todosOsTipos
           ? 'Quantos anúncios de todos os tipos cada imobiliária publica. O R$/m² de cada uma aparece ao escolher um tipo.'
           : `Quantos anúncios de ${doTipo} cada imobiliária publica; o R$/m² mediano de cada uma aparece ao passar o mouse.`}>
           {fontes.length === 0 ? <ChartEmpty>Nenhum anúncio de {doTipo} neste recorte.</ChartEmpty> : (() => {
@@ -557,7 +583,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
         </ChartCard>
 
         {/* Comodidades */}
-        <ChartCard title="Comodidades mais frequentes"
+        <ChartCard acao={enviarCard('comodidades')} title="Comodidades mais frequentes"
           subtitle={`${comodidades.base} de ${plural(recorte.length, 'anúncio publica', 'anúncios publicam')} comodidades; a barra conta em quantos deles cada uma aparece.`}>
           {comodidades.linhas.length === 0 ? <ChartEmpty>Nenhuma fonte deste recorte publica comodidades.</ChartEmpty> : (
             <div style={{ height: alturaPorLinhas(comodidades.linhas.length) }} role="img"
@@ -647,6 +673,10 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
           )}
         </ChartCard>
       </div>
+
+      {enviar !== undefined && (
+        <MarketEnviarAoEstudoSheet dados={dados} recorte={recorteDaLeitura} calc={calc} inicial={enviar} onClose={() => setEnviar(undefined)} />
+      )}
     </div>
   );
 };

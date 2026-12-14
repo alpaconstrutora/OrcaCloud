@@ -17,7 +17,7 @@ import TabelaDaLeitura from './market/TabelaDaLeitura';
 import ImovibImportarDoPainelSheet from './ImovibImportarDoPainelSheet';
 import { lugarDoMercado, type EnderecoDoEmpreendimento } from '../utils/imovibLugarDoMercado';
 import { tipoDoPainel, TODOS, LIMIAR_DIAS_NO_AR, AMOSTRA_MINIMA } from '../utils/opuraMarketPainel';
-import { posicaoDoEstudo, leituraDaPosicao, descreverRecorte, type LeituraMontada, type RecorteDaLeitura } from '../utils/opuraMarketLeituras';
+import { posicaoDoEstudo, leituraDaPosicao, descreverRecorte, linhaDaLeitura, type LeituraMontada, type RecorteDaLeitura } from '../utils/opuraMarketLeituras';
 
 /**
  * Premissas › Mercado: a conexão com o Painel do mercado do Ópura Market (plano
@@ -110,9 +110,7 @@ const ImovibMercadoDoPainel: React.FC<Props> = ({ study, marketCityId, marketNei
     const gravar = async (novas: LeituraMontada[]) => {
         setGravando(true);
         try {
-            const salvas = await imovibService.salvarLeituras(study.id, novas.map(l => ({
-                leitura: l.leitura, titulo: l.titulo, recorte: l.recorte as unknown as Record<string, unknown>, tabela: l.tabela, nota: l.nota, n_anuncios: l.nAnuncios,
-            })), email);
+            const salvas = await imovibService.salvarLeituras(study.id, novas.map(linhaDaLeitura), email);
             setLeituras(prev => [...prev, ...salvas]);
             showToast(salvas.length === 1 ? 'Leitura gravada no estudo.' : `${salvas.length} leituras gravadas no estudo.`, 'success');
             return true;

@@ -1,4 +1,5 @@
 import type { OpuraMarketListing } from '../types';
+import type { ImovibLeituraDoMercado } from '../types/imovib';
 import type { TabelaDoRelatorio } from './imovibRelatorio';
 import {
   calcularPainel, ofertaPorBairro, padraoEfetivo, faixaDaRegua, rotuloDaFaixa, produtoPorDormitorios,
@@ -390,3 +391,13 @@ export function leituraDaPosicao(p: PosicaoDoEstudo, recorte: RecorteDaLeitura, 
     nAnuncios: p.cidade.comM2,
   };
 }
+
+/** A leitura montada como linha de `imovib_market_readings` (as duas pontas gravam por aqui). */
+export const linhaDaLeitura = (l: LeituraMontada): Pick<ImovibLeituraDoMercado, 'leitura' | 'titulo' | 'recorte' | 'tabela' | 'nota' | 'n_anuncios'> => ({
+  leitura: l.leitura,
+  titulo: l.titulo,
+  recorte: l.recorte as unknown as Record<string, unknown>,
+  tabela: l.tabela,
+  nota: l.nota,
+  n_anuncios: l.nAnuncios,
+});

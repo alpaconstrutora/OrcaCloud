@@ -15,6 +15,7 @@ import {
   Unlock,
   Mail,
   CalendarClock,
+  Send,
 } from 'lucide-react';
 
 export type ActionKind =
@@ -32,7 +33,8 @@ export type ActionKind =
   | 'lock'
   | 'unlock'
   | 'mail'
-  | 'reschedule';
+  | 'reschedule'
+  | 'send';
 
 type Tone = 'neutral' | 'attention' | 'danger';
 type Size = 'md' | 'sm';
@@ -59,6 +61,8 @@ const KIND_DEFAULTS: Record<ActionKind, { Icon: React.ComponentType<{ className?
   // Alterar a data de vencimento (Contrato › Financeiro › Parcelas, 24/10/2026) —
   // ao lado do lápis de "Alterar valor", que precisa de ícone próprio.
   reschedule: { Icon: CalendarClock,   title: 'Alterar vencimento', tone: 'neutral' },
+  // Enviar para outro módulo (Painel do mercado → estudo de viabilidade, 14/12/2026).
+  send:      { Icon: Send,             title: 'Enviar',        tone: 'neutral' },
 };
 
 const TONE_CLASSES: Record<Tone, string> = {

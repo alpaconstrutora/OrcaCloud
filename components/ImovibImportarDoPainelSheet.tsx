@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import type { OpuraMarketNeighborhood } from '../types';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from './ui/sheet';
 import Button from './ui/Button';
-import TabelaDaLeitura from './market/TabelaDaLeitura';
+import ListaDeLeituras from './market/ListaDeLeituras';
 import { PADROES_CONSTRUTIVOS } from './market/MarketTabelaOcorrencias';
 import { calcularPainel, tipoDoPainel, SEM_PADRAO, TODOS, type DadosDoPainel } from '../utils/opuraMarketPainel';
 import { DIMENSOES, MEDIDAS, type Dimensao, type Medida } from '../utils/opuraMarketCruzamento';
@@ -39,7 +39,6 @@ export default function ImovibImportarDoPainelSheet({ dados, praca, bairroDoEstu
     const [coluna, setColuna] = React.useState<Dimensao | typeof SEM_COLUNA>('padrao');
     const [medida, setMedida] = React.useState<Medida>('m2');
     const [escolhidos, setEscolhidos] = React.useState<ReadonlySet<string>>(new Set());
-    const [aberta, setAberta] = React.useState<string | null>(null);
     const [gravando, setGravando] = React.useState(false);
 
     const tipos = React.useMemo(
@@ -102,55 +101,26 @@ export default function ImovibImportarDoPainelSheet({ dados, praca, bairroDoEstu
                     <p className="text-xs text-gray-500">{descreverRecorte(recorte)} · {calc.r.total} anúncios</p>
                 </div>
 
-                <ul className="divide-y divide-gray-100 border border-gray-100 rounded-[10px]">
-                    {resultados.map(({ c, r }) => (
-                        <li key={c.id} className="px-3 py-2.5 space-y-2">
-                            <div className="flex items-start gap-3">
-                                <input
-                                    type="checkbox"
-                                    className="mt-1"
-                                    aria-label={`Importar ${c.titulo}`}
-                                    disabled={!r.ok}
-                                    title={r.ok ? undefined : r.motivo}
-                                    checked={r.ok && escolhidos.has(c.id)}
-                                    onChange={() => alternar(c.id)}
-                                />
-                                <span className="flex-1 min-w-0">
-                                    <span className="block text-sm text-gray-800">{r.ok ? r.leitura.titulo : c.titulo}</span>
-                                    <span className={`block text-xs ${r.ok ? 'text-gray-500' : 'text-amber-700'}`}>{r.ok ? c.descricao : r.motivo}</span>
-                                </span>
-                                {r.ok && (
-                                    <button type="button" onClick={() => setAberta(a => (a === c.id ? null : c.id))}
-                                        aria-expanded={aberta === c.id}
-                                        className="shrink-0 text-xs font-medium text-blue-600 hover:text-blue-800">
-                                        {aberta === c.id ? 'Esconder' : 'Ver prévia'}
-                                    </button>
-                                )}
-                            </div>
-                            {c.id === 'cruzamento' && (
-                                <div className="flex flex-wrap items-center gap-2 pl-7">
-                                    <select aria-label="Linhas do cruzamento" value={linha} onChange={e => setLinha(e.target.value as Dimensao)} className={CAMPO}>
-                                        {DIMENSOES.map(d => <option key={d.valor} value={d.valor}>{d.rotulo}</option>)}
-                                    </select>
-                                    <span className="text-xs text-gray-500">×</span>
-                                    <select aria-label="Colunas do cruzamento" value={coluna} onChange={e => setColuna(e.target.value as Dimensao | typeof SEM_COLUNA)} className={CAMPO}>
-                                        <option value={SEM_COLUNA}>Nenhuma (só o total)</option>
-                                        {DIMENSOES.filter(d => d.valor !== linha).map(d => <option key={d.valor} value={d.valor}>{d.rotulo}</option>)}
-                                    </select>
-                                    <select aria-label="Medida do cruzamento" value={medida} onChange={e => setMedida(e.target.value as Medida)} className={CAMPO}>
-                                        {MEDIDAS.map(m => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}
-                                    </select>
-                                </div>
-                            )}
-                            {r.ok && aberta === c.id && (
-                                <div className="pl-7 space-y-1">
-                                    <TabelaDaLeitura tabela={r.leitura.tabela} rotulo={`Prévia: ${r.leitura.titulo}`} />
-                                    {r.leitura.nota && <p className="text-xs text-gray-500">{r.leitura.nota}</p>}
-                                </div>
-                            )}
-                        </li>
-                    ))}
-                </ul>
+                <ListaDeLeituras
+                    itens={resultados}
+                    escolhidos={escolhidos}
+                    onAlternar={alternar}
+                    extra={id => id === 'cruzamento' && (
+                        <div className="flex flex-wrap items-center gap-2 pl-7">
+                            <select aria-label="Linhas do cruzamento" value={linha} onChange={e => setLinha(e.target.value as Dimensao)} className={CAMPO}>
+                                {DIMENSOES.map(d => <option key={d.valor} value={d.valor}>{d.rotulo}</option>)}
+                            </select>
+                            <span className="text-xs text-gray-500">×</span>
+                            <select aria-label="Colunas do cruzamento" value={coluna} onChange={e => setColuna(e.target.value as Dimensao | typeof SEM_COLUNA)} className={CAMPO}>
+                                <option value={SEM_COLUNA}>Nenhuma (só o total)</option>
+                                {DIMENSOES.filter(d => d.valor !== linha).map(d => <option key={d.valor} value={d.valor}>{d.rotulo}</option>)}
+                            </select>
+                            <select aria-label="Medida do cruzamento" value={medida} onChange={e => setMedida(e.target.value as Medida)} className={CAMPO}>
+                                {MEDIDAS.map(m => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}
+                            </select>
+                        </div>
+                    )}
+                />
             </SheetPanel>
             <SheetFooter>
                 <Button variant="secondary" onClick={onClose}>Cancelar</Button>

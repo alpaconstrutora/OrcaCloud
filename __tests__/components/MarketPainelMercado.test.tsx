@@ -39,7 +39,7 @@ async function abrir(listings: OpuraMarketListing[], motivo?: string, cityConfig
   const onDetalhes = vi.fn();
   const onVerNaTabela = vi.fn();
   const onRemoverRepetidos = vi.fn();
-  render(<MarketPainelMercado listings={listings} neighborhoods={bairros} cityId="c1" uf="MG" cityConfig={cityConfig} filtroFonte={null}
+  render(<MarketPainelMercado listings={listings} neighborhoods={bairros} cityId="c1" nomeDaPraca="Cambuí" fonte={null} uf="MG" cityConfig={cityConfig} filtroFonte={null}
     onDetalhes={onDetalhes} onVerNaTabela={onVerNaTabela} onRemoverRepetidos={onRemoverRepetidos} motivoSemRemover={motivo} />);
   // Em "Todos os padrões", cada bairro usa o CUB do padrão da régua: espera a referência chegar.
   await screen.findByText(/R8-B, R8-N ou R8-A.*referência 11\/2026/);

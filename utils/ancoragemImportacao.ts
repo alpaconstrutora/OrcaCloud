@@ -16,7 +16,7 @@
 // "x deve ser milímetro inteiro dentro de ±1000000" — e essa foi a primeira
 // coisa que o harness encontrou.
 
-import { contornoEmPlanta, type BlueprintModel } from './blueprintKernel';
+import { contornoEmPlanta, type BlueprintModel, type Command } from './blueprintKernel';
 
 export interface CaixaPlana {
   minX: number;
@@ -55,7 +55,7 @@ export function caixaDoDesenho(model: BlueprintModel): CaixaPlana | null {
 }
 
 /** Onde ancorar o que vem do IFC. */
-export type AncoragemIfc = 'ARQUIVO' | 'ORIGEM' | 'DESENHO';
+export type AncoragemIfc = 'ARQUIVO' | 'ORIGEM' | 'DESENHO' | 'PONTO_DE_ORIGEM';
 
 /**
  * Quanto transladar as peças, em mm.
@@ -69,18 +69,46 @@ export type AncoragemIfc = 'ARQUIVO' | 'ORIGEM' | 'DESENHO';
  *
  * Sem desenho existente, `DESENHO` não tem em que se apoiar e não desloca nada:
  * inventar um alvo seria pior que não mexer.
+ *
+ * - `PONTO_DE_ORIGEM` (L3, 14/12/2026): o ponto do arquivo gravado como origem do projeto
+ *   (`origemDoProjeto.noArquivo`, em m) vai para (0, 0). *"um ponto de origem ou um ponto que o usuário
+ *   escolher para que uma importação caia na mesma coordenada que a outra"* — dois arquivos do mesmo
+ *   sistema (o mesmo CAD, a mesma UTM) caem um sobre o outro, sem depender do que cada um traz. Sem origem
+ *   gravada, não desloca.
  */
 export function deslocamentoDaImportacao(
   ancoragem: AncoragemIfc,
   pecas: CaixaPlana | null,
   desenho: CaixaPlana | null,
+  origem: { xM: number; yM: number } | null = null,
 ): { dx: number; dy: number } {
+  if (ancoragem === 'PONTO_DE_ORIGEM') return origem ? { dx: -Math.round(origem.xM * 1000), dy: -Math.round(origem.yM * 1000) } : { dx: 0, dy: 0 };
   if (!pecas || ancoragem === 'ARQUIVO') return { dx: 0, dy: 0 };
   if (ancoragem === 'ORIGEM') return { dx: -pecas.minX, dy: -pecas.minY };
   if (!desenho) return { dx: 0, dy: 0 };
   return {
     dx: (desenho.minX + desenho.maxX) / 2 - (pecas.minX + pecas.maxX) / 2,
     dy: (desenho.minY + desenho.maxY) / 2 - (pecas.minY + pecas.maxY) / 2,
+  };
+}
+
+/** Com origem do projeto gravada, a importação cai nela; sem, vale o padrão de cada painel. */
+export function ancoragemPadrao(model: BlueprintModel, semOrigem: AncoragemIfc): AncoragemIfc {
+  return model.origemDoProjeto?.noArquivo ? 'PONTO_DE_ORIGEM' : semOrigem;
+}
+
+/**
+ * A PRIMEIRA IMPORTAÇÃO DEFINE A ORIGEM (L3): o ponto do arquivo que foi para (0, 0) — `(−dx, −dy)`, em mm do
+ * arquivo — vira `origemDoProjeto.noArquivo` (em m). A cota do zero que já houver fica.
+ */
+export function comandoDeDefinirOrigem(model: BlueprintModel, desloc: { dx: number; dy: number }, definidaPor: string): Command {
+  return {
+    type: 'SetOrigemDoProjeto',
+    origem: {
+      ...(model.origemDoProjeto ?? {}),
+      noArquivo: { xM: (0 - desloc.dx) / 1000, yM: (0 - desloc.dy) / 1000, sistema: 'LOCAL' }, // 0 − dx: nunca −0
+      definidaPor,
+    },
   };
 }
 

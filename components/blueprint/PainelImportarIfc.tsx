@@ -32,6 +32,7 @@ import {
 import { listarArquivos, baixarArquivo, type ArquivoDigital } from '../../services/digitalFileService';
 import { useOrgContext } from '../../hooks/useOrgContext';
 import { camposDaParedePeloModelo, palpiteDeModelo, textoDaParedeDivergente, type ModeloDeParedeDaImportacao } from '../../utils/dxfModeloDaCamada';
+import { DefinirOrigemDoProjeto, OpcaoPontoDeOrigem, useOrigemDaImportacao } from './OrigemDaImportacao';
 
 /**
  * Importar a ESTRUTURA de um IFC para o desenho.
@@ -148,7 +149,9 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar, mod
   const [erro, setErro] = useState<string | null>(null);
   const [preparado, setPreparado] = useState<Preparado | null>(null);
   const [casamento, setCasamento] = useState<Casamento>({});
-  const [ancoragem, setAncoragem] = useState<AncoragemIfc>('ARQUIVO');
+  // L3 (14/12/2026): com origem do projeto, a posição nasce nela; sem, a primeira importação a define.
+  const posicao = useOrigemDaImportacao(model, 'ARQUIVO');
+  const { ancoragem, setAncoragem } = posicao;
   /** Modelo por conjunto de camadas, escolhido à mão (`''` = sem modelo); o que não está aqui segue o palpite. */
   const [escolhaDoConjunto, setEscolhaDoConjunto] = useState<Record<string, string>>({});
 
@@ -354,7 +357,7 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar, mod
     caixaDaEletrica(pecasDeClimatizacaoAImportar, tubosDeClimatizacaoAImportar),
   );
   const doDesenho = caixaDoDesenho(model);
-  const { dx, dy } = deslocamentoDaImportacao(ancoragem, pegada, doDesenho);
+  const { dx, dy } = deslocamentoDaImportacao(ancoragem, pegada, doDesenho, posicao.origem);
   const distanciaMm =
     pegada && doDesenho
       ? Math.hypot(
@@ -480,7 +483,8 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar, mod
       // A prévia não aplicou (o lote vai falhar do mesmo jeito e dizer por quê): entra sem religar.
     }
 
-    if (final.length > 0) onImportar(final);
+    // L3: a primeira importação define a origem do projeto.
+    if (final.length > 0) onImportar([...final, ...posicao.comandosDaOrigem({ dx, dy }, `Importação IFC — ${preparado.nomeArquivo}`)]);
     setPreparado(null);
   }
 
@@ -668,6 +672,7 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar, mod
                 aria-label="Onde ancorar o modelo importado"
                 className="mt-1 h-7 w-full rounded-[6px] border border-gray-300 px-1.5 text-[11px] text-slate-800 bg-white enabled:hover:border-gray-400"
               >
+                <OpcaoPontoDeOrigem temOrigem={!!posicao.origem} />
                 <option value="ARQUIVO">Manter as coordenadas do arquivo</option>
                 <option value="ORIGEM">Encostar na origem do desenho</option>
                 <option value="DESENHO" disabled={!doDesenho}>
@@ -675,6 +680,7 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar, mod
                   {!doDesenho && ' (nada desenhado ainda)'}
                 </option>
               </select>
+              <DefinirOrigemDoProjeto o={posicao} />
               {(dx !== 0 || dy !== 0) && (
                 <p className="mt-1 text-[10px] text-slate-400">
                   Desloca {m2(dx)} m em X e {m2(dy)} m em Y.

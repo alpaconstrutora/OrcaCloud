@@ -190,14 +190,21 @@ Em `utils/blueprintKernel/` (`model.ts`, `commands.ts`, `canonical.ts`, `units.t
 ## Estado
 
 - [x] L0 — kernel 0.127.0 (origem do projeto, cota do vértice, um lote só) — no ar: #1101 (b7946d341, 14/12)
-- [ ] L1 — "Substituir o lote?" em todo caminho — em revisão (14/12): `utils/blueprintSubstituirLote.ts` (`loteDoEstudo`,
+- [x] L1 — "Substituir o lote?" em todo caminho — no ar: #1102 (18faed79b, 14/12): `utils/blueprintSubstituirLote.ts` (`loteDoEstudo`,
   `comandosParaApagarLote`, `perguntaDeSubstituirLote`, `decidirSobreOLote`); ligado em Terreno (ao armar), Digitar (sai a
   caixinha), Mapa (deixa de recusar), ficha (botão com lote), Construir (pergunta em vez de erro), topografia, PDF,
   Linha → Terreno, DXF/DWG e Collada (estudo inteiro; sem provedor, o lote atual fica)
-- [ ] L2 — lote pela topografia com cota — em revisão (14/12): o contorno de `importarPontos` traz nome/código/cota
+- [x] L2 — lote pela topografia com cota — no ar: #1105 (8e251af35, 14/12): o contorno de `importarPontos` traz nome/código/cota
   (código de divisa, polilinha DXF com Z/elevação, `<Start>` 3D do LandXML, e o ponto medido a até 5 cm do vértice);
   `utils/blueprintLoteDaTopografia.ts` (referências = vértices com cota + RN, sugerida = 1º marco; a cota escolhida =
   elevação do pavimento → `SetOrigemDoProjeto.cotaM`; vértices com nome/tipo/cota); escolha da cota na importação;
   pergunta "Trocar a cota do zero?" quando já havia outra; coluna "Cota (m)" no Quadro de divisas; botão "Levantamento"
   primeiro no grupo Lote. ⚠️ "meio da frente" não dá na importação (o lote novo ainda não tem frente): fica o 1º marco.
-- [ ] L3 — ponto de origem nas importações
+- [ ] L3a — ponto de origem nas importações — em revisão (14/12): Posição "Ponto de origem do projeto"
+  (`PONTO_DE_ORIGEM`, `dx,dy = −origem·1000`) no DXF/DWG, IFC, SketchUp e na topografia (AUTO usa a origem quando há);
+  sem origem, a primeira importação a define (caixinha marcada, `SetOrigemDoProjeto` com o ponto do arquivo que foi
+  para o zero; `components/blueprint/OrigemDaImportacao.tsx`); o levantamento que lança o lote grava a origem junto da
+  cota; painel "Ponto de origem do projeto" em Dados do lote › Onde fica (X/Y do arquivo, sistema — com nome é UTM,
+  vazio é local —, cota do zero, Limpar). De passagem: com lote FECHADO a topografia não oferecia lançar outro (lacuna
+  do L1) — passa a oferecer e perguntar.
+- [ ] L3b — "Por um ponto": clicar um ponto na prévia do arquivo e o ponto correspondente no desenho (ou digitar)

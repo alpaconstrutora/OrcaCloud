@@ -1597,8 +1597,10 @@ interface Props {
    * CLIQUE ARMADO (09/12/2026): um painel pediu "clique no desenho" (o contorno do lote no PDF, a camada do lote no
    * desenho guardado do DXF). Presente, o próximo clique esquerdo devolve o PONTO DO MUNDO e não faz mais nada — a
    * ferramenta ativa não desenha. Escape devolve `null` (desistir). Quem recebe desarma: é de um tiro só.
+   * `encaixado` (L3b, 14/12/2026): o mesmo clique com o ímã das ferramentas (canto, face, grade) — "Por um ponto" alinha
+   * a importação a um canto do desenho, e o clique solto erraria o canto por centímetros.
    */
-  onPontoArmado?: ((p: Point | null) => void) | null;
+  onPontoArmado?: ((p: Point | null, encaixado?: Point) => void) | null;
   /** Em calibração: recebe os dois pontos clicados, em PIXEL DA IMAGEM. */
   onCalibrar?: (p1: PontoPx, p2: PontoPx) => void;
   /** Formas MEDIDAS já gravadas, para desenhar. */
@@ -11327,7 +11329,8 @@ export default function BlueprintCanvas({
     // sem que nenhum desses caminhos precise saber que ela existe.
     // CLIQUE ARMADO — também antes de tudo, pelo mesmo motivo da região.
     if (onPontoArmado) {
-      onPontoArmado({ x: Math.round(mundo.x), y: Math.round(mundo.y) });
+      const ima = capturarTracado(mundo);
+      onPontoArmado({ x: Math.round(mundo.x), y: Math.round(mundo.y) }, { x: Math.round(ima.x), y: Math.round(ima.y) });
       return;
     }
     if (regiaoArmada) {

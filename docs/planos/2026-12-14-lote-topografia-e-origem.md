@@ -207,4 +207,8 @@ Em `utils/blueprintKernel/` (`model.ts`, `commands.ts`, `canonical.ts`, `units.t
   cota; painel "Ponto de origem do projeto" em Dados do lote › Onde fica (X/Y do arquivo, sistema — com nome é UTM,
   vazio é local —, cota do zero, Limpar). De passagem: com lote FECHADO a topografia não oferecia lançar outro (lacuna
   do L1) — passa a oferecer e perguntar.
-- [ ] L3b — "Por um ponto": clicar um ponto na prévia do arquivo e o ponto correspondente no desenho (ou digitar)
+- [ ] L3b — "Por um ponto" — em revisão (14/12): Posição "Por um ponto" no DXF/DWG; o canto do arquivo apontado na
+  prévia (encaixa no canto do arquivo mais perto, até 50 cm) e o canto do desenho apontado com o ímã do editor (o clique
+  armado do canvas passa a devolver também o ponto encaixado), ou os dois digitados em m; o Importar espera os dois e
+  diz qual falta. Qualquer posição que jogue o desenho a mais de 900 m do zero é recusada na tela (antes só "Manter as
+  coordenadas"). IFC e SketchUp ficam só com a origem do projeto (não têm prévia para apontar).

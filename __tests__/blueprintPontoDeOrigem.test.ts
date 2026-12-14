@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, type BlueprintModel } from '../utils/blueprintKernel';
-import { ancoragemPadrao, caixaDePontos, comandoDeDefinirOrigem, deslocamentoDaImportacao } from '../utils/ancoragemImportacao';
+import { ancoragemPadrao, caixaDePontos, comandoDeDefinirOrigem, deslocamentoDaImportacao, verticeMaisPerto } from '../utils/ancoragemImportacao';
 import { importarPontos } from '../utils/blueprintTopografiaImportacao';
 import { comandosDoLoteDaTopografia } from '../utils/blueprintLoteDaTopografia';
 
@@ -88,5 +88,25 @@ describe('o DWG do arquiteto e o levantamento caem um sobre o outro', () => {
     const m1 = r.contorno!.pontos[0];
     expect(m1.x + o.xM * 1000).toBeCloseTo(1_000_000, 0);
     expect(m1.y + o.yM * 1000).toBeCloseTo(2_000_000, 0);
+  });
+});
+
+describe('"Por um ponto" (L3b)', () => {
+  const pecas = { minX: 500_000, minY: 300_000, maxX: 504_000, maxY: 300_150 };
+
+  it('o ponto do arquivo cai no ponto do desenho', () => {
+    const par = { noArquivo: { x: 500_000, y: 300_000 }, noDesenho: { x: 10_000, y: 20_000 } };
+    expect(deslocamentoDaImportacao('POR_UM_PONTO', pecas, null, null, par)).toEqual({ dx: -490_000, dy: -280_000 });
+  });
+
+  it('enquanto falta um dos pontos, a prévia fica encostada na origem — é nela que se aponta', () => {
+    expect(deslocamentoDaImportacao('POR_UM_PONTO', pecas, null, null, { noArquivo: { x: 1, y: 2 }, noDesenho: null })).toEqual({ dx: -500_000, dy: -300_000 });
+    expect(deslocamentoDaImportacao('POR_UM_PONTO', pecas, null, null, null)).toEqual({ dx: -500_000, dy: -300_000 });
+  });
+
+  it('o canto mais perto dentro da tolerância; longe de todos, nenhum', () => {
+    const cantos = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];
+    expect(verticeMaisPerto(cantos, { x: 90, y: 20 }, 50)).toEqual({ x: 100, y: 0 });
+    expect(verticeMaisPerto(cantos, { x: 50, y: 50 }, 50)).toBeNull();
   });
 });

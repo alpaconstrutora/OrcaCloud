@@ -55,7 +55,17 @@ export function caixaDoDesenho(model: BlueprintModel): CaixaPlana | null {
 }
 
 /** Onde ancorar o que vem do IFC. */
-export type AncoragemIfc = 'ARQUIVO' | 'ORIGEM' | 'DESENHO' | 'PONTO_DE_ORIGEM';
+export type AncoragemIfc = 'ARQUIVO' | 'ORIGEM' | 'DESENHO' | 'PONTO_DE_ORIGEM' | 'POR_UM_PONTO';
+
+/**
+ * "POR UM PONTO" (L3b): um ponto do arquivo (mm do arquivo, já na escala) e o ponto do desenho (mm do modelo) onde ele
+ * deve cair. Serve para arquivos de sistemas diferentes — o DWG do arquiteto × a UTM do topógrafo —, que a origem do
+ * projeto não alinha.
+ */
+export interface ParDePontos {
+  noArquivo: { x: number; y: number } | null;
+  noDesenho: { x: number; y: number } | null;
+}
 
 /**
  * Quanto transladar as peças, em mm.
@@ -75,13 +85,24 @@ export type AncoragemIfc = 'ARQUIVO' | 'ORIGEM' | 'DESENHO' | 'PONTO_DE_ORIGEM';
  *   escolher para que uma importação caia na mesma coordenada que a outra"* — dois arquivos do mesmo
  *   sistema (o mesmo CAD, a mesma UTM) caem um sobre o outro, sem depender do que cada um traz. Sem origem
  *   gravada, não desloca.
+ * - `POR_UM_PONTO` (L3b): o ponto do arquivo (`par.noArquivo`) cai no ponto do desenho (`par.noDesenho`) — para
+ *   arquivos de sistemas diferentes. Enquanto falta um dos dois, encosta na origem como `ORIGEM` (a prévia em que se
+ *   aponta o ponto do arquivo).
  */
 export function deslocamentoDaImportacao(
   ancoragem: AncoragemIfc,
   pecas: CaixaPlana | null,
   desenho: CaixaPlana | null,
   origem: { xM: number; yM: number } | null = null,
+  par: ParDePontos | null = null,
 ): { dx: number; dy: number } {
+  if (ancoragem === 'POR_UM_PONTO') {
+    if (par?.noArquivo && par.noDesenho) {
+      return { dx: Math.round(par.noDesenho.x - par.noArquivo.x), dy: Math.round(par.noDesenho.y - par.noArquivo.y) };
+    }
+    // Enquanto falta um dos pontos, a prévia fica encostada na origem: é nela que se aponta o ponto do arquivo.
+    return pecas ? { dx: -pecas.minX, dy: -pecas.minY } : { dx: 0, dy: 0 };
+  }
   if (ancoragem === 'PONTO_DE_ORIGEM') return origem ? { dx: -Math.round(origem.xM * 1000), dy: -Math.round(origem.yM * 1000) } : { dx: 0, dy: 0 };
   if (!pecas || ancoragem === 'ARQUIVO') return { dx: 0, dy: 0 };
   if (ancoragem === 'ORIGEM') return { dx: -pecas.minX, dy: -pecas.minY };
@@ -90,6 +111,27 @@ export function deslocamentoDaImportacao(
     dx: (desenho.minX + desenho.maxX) / 2 - (pecas.minX + pecas.maxX) / 2,
     dy: (desenho.minY + desenho.maxY) / 2 - (pecas.minY + pecas.maxY) / 2,
   };
+}
+
+/**
+ * O canto do arquivo mais perto do clique (até `toleranciaMm`), para "Por um ponto": a prévia não tem ímã, e um
+ * clique solto erraria o canto por centímetros — o arquivo inteiro cairia deslocado por eles. Sem canto perto, `null`.
+ */
+export function verticeMaisPerto(
+  vertices: readonly { x: number; y: number }[],
+  p: { x: number; y: number },
+  toleranciaMm: number,
+): { x: number; y: number } | null {
+  let melhor: { x: number; y: number } | null = null;
+  let dMelhor = toleranciaMm;
+  for (const v of vertices) {
+    const d = Math.hypot(v.x - p.x, v.y - p.y);
+    if (d <= dMelhor) {
+      melhor = v;
+      dMelhor = d;
+    }
+  }
+  return melhor ? { x: melhor.x, y: melhor.y } : null;
 }
 
 /** Com origem do projeto gravada, a importação cai nela; sem, vale o padrão de cada painel. */

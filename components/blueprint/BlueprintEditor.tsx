@@ -3018,13 +3018,16 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * CLIQUE ARMADO (09/12/2026): qual painel pediu "clique no desenho" e o último ponto devolvido a ele. De um tiro
    * só (como a região): o clique desarma e reabre a gaveta; `seq` novo a cada clique para o painel não repetir.
    */
-  const [cliqueArmadoPor, setCliqueArmadoPor] = useState<'dxf-lote' | 'pdf-lote' | null>(null);
-  const [pontoClicado, setPontoClicado] = useState<{ seq: number; alvo: 'dxf-lote' | 'pdf-lote'; p: Point } | null>(null);
+  // L3b: `dxf-ponto-*` são os dois cliques do "Por um ponto" da importação de DXF (o canto do arquivo na prévia e o
+  // canto do desenho, este com o ímã — `encaixado`).
+  type AlvoDoClique = 'dxf-lote' | 'pdf-lote' | 'dxf-ponto-arquivo' | 'dxf-ponto-desenho';
+  const [cliqueArmadoPor, setCliqueArmadoPor] = useState<AlvoDoClique | null>(null);
+  const [pontoClicado, setPontoClicado] = useState<{ seq: number; alvo: AlvoDoClique; p: Point; encaixado: Point } | null>(null);
   // Trocar (ou fechar) a tarefa desarma: senão o clique ficaria armado para uma tela que já não está aberta.
   useEffect(() => {
     setCliqueArmadoPor(null);
   }, [tarefaAberta]);
-  const armarClique = (alvo: 'dxf-lote' | 'pdf-lote') => {
+  const armarClique = (alvo: AlvoDoClique) => {
     setCliqueArmadoPor((atual) => {
       const novo = atual === alvo ? null : alvo;
       setDrawerRecolhido(novo !== null);
@@ -19524,11 +19527,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   regiaoArmada={((tarefaAberta === 'gerar-paredes' || tarefaAberta === 'importar-dxf') && regiaoArmada) || recorteArmado !== null}
                   onPontoArmado={
                     cliqueArmadoPor && (tarefaAberta === 'importar-dxf' || tarefaAberta === 'gerar-paredes')
-                      ? (p) => {
+                      ? (p, encaixado) => {
                           const alvo = cliqueArmadoPor;
                           setCliqueArmadoPor(null);
                           setDrawerRecolhido(false);
-                          if (p) setPontoClicado((ant) => ({ seq: (ant?.seq ?? 0) + 1, alvo, p }));
+                          if (p) setPontoClicado((ant) => ({ seq: (ant?.seq ?? 0) + 1, alvo, p, encaixado: encaixado ?? p }));
                         }
                       : null
                   }
@@ -23426,6 +23429,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               onArmarClique={() => armarClique('dxf-lote')}
               cliqueArmado={cliqueArmadoPor === 'dxf-lote'}
               pontoClicado={pontoClicado?.alvo === 'dxf-lote' ? pontoClicado : null}
+              onArmarPonto={(qual) => armarClique(qual === 'ARQUIVO' ? 'dxf-ponto-arquivo' : 'dxf-ponto-desenho')}
+              pontoArmado={cliqueArmadoPor === 'dxf-ponto-arquivo' ? 'ARQUIVO' : cliqueArmadoPor === 'dxf-ponto-desenho' ? 'DESENHO' : null}
+              pontoDoAlinhamento={
+                pontoClicado?.alvo === 'dxf-ponto-arquivo'
+                  ? { seq: pontoClicado.seq, qual: 'ARQUIVO', p: pontoClicado.p }
+                  : pontoClicado?.alvo === 'dxf-ponto-desenho'
+                    ? { seq: pontoClicado.seq, qual: 'DESENHO', p: pontoClicado.encaixado }
+                    : null
+              }
               modelos={modelosDaImportacao}
             />
           )}

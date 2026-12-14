@@ -33,13 +33,15 @@ import {
   caixaDePontos,
   caixaDoDesenho,
   deslocamentoDaImportacao,
+  verticeMaisPerto,
   type AncoragemIfc,
+  type ParDePontos,
 } from '../../utils/ancoragemImportacao';
 import { cmParaMm, mmParaCm } from '../../utils/blueprintMedidaCm';
 import { comandoDoGuardaCorpoImportado } from '../../utils/blueprintGuardaCorpoNaParede';
 import { comandosDoLoteImportado, contornosDosSegmentos, NOME_DE_CAMADA_DE_LOTE, segmentoMaisPerto } from '../../utils/blueprintLoteDeLinhas';
 import { useEscolhaOuNulo } from '../ui/confirm';
-import { DefinirOrigemDoProjeto, OpcaoPontoDeOrigem, useOrigemDaImportacao } from './OrigemDaImportacao';
+import { AlinharPorUmPonto, DefinirOrigemDoProjeto, OpcaoPontoDeOrigem, OpcaoPorUmPonto, useOrigemDaImportacao } from './OrigemDaImportacao';
 import { decidirSobreOLote, loteDoEstudo, type DecisaoDoLote } from '../../utils/blueprintSubstituirLote';
 import ContornosDoLoteImportado from './ContornosDoLoteImportado';
 import { usePreviaDasParedes, type ParedeProposta } from './usePreviaDasParedes';
@@ -178,6 +180,13 @@ interface Props {
   cliqueArmado?: boolean;
   pontoClicado?: { seq: number; p: Point } | null;
   /**
+   * "POR UM PONTO" (L3b, 14/12/2026): os dois cliques do alinhamento — o canto do arquivo na prévia (`ARQUIVO`, ponto
+   * solto, que o painel encaixa no canto do arquivo mais perto) e o canto do desenho (`DESENHO`, já com o ímã).
+   */
+  onArmarPonto?: (qual: 'ARQUIVO' | 'DESENHO') => void;
+  pontoArmado?: 'ARQUIVO' | 'DESENHO' | null;
+  pontoDoAlinhamento?: { seq: number; qual: 'ARQUIVO' | 'DESENHO'; p: Point } | null;
+  /**
    * MODELOS DE COMPONENTES (09/12/2026): os modelos ativos do cadastro (portas, janelas, guarda-corpos, muros). Com eles,
    * cada camada de Janela/Porta/Guarda-corpo/Muro ganha o seletor "Modelo" (palpite pelo nome, sem memória entre
    * importações). Sem a lista, o seletor não aparece e a importação é a de sempre. Os de móvel e louça (`COMPONENTE`,
@@ -263,7 +272,7 @@ function textoDaLarguraDivergente(lista: readonly { nome: string; declaradaMm: n
   return `${lista.length} ${lista.length === 1 ? 'porta' : 'portas'} com a largura do nome diferente do vão — ficou o vão: ${grupos.join('; ')}`;
 }
 
-export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onFundo, fundoAtivo = false, onDesenhoGuardado, onRegravarDesenho, regiao = null, regiaoArmada = false, onArmarRegiao, onLimparRegiao, onPreviaDoLote, onPreviaDasParedes, onArmarClique, cliqueArmado = false, pontoClicado = null, modelos }: Props) {
+export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onFundo, fundoAtivo = false, onDesenhoGuardado, onRegravarDesenho, regiao = null, regiaoArmada = false, onArmarRegiao, onLimparRegiao, onPreviaDoLote, onPreviaDasParedes, onArmarClique, cliqueArmado = false, pontoClicado = null, onArmarPonto, pontoArmado = null, pontoDoAlinhamento = null, modelos }: Props) {
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [preparado, setPreparado] = useState<Preparado | null>(null);
@@ -295,6 +304,9 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   // L3 (14/12/2026): com origem do projeto, a posição nasce nela; sem, a primeira importação a define.
   const posicao = useOrigemDaImportacao(model, 'ORIGEM');
   const { ancoragem, setAncoragem } = posicao;
+  /** "Por um ponto" (L3b): o canto do arquivo (mm do arquivo, na escala) e onde ele cai no desenho (mm do modelo). */
+  const [par, setPar] = useState<ParDePontos>({ noArquivo: null, noDesenho: null });
+  const [avisoDoPonto, setAvisoDoPonto] = useState<string | null>(null);
   /** Espessuras DESMARCADAS pela pessoa (P2.34) — por arquivo, zera a cada leitura. */
   const [espessurasFora, setEspessurasFora] = useState<Set<number>>(new Set());
   /** PADRÃO ÒPURA (P2.35): ler pelo padrão quando o arquivo o segue; a pessoa pode desligar e ler como DXF comum. */
@@ -366,6 +378,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       setEscolhaDoEsquadro(null);
       setUsarOpura(true);
       setDaPrancha(null);
+      setPar({ noArquivo: null, noDesenho: null });
+      setAvisoDoPonto(null);
       setTerrenoEscolhido(0);
       setCriarLotes(false);
     } catch (e) {
@@ -543,7 +557,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const totalDeAberturas = aberturasQueEntram.length;
 
   const pegada = caixaDePontos([...[...paredes, ...guardaCorpos, ...muros].flatMap((p) => [p.a, p.b]), ...aneisDoLote.flat(), ...pecasNaRegiao.map((p) => p.at)]);
-  const desloc = deslocamentoDaImportacao(ancoragem, pegada, caixaDoDesenho(model), posicao.origem);
+  const desloc = deslocamentoDaImportacao(ancoragem, pegada, caixaDoDesenho(model), posicao.origem, par);
   // P2.38: o desenho da prancha entra onde a planta de fundo está — é o que faz o gerado cair em cima dela.
   // MILÍMETRO INTEIRO (14/12/2026): o deslocamento da prancha vem da calibração em pixel e é fracionado (−145,66…); a
   // parede gravava a fração e as varandas do Garden não fechavam. O kernel também arredonda; aqui é para a PRÉVIA ser
@@ -590,9 +604,39 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     setAvisoDoClique(`Camada ${camada} passou para Lote/Terreno.`);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só o clique novo (seq) dispara; o resto é lido no momento.
   }, [seqDoClique]);
+  // "POR UM PONTO" (L3b): o clique na PRÉVIA volta ao arquivo pelo deslocamento dela e encaixa no canto do arquivo mais
+  // perto (até 50 cm) — a prévia não tem ímã, e errar o canto por centímetros deslocaria o arquivo inteiro por eles. O
+  // clique no DESENHO já vem com o ímã do editor. Pelo `seq`, como o da linha do lote.
+  const seqDoPonto = pontoDoAlinhamento?.seq ?? 0;
+  useEffect(() => {
+    if (!pontoDoAlinhamento || !preparado || daPrancha) return;
+    const { qual, p } = pontoDoAlinhamento;
+    if (qual === 'DESENHO') {
+      setPar((a) => ({ ...a, noDesenho: p }));
+      return;
+    }
+    const noArquivo = { x: p.x - dx, y: p.y - dy };
+    const cantos = [
+      ...preparado.segmentos.flatMap((s) => [s.a, s.b]).map((q) => ({ x: q.x * mmPorUnidade, y: q.y * mmPorUnidade })),
+      ...paredes.flatMap((w) => [w.a, w.b]),
+      ...aneisDoLote.flat(),
+    ];
+    const canto = verticeMaisPerto(cantos, noArquivo, 500);
+    setPar((a) => ({ ...a, noArquivo: canto ?? { x: Math.round(noArquivo.x), y: Math.round(noArquivo.y) } }));
+    setAvisoDoPonto(canto ? null : 'Nenhum canto do arquivo a até 50 cm do clique: ficou o ponto clicado. Aproxime o zoom e clique em cima do canto.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só o clique novo (seq) dispara; o resto é lido no momento.
+  }, [seqDoPonto]);
+  // O ponto do arquivo é medido na escala do momento: trocar a unidade o invalida.
+  useEffect(() => {
+    setPar((a) => (a.noArquivo ? { ...a, noArquivo: null } : a));
+  }, [mmPorUnidade]);
   // O lote é do ESTUDO (L1, 14/12/2026): o de outro pavimento também conta.
   const jaTemTerreno = useMemo(() => loteDoEstudo(model) !== null, [model]);
   const longe = !!pegada && Math.max(Math.abs(pegada.minX), Math.abs(pegada.maxX), Math.abs(pegada.minY), Math.abs(pegada.maxY)) > 900_000;
+  // O MESMO limite onde o desenho CAI (L3b): pela origem do projeto ou por um ponto, um arquivo de outro sistema pode
+  // cair a quilômetros do zero — e o kernel recusaria a importação inteira.
+  const longeNaPosicao = !daPrancha && ancoragem !== 'ARQUIVO' && !!pegada && Math.max(Math.abs(pegada.minX + dx), Math.abs(pegada.maxX + dx), Math.abs(pegada.minY + dy), Math.abs(pegada.maxY + dy)) > 900_000;
+  const faltaOPar = !daPrancha && ancoragem === 'POR_UM_PONTO' && !(par.noArquivo && par.noDesenho);
 
   const espessuras = [...new Set(paredes.map((p) => p.espessuraMm))].sort((a, b) => a - b);
   const comprimentoTotal = paredes.reduce((s, p) => s + p.comprimentoMm, 0);
@@ -1204,8 +1248,27 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               <option value="ORIGEM">Encostar na origem</option>
               <option value="DESENHO">Centralizar no desenho</option>
               <option value="ARQUIVO">Manter as coordenadas do arquivo</option>
+              <OpcaoPorUmPonto />
             </select>
           </label>
+          )}
+          {!daPrancha && ancoragem === 'POR_UM_PONTO' && (
+            <AlinharPorUmPonto
+              par={par}
+              onPar={(p) => {
+                setPar(p);
+                setAvisoDoPonto(null);
+              }}
+              pontoArmado={pontoArmado}
+              onArmarPonto={onArmarPonto}
+              aviso={avisoDoPonto}
+            />
+          )}
+          {longeNaPosicao && (
+            <p className="mt-0.5 text-[10px] font-medium text-red-700" data-testid="aviso-longe-posicao">
+              Nesta posição o desenho cairia a mais de 900 m do zero, e acima de 1.000 m o desenho recusa a importação —
+              confira {ancoragem === 'POR_UM_PONTO' ? 'os dois pontos' : ancoragem === 'PONTO_DE_ORIGEM' ? 'se o arquivo está no mesmo sistema da origem do projeto' : 'a posição'}.
+            </p>
           )}
           {!daPrancha && <DefinirOrigemDoProjeto o={posicao} />}
           {!daPrancha && ancoragem === 'ARQUIVO' && pegada && (
@@ -1440,7 +1503,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
             <button
               type="button"
               onClick={() => void importar()}
-              disabled={paredes.length + outrosElementos + doLoteQueEntra === 0 || !levelIdAtivo || importando || (!daPrancha && ancoragem === 'ARQUIVO' && longe) || faltaEscolherEsquadro}
+              disabled={paredes.length + outrosElementos + doLoteQueEntra === 0 || !levelIdAtivo || importando || (!daPrancha && ancoragem === 'ARQUIVO' && longe) || longeNaPosicao || faltaOPar || faltaEscolherEsquadro}
               title={
                 !levelIdAtivo
                   ? 'Escolha um pavimento antes de importar'
@@ -1450,7 +1513,11 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                       : 'Nenhuma parede reconhecida nas camadas marcadas'
                     : !daPrancha && ancoragem === 'ARQUIVO' && longe
                       ? 'O desenho está longe demais da origem — escolha outra posição'
-                      : faltaEscolherEsquadro
+                      : faltaOPar
+                        ? `Por um ponto: falta ${par.noArquivo ? 'o ponto no desenho' : par.noDesenho ? 'o ponto do arquivo' : 'apontar o ponto do arquivo e o do desenho'}`
+                        : longeNaPosicao
+                          ? 'Nesta posição o desenho cairia longe demais do zero — confira a posição'
+                          : faltaEscolherEsquadro
                         ? MOTIVO_SEM_ESCOLHA_DO_ESQUADRO
                         : undefined
               }

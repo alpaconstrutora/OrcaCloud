@@ -232,6 +232,55 @@ export function trechosDasCamadas(
 }
 
 /**
+ * MURO ENCOSTADO NA DIVISA (14/12/2026, print do usuário: vão entre a divisa do lote e a face do muro). Na planta da
+ * prefeitura o muro do lote é UMA linha a 150 mm da linha da divisa (48 de 48 traços de `TOP - MURO` que acompanham
+ * `TOP - DIVISA`): a divisa é a face de fora e a linha, a de dentro. Tomada como EIXO (`trechosDasCamadas`), a linha
+ * fazia o muro escorregar meia espessura — 75 mm de vão até a divisa.
+ *
+ * A linha SEM PAR (`espessuraMm` nula) paralela a uma divisa, sobreposta a ela em ao menos metade do comprimento e a
+ * uma distância dentro da faixa de espessura do muro, vira a FAIXA entre as duas: eixo no meio, a distância como
+ * espessura. Com mais de uma, a mais próxima. Linha em cima da divisa (abaixo da espessura mínima) fica como está.
+ * `divisas` no mesmo quadro e unidade dos trechos (mm do arquivo, antes do deslocamento).
+ */
+export function encostarMuroNaDivisa(
+  trechos: readonly TrechoDaCamada[],
+  divisas: readonly { a: Ponto; b: Ponto }[],
+  faixa: { espessuraMinMm: number; espessuraMaxMm: number },
+): TrechoDaCamada[] {
+  return trechos.map((t) => {
+    if (t.espessuraMm !== null) return t;
+    const L = Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y);
+    if (L <= 0) return t;
+    let melhor: { distancia: number; nx: number; ny: number } | null = null;
+    for (const v of divisas) {
+      const Lv = Math.hypot(v.b.x - v.a.x, v.b.y - v.a.y);
+      if (Lv <= 0) continue;
+      const ux = (v.b.x - v.a.x) / Lv;
+      const uy = (v.b.y - v.a.y) / Lv;
+      if (Math.abs((ux * (t.b.x - t.a.x) + uy * (t.b.y - t.a.y)) / L) < 0.999) continue;
+      // Distância com sinal à linha da divisa (normal à esquerda dela), nas duas pontas do traço.
+      const lado = (q: Ponto) => (q.x - v.a.x) * -uy + (q.y - v.a.y) * ux;
+      const da = lado(t.a);
+      const db = lado(t.b);
+      if (Math.sign(da) !== Math.sign(db)) continue;
+      const distancia = (Math.abs(da) + Math.abs(db)) / 2;
+      if (distancia < faixa.espessuraMinMm || distancia > faixa.espessuraMaxMm) continue;
+      const ao = (q: Ponto) => (q.x - v.a.x) * ux + (q.y - v.a.y) * uy;
+      const sobreposicao = Math.min(Math.max(ao(t.a), ao(t.b)), Lv) - Math.max(Math.min(ao(t.a), ao(t.b)), 0);
+      if (sobreposicao < 0.5 * L) continue;
+      if (melhor && melhor.distancia <= distancia) continue;
+      // Rumo à divisa: contra o lado em que o traço está.
+      const s = da > 0 ? -1 : 1;
+      melhor = { distancia, nx: -uy * s, ny: ux * s };
+    }
+    if (!melhor) return t;
+    const meio = melhor.distancia / 2;
+    const mover = (q: Ponto): Ponto => ({ x: Math.round(q.x + melhor!.nx * meio), y: Math.round(q.y + melhor!.ny * meio) });
+    return { ...t, a: mover(t.a), b: mover(t.b), espessuraMm: Math.round(melhor.distancia) };
+  });
+}
+
+/**
  * O MESMO GUARDA-CORPO EM VÁRIAS LINHAS (05/12/2026). Nas plantas reais o guarda-corpo vem com 3–4 linhas: o
  * corrimão de 30 mm dentro de uma faixa de 150–200 mm, ou dois perfis de 50 mm a 100 mm um do outro. A leitura
  * por par (`trechosDasCamadas`) faz um trecho de cada par e de cada linha solta — o tipo-limpa v3 dava 27

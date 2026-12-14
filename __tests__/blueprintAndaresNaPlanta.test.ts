@@ -66,7 +66,7 @@ describe('situacoesDosPavimentos', () => {
 
     const solto = situacaoDoPavimento(s, 'outro');
     expect(solto.tipo).toBe('SEM_TORRE');
-    expect(textoDaSituacao(solto)).toBe('Sem torre');
+    expect(textoDaSituacao(solto)).toBe('Não ligado aos andares');
     expect(torresDaSituacao(solto)).toEqual([]);
   });
 

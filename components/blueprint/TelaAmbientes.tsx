@@ -342,6 +342,18 @@ export default function TelaAmbientes({
   const rotuloDaUnidadeId = useMemo(() => new Map(unidades.map((u) => [u.id, u.rotulo])), [unidades]);
   /** F0.4: a torre de cada ambiente; null = estudo sem Empreendimento de 2+ torres. */
   const torresNaTela = useTorresNaTelaAmbientes(model, levelId, empreendimento?.torres ?? null, torres);
+  /** Quantos ambientes do pavimento ficaram sem torre ou divididos (o resumo acima da tabela). */
+  const contagemDasTorres = useMemo(() => {
+    let semTorre = 0;
+    let divididos = 0;
+    if (torresNaTela)
+      for (const l of linhas) {
+        const t = torresNaTela.torreDe(l.id);
+        if (t.partes.length === 0) semTorre++;
+        else if (t.motivo === 'DIVIDIDO') divididos++;
+      }
+    return { semTorre, divididos };
+  }, [torresNaTela, linhas]);
   /** A linha da unidade no agrupamento: com a torre dela, quando há torres ("Un. 101 · Tipo 3 · Torre A"). */
   const rotuloDoGrupoDaUnidade = (unidadeId: string) => comTorre(unidadeId, rotuloDaUnidadeId.get(unidadeId) ?? unidadeId);
   /** O rótulo da unidade com a torre dela (botões, seletores, grupo), quando há torres. */
@@ -1063,6 +1075,26 @@ export default function TelaAmbientes({
               {' · '}
               <span title={`Área menor que ${AREA_PEQUENA_M2} m² — costuma ser sobra de importação, shaft ou vão entre paredes`}>
                 {pequenos} {pequenos === 1 ? 'pequeno' : 'pequenos'} (&lt; {AREA_PEQUENA_M2} m²)
+              </span>
+            </>
+          )}
+          {torresNaTela && contagemDasTorres.semTorre > 0 && (
+            <>
+              {' · '}
+              <span
+                data-testid="ambientes-sem-torre"
+                className="text-amber-800"
+                title="Sem unidade ligada ao Empreendimento, sem escolha e sem vizinho ou andar de cima/baixo com torre. Para dar a torre: traga ou ligue as unidades (Trazer unidades do Empreendimento) ou escolha em Editar em lote › Torre."
+              >
+                {contagemDasTorres.semTorre} sem torre
+              </span>
+            </>
+          )}
+          {torresNaTela && contagemDasTorres.divididos > 0 && (
+            <>
+              {' · '}
+              <span data-testid="ambientes-divididos" className="text-violet-700" title="Encostam em ambientes de torres diferentes: a quantidade se divide entre elas até você escolher a torre em Editar em lote › Torre.">
+                {contagemDasTorres.divididos} {contagemDasTorres.divididos === 1 ? 'dividido' : 'divididos'} entre torres
               </span>
             </>
           )}

@@ -10,6 +10,8 @@ import {
   encostosDoGrafo,
   textoDaTorreDoAmbiente,
   torresDoPavimento,
+  torresDoPavimentoDoModelo,
+  andaresPelasUnidades,
   type AmbienteParaTorre,
   type Encosto,
   type EntradaDasTorres,
@@ -178,5 +180,68 @@ describe('textoDaTorreDoAmbiente', () => {
       ),
     ).toBe('Dividido: Torre A e Torre B');
     expect(textoDaTorreDoAmbiente({ partes: [], motivo: 'SEM_TORRE' }, nome)).toBe('Sem torre');
+  });
+});
+
+describe('pela prumada (a torre é vertical) — caso Garden: o andar de cima repete o Térreo e não tem unidade', () => {
+  it('pura: a prumada vale antes das vizinhas e depois da unidade e da escolha; a unidade não ligada vai pela maioria', () => {
+    const r = torresDoPavimento({
+      ...entrada({ 'et-H': 'B' }),
+      torrePelaPrumada: (id) => ({ C: 'B', H: 'A', X: 'B', U1: 'A', U2: 'A', A1: 'B' })[id] ?? null,
+    });
+    expect(r.ambientes.get('C')).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'PRUMADA' });
+    expect(r.ambientes.get('H')?.motivo).toBe('ESCOLHA');
+    expect(r.ambientes.get('A1')?.motivo).toBe('UNIDADE');
+    expect(r.ambientes.get('U1')).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'PRUMADA' });
+    expect(r.ambientes.get('U2')).toEqual(r.ambientes.get('U1'));
+  });
+
+  it('sobre o modelo: dois andares iguais; as unidades só no de baixo; o de cima ganha a torre de cada lado', () => {
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    m = applyCommand(m, { type: 'AddLevel', name: 'Pavimento 1', elevationMm: 2800, defaultHeightMm: 2800 }).model;
+    const [t0, t1] = m.levels.map((l) => l.id);
+    const caixa = (lv: string): Command[] =>
+      [
+        [0, 0, 8000, 0],
+        [8000, 0, 8000, 4000],
+        [8000, 4000, 0, 4000],
+        [0, 4000, 0, 0],
+        [4000, 0, 4000, 4000],
+      ].map(([ax, ay, bx, by]) => ({ type: 'AddWall', levelId: lv, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800 }));
+    m = applyBatch(m, [...caixa(t0), ...caixa(t1)]).model;
+    const lado = (lv: string, esq: boolean) => m.spaces.find((s) => s.levelId === lv && s.ring.every((p) => (esq ? p.x <= 4000 : p.x >= 4000)))!;
+    m = applyBatch(m, [
+      { type: 'NameSpace', spaceId: lado(t0, true).id, name: 'Sala A' },
+      { type: 'NameSpace', spaceId: lado(t0, false).id, name: 'Sala B' },
+    ]).model;
+    const lbl = (nome: string) => m.labels.find((l) => l.uid === m.spaces.find((s) => s.name === nome)!.labelUid)!.id;
+    m = applyBatch(m, [
+      { type: 'AddUnidade', numero: '101', labelIds: [lbl('Sala A')] },
+      { type: 'AddUnidade', numero: '201', labelIds: [lbl('Sala B')] },
+    ]).model;
+    const torreDe: Record<string, string> = { [m.unidades!.find((u) => u.numero === '101')!.uid]: 'A', [m.unidades!.find((u) => u.numero === '201')!.uid]: 'B' };
+    const r = torresDoPavimentoDoModelo(m, t1, (c) => torreDe[c] ?? null, () => null);
+    expect(r.ambientes.get(lado(t1, true).id)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'PRUMADA' });
+    expect(r.ambientes.get(lado(t1, false).id)).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'PRUMADA' });
+    const meio = m.walls.find((w) => w.levelId === t1 && w.a.x === 4000 && w.b.x === 4000)!.id;
+    expect(r.paredes.get(meio)?.motivo).toBe('DIVISA');
+    // Pavimento de uma torre só (pelo vínculo) também serve de prumada; o de baixo, então, vira todo da A.
+    const r2 = torresDoPavimentoDoModelo(m, t1, () => null, () => null, (lid) => (lid === t0 ? 'A' : null));
+    expect([...r2.ambientes.values()].map((t) => t.partes[0]?.torreId)).toEqual(['A', 'A']);
+    // A sugestão de "Ligar aos andares": o pavimento das unidades ligadas → o andar delas no Comercial.
+    const u = (n: string) => m.unidades!.find((x) => x.numero === n)!.uid;
+    const cadastro = [
+      { id: 'A', units: [{ name: '101', floor: 1, blueprint_unidade_chave: u('101') }, { name: '102', floor: 1, blueprint_unidade_chave: null }] },
+      { id: 'B', units: [{ name: '201', floor: 1, blueprint_unidade_chave: u('201') }, { name: '999', floor: 2, blueprint_unidade_chave: 'de-outro-estudo' }] },
+    ];
+    expect(andaresPelasUnidades(m, t0, cadastro)).toEqual([
+      { torreId: 'A', andar: 1, unidades: ['101'] },
+      { torreId: 'B', andar: 1, unidades: ['201'] },
+    ]);
+    expect(andaresPelasUnidades(m, t1, cadastro)).toEqual([]);
+  });
+
+  it('texto', () => {
+    expect(textoDaTorreDoAmbiente({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'PRUMADA' }, (id) => `Torre ${id}`)).toBe('Torre A (pela prumada)');
   });
 });

@@ -25,22 +25,33 @@ interface Props {
   onGravar: (mudancas: ReadonlyMap<string, ReadonlyMap<number, string>>) => Promise<void>;
   /** Leitor do estudo: vê, não grava. */
   somenteLeitura?: boolean;
+  /**
+   * Os andares que o pavimento desenha pelas unidades ligadas que estão nele (`andaresPelasUnidades`): marcados ao abrir
+   * um pavimento ainda sem andar ligado. Ausente = nenhuma sugestão.
+   */
+  sugestao?: (pavimentoUid: string) => { torreId: string; andar: number; unidades: string[] }[];
 }
 
 const chave = (torreId: string, andar: number) => `${torreId}:${andar}`;
 
-export default function LigarPavimentoAosAndares({ pavimento, onFechar, torres, nomeDoPavimento, onGravar, somenteLeitura }: Props) {
+export default function LigarPavimentoAosAndares({ pavimento, onFechar, torres, nomeDoPavimento, onGravar, somenteLeitura, sugestao }: Props) {
   const { showToast } = useToast();
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [gravando, setGravando] = useState(false);
 
-  // Ao abrir (ou trocar de pavimento), começa pelo que está gravado.
+  // Ao abrir (ou trocar de pavimento), começa pelo que está gravado — ou, sem nada gravado, pela sugestão das unidades.
+  const sugeridos = useMemo(() => {
+    if (!pavimento || !torres || !sugestao) return [];
+    const ligado = torres.some((t) => [...t.vinculos.values()].includes(pavimento.uid));
+    return ligado ? [] : sugestao(pavimento.uid).filter((g) => torres.some((t) => t.torreId === g.torreId && t.andaresDoCadastro.some((a) => a.numero === g.andar)));
+  }, [pavimento, torres, sugestao]);
   const inicial = useMemo(() => {
     const s = new Set<string>();
     if (!pavimento || !torres) return s;
     for (const t of torres) for (const [n, uid] of t.vinculos) if (uid === pavimento.uid) s.add(chave(t.torreId, n));
+    for (const g of sugeridos) s.add(chave(g.torreId, g.andar));
     return s;
-  }, [pavimento, torres]);
+  }, [pavimento, torres, sugeridos]);
   useEffect(() => setMarcados(new Set(inicial)), [inicial]);
 
   const mudancas = useMemo(() => {
@@ -72,7 +83,7 @@ export default function LigarPavimentoAosAndares({ pavimento, onFechar, torres, 
     setGravando(true);
     try {
       await onGravar(mudancas);
-      showToast(marcados.size === 0 ? `${pavimento?.nome} ficou sem torre.` : `${pavimento?.nome} ligado aos andares marcados.`, 'success');
+      showToast(marcados.size === 0 ? `${pavimento?.nome} ficou sem andar ligado.` : `${pavimento?.nome} ligado aos andares marcados.`, 'success');
       onFechar();
     } catch (e) {
       showToast(e instanceof Error ? e.message : String(e), 'error');
@@ -97,7 +108,21 @@ export default function LigarPavimentoAosAndares({ pavimento, onFechar, torres, 
         {torres && torres.length === 0 && <p className="text-sm text-gray-600">O Empreendimento ligado a esta planta não tem torres.</p>}
         {torresMarcadas.size > 1 && (
           <p className="mb-4 rounded-md bg-violet-50 px-3 py-2 text-xs text-violet-800" data-testid="aviso-compartilhado">
-            Pavimento compartilhado: a torre de cada peça sai da unidade (ligada ao Comercial) ou do contorno de cada torre.
+            Pavimento compartilhado: a torre de cada peça sai da unidade (ligada ao Comercial), da escolha na tela de Ambientes,
+            do andar de baixo ou de cima (pela prumada) ou dos ambientes vizinhos.
+          </p>
+        )}
+        {sugeridos.length > 0 && (
+          <p className="mb-4 rounded-md bg-blue-50 px-3 py-2 text-xs text-blue-900" data-testid="sugestao-pelas-unidades">
+            Marcados pelas unidades ligadas deste pavimento:{' '}
+            {sugeridos
+              .map((g) => {
+                const t = torres?.find((x) => x.torreId === g.torreId);
+                const andar = t?.andaresDoCadastro.find((a) => a.numero === g.andar)?.nome ?? `andar ${g.andar}`;
+                return `${t?.nome ?? 'Torre'} · ${andar} (${g.unidades.join(', ')})`;
+              })
+              .join('; ')}
+            . Confira e salve.
           </p>
         )}
         <div className="space-y-5">

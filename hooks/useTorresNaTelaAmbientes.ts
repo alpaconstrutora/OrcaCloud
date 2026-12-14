@@ -65,11 +65,18 @@ export function useTorresNaTelaAmbientes(
     for (const t of da?.torres ?? []) for (const uid of t.ambientes) m.set(uid, t.torreId);
     return m;
   }, [da?.torres]);
-  const doPavimento = useMemo(
-    () => (ativo && levelId && situacao.tipo !== 'TORRE' ? torresDoPavimentoDoModelo(model, levelId, (c) => porUnidade.get(c) ?? null, (e) => escolhida.get(e) ?? null) : null),
+  const situacoes = da?.situacoes;
+  const doPavimento = useMemo(() => {
+    if (!ativo || !levelId || situacao.tipo === 'TORRE') return null;
+    // A prumada também lê os pavimentos de uma torre só (o vínculo com os andares diz a torre deles).
+    const torreDoPavimento = (lid: string) => {
+      const l = model.levels.find((x) => x.id === lid);
+      const s = l && situacoes ? situacaoDoPavimento(situacoes, l.uid) : null;
+      return s?.tipo === 'TORRE' ? s.torreId : null;
+    };
+    return torresDoPavimentoDoModelo(model, levelId, (c) => porUnidade.get(c) ?? null, (e) => escolhida.get(e) ?? null, torreDoPavimento);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a situação entra pelo tipo
-    [ativo, model, levelId, situacao.tipo, porUnidade, escolhida],
-  );
+  }, [ativo, model, levelId, situacao.tipo, porUnidade, escolhida, situacoes]);
 
   return useMemo((): TorresNaTela | null => {
     if (!ativo || !da || !levelId) return null;

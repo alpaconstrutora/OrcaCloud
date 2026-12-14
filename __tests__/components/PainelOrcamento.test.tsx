@@ -44,6 +44,7 @@ const listSnapshots = vi.fn();
 const listOrcamentosDaOrganizacao = vi.fn();
 const referenciaDoOrcamento = vi.fn(async () => ({ state: 'MG', chargeType: 'DESONERADO', referenceDate: '2026-10-01' }));
 const setStudyProject = vi.fn();
+const recordAudit = vi.fn(async () => {});
 const orcamentoFechado = vi.fn();
 const linhasQueSaemComVinculo = vi.fn();
 const eapDoOrcamento = vi.fn();
@@ -92,6 +93,7 @@ vi.mock('../../services/blueprintService', () => ({
   listSnapshots: (...a: unknown[]) => listSnapshots(...a),
   listOrcamentosDaOrganizacao: (...a: unknown[]) => listOrcamentosDaOrganizacao(...a),
   setStudyProject: (...a: unknown[]) => setStudyProject(...a),
+  recordAudit: (...a: unknown[]) => recordAudit(...a),
 }));
 
 const study: BlueprintStudy = {
@@ -960,5 +962,56 @@ describe('PainelOrcamento · sugerir e confirmar o de-para (F3)', () => {
     await user.click(screen.getByRole('button', { name: /escolher-item-dubl/ }));
     await waitFor(() => expect(saveMapping).toHaveBeenCalled());
     expect(saveMapping.mock.calls[0][0]).toMatchObject({ medida: 'AREA_PISO', budget_group: 'EAP Padrão', phase: '9 Revestimentos' });
+  });
+});
+
+/**
+ * F4 (13/12/2026) — o MESMO painel aberto pelo botão "Planta" do orçamento. Aplicar grava no estado do editor
+ * (o auto-save leva ao banco); gravar direto no banco com o editor aberto perderia para esse auto-save.
+ */
+describe('PainelOrcamento · aberto no orçamento (F4)', () => {
+  const PREVIA = {
+    entries: [{ id: 'bp:std_1:map_1:total', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 10, phase: '', group: 'Planta Inteligente' }],
+    divergencias: [],
+    contexto: CONTEXTO,
+    totalEstimado: 10,
+    cobertura: COBERTURA,
+  };
+
+  async function montarNoEditor(orcamentoId: string, aplicar = vi.fn(() => ({ removidas: 2, adicionadas: 1 }))) {
+    const { default: PainelOrcamento } = await import('../../components/blueprint/PainelOrcamento');
+    const { ConfirmProvider } = await import('../../components/ui/confirm');
+    render(
+      <ConfirmProvider>
+        <PainelOrcamento study={{ ...study, project_id: 'prj_1' }} revisao={1} dirty={false} noEditor={{ orcamentoId, aplicar }} />
+      </ConfirmProvider>,
+    );
+    await waitFor(() => expect(listMappings).toHaveBeenCalled());
+    return aplicar;
+  }
+
+  it('aplicar vai ao EDITOR (não ao banco), registra a auditoria e diz "no orçamento aberto"', async () => {
+    preverLancamentos.mockResolvedValue(PREVIA);
+    const aplicar = await montarNoEditor('prj_1');
+    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
+    const botao = await screen.findByRole('button', { name: /aplicar no orçamento/i });
+    await waitFor(() => expect(botao).toBeEnabled());
+    await userEvent.click(botao);
+
+    await waitFor(() => expect(aplicar).toHaveBeenCalledWith(PREVIA.entries, 'std_1'));
+    expect(aplicarNoProjeto).not.toHaveBeenCalled();
+    expect(recordAudit).toHaveBeenCalledWith(expect.objectContaining({ action: 'ORCAMENTO_ATUALIZADO', targetId: 'prj_1' }));
+    expect(await screen.findByText(/no orçamento aberto, substituindo 2/i)).toBeInTheDocument();
+  });
+
+  it('a planta manda para OUTRO orçamento: Aplicar desligado, dizendo qual', async () => {
+    preverLancamentos.mockResolvedValue(PREVIA);
+    const aplicar = await montarNoEditor('prj_outro');
+    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
+    const botao = await screen.findByRole('button', { name: /aplicar no orçamento/i });
+    await waitFor(() => expect(linhasQueSaemComVinculo).toHaveBeenCalled());
+    expect(botao).toBeDisabled();
+    expect(botao.parentElement).toHaveAttribute('title', expect.stringMatching(/vinculada ao orçamento "Residencial Alfa", não a este/));
+    expect(aplicar).not.toHaveBeenCalled();
   });
 });

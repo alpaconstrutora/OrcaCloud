@@ -174,7 +174,31 @@ Garden têm parede — registrar, não inventar andares).
   o termo de busca é o do P2.56 — "REBOCO" e "PISO CERAMICO" não acham item em m² no SINAPI (que escreve "EMBOÇO/MASSA
   ÚNICA" e "REVESTIMENTO CERÂMICO"); a medida aparece "sem sugestão" com o motivo e o "Escolher item" resolve. Ajustar
   `TERMO_POR_MEDIDA` fica para a F5 (Garden), com o catálogo real na mão.
-- [ ] F4.1 · [ ] F4.2 · [ ] F4.3
+- [x] F4.1 — coluna Base do `BudgetRow`: segunda linha em texto colorido (§8) "Planta" (id `bp:`) ou "Planta · medido"
+  (`bp:…:med:`), com o `title` explicando o que reenviar faz com ela. Regra em `utils/linhaDaPlanta.ts` (`origemDaPlanta`,
+  sobre o `linhaDoEscopo` da F0 — uma regra só para "esta linha é da planta").
+- [x] F4.2 — aba Orçamento do ribbon, grupo "Planta Inteligente": botão "Planta" abre o MESMO `PainelOrcamento` (§18.1) num
+  Sheet, com a prop `noEditor`: Aplicar grava no ESTADO do editor (`aplicarNoOrcamento` DERIVADO + `garantirCaminhosNaWbs`)
+  e o auto-save leva ao banco — fecha a F2.1 e o risco da F0.4 (parte 2) para quem envia com o orçamento aberto. Auditoria
+  `ORCAMENTO_ATUALIZADO` com `no_editor: true`. Se a planta manda para OUTRO orçamento, Aplicar desliga dizendo qual.
+  Orçamento Fechado: recusa com o motivo. Qual planta: `services/plantaDoOrcamento.ts` (inverso do destino) — a vinculada
+  a este orçamento; senão a que já mandou linha (`bp:{estudo}`); senão a do Empreendimento da obra-pai (o drawer pede para
+  vincular). Sem planta: desligado com o motivo e o caminho para vincular. Hook `usePlantaNoOrcamento`
+  (`components/PlantaNoOrcamento.tsx`); o `BudgetEditor` ganhou 3 linhas.
+- [x] F4.3 — aviso "Planta: versão nova" no slot direito do ribbon, com "Atualizar" (abre o drawer): o snapshot das linhas
+  DERIVADAS (`calculationMemory.variables.snapshot`, o da maioria; medidas à mão não contam) ≠ o último publicado.
+  Sem linha derivada ou sem versão publicada, não avisa. Some sozinho ao aplicar a versão nova.
+  Testes: `linhaDaPlanta.test.ts` (5), `plantaDoOrcamento.test.ts` (5), `PlantaNoOrcamento.test.tsx` (9: hook, ribbon,
+  linha), `PainelOrcamento.test.tsx` (+2: aplica no editor, destino é outro). Nenhum arquivo da frente da outra sessão
+  (`blueprintBudget.ts`, `blueprintBudgetService.ts`, `TelaQuantitativos.tsx`) foi editado.
+  Roteiro de tela `c:/tmp/pwtest/conferencia-planta-orcamento-f4.cjs` (avulso, porta 3189, conta do usuário com OK dele;
+  orçamento e planta descartáveis): 10/10 portões, 0 erro no console — desligado com motivo → vincula → liga → Aplicar no
+  editor → "Planta" na coluna Base e auto-save no banco (2 = 2) → publica a v2 → aviso + "Atualizar" abre o drawer;
+  de-para criado apagado, orçamento excluído, planta arquivada. **Achou um defeito** antes do merge: no primeiro envio a
+  linha nova passa a citar a planta, o hook a procurava de novo voltando a "procurando" e o drawer remontava zerado (sem a
+  prévia nem o aviso). Agora só a troca de orçamento volta a "procurando"; teste de regressão no `PlantaNoOrcamento.test.tsx`.
+  Para a F5: um de-para ANTIGO da organização (gravado antes da F3, etapa vazia) põe a linha em "Planta Inteligente › Geral";
+  e o aviso no topo, somado aos KPIs, quebra a faixa em duas linhas a 1600 px (como os outros chips dali).
 - [ ] F5
 
 ## Verificação

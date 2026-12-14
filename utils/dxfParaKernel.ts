@@ -232,6 +232,90 @@ export function trechosDasCamadas(
 }
 
 /**
+ * MURO ENCOSTADO NA DIVISA (14/12/2026, print do usuário: vão entre a divisa do lote e a face do muro). Na planta da
+ * prefeitura o muro do lote é UMA linha a 150 mm da linha da divisa (48 de 48 traços de `TOP - MURO` que acompanham
+ * `TOP - DIVISA`): a divisa é a face de fora e a linha, a de dentro. Tomada como EIXO (`trechosDasCamadas`), a linha
+ * fazia o muro escorregar meia espessura — 75 mm de vão até a divisa.
+ *
+ * A linha SEM PAR (`espessuraMm` nula) paralela a uma divisa, sobreposta a ela em ao menos metade do comprimento e a
+ * uma distância dentro da faixa de espessura do muro, vira a FAIXA entre as duas: eixo no meio, a distância como
+ * espessura. Com mais de uma, a mais próxima. Linha em cima da divisa (abaixo da espessura mínima) fica como está.
+ * `divisas` no mesmo quadro e unidade dos trechos (mm do arquivo, antes do deslocamento).
+ *
+ * CANTO: o muro é desenhado como faixa de ponta reta, sem emenda. Duas linhas que se encontravam numa ponta, deslocadas
+ * cada uma para a sua divisa, se separariam; a ponta deslocada vai então ao CRUZAMENTO dos novos eixos e avança
+ * `meia espessura × tan(giro/2)` (a meia-esquadria): no canto reto, meia espessura, e a quina de fora fecha; na emenda
+ * quase reta, nada.
+ */
+export function encostarMuroNaDivisa(
+  trechos: readonly TrechoDaCamada[],
+  divisas: readonly { a: Ponto; b: Ponto }[],
+  faixa: { espessuraMinMm: number; espessuraMaxMm: number },
+): TrechoDaCamada[] {
+  const deslocados = trechos.map((t) => {
+    if (t.espessuraMm !== null) return t;
+    const L = Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y);
+    if (L <= 0) return t;
+    let melhor: { distancia: number; nx: number; ny: number } | null = null;
+    for (const v of divisas) {
+      const Lv = Math.hypot(v.b.x - v.a.x, v.b.y - v.a.y);
+      if (Lv <= 0) continue;
+      const ux = (v.b.x - v.a.x) / Lv;
+      const uy = (v.b.y - v.a.y) / Lv;
+      if (Math.abs((ux * (t.b.x - t.a.x) + uy * (t.b.y - t.a.y)) / L) < 0.999) continue;
+      // Distância com sinal à linha da divisa (normal à esquerda dela), nas duas pontas do traço.
+      const lado = (q: Ponto) => (q.x - v.a.x) * -uy + (q.y - v.a.y) * ux;
+      const da = lado(t.a);
+      const db = lado(t.b);
+      if (Math.sign(da) !== Math.sign(db)) continue;
+      const distancia = (Math.abs(da) + Math.abs(db)) / 2;
+      if (distancia < faixa.espessuraMinMm || distancia > faixa.espessuraMaxMm) continue;
+      const ao = (q: Ponto) => (q.x - v.a.x) * ux + (q.y - v.a.y) * uy;
+      const sobreposicao = Math.min(Math.max(ao(t.a), ao(t.b)), Lv) - Math.max(Math.min(ao(t.a), ao(t.b)), 0);
+      if (sobreposicao < 0.5 * L) continue;
+      if (melhor && melhor.distancia <= distancia) continue;
+      // Rumo à divisa: contra o lado em que o traço está.
+      const s = da > 0 ? -1 : 1;
+      melhor = { distancia, nx: -uy * s, ny: ux * s };
+    }
+    if (!melhor) return t;
+    const meio = melhor.distancia / 2;
+    const mover = (q: Ponto): Ponto => ({ x: q.x + melhor!.nx * meio, y: q.y + melhor!.ny * meio });
+    return { ...t, a: mover(t.a), b: mover(t.b), espessuraMm: Math.round(melhor.distancia) };
+  });
+  const inteiro = (q: Ponto): Ponto => ({ x: Math.round(q.x) + 0, y: Math.round(q.y) + 0 });
+  return deslocados.map((n, i) => {
+    if (n === trechos[i]) return n;
+    const pontas = { a: n.a, b: n.b };
+    for (const ponta of ['a', 'b'] as const) {
+      const outra = ponta === 'a' ? 'b' : 'a';
+      const original = trechos[i][ponta];
+      // O vizinho: outro traço com uma ponta ORIGINAL no mesmo lugar (até 1 mm).
+      const j = trechos.findIndex((o, k) => k !== i && (Math.hypot(o.a.x - original.x, o.a.y - original.y) <= 1 || Math.hypot(o.b.x - original.x, o.b.y - original.y) <= 1));
+      if (j < 0) continue;
+      const v = deslocados[j];
+      const vizinhoNaPontaA = Math.hypot(trechos[j].a.x - original.x, trechos[j].a.y - original.y) <= 1;
+      // `di`: o rumo deste traço CHEGANDO à ponta; `ej`: o do vizinho SAINDO dela.
+      const Li = Math.hypot(n[ponta].x - n[outra].x, n[ponta].y - n[outra].y) || 1;
+      const di = { x: (n[ponta].x - n[outra].x) / Li, y: (n[ponta].y - n[outra].y) / Li };
+      const [p0, p1] = vizinhoNaPontaA ? [v.a, v.b] : [v.b, v.a];
+      const Lj = Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1;
+      const ej = { x: (p1.x - p0.x) / Lj, y: (p1.y - p0.y) / Lj };
+      const cruz = di.x * ej.y - di.y * ej.x;
+      if (Math.abs(cruz) < 1e-9) continue; // em linha: as duas pontas já andaram juntas
+      // Cruzamento dos eixos novos: n[ponta] + s·di = p0 + r·ej.
+      const s = ((p0.x - n[ponta].x) * ej.y - (p0.y - n[ponta].y) * ej.x) / cruz;
+      const X = { x: n[ponta].x + di.x * s, y: n[ponta].y + di.y * s };
+      const giro = Math.acos(Math.max(-1, Math.min(1, di.x * ej.x + di.y * ej.y)));
+      const e = Math.max(n.espessuraMm ?? 0, v.espessuraMm ?? 0);
+      const avanco = Math.min(2 * e, (e / 2) * Math.tan(giro / 2));
+      pontas[ponta] = { x: X.x + di.x * avanco, y: X.y + di.y * avanco };
+    }
+    return { ...n, a: inteiro(pontas.a), b: inteiro(pontas.b) };
+  });
+}
+
+/**
  * O MESMO GUARDA-CORPO EM VÁRIAS LINHAS (05/12/2026). Nas plantas reais o guarda-corpo vem com 3–4 linhas: o
  * corrimão de 30 mm dentro de uma faixa de 150–200 mm, ou dois perfis de 50 mm a 100 mm um do outro. A leitura
  * por par (`trechosDasCamadas`) faz um trecho de cada par e de cada linha solta — o tipo-limpa v3 dava 27

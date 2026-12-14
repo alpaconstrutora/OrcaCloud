@@ -16,6 +16,7 @@ import {
   prepararDxf,
   tirarDuplicadas,
   trechosDasCamadas,
+  encostarMuroNaDivisa,
   type EscalaSugerida,
   type HipotesesDeEsquadrias,
   type ParedeDoDxf,
@@ -498,20 +499,24 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   // GUARDA-CORPO E MURO (02/12/2026): pela linha da camada, no mesmo lote e com a mesma região.
   // As 3–4 linhas do MESMO guarda-corpo viram um só (05/12/2026: o tipo v3 dava 27 trechos para 12).
   const guardaCorpos = lido && !pelaOpura ? juntarTrechosParalelos(trechosDasCamadas(lido.segmentos, camadasDoPapel('GUARDA_CORPO'), mmPorUnidade, FAIXA_DO_GUARDA_CORPO), FAIXA_DO_GUARDA_CORPO.espessuraMaxMm).filter(dentroDaRegiao) : [];
-  const muros = lido && !pelaOpura ? trechosDasCamadas(lido.segmentos, camadasDoPapel('MURO'), mmPorUnidade, FAIXA_DO_MURO).filter(dentroDaRegiao) : [];
-  // MÓVEL DO BLOCO: uma peça por INSERT pareado, com o centro dentro da região (como o ponto médio da parede).
-  const pecasNaRegiao = preparado ? pecasDosBlocos(preparado, pelaOpura ? 1 : mmPorUnidade, modeloDoBloco).filter((p) => dentroDaRegiao({ a: p.at, b: p.at })) : [];
-  // LOTE (09/12/2026): as linhas das camadas Lote/Terreno → contornos fechados (o maior primeiro), em mm do arquivo
-  // aferido; o deslocamento entra depois, como nas paredes. Com região, só os contornos cujo centro cai dentro dela.
+  // LOTE (09/12/2026): as linhas das camadas Lote/Terreno, em mm do arquivo aferido (o deslocamento entra depois).
   const camadasDoLote = camadasDoPapel('TERRENO').join('\u0000');
-  const contornos = useMemo(() => {
-    if (!lido || pelaOpura || !camadasDoLote) return { aneis: [] as Point[][], abertos: [] as Point[][] };
+  const segmentosDoLote = useMemo(() => {
+    if (!lido || pelaOpura || !camadasDoLote) return [];
     const doLote = new Set(camadasDoLote.split('\u0000'));
-    const segs = lido.segmentos
+    return lido.segmentos
       .filter((s) => doLote.has(s.camada))
       .map((s) => ({ a: { x: s.a.x * mmPorUnidade, y: s.a.y * mmPorUnidade }, b: { x: s.b.x * mmPorUnidade, y: s.b.y * mmPorUnidade } }));
-    return contornosDosSegmentos(segs);
   }, [lido, pelaOpura, camadasDoLote, mmPorUnidade]);
+  // MURO NA DIVISA (14/12/2026): a linha solta a 150 da divisa é a face de DENTRO — o muro é a faixa até a divisa.
+  const muros = lido && !pelaOpura ? encostarMuroNaDivisa(trechosDasCamadas(lido.segmentos, camadasDoPapel('MURO'), mmPorUnidade, FAIXA_DO_MURO), segmentosDoLote, FAIXA_DO_MURO).filter(dentroDaRegiao) : [];
+  // MÓVEL DO BLOCO: uma peça por INSERT pareado, com o centro dentro da região (como o ponto médio da parede).
+  const pecasNaRegiao = preparado ? pecasDosBlocos(preparado, pelaOpura ? 1 : mmPorUnidade, modeloDoBloco).filter((p) => dentroDaRegiao({ a: p.at, b: p.at })) : [];
+  // As linhas do lote → contornos fechados (o maior primeiro). Com região, só os contornos cujo centro cai dentro dela.
+  const contornos = useMemo(
+    () => (segmentosDoLote.length === 0 ? { aneis: [] as Point[][], abertos: [] as Point[][] } : contornosDosSegmentos(segmentosDoLote)),
+    [segmentosDoLote],
+  );
   const centroDentro = (anel: readonly Point[]) => {
     const c = { x: anel.reduce((t, p) => t + p.x, 0) / anel.length, y: anel.reduce((t, p) => t + p.y, 0) / anel.length };
     return dentroDaRegiao({ a: c, b: c });

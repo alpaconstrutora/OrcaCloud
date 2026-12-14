@@ -25,6 +25,12 @@
 
   Se houver mais de uma divisa candidata, vale a mais próxima. Um muro que veio em par, ou uma linha em cima da divisa,
   fica como está.
+- **Canto.** O muro é desenhado como faixa de ponta reta, sem emenda. Já antes ficava um dente de 75 × 75 mm na quina
+  de fora (visível no print). Duas linhas que se encontravam, deslocadas cada uma para a sua divisa, se separariam.
+  - Por isso a ponta deslocada vai ao cruzamento dos novos eixos e avança `meia espessura × tan(giro/2)` (a
+    meia-esquadria).
+  - No canto reto, avança meia espessura e a quina fecha.
+  - Na emenda quase reta, não avança nada.
 - `PainelImportarDxf`: as linhas das camadas do papel TERRENO (`segmentosDoLote`, que também alimentam os contornos do
   lote) são as divisas do encosto.
 
@@ -37,9 +43,9 @@
 
 ## Verificação
 
-- [x] `__tests__/dxfMuroNaDivisa.test.ts`, vermelho (função inexistente) → verde. São 8 testes:
-  - 6 sintéticos: lado de dentro e de fora, divisa girada 2°, a mais próxima, os casos que não mexem, linha sobre a
-    divisa;
+- [x] `__tests__/dxfMuroNaDivisa.test.ts`, vermelho (função inexistente; depois, o canto) → verde. São 11 testes:
+  - 9 sintéticos: lado de dentro e de fora, divisa girada 2°, a mais próxima, os casos que não mexem, linha sobre a
+    divisa, canto reto fechado, emenda quase reta, ponta solta;
   - 1 com a planta real da prefeitura (só nesta máquina): ≥ 40 muros com 150 e a face de fora na divisa;
   - 1 gate de ligação no painel.
 - [x] tsc 0; DXF e importador: 32 arquivos, 306 testes verdes; check-ui-standard limpo.

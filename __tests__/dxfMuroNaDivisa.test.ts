@@ -51,6 +51,21 @@ describe('encostarMuroNaDivisa', () => {
     expect(encostarMuroNaDivisa([solta], [], FAIXA)).toEqual([solta]);
   });
 
+  it('CANTO: as duas linhas que se encontravam vão ao cruzamento dos novos eixos e avançam meia espessura (quina fechada)', () => {
+    const r = encostarMuroNaDivisa([t(150, 150, 10000, 150), t(150, 150, 150, 10000)], [d(0, 0, 12000, 0), d(0, 0, 0, 12000)], FAIXA);
+    expect(r).toEqual([t(0, 75, 10000, 75, 150), t(75, 0, 75, 10000, 150)]);
+  });
+
+  it('emenda quase reta (o lote do Garden dobra poucos graus): as pontas continuam juntas, sem avançar', () => {
+    const r = encostarMuroNaDivisa([t(0, 150, 5000, 150), t(5000, 150, 10000, 150)], [d(-100, 0, 11000, 0)], FAIXA);
+    expect(r).toEqual([t(0, 75, 5000, 75, 150), t(5000, 75, 10000, 75, 150)]);
+  });
+
+  it('a ponta solta (sem vizinho) não avança', () => {
+    const [r] = encostarMuroNaDivisa([t(150, 150, 10000, 150)], [d(0, 0, 12000, 0)], FAIXA);
+    expect(r).toEqual(t(150, 75, 10000, 75, 150));
+  });
+
   it('linha EM CIMA da divisa (abaixo da espessura mínima) fica como está', () => {
     const sobre = t(0, 10, 10000, 10);
     expect(encostarMuroNaDivisa([sobre], [d(0, 0, 10000, 0)], FAIXA)).toEqual([sobre]);

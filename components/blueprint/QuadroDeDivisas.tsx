@@ -109,6 +109,8 @@ export default function QuadroDeDivisas({
   const medidas = medidasPorPapel(terreno, limites);
   const semPapel = linhas.filter((l) => l.papel === null).length;
   const divergencias = linhas.filter(divergente).length;
+  // L2 (14/12/2026): a coluna "Cota" só quando algum vértice veio do levantamento com cota.
+  const temCota = !!roteiro?.vertices.some((v) => v.cotaM != null);
 
   const areaDesenhadaMm2 = terreno.areaMm2;
   const deltaAreaMm2 = areaEscrituraMm2 === null ? null : areaDesenhadaMm2 - areaEscrituraMm2;
@@ -209,6 +211,11 @@ export default function QuadroDeDivisas({
                 {roteiro && roteiro.lados.length > 0 && (
                   <>
                     <th className="px-3 py-2 border-r border-gray-100 w-20">Vértice</th>
+                    {temCota && (
+                      <th className="px-3 py-2 border-r border-gray-100 w-24 text-right" title="A cota do levantamento topográfico (m), no sistema do topógrafo">
+                        Cota (m)
+                      </th>
+                    )}
                     <th className="px-3 py-2 border-r border-gray-100 w-28 text-right" title={roteiro.georreferenciado ? 'Azimute verdadeiro, corrigido da convergência meridiana' : 'Azimute de DESENHO (contra o eixo Y do modelo): sem georreferência não é o azimute do memorial'}>
                       Azimute{roteiro.georreferenciado ? '' : ' (des.)'}
                     </th>
@@ -301,6 +308,11 @@ export default function QuadroDeDivisas({
                               <span className="text-sm text-gray-400">—</span>
                             )}
                           </td>
+                          {temCota && (
+                            <td className="px-3 py-2.5 border-r border-gray-100 text-right text-sm font-normal text-gray-900 whitespace-nowrap tabular-nums" data-testid="cota-do-vertice">
+                              {vertice?.cotaM != null ? vertice.cotaM.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }) : '—'}
+                            </td>
+                          )}
                           <td className="px-3 py-2.5 border-r border-gray-100 text-right text-sm font-normal text-gray-700 whitespace-nowrap">
                             {lado ? (
                               <span title={`Rumo ${lado.rumoTexto}`}>{lado.azimuteTexto}</span>

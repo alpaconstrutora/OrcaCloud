@@ -194,5 +194,10 @@ Em `utils/blueprintKernel/` (`model.ts`, `commands.ts`, `canonical.ts`, `units.t
   `comandosParaApagarLote`, `perguntaDeSubstituirLote`, `decidirSobreOLote`); ligado em Terreno (ao armar), Digitar (sai a
   caixinha), Mapa (deixa de recusar), ficha (botão com lote), Construir (pergunta em vez de erro), topografia, PDF,
   Linha → Terreno, DXF/DWG e Collada (estudo inteiro; sem provedor, o lote atual fica)
-- [ ] L2 — lote pela topografia com cota
+- [ ] L2 — lote pela topografia com cota — em revisão (14/12): o contorno de `importarPontos` traz nome/código/cota
+  (código de divisa, polilinha DXF com Z/elevação, `<Start>` 3D do LandXML, e o ponto medido a até 5 cm do vértice);
+  `utils/blueprintLoteDaTopografia.ts` (referências = vértices com cota + RN, sugerida = 1º marco; a cota escolhida =
+  elevação do pavimento → `SetOrigemDoProjeto.cotaM`; vértices com nome/tipo/cota); escolha da cota na importação;
+  pergunta "Trocar a cota do zero?" quando já havia outra; coluna "Cota (m)" no Quadro de divisas; botão "Levantamento"
+  primeiro no grupo Lote. ⚠️ "meio da frente" não dá na importação (o lote novo ainda não tem frente): fica o 1º marco.
 - [ ] L3 — ponto de origem nas importações

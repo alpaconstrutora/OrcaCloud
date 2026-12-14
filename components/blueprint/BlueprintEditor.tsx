@@ -386,8 +386,10 @@ import { baixarArquivo } from '../../services/digitalFileService';
 import { ALTURA_DO_CORTE_DA_PLANTA_MM, matrizDaReferencia, type SegmentoEmPlanta, type ReferenciaExterna } from '../../utils/blueprintReferenciaExterna';
 import { useBlueprintReferencias } from '../../hooks/useBlueprintReferencias';
 import PainelImportarDxf from './PainelImportarDxf';
-import { comandosDaLinhaParaTerreno, comandosDoLoteImportado, comandosDoTerreno } from '../../utils/blueprintLoteDeLinhas';
+import { comandosDaLinhaParaTerreno, comandosDoLoteImportado } from '../../utils/blueprintLoteDeLinhas';
 import { comandosParaApagarLote, decidirSobreOLote as decidirSobreOLoteDoEstudo, loteDoEstudo, type DecisaoDoLote } from '../../utils/blueprintSubstituirLote';
+import { comandosDoLoteDaTopografia, conflitoDaCotaDoZero, cotaDoZeroPelaReferencia, type ReferenciaDeCota } from '../../utils/blueprintLoteDaTopografia';
+import type { ContornoImportado } from '../../utils/blueprintTopografiaImportacao';
 import PainelImportarBcf from './PainelImportarBcf';
 import PainelComentarios from './PainelComentarios';
 import { listarComentarios } from '../../services/blueprintCommentService';
@@ -2397,13 +2399,38 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     }
     editor.setTool('terreno');
   }
-  async function lancarLoteDoArquivo(pontos: { x: number; y: number }[]) {
-    if (pontos.length < 3 || !levelId) return;
+  /**
+   * O LOTE PELO LEVANTAMENTO (L2, 14/12/2026): divisas, vértices com nome/tipo/cota e — com a referência escolhida — a
+   * cota do zero do desenho, num lote só (um Ctrl+Z). A cota da referência é a elevação do pavimento ativo. Zero que já
+   * tinha outra cota: pergunta se troca, mostrando a diferença.
+   */
+  async function lancarLoteDoArquivo(contorno: ContornoImportado, referencia: ReferenciaDeCota | null) {
+    if (contorno.pontos.length < 3 || !levelId) return;
     const decisao = await decidirSobreOLote();
     if (!decisao) return;
+    let cotaDoZeroM = referencia ? cotaDoZeroPelaReferencia(modeloRef.current, levelId, referencia) : null;
+    const conflito = cotaDoZeroM !== null ? conflitoDaCotaDoZero(modeloRef.current, cotaDoZeroM) : null;
+    if (conflito && referencia) {
+      const m = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+      const r = await escolher({
+        title: 'Trocar a cota do zero do desenho?',
+        message: `O zero do desenho está na cota ${m(conflito.atualM)} m. Com ${referencia.rotulo} na elevação deste pavimento, ele passa para ${m(conflito.novaM)} m (${conflito.novaM > conflito.atualM ? '+' : '−'}${m(Math.abs(conflito.novaM - conflito.atualM))} m).`,
+        opcoes: [
+          { valor: 'TROCAR', rotulo: `Trocar para ${m(conflito.novaM)} m`, descricao: 'O terreno 3D, o corte e as curvas passam a usar a cota do levantamento.' },
+          { valor: 'MANTER', rotulo: `Manter ${m(conflito.atualM)} m`, descricao: 'O lote entra; a cota do zero continua a de antes.' },
+        ],
+      });
+      if (r == null) return;
+      if (r === 'MANTER') cotaDoZeroM = null;
+    }
     try {
       // A mesma conta dos importadores (09/12/2026): um lado por aresta, fechando no primeiro.
-      editor.runBatch(comandosDoTerreno(modeloRef.current, levelId, pontos, decisao));
+      editor.runBatch(comandosDoLoteDaTopografia(modeloRef.current, levelId, contorno, { ...decisao, cotaDoZeroM, referencia: referencia?.rotulo ?? null }));
+      if (cotaDoZeroM !== null && referencia) {
+        setAvisoConexaoT(
+          `Lote do levantamento lançado: ${referencia.rotulo} na elevação do pavimento — zero do desenho na cota ${cotaDoZeroM.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} m. Ctrl+Z desfaz.`,
+        );
+      }
     } catch (e) {
       setAvisoConexaoT(
         e instanceof Error ? `O desenho recusou o contorno do arquivo: ${e.message}` : 'O desenho recusou o contorno do arquivo.',
@@ -12702,7 +12729,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           // contorno existente por outro é destruir divisa desenhada, e isso
           // tem de passar pela ferramenta Terreno, não por um checkbox.
           // L1 (14/12/2026): com lote no estudo a opção não some mais — lançar pergunta se substitui.
-          onLancarLote={(pontos) => void lancarLoteDoArquivo(pontos)}
+          onLancarLote={(contorno, referencia) => void lancarLoteDoArquivo(contorno, referencia)}
           inundacao={
             topografia.selecionada
               ? {
@@ -16085,6 +16112,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 com a ferramenta Parede poria o perímetro do terreno no orçamento
                 como alvenaria. */}
             <GrupoDoRibbon rotulo="Lote">
+              {/* L2 (14/12/2026): o lote pelo LEVANTAMENTO vem primeiro — *"o primeiro mais importante é o lote criado
+                  atraves de topografica, pois alem do contorno exato também traz a elevação exata"*. */}
+              <BotaoDoRibbon
+                icone={Mountain}
+                rotulo="Levantamento"
+                onClick={importarLevantamento}
+                ajuda="Criar o lote pelo levantamento do topógrafo — contorno e cota exatos: CSV/TXT (PNEZD), LandXML, DXF/DWG, KML ou GeoJSON. Os vértices entram com nome e cota, e você escolhe o ponto cuja cota vira a elevação do pavimento"
+              />
               <Ferramenta
                 atual={editor.tool}
                 valor="terreno"

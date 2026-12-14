@@ -8,8 +8,16 @@ import {
   type AncoragemDaImportacao,
   type FormatoDeImportacao,
   type OpcoesDeImportacao,
+  type ContornoImportado,
   type ResultadoDaImportacao,
 } from '../../utils/blueprintTopografiaImportacao';
+import { referenciaSugerida, referenciasDeCota, type ReferenciaDeCota } from '../../utils/blueprintLoteDaTopografia';
+
+/**
+ * Lançar o lote do levantamento (P2.65; L2 14/12/2026): o contorno com nome, código e cota de cada vértice, e a
+ * referência que o usuário escolheu — a cota dela vira a elevação do pavimento ativo (`null` = não mexe na cota).
+ */
+export type LancarLoteDoLevantamento = (contorno: ContornoImportado, referencia: ReferenciaDeCota | null) => void;
 import ActionIconButton from '../ui/ActionIconButton';
 import { useConfirm } from '../ui/confirm';
 import type { Topografia } from '../../hooks/useBlueprintTopografia';
@@ -266,9 +274,9 @@ export default function PainelTopografia({
    * P2.65 — lançar as DIVISAS do lote a partir do contorno que veio no arquivo.
    * *"o levantamento topográfico já vem com o contorno do lote"*: exigir que
    * alguém desenhasse o contorno antes de importar era trabalho em dobro.
-   * Ausente = o editor não oferece (por exemplo, quando o lote já existe).
+   * Ausente = o editor não oferece. Com lote no estudo, o editor pergunta se substitui (L1).
    */
-  onLancarLote?: (pontos: Point[]) => void;
+  onLancarLote?: LancarLoteDoLevantamento;
 }) {
   const t = topografia;
   const confirmar = useConfirm();
@@ -615,6 +623,53 @@ export default function PainelTopografia({
 }
 
 const formatar = (v: number, casas = 2) => v.toFixed(casas).replace('.', ',');
+const comSinal = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${formatar(Math.abs(v))}`;
+
+/**
+ * A COTA DE REFERÊNCIA DO LOTE (L2, 14/12/2026). O usuário escolhe o ponto; a cota dele é a elevação do pavimento em
+ * que o lote entra, e a faixa das cotas dos vértices aparece relativa a ele — é o que diz se o terreno sobe ou desce.
+ */
+function CotaDeReferenciaDoLote({
+  referencias,
+  escolhida,
+  onEscolher,
+}: {
+  referencias: ReferenciaDeCota[];
+  escolhida: number;
+  onEscolher: (i: number) => void;
+}) {
+  const ref = referencias[escolhida] ?? null;
+  const sugerida = referenciaSugerida(referencias);
+  const dosVertices = referencias.filter((r) => r.origem === 'VERTICE').map((r) => r.cotaM);
+  return (
+    <div className="mt-1.5 w-full basis-full rounded-md border border-slate-300 bg-white px-2 py-1.5" data-testid="cota-de-referencia-do-lote">
+      <label className="flex flex-wrap items-center gap-1.5">
+        <span className="font-semibold">Cota de referência</span>
+        <select
+          value={escolhida}
+          onChange={(e) => onEscolher(Number(e.target.value))}
+          aria-label="Cota de referência do lote"
+          className="h-9 rounded-md border border-gray-300 bg-white px-2 text-xs text-slate-900"
+        >
+          {referencias.map((r, i) => (
+            <option key={`${r.origem}-${i}`} value={i}>
+              {r.rotulo} — {formatar(r.cotaM, 3)} m{i === sugerida ? ' (sugerida)' : ''}
+            </option>
+          ))}
+          <option value={-1}>Não amarrar a cota</option>
+        </select>
+      </label>
+      <span className="mt-0.5 block text-slate-500">
+        {ref
+          ? `A cota de ${ref.rotulo} vira a elevação do pavimento ativo; as demais ficam relativas a ela` +
+            (dosVertices.length > 1
+              ? ` (os vértices vão de ${comSinal(Math.min(...dosVertices) - ref.cotaM)} a ${comSinal(Math.max(...dosVertices) - ref.cotaM)} m).`
+              : '.')
+          : 'O lote entra sem mexer na cota do zero do desenho.'}
+      </span>
+    </div>
+  );
+}
 
 /** Os pontos do levantamento, um por linha: X, Y (m do desenho) e cota (m). */
 function PontosCotados({
@@ -627,7 +682,7 @@ function PontosCotados({
   topografia: Topografia;
   linhaDoPerfil: PontoDoPerfil[] | null;
   pedidoDeImportacao?: number;
-  onLancarLote?: (pontos: Point[]) => void;
+  onLancarLote?: LancarLoteDoLevantamento;
   /** Sem contorno de lote no desenho (P2.65): muda o que dá para fazer aqui. */
   semLote?: boolean;
 }) {
@@ -1209,7 +1264,7 @@ function ImportarPontos({
   topografia: Topografia;
   linhaDoPerfil: PontoDoPerfil[] | null;
   pedidoDeImportacao?: number;
-  onLancarLote?: (pontos: Point[]) => void;
+  onLancarLote?: LancarLoteDoLevantamento;
 }) {
   const entrada = useRef<HTMLInputElement>(null);
   const caixa = useRef<HTMLButtonElement>(null);
@@ -1238,6 +1293,12 @@ function ImportarPontos({
    * da escritura não pode virar divisa sem alguém olhar.
    */
   const [lancarLote, setLancarLote] = useState(false);
+  /**
+   * L2 (14/12/2026): a COTA DE REFERÊNCIA — *"Ponto que eu escolher"*: um vértice do lote ou uma RN do arquivo, cuja
+   * cota vira a elevação do pavimento ativo. Índice em `referencias`; -1 = não amarrar a cota.
+   */
+  const referencias = useMemo(() => (resultado?.contorno ? referenciasDeCota(resultado.contorno, resultado.pontos) : []), [resultado]);
+  const [referencia, setReferencia] = useState(-1);
 
   /**
    * O botão "Importar levantamento" do ribbon (P2.64) chega aqui: traz o bloco
@@ -1261,6 +1322,7 @@ function ImportarPontos({
     if (arq.pronto) {
       setResultado(arq.pronto);
       setLancarLote(false);
+      setReferencia(-1);
       setErro(null);
       return;
     }
@@ -1276,6 +1338,7 @@ function ImportarPontos({
       // ⚠️ Marcado só quando o arquivo TRAZ o contorno. A envoltória convexa é
       // palpite — e palpite não vira divisa sem alguém olhar.
       setLancarLote(!!onLancarLote && !!r.contorno && r.contorno.origem !== 'ENVOLTORIA');
+      setReferencia(r.contorno ? referenciaSugerida(referenciasDeCota(r.contorno, r.pontos)) : -1);
       setErro(null);
     } catch (e) {
       setResultado(null);
@@ -1399,7 +1462,7 @@ function ImportarPontos({
   const aplicar = (modo: 'SUBSTITUIR' | 'ACRESCENTAR') => {
     if (!arquivo || !resultado || resultado.pontos.length === 0) return;
     // As divisas primeiro: os pontos cotados só fazem sentido dentro de um lote.
-    if (lancarLote && resultado.contorno && onLancarLote) onLancarLote(resultado.contorno.pontos);
+    if (lancarLote && resultado.contorno && onLancarLote) onLancarLote(resultado.contorno, referencias[referencia] ?? null);
     t.definirPontosCotados(
       // A2: nome, código e descrição do caderno de campo vão junto.
       resultado.pontos.map((p) => ({
@@ -1600,6 +1663,9 @@ function ImportarPontos({
                 </span>
               </span>
             </label>
+          )}
+          {resultado?.contorno && onLancarLote && lancarLote && referencias.length > 0 && (
+            <CotaDeReferenciaDoLote referencias={referencias} escolhida={referencia} onEscolher={setReferencia} />
           )}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <button

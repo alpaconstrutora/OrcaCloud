@@ -159,7 +159,8 @@ describe('LandXML de saída — ida e volta', () => {
     const r = importarPontos(texto, 'LANDXML', { anel: null, georreferencia: null }, { ancoragem: 'DIRETO', unidade: 'M' });
     expect(r.pontos.filter((p) => !p.soContorno)).toHaveLength(g.cotasM.filter((z) => z !== null).length);
     expect(r.tinImportada?.faces.length).toBe((2 * 239 + 1) * 3);
-    expect(r.contorno?.pontos).toEqual(GLEBA);
+    // L2 (14/12/2026): o vértice do contorno pode trazer cota e nome do ponto; aqui conta o lugar.
+    expect(r.contorno?.pontos.map(({ x, y }) => ({ x, y }))).toEqual(GLEBA);
   });
 
   it('texto escapado e sistema de coordenadas quando há', () => {

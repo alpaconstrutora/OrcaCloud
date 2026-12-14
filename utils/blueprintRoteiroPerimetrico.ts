@@ -52,6 +52,8 @@ export interface VerticeDoRoteiro {
   longitudeTexto: string | null;
   tipo: VerticeDoTerreno['tipo'] | null;
   sigmaMm: number | null;
+  /** L2 (14/12/2026): a cota do levantamento (m), quando o vértice veio da topografia. */
+  cotaM: number | null;
 }
 
 export interface LadoDoRoteiro {
@@ -203,6 +205,7 @@ export function roteiroPerimetrico(model: BlueprintModel): RoteiroPerimetrico {
       longitudeTexto: longitude != null ? longitudeTexto(longitude) : null,
       tipo: v?.tipo ?? null,
       sigmaMm: v?.sigmaMm ?? null,
+      cotaM: v?.cotaM ?? null,
     };
   });
 

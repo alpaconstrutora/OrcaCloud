@@ -484,7 +484,8 @@ describe('contorno do lote no arquivo (P2.65)', () => {
     // 6 m × 6 m = 36 m² (N,E → x = E, y = N).
     expect(r.contorno!.areaM2).toBeCloseTo(36, 2);
     expect(r.contorno!.perimetroM).toBeCloseTo(24, 2);
-    expect(r.contorno!.pontos[0]).toEqual({ x: 3000, y: 2000 });
+    // L2 (14/12/2026): o vértice leva nome, código e cota do ponto.
+    expect(r.contorno!.pontos[0]).toEqual({ x: 3000, y: 2000, cotaM: 100.5, nome: '1', codigo: 'M1' });
   });
 
   it('CSV sem código de divisa: a envoltória convexa entra como PROPOSTA, não como leitura', () => {

@@ -565,12 +565,14 @@ export default function PainelOrcamento({
       <div className="px-6 py-3">
         <span
           className="block"
-          title={ocupado ? 'Aguarde: calculando' : mapeamentos.length === 0 && composicoes === 0 ? 'Sem de-para nem composição por peça, não há o que prever' : undefined}
+          title={ocupado ? 'Aguarde: calculando' : undefined}
         >
+          {/* ⚠️ Sem de-para nenhum a prévia AINDA serve (F5, 13/12/2026): é ela que mostra a cobertura e libera
+              "Sugerir itens". Desligá-la com zero de-para trancava a organização que começa do zero. */}
           <button
             type="button"
             onClick={() => void prever()}
-            disabled={ocupado || (mapeamentos.length === 0 && composicoes === 0)}
+            disabled={ocupado}
             className="h-9 w-full rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
           >
             {ocupado ? 'Calculando…' : 'Ver prévia da versão publicada'}

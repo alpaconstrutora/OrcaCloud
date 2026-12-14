@@ -164,14 +164,31 @@ describe('PainelOrcamento · o que o painel oferece', () => {
     expect(within(linha).getByText(/87251/)).toBeInTheDocument();
   });
 
-  it('sem de-para, a prévia nem é oferecida', async () => {
+  it('⚠️ sem de-para nenhum, a prévia CONTINUA oferecida: é ela que mostra o que falta e libera a sugestão', async () => {
+    // Regressão (F5, caso Garden 13/12/2026): a prévia ficava desligada com zero de-para e zero composição
+    // ("não há o que prever"). Só que é a prévia que mostra a cobertura e o botão "Sugerir itens" — a
+    // organização que começa do zero nunca chegava ao primeiro de-para.
     listMappings.mockResolvedValue([]);
-    await montar();
+    preverLancamentos.mockResolvedValue({
+      entries: [],
+      divergencias: [],
+      contexto: CONTEXTO,
+      totalEstimado: 0,
+      cobertura: {
+        linhas: [],
+        medidasComQuantidade: 1,
+        comPreco: 0,
+        totalEstimado: 0,
+        faltando: [{ medidaId: 'AREA_PISO', rotulo: 'Área de piso', dimensao: 'M2', quantidade: 120, estado: 'SEM_MAPEAMENTO', itemCode: '', precoUnitario: null, valor: null }],
+      },
+    });
+    await montar({ project_id: 'prj_1' });
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /prévia/i })).toBeDisabled(),
-    );
-    expect(screen.getByText(/Sem de-para/i)).toBeInTheDocument();
+    const previa = screen.getByRole('button', { name: /prévia/i });
+    await waitFor(() => expect(previa).toBeEnabled());
+    expect(screen.queryByText(/não há o que prever/i)).not.toBeInTheDocument();
+    await userEvent.click(previa);
+    expect(await screen.findByRole('button', { name: 'Sugerir itens (1)' })).toBeInTheDocument();
   });
 
   it('DIVERGÊNCIA RECUSADA APARECE — é o motivo de a prévia existir', async () => {

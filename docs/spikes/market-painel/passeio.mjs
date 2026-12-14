@@ -76,6 +76,11 @@ for (const tipo of ['Apartamento', 'Casa', 'Casa com terreno acima de 1.000 m²'
         const viab = await page.getByRole('table', { name: 'Viabilidade por bairro' }).innerText().catch(() => '');
         portoes.push(`info  ${tipo}: CUB por bairro → ${(viab.match(/\(R8-[BNA]\)/g) ?? []).join(' ')}`);
     }
+    if (tipo !== 'Todos') {
+        const cruz = await page.getByRole('table', { name: 'Cruzamento' }).innerText().catch(() => '');
+        exigir(cruz.length > 0, `${tipo}: card "Cruzamentos" com tabela`);
+        portoes.push(`info  ${tipo}: cruzamento → ${cruz.replace(/\s+/g, ' ').slice(0, 300)}`);
+    }
     if (tipo === 'Apartamento') {
         portoes.push(`info  mix → ${(await page.getByText(/Mix sugerido para/).first().locator('xpath=ancestor::p[1]').innerText().catch(() => 'sem mix')).replace(/\s+/g, ' ')}`);
     }

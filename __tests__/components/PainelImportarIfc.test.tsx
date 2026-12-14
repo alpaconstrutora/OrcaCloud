@@ -115,6 +115,12 @@ vi.mock('../../utils/ifcParaKernel', async (real) => {
 
 import PainelImportarIfc from '../../components/blueprint/PainelImportarIfc';
 
+/**
+ * L3 (14/12/2026): sem origem do projeto, a primeira importação a define — o lote ganha um `SetOrigemDoProjeto` no
+ * fim. Estes casos tratam de outra coisa; a origem tem os testes dela (`PainelImportarOrigemDoProjeto.test.tsx`).
+ */
+const semOrigem = <T,>(cs: T): T => (cs as unknown as { type: string }[]).filter((c) => c.type !== 'SetOrigemDoProjeto') as unknown as T;
+
 // Duas peças nos extremos MEDIDOS do arquivo real (Igreja Divino): a pegada
 // resultante é de 19,78 × 19,18 m, nascendo quase na origem do IFC.
 const NOS_EXTREMOS = [pilar(150, 750, 100, 'P1'), pilar(19930, 19930, 100, 'P2')];
@@ -183,7 +189,7 @@ describe('PainelImportarIfc · onde o modelo cai', () => {
     expect(screen.getByText(/não foi possível ler a elétrica do arquivo: malha corrompida/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Importar 2$/ }));
     expect(onImportar).toHaveBeenCalledTimes(1);
-    expect((onImportar.mock.calls[0][0] as { type: string }[]).filter((c) => c.type === 'AddStructural')).toHaveLength(2);
+    expect((semOrigem(onImportar.mock.calls[0][0]) as { type: string }[]).filter((c) => c.type === 'AddStructural')).toHaveLength(2);
   });
 
   it('⚠️ E9.3: se a leitura do INCÊNDIO falhar, a estrutura entra mesmo assim e a falha vira recusa com o motivo', async () => {
@@ -192,7 +198,7 @@ describe('PainelImportarIfc · onde o modelo cai', () => {
     const { onImportar } = await abrirComArquivo();
     expect(screen.getByText(/não foi possível ler o incêndio do arquivo: sistema ilegível/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Importar 2$/ }));
-    expect((onImportar.mock.calls[0][0] as { type: string }[]).filter((c) => c.type === 'AddStructural')).toHaveLength(2);
+    expect((semOrigem(onImportar.mock.calls[0][0]) as { type: string }[]).filter((c) => c.type === 'AddStructural')).toHaveLength(2);
   });
 
   it('⚠️ E10.1: se a leitura da CLIMATIZAÇÃO falhar, a estrutura entra mesmo assim e a falha vira recusa com o motivo', async () => {
@@ -201,7 +207,7 @@ describe('PainelImportarIfc · onde o modelo cai', () => {
     const { onImportar } = await abrirComArquivo();
     expect(screen.getByText(/não foi possível ler a climatização do arquivo: duto ilegível/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Importar 2$/ }));
-    expect((onImportar.mock.calls[0][0] as { type: string }[]).filter((c) => c.type === 'AddStructural')).toHaveLength(2);
+    expect((semOrigem(onImportar.mock.calls[0][0]) as { type: string }[]).filter((c) => c.type === 'AddStructural')).toHaveLength(2);
   });
 
   it('DIZ a pegada e a distância até o desenho, antes de confirmar', async () => {
@@ -216,7 +222,7 @@ describe('PainelImportarIfc · onde o modelo cai', () => {
   it('o padrão NÃO desloca: as coordenadas do arquivo são preservadas', async () => {
     const { onImportar } = await abrirComArquivo();
     fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
-    const comandos = onImportar.mock.calls[0][0];
+    const comandos = semOrigem(onImportar.mock.calls[0][0]);
     expect(comandos).toHaveLength(2);
     expect(comandos[0].pontos[0]).toEqual({ x: 150, y: 750 });
     expect(comandos[1].pontos[0]).toEqual({ x: 19930, y: 19930 });
@@ -228,7 +234,7 @@ describe('PainelImportarIfc · onde o modelo cai', () => {
       target: { value: 'DESENHO' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
-    const comandos = onImportar.mock.calls[0][0];
+    const comandos = semOrigem(onImportar.mock.calls[0][0]);
     const dx = comandos[0].pontos[0].x - 150;
     const dy = comandos[0].pontos[0].y - 750;
     expect(comandos[1].pontos[0].x - 19930).toBeCloseTo(dx, 6);
@@ -300,7 +306,7 @@ describe('PainelImportarIfc · onde o modelo cai', () => {
     const { onImportar } = await abrirComArquivo();
     fireEvent.click(screen.getByRole('button', { name: /Importar 1/ }));
 
-    const [cmd] = onImportar.mock.calls[0][0];
+    const [cmd] = semOrigem(onImportar.mock.calls[0][0]);
     expect(cmd.type).toBe('AddWall');
     // O uid vem do arquivo: é ele que faz a ida e volta com o Revit fechar.
     expect(cmd.uid).toBe('2b5f9f4a-1c3d-4e5f-8a9b-0c1d2e3f4a5b');
@@ -316,7 +322,7 @@ describe('PainelImportarIfc · onde o modelo cai', () => {
     cenario.paredes = [paredeFalsa('2b5f9f4a-1c3d-4e5f-8a9b-0c1d2e3f4a5b', null)];
     const { onImportar } = await abrirComArquivo();
     fireEvent.click(screen.getByRole('button', { name: /Importar 1/ }));
-    expect(onImportar.mock.calls[0][0][0].heightMm).toBe(2800);
+    expect(semOrigem(onImportar.mock.calls[0][0])[0].heightMm).toBe(2800);
   });
 
   it('sem uid no arquivo a parede entra assim mesmo — perde-se a volta, não a parede', async () => {
@@ -324,7 +330,7 @@ describe('PainelImportarIfc · onde o modelo cai', () => {
     cenario.paredes = [paredeFalsa(null, 2800)];
     const { onImportar } = await abrirComArquivo();
     fireEvent.click(screen.getByRole('button', { name: /Importar 1/ }));
-    expect(onImportar.mock.calls[0][0][0].uid).toBeUndefined();
+    expect(semOrigem(onImportar.mock.calls[0][0])[0].uid).toBeUndefined();
   });
 
   it('o VÃO aponta para a parede pelo uid, porque o id ainda não existe', async () => {
@@ -337,7 +343,7 @@ describe('PainelImportarIfc · onde o modelo cai', () => {
     const { onImportar } = await abrirComArquivo();
     fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
 
-    const comandos = onImportar.mock.calls[0][0];
+    const comandos = semOrigem(onImportar.mock.calls[0][0]);
     const vao = comandos.find((c: { type: string }) => c.type === 'AddOpening');
     expect(vao.wallUid).toBe('2b5f9f4a-1c3d-4e5f-8a9b-0c1d2e3f4a5b');
     expect(vao.kind).toBe('window');
@@ -355,7 +361,7 @@ describe('PainelImportarIfc · onde o modelo cai', () => {
     cenario.vaos = [vaoFalso('door', 999)];
     const { onImportar } = await abrirComArquivo();
     fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
-    const comandos = onImportar.mock.calls[0][0];
+    const comandos = semOrigem(onImportar.mock.calls[0][0]);
     expect(comandos.some((c: { type: string }) => c.type === 'AddOpening')).toBe(false);
   });
 
@@ -365,7 +371,7 @@ describe('PainelImportarIfc · onde o modelo cai', () => {
       target: { value: 'ORIGEM' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
-    const comandos = onImportar.mock.calls[0][0];
+    const comandos = semOrigem(onImportar.mock.calls[0][0]);
     expect(comandos[0].pontos[0]).toEqual({ x: 0, y: 0 });
   });
 });
@@ -392,7 +398,7 @@ describe('PainelImportarIfc · o nome do conjunto de camadas sugere o modelo', (
     const { onImportar } = await abrirComArquivo(vi.fn(), { modelosDeParede: [ALV_19, DW_150] });
     expect(seletor('Alvenaria 19')!.value).toBe('a19');
     fireEvent.click(screen.getByRole('button', { name: /Importar 1/ }));
-    const [cmd] = onImportar.mock.calls[0][0];
+    const [cmd] = semOrigem(onImportar.mock.calls[0][0]);
     expect(cmd).toMatchObject({ type: 'AddWall', modelo: 'Alvenaria 19', camadas: ALV_19.propriedades.camadas });
     expect(screen.queryByTestId('resumo-parede-divergente')).toBeNull();
   });
@@ -401,7 +407,7 @@ describe('PainelImportarIfc · o nome do conjunto de camadas sugere o modelo', (
     const { onImportar } = await abrirComArquivo(vi.fn(), { modelosDeParede: [ALV_19, DW_150] });
     fireEvent.change(seletor('Alvenaria 19')!, { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Importar 1/ }));
-    const [cmd] = onImportar.mock.calls[0][0];
+    const [cmd] = semOrigem(onImportar.mock.calls[0][0]);
     expect(cmd.modelo).toBeUndefined();
     expect(cmd.camadas.map((c: { descricao: string }) => c.descricao)).toEqual(['Reboco', 'Bloco']);
   });

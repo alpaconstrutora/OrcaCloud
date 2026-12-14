@@ -105,13 +105,20 @@ export function conflitoDaCotaDoZero(model: BlueprintModel, novaM: number): { at
 
 /**
  * Os comandos do lote pelo levantamento, num lote só. `cotaDoZeroM`: a cota do zero do desenho a gravar (já decidida
- * — `cotaDoZeroPelaReferencia`, ou `null` para não mexer).
+ * — `cotaDoZeroPelaReferencia`, ou `null` para não mexer). `origemNoArquivo` (L3): o levantamento define o ponto de
+ * origem do projeto — o ponto do arquivo (m) que foi para o zero do desenho.
  */
 export function comandosDoLoteDaTopografia(
   model: BlueprintModel,
   levelId: ObjectId,
   contorno: ContornoImportado,
-  opcoes: { substituir: boolean; apagarMuros?: boolean; cotaDoZeroM: number | null; referencia?: string | null },
+  opcoes: {
+    substituir: boolean;
+    apagarMuros?: boolean;
+    cotaDoZeroM: number | null;
+    referencia?: string | null;
+    origemNoArquivo?: { xM: number; yM: number } | null;
+  },
 ): Command[] {
   const cmds = comandosDoTerreno(model, levelId, contorno.pontos, { substituir: opcoes.substituir, apagarMuros: opcoes.apagarMuros });
   contorno.pontos.forEach((v, i) => {
@@ -129,12 +136,14 @@ export function comandosDoLoteDaTopografia(
       metodo: 'levantamento topográfico',
     });
   });
-  if (opcoes.cotaDoZeroM !== null) {
+  const noArquivo = opcoes.origemNoArquivo;
+  if (opcoes.cotaDoZeroM !== null || noArquivo) {
     cmds.push({
       type: 'SetOrigemDoProjeto',
       origem: {
         ...(model.origemDoProjeto ?? {}),
-        cotaM: opcoes.cotaDoZeroM,
+        ...(opcoes.cotaDoZeroM !== null ? { cotaM: opcoes.cotaDoZeroM } : {}),
+        ...(noArquivo ? { noArquivo: { xM: noArquivo.xM, yM: noArquivo.yM, sistema: 'LOCAL' as const } } : {}),
         definidaPor: `Levantamento${opcoes.referencia ? ` — ${opcoes.referencia}` : ''}`,
       },
     });

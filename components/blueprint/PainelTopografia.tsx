@@ -17,7 +17,12 @@ import { referenciaSugerida, referenciasDeCota, type ReferenciaDeCota } from '..
  * Lançar o lote do levantamento (P2.65; L2 14/12/2026): o contorno com nome, código e cota de cada vértice, e a
  * referência que o usuário escolheu — a cota dela vira a elevação do pavimento ativo (`null` = não mexe na cota).
  */
-export type LancarLoteDoLevantamento = (contorno: ContornoImportado, referencia: ReferenciaDeCota | null) => void;
+export type LancarLoteDoLevantamento = (
+  contorno: ContornoImportado,
+  referencia: ReferenciaDeCota | null,
+  /** L3: o levantamento define o ponto de origem do projeto — o ponto do arquivo (m) que foi para o zero. */
+  origemNoArquivo: { xM: number; yM: number } | null,
+) => void;
 import ActionIconButton from '../ui/ActionIconButton';
 import { useConfirm } from '../ui/confirm';
 import type { Topografia } from '../../hooks/useBlueprintTopografia';
@@ -232,6 +237,7 @@ export default function PainelTopografia({
   executivo = null,
   pedidoDeImportacao,
   onLancarLote,
+  origemDoProjeto = null,
   inundacao = null,
   lotesDoLoteamento,
   viasDeProjeto,
@@ -277,6 +283,8 @@ export default function PainelTopografia({
    * Ausente = o editor não oferece. Com lote no estudo, o editor pergunta se substitui (L1).
    */
   onLancarLote?: LancarLoteDoLevantamento;
+  /** L3 (14/12/2026): o ponto do arquivo (m) que é a origem do projeto; `null` = ainda não definida. */
+  origemDoProjeto?: { xM: number; yM: number } | null;
 }) {
   const t = topografia;
   const confirmar = useConfirm();
@@ -332,6 +340,7 @@ export default function PainelTopografia({
             linhaDoPerfil={perfil?.pontos ?? null}
             pedidoDeImportacao={pedidoDeImportacao}
             onLancarLote={onLancarLote}
+            origemDoProjeto={origemDoProjeto}
             semLote
           />
         </div>
@@ -366,6 +375,9 @@ export default function PainelTopografia({
               topografia={t}
               linhaDoPerfil={perfil?.pontos ?? null}
               pedidoDeImportacao={pedidoDeImportacao}
+              // L1: com lote, o levantamento também lança o lote — o editor pergunta se substitui.
+              onLancarLote={onLancarLote}
+              origemDoProjeto={origemDoProjeto}
             />
           ) : (
             <div className="mt-1.5 space-y-1 text-xs text-slate-600">
@@ -677,12 +689,14 @@ function PontosCotados({
   linhaDoPerfil,
   pedidoDeImportacao,
   onLancarLote,
+  origemDoProjeto = null,
   semLote = false,
 }: {
   topografia: Topografia;
   linhaDoPerfil: PontoDoPerfil[] | null;
   pedidoDeImportacao?: number;
   onLancarLote?: LancarLoteDoLevantamento;
+  origemDoProjeto?: { xM: number; yM: number } | null;
   /** Sem contorno de lote no desenho (P2.65): muda o que dá para fazer aqui. */
   semLote?: boolean;
 }) {
@@ -717,6 +731,7 @@ function PontosCotados({
           linhaDoPerfil={linhaDoPerfil}
           pedidoDeImportacao={pedidoDeImportacao}
           onLancarLote={onLancarLote}
+          origemDoProjeto={origemDoProjeto}
         />
       </div>
 
@@ -1260,11 +1275,13 @@ function ImportarPontos({
   linhaDoPerfil,
   pedidoDeImportacao,
   onLancarLote,
+  origemDoProjeto = null,
 }: {
   topografia: Topografia;
   linhaDoPerfil: PontoDoPerfil[] | null;
   pedidoDeImportacao?: number;
   onLancarLote?: LancarLoteDoLevantamento;
+  origemDoProjeto?: { xM: number; yM: number } | null;
 }) {
   const entrada = useRef<HTMLInputElement>(null);
   const caixa = useRef<HTMLButtonElement>(null);
@@ -1299,6 +1316,10 @@ function ImportarPontos({
    */
   const referencias = useMemo(() => (resultado?.contorno ? referenciasDeCota(resultado.contorno, resultado.pontos) : []), [resultado]);
   const [referencia, setReferencia] = useState(-1);
+  /** L3: sem origem do projeto, o levantamento que lança o lote a define (coordenada local em m/mm). */
+  const [definirOrigem, setDefinirOrigem] = useState(true);
+  const deslocamento = resultado?.detectado.deslocamentoMm ?? null;
+  const podeDefinirOrigem = !origemDoProjeto && !!deslocamento;
 
   /**
    * O botão "Importar levantamento" do ribbon (P2.64) chega aqui: traz o bloco
@@ -1330,7 +1351,7 @@ function ImportarPontos({
       const lido = importarPontos(
         arq.texto,
         arq.formato,
-        { anel: t.anelDoLote, georreferencia: t.georreferencia, linhaDoPerfil: linhaDoPerfil?.filter((q) => q.cotaM !== null || true) ?? null },
+        { anel: t.anelDoLote, georreferencia: t.georreferencia, linhaDoPerfil: linhaDoPerfil?.filter((q) => q.cotaM !== null || true) ?? null, origemDoProjeto },
         op,
       );
       const r = arq.avisosExtras?.length ? { ...lido, avisos: [...arq.avisosExtras, ...lido.avisos] } : lido;
@@ -1462,7 +1483,10 @@ function ImportarPontos({
   const aplicar = (modo: 'SUBSTITUIR' | 'ACRESCENTAR') => {
     if (!arquivo || !resultado || resultado.pontos.length === 0) return;
     // As divisas primeiro: os pontos cotados só fazem sentido dentro de um lote.
-    if (lancarLote && resultado.contorno && onLancarLote) onLancarLote(resultado.contorno, referencias[referencia] ?? null);
+    if (lancarLote && resultado.contorno && onLancarLote) {
+      const origemNoArquivo = podeDefinirOrigem && definirOrigem && deslocamento ? { xM: (0 - deslocamento.dx) / 1000, yM: (0 - deslocamento.dy) / 1000 } : null;
+      onLancarLote(resultado.contorno, referencias[referencia] ?? null, origemNoArquivo);
+    }
     t.definirPontosCotados(
       // A2: nome, código e descrição do caderno de campo vão junto.
       resultado.pontos.map((p) => ({
@@ -1625,7 +1649,13 @@ function ImportarPontos({
                     onChange={(e) => mudar({ ancoragem: e.target.value as AncoragemDaImportacao })}
                     className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-1.5 py-1 text-xs text-slate-800 enabled:hover:border-gray-400"
                   >
-                    <option value="AUTO">Automático ({resultado.detectado.ancoragem === 'DIRETO' ? 'direto' : 'centro do lote'})</option>
+                    <option value="AUTO">
+                      Automático (
+                      {resultado.detectado.ancoragem === 'DIRETO' ? 'direto' : resultado.detectado.ancoragem === 'PONTO_DE_ORIGEM' ? 'ponto de origem do projeto' : 'centro do lote'})
+                    </option>
+                    <option value="PONTO_DE_ORIGEM" disabled={!origemDoProjeto}>
+                      Ponto de origem do projeto{origemDoProjeto ? '' : ' (ainda não definido)'}
+                    </option>
                     <option value="DIRETO">Direto: já são coordenadas do desenho</option>
                     <option value="CENTRO_DO_LOTE">Centro dos pontos no centro do lote</option>
                   </select>
@@ -1666,6 +1696,15 @@ function ImportarPontos({
           )}
           {resultado?.contorno && onLancarLote && lancarLote && referencias.length > 0 && (
             <CotaDeReferenciaDoLote referencias={referencias} escolhida={referencia} onEscolher={setReferencia} />
+          )}
+          {resultado?.contorno && onLancarLote && lancarLote && podeDefinirOrigem && (
+            <label className="mt-1.5 flex w-full basis-full items-start gap-1.5" data-testid="levantamento-define-origem">
+              <input type="checkbox" checked={definirOrigem} onChange={(e) => setDefinirOrigem(e.target.checked)} className="mt-0.5 h-3.5 w-3.5" />
+              <span>
+                Este levantamento define o ponto de origem do projeto — os próximos arquivos do mesmo sistema de coordenadas
+                (o DWG do arquiteto, outro levantamento) caem na mesma posição
+              </span>
+            </label>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <button

@@ -16,6 +16,7 @@ import { encostarNasFaces } from '../../utils/ifcEncostarParedes';
 import { IGNORAR_NOS_PADRAO, OPCOES_PADRAO, prepararCollada, type ColladaPreparado, type OpcoesDeReconhecimento } from '../../utils/colladaParaKernel';
 import { comandosDoLoteImportado, contornoDosTriangulos, medidasDoAnel, NOME_DE_CAMADA_DE_LOTE } from '../../utils/blueprintLoteDeLinhas';
 import { useEscolhaOuNulo } from '../ui/confirm';
+import { DefinirOrigemDoProjeto, OpcaoPontoDeOrigem, useOrigemDaImportacao } from './OrigemDaImportacao';
 import { decidirSobreOLote, loteDoEstudo, type DecisaoDoLote } from '../../utils/blueprintSubstituirLote';
 import ContornosDoLoteImportado from './ContornosDoLoteImportado';
 import { usePreviaDasParedes, type ParedeProposta } from './usePreviaDasParedes';
@@ -63,7 +64,9 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
   const [erro, setErro] = useState<string | null>(null);
   const [texto, setTexto] = useState<{ nome: string; xml: string } | null>(null);
   const [opcoes, setOpcoes] = useState<OpcoesDeReconhecimento>(OPCOES_PADRAO);
-  const [ancoragem, setAncoragem] = useState<AncoragemIfc>('ARQUIVO');
+  // L3 (14/12/2026): com origem do projeto, a posição nasce nela; sem, a primeira importação a define.
+  const posicao = useOrigemDaImportacao(model, 'ARQUIVO');
+  const { ancoragem, setAncoragem } = posicao;
   /** ABERTURAS (P2.29): entram por padrão; desligar traz só as paredes. */
   const [importarAberturas, setImportarAberturas] = useState(true);
   /** Pavimento do desenho escolhido para cada grupo de cota lido (índice → levelId, ou `NOVO` para criar na cota — P2.32). */
@@ -126,7 +129,7 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
   const lotesQueEntram = criarLotes ? aneisDoLote.length - (terrenoValido !== null ? 1 : 0) : 0;
   const doLoteQueEntra = levelIdAtivo ? (terrenoValido !== null ? 1 : 0) + lotesQueEntram : 0;
   const pegada = caixaDePontos([...paredes.flatMap((p) => [p.a, p.b]), ...aneisDoLote.flat()]);
-  const { dx, dy } = deslocamentoDaImportacao(ancoragem, pegada, caixaDoDesenho(model));
+  const { dx, dy } = deslocamentoDaImportacao(ancoragem, pegada, caixaDoDesenho(model), posicao.origem);
   const aneisNoModelo = aneisDoLote.map((anel) => anel.map((p) => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) })));
   const chaveDaPrevia = JSON.stringify(aneisNoModelo);
   // As paredes no lugar exato em que o Importar as põe (o mesmo arredondamento do `AddWall`).
@@ -204,6 +207,8 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
     if (doLoteQueEntra > 0 && levelIdAtivo && !semOLote) {
       comandos.push(...comandosDoLoteImportado(model, levelIdAtivo, aneisNoModelo, { terreno: terrenoValido, criarLotes, ...decisaoDoLote }));
     }
+    // L3: a primeira importação define a origem do projeto.
+    comandos.push(...posicao.comandosDaOrigem({ dx, dy }, `Importação SketchUp — ${texto?.nome ?? 'arquivo .dae'}`));
     onImportar(comandos);
     setTexto(null);
   }
@@ -313,11 +318,13 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
           <label className="mt-2 block text-[11px] font-semibold text-slate-600">
             Posição
             <select value={ancoragem} onChange={(e) => setAncoragem(e.target.value as AncoragemIfc)} aria-label="Onde ancorar o modelo importado" className="mt-0.5 block w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400">
+              <OpcaoPontoDeOrigem temOrigem={!!posicao.origem} />
               <option value="ARQUIVO">Manter as coordenadas do arquivo</option>
               <option value="ORIGEM">Encostar na origem</option>
               <option value="DESENHO">Centralizar no desenho</option>
             </select>
           </label>
+          <DefinirOrigemDoProjeto o={posicao} />
           {ancoragem === 'ARQUIVO' && longe && <p className="mt-0.5 text-[10px] text-amber-700">O modelo está a mais de 900 m da origem do arquivo: acima de 1.000 m o desenho recusa a importação. Escolha outra posição.</p>}
 
           {/* ── O que vai entrar ────────────────────────────────────────── */}

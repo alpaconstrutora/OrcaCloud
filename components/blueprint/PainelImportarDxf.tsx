@@ -39,6 +39,7 @@ import { cmParaMm, mmParaCm } from '../../utils/blueprintMedidaCm';
 import { comandoDoGuardaCorpoImportado } from '../../utils/blueprintGuardaCorpoNaParede';
 import { comandosDoLoteImportado, contornosDosSegmentos, NOME_DE_CAMADA_DE_LOTE, segmentoMaisPerto } from '../../utils/blueprintLoteDeLinhas';
 import { useEscolhaOuNulo } from '../ui/confirm';
+import { DefinirOrigemDoProjeto, OpcaoPontoDeOrigem, useOrigemDaImportacao } from './OrigemDaImportacao';
 import { decidirSobreOLote, loteDoEstudo, type DecisaoDoLote } from '../../utils/blueprintSubstituirLote';
 import ContornosDoLoteImportado from './ContornosDoLoteImportado';
 import { usePreviaDasParedes, type ParedeProposta } from './usePreviaDasParedes';
@@ -291,7 +292,9 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   // medido no projeto real da empresa, o desenho está a 3.976.897 mm da origem
   // do arquivo — quase 4 km. O kernel limita coordenada a ±1.000.000 mm, então
   // sem ancorar a importação inteira é RECUSADA. Foi o que o harness achou.
-  const [ancoragem, setAncoragem] = useState<AncoragemIfc>('ORIGEM');
+  // L3 (14/12/2026): com origem do projeto, a posição nasce nela; sem, a primeira importação a define.
+  const posicao = useOrigemDaImportacao(model, 'ORIGEM');
+  const { ancoragem, setAncoragem } = posicao;
   /** Espessuras DESMARCADAS pela pessoa (P2.34) — por arquivo, zera a cada leitura. */
   const [espessurasFora, setEspessurasFora] = useState<Set<number>>(new Set());
   /** PADRÃO ÒPURA (P2.35): ler pelo padrão quando o arquivo o segue; a pessoa pode desligar e ler como DXF comum. */
@@ -540,7 +543,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const totalDeAberturas = aberturasQueEntram.length;
 
   const pegada = caixaDePontos([...[...paredes, ...guardaCorpos, ...muros].flatMap((p) => [p.a, p.b]), ...aneisDoLote.flat(), ...pecasNaRegiao.map((p) => p.at)]);
-  const desloc = deslocamentoDaImportacao(ancoragem, pegada, caixaDoDesenho(model));
+  const desloc = deslocamentoDaImportacao(ancoragem, pegada, caixaDoDesenho(model), posicao.origem);
   // P2.38: o desenho da prancha entra onde a planta de fundo está — é o que faz o gerado cair em cima dela.
   // MILÍMETRO INTEIRO (14/12/2026): o deslocamento da prancha vem da calibração em pixel e é fracionado (−145,66…); a
   // parede gravava a fração e as varandas do Garden não fechavam. O kernel também arredonda; aqui é para a PRÉVIA ser
@@ -710,6 +713,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     if (doLoteQueEntra > 0 && !semOLote) {
       comandos.push(...comandosDoLoteImportado(model, levelIdAtivo, aneisNoModelo, { terreno: terrenoValido, criarLotes, ...decisaoDoLote }));
     }
+    // L3: a primeira importação define a origem do projeto (a da prancha segue a planta de fundo, que já veio daqui).
+    if (!daPrancha && preparado) comandos.push(...posicao.comandosDaOrigem({ dx, dy }, `Importação DXF — ${preparado.nomeArquivo}`));
     onImportar(comandos);
     // GERADO DA PRANCHA (01/12/2026): o desenho guardado passa a lembrar estas camadas também — é o
     // que faz o aviso de "camadas que faltam" sumir depois de gerá-las. Falhar aqui não desfaz nada.
@@ -1195,12 +1200,14 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               aria-label="Onde ancorar o desenho importado"
               className="mt-0.5 block w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
             >
+              <OpcaoPontoDeOrigem temOrigem={!!posicao.origem} />
               <option value="ORIGEM">Encostar na origem</option>
               <option value="DESENHO">Centralizar no desenho</option>
               <option value="ARQUIVO">Manter as coordenadas do arquivo</option>
             </select>
           </label>
           )}
+          {!daPrancha && <DefinirOrigemDoProjeto o={posicao} />}
           {!daPrancha && ancoragem === 'ARQUIVO' && pegada && (
             <p className={`mt-0.5 text-[10px] ${longe ? 'font-medium text-red-700' : 'text-amber-700'}`} data-testid="aviso-longe">
               O desenho está a {m2(Math.max(Math.abs(pegada.maxX), Math.abs(pegada.maxY)))} m da

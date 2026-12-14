@@ -2404,7 +2404,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * cota do zero do desenho, num lote só (um Ctrl+Z). A cota da referência é a elevação do pavimento ativo. Zero que já
    * tinha outra cota: pergunta se troca, mostrando a diferença.
    */
-  async function lancarLoteDoArquivo(contorno: ContornoImportado, referencia: ReferenciaDeCota | null) {
+  async function lancarLoteDoArquivo(contorno: ContornoImportado, referencia: ReferenciaDeCota | null, origemNoArquivo: { xM: number; yM: number } | null = null) {
     if (contorno.pontos.length < 3 || !levelId) return;
     const decisao = await decidirSobreOLote();
     if (!decisao) return;
@@ -2425,7 +2425,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     }
     try {
       // A mesma conta dos importadores (09/12/2026): um lado por aresta, fechando no primeiro.
-      editor.runBatch(comandosDoLoteDaTopografia(modeloRef.current, levelId, contorno, { ...decisao, cotaDoZeroM, referencia: referencia?.rotulo ?? null }));
+      editor.runBatch(comandosDoLoteDaTopografia(modeloRef.current, levelId, contorno, { ...decisao, cotaDoZeroM, referencia: referencia?.rotulo ?? null, origemNoArquivo }));
       if (cotaDoZeroM !== null && referencia) {
         setAvisoConexaoT(
           `Lote do levantamento lançado: ${referencia.rotulo} na elevação do pavimento — zero do desenho na cota ${cotaDoZeroM.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} m. Ctrl+Z desfaz.`,
@@ -12675,6 +12675,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       onGeorreferencia={(georreferencia) =>
         editor.run({ type: 'SetGeorreferencia', georreferencia })
       }
+      origemDoProjeto={editor.model.origemDoProjeto ?? null}
+      onOrigemDoProjeto={(origem) => editor.run({ type: 'SetOrigemDoProjeto', origem })}
       divisaSelecionada={limiteSel}
       onComprimento={esticarDivisa}
       onPapel={(papel) =>
@@ -12729,7 +12731,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           // contorno existente por outro é destruir divisa desenhada, e isso
           // tem de passar pela ferramenta Terreno, não por um checkbox.
           // L1 (14/12/2026): com lote no estudo a opção não some mais — lançar pergunta se substitui.
-          onLancarLote={(contorno, referencia) => void lancarLoteDoArquivo(contorno, referencia)}
+          onLancarLote={(contorno, referencia, origemNoArquivo) => void lancarLoteDoArquivo(contorno, referencia, origemNoArquivo)}
+          origemDoProjeto={editor.model.origemDoProjeto?.noArquivo ?? null}
           inundacao={
             topografia.selecionada
               ? {

@@ -20,6 +20,12 @@ import PainelImportarDxf from '../../components/blueprint/PainelImportarDxf';
 import { applyCommand, emptyModel } from '../../utils/blueprintKernel';
 import { gerarTemplateOpura, REGRAS_DO_PADRAO } from '../../utils/dxfPadraoOpura';
 
+/**
+ * L3 (14/12/2026): sem origem do projeto, a primeira importação a define — o lote ganha um `SetOrigemDoProjeto` no
+ * fim. Estes casos tratam de outra coisa; a origem tem os testes dela (`PainelImportarOrigemDoProjeto.test.tsx`).
+ */
+const semOrigem = <T,>(cs: T): T => (cs as unknown as { type: string }[]).filter((c) => c.type !== 'SetOrigemDoProjeto') as unknown as T;
+
 // E9.1: o DWG passa pela Edge Function; aqui ela é o mock — o que se testa é
 // que o .dwg entra pelo MESMO pipeline do DXF e que a versão fica declarada.
 const converterDwgParaDxf = vi.fn();
@@ -136,7 +142,7 @@ describe('importar DXF · o que entra', () => {
   it('a parede entra com a espessura DERIVADA das faces', async () => {
     const { onImportar } = await abrirComArquivo(dxfDeUmaParede());
     importarComoNoArquivo(/Importar/);
-    const comandos = onImportar.mock.calls[0][0];
+    const comandos = semOrigem(onImportar.mock.calls[0][0]);
     expect(comandos).toHaveLength(1);
     expect(comandos[0].type).toBe('AddWall');
     expect(comandos[0].thicknessMm).toBe(150);
@@ -153,7 +159,7 @@ describe('importar DXF · o que entra', () => {
       target: { value: '200' },
     });
     importarComoNoArquivo(/Importar/);
-    const comandos = onImportar.mock.calls[0][0];
+    const comandos = semOrigem(onImportar.mock.calls[0][0]);
     expect(comandos).toHaveLength(2);
     expect(comandos.every((c: { thicknessMm: number }) => c.thicknessMm === 200)).toBe(true);
   });
@@ -199,7 +205,7 @@ describe('importar DXF · esquadrias (P2.33)', () => {
     expect(screen.getByTestId('resumo-esquadrias').textContent).toBe('1 porta(s) · 1 janela(s) · 0 vão(s) livre(s)');
     expect(screen.getByRole('button', { name: /Importar/ }).textContent).toMatch(/Importar 1 \+ 2/);
     importarComoNoArquivo(/Importar/);
-    const comandos = onImportar.mock.calls[0][0] as Array<Record<string, unknown>>;
+    const comandos = semOrigem(onImportar.mock.calls[0][0]) as Array<Record<string, unknown>>;
     expect(comandos.map((c) => c.type)).toEqual(['AddWall', 'AddOpening', 'AddOpening']);
     const parede = comandos[0];
     expect(typeof parede.uid).toBe('string');
@@ -230,7 +236,7 @@ describe('importar DXF · esquadrias (P2.33)', () => {
     fireEvent.change(screen.getByLabelText('Altura da porta'), { target: { value: '240' } });
     fireEvent.change(screen.getByLabelText('Peitoril da janela'), { target: { value: '90' } });
     importarComoNoArquivo(/Importar/);
-    const comandos = onImportar.mock.calls[0][0] as Array<Record<string, unknown>>;
+    const comandos = semOrigem(onImportar.mock.calls[0][0]) as Array<Record<string, unknown>>;
     expect(comandos.find((c) => c.kind === 'door')).toMatchObject({ heightMm: 2400 });
     expect(comandos.find((c) => c.kind === 'window')).toMatchObject({ sillMm: 900 });
     expect(JSON.parse(localStorage.getItem('blueprint:dxf-esquadrias')!)).toMatchObject({ portaAlturaMm: 2400, janelaPeitorilMm: 900 });
@@ -241,7 +247,7 @@ describe('importar DXF · esquadrias (P2.33)', () => {
     fireEvent.click(screen.getByLabelText('Reconhecer portas e janelas pelos símbolos'));
     expect(screen.getByTestId('resumo-esquadrias').textContent).toBe('0 porta(s) · 0 janela(s) · 2 vão(s) livre(s)');
     importarComoNoArquivo(/Importar/);
-    const comandos = onImportar.mock.calls[0][0] as Array<Record<string, unknown>>;
+    const comandos = semOrigem(onImportar.mock.calls[0][0]) as Array<Record<string, unknown>>;
     expect(comandos.filter((c) => c.type === 'AddOpening').map((c) => c.kind)).toEqual(['passage', 'passage']);
   });
 });
@@ -276,7 +282,7 @@ describe('importar DXF · filtro de espessuras e relatório (P2.34)', () => {
     expect(screen.getByTestId('resumo-dxf').textContent).toMatch(/2 paredes/);
     fireEvent.click(chip60);
     importarComoNoArquivo(/Importar/);
-    const comandos = onImportar.mock.calls[0][0] as Array<Record<string, unknown>>;
+    const comandos = semOrigem(onImportar.mock.calls[0][0]) as Array<Record<string, unknown>>;
     expect(comandos).toHaveLength(1);
     expect(comandos[0]).toMatchObject({ type: 'AddWall', thicknessMm: 150 });
   });
@@ -300,7 +306,7 @@ describe('importar DXF · Padrão ÒPURA (P2.35)', () => {
     expect(screen.getByTestId('resumo-juncoes').textContent).toBe('Todas as pontas de parede encostam em outra.');
     expect(screen.getByRole('button', { name: /Importar/ }).textContent).toMatch(/Importar 4 \+ 3/);
     importarComoNoArquivo(/Importar/);
-    const comandos = onImportar.mock.calls[0][0] as Array<Record<string, unknown>>;
+    const comandos = semOrigem(onImportar.mock.calls[0][0]) as Array<Record<string, unknown>>;
     expect(comandos.filter((c) => c.type === 'AddWall')).toHaveLength(4);
     expect(comandos.find((c) => c.kind === 'door')).toMatchObject({ widthMm: 800, heightMm: 2100, esquadria: { nome: 'P1' } });
     expect(comandos.find((c) => c.kind === 'window')).toMatchObject({ widthMm: 1200, heightMm: 1200, sillMm: 1000, esquadria: { nome: 'J1' } });
@@ -461,7 +467,7 @@ describe('importar DXF · várias camadas numa importação só', () => {
     expect((screen.getByLabelText('Camada Parede 15cm') as HTMLSelectElement).value).toBe('PAREDE');
     expect((screen.getByLabelText('Camada COTAS') as HTMLSelectElement).value).not.toBe('PAREDE');
     importarComoNoArquivo(/Importar/);
-    const paredes = (onImportar.mock.calls[0][0] as Array<{ type: string; thicknessMm: number }>).filter((c) => c.type === 'AddWall');
+    const paredes = (semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string; thicknessMm: number }>).filter((c) => c.type === 'AddWall');
     expect(paredes.map((p) => p.thicknessMm).sort()).toEqual([150, 200]);
   });
 
@@ -481,7 +487,7 @@ describe('importar DXF · várias camadas numa importação só', () => {
       expect((screen.getByLabelText('Camada Parede 20cm') as HTMLSelectElement).value).not.toBe('PAREDE');
       importarComoNoArquivo(/Importar/);
       await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(1));
-      const paredes = (onImportar.mock.calls[0][0] as Array<{ type: string; thicknessMm: number }>).filter((c) => c.type === 'AddWall');
+      const paredes = (semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string; thicknessMm: number }>).filter((c) => c.type === 'AddWall');
       expect(paredes.map((p) => p.thicknessMm)).toEqual([150]);
       // O desenho guardado passa a lembrar as duas — e o aviso some.
       expect(onRegravarDesenho).toHaveBeenCalledWith(expect.objectContaining({ camada: 'Parede 20cm', camadas: ['Parede 20cm', 'Parede 15cm'] }));
@@ -534,7 +540,7 @@ describe('importar DXF · gerar de novo com o desenho guardado (P2.38)', () => {
       await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(1));
       expect(onFundo).not.toHaveBeenCalled();
       // O deslocamento guardado (1000, 2000) é o que posiciona as paredes.
-      const parede = (onImportar.mock.calls[0][0] as Array<Record<string, { x: number; y: number }>>).find((c) => (c as unknown as { type: string }).type === 'AddWall')!;
+      const parede = (semOrigem(onImportar.mock.calls[0][0]) as Array<Record<string, { x: number; y: number }>>).find((c) => (c as unknown as { type: string }).type === 'AddWall')!;
       expect(parede.a).toEqual({ x: 1000, y: 2075 });
     } finally {
       restaurar();
@@ -573,7 +579,7 @@ describe('importar DXF · gerar de novo com o desenho guardado (P2.38)', () => {
       expect(screen.getByRole('button', { name: /Importar/ }).textContent).toMatch(/Importar 1 \+ 2/);
       importarComoNoArquivo(/Importar/);
       await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(1));
-      const comandos = onImportar.mock.calls[0][0] as Array<{ type: string; a?: { y: number } }>;
+      const comandos = semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string; a?: { y: number } }>;
       expect(comandos.filter((c) => c.type === 'AddWall')).toHaveLength(1);
       expect(comandos.find((c) => c.type === 'AddWall')!.a!.y).toBe(75);
     } finally {
@@ -604,7 +610,7 @@ describe('importar DXF · gerar de novo com o desenho guardado (P2.38)', () => {
     expect(screen.getByTestId('conferencia-portas').textContent).toMatch(/1 porta\(s\) conferida\(s\) · 0 com o arco em cima do desenho · 1 do lado errado/);
     fireEvent.click(screen.getByRole('button', { name: /Corrigir 1 porta/ }));
     expect(onImportar).toHaveBeenCalledTimes(1);
-    const comandos = onImportar.mock.calls[0][0] as Array<{ type: string; axis: string; openingId: string }>;
+    const comandos = semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string; axis: string; openingId: string }>;
     expect(comandos).toEqual([{ type: 'FlipOpening', openingId: model.openings[0].id, axis: 'swing' }]);
     // Depois de corrigir, a tela para de oferecer a correção.
     expect(screen.getByTestId('conferencia-portas').textContent).toMatch(/1 com o arco em cima do desenho/);
@@ -658,7 +664,7 @@ describe('importar DWG (E9.1) · pela Edge Function, no pipeline do DXF', () => 
     expect(versao.textContent).toMatch(/DWG AC1032 · AutoCAD 2018\+ · 25 KB/);
     expect(versao.textContent).toMatch(/libredwg avisou: código 4/);
     importarComoNoArquivo(/Importar/);
-    const comandos = onImportar.mock.calls[0][0];
+    const comandos = semOrigem(onImportar.mock.calls[0][0]);
     expect(comandos).toHaveLength(1);
     expect(comandos[0]).toMatchObject({ type: 'AddWall', thicknessMm: 150, heightMm: 2800 });
   });
@@ -693,7 +699,7 @@ describe('importar DXF · o papel de cada camada (02/12/2026)', () => {
     expect((screen.getByLabelText('Camada TOP - MURO') as HTMLSelectElement).value).toBe('MURO');
     expect(screen.getByTestId('resumo-outros-elementos').textContent).toBe('1 guarda-corpo(s) · 1 trecho(s) de muro');
     importarComoNoArquivo(/Importar 1 \+ 2/);
-    const lote = onImportar.mock.calls[0][0] as Array<{ type: string }>;
+    const lote = semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string }>;
     expect(lote.map((c) => c.type).sort()).toEqual(['AddGuardaCorpo', 'AddMuro', 'AddWall']);
     const gc = lote.find((c) => c.type === 'AddGuardaCorpo') as unknown as { tipo: string; pontos: { x: number; y: number }[] };
     expect(gc.tipo).toBe('GUARDA_CORPO');
@@ -706,7 +712,7 @@ describe('importar DXF · o papel de cada camada (02/12/2026)', () => {
     fireEvent.change(screen.getByLabelText('Camada TOP - MURO'), { target: { value: '' } });
     expect(screen.queryByTestId('resumo-outros-elementos')).toBeNull();
     importarComoNoArquivo(/Importar/);
-    expect((onImportar.mock.calls[0][0] as Array<{ type: string }>).map((c) => c.type)).toEqual(['AddWall']);
+    expect((semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string }>).map((c) => c.type)).toEqual(['AddWall']);
   });
 
   it('uma camada pode virar parede pelo seletor (e deixa de ter o outro papel)', async () => {
@@ -740,7 +746,7 @@ describe('importar DXF · lote/terreno pela camada (09/12/2026)', () => {
     fireEvent.click(screen.getByLabelText(/Criar os demais como lotes do loteamento \(1\)/));
     importarComoNoArquivo(/^Importar/);
     await waitFor(() => expect(onImportar).toHaveBeenCalled());
-    const lote = onImportar.mock.calls[0][0] as Array<{ type: string; kind?: string; a?: { x: number; y: number }; b?: { x: number; y: number }; numero?: string; pontos?: unknown[] }>;
+    const lote = semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string; kind?: string; a?: { x: number; y: number }; b?: { x: number; y: number }; numero?: string; pontos?: unknown[] }>;
     const terreno = lote.filter((c) => c.type === 'AddBoundary' && c.kind === 'TERRENO');
     expect(terreno).toHaveLength(4);
     const xs = terreno.flatMap((c) => [c.a!.x, c.b!.x]);
@@ -755,7 +761,7 @@ describe('importar DXF · lote/terreno pela camada (09/12/2026)', () => {
     fireEvent.change(screen.getByLabelText('Camada PAREDE'), { target: { value: '' } });
     importarComoNoArquivo(/^Importar/);
     await waitFor(() => expect(onImportar).toHaveBeenCalled());
-    expect([...new Set((onImportar.mock.calls[0][0] as Array<{ type: string }>).map((c) => c.type))]).toEqual(['AddBoundary']);
+    expect([...new Set((semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string }>).map((c) => c.type))]).toEqual(['AddBoundary']);
   });
 });
 

@@ -56,7 +56,7 @@ export type FormatoDeImportacao = 'TEXTO' | 'GEOJSON' | 'KML' | 'DXF' | 'SVG' | 
 
 export type OrdemDasColunas = 'AUTO' | 'NEZ' | 'ENZ';
 export type UnidadeDoArquivo = 'AUTO' | 'M' | 'MM' | 'UTM';
-export type AncoragemDaImportacao = 'AUTO' | 'DIRETO' | 'CENTRO_DO_LOTE' | 'GEORREFERENCIA';
+export type AncoragemDaImportacao = 'AUTO' | 'DIRETO' | 'CENTRO_DO_LOTE' | 'GEORREFERENCIA' | 'PONTO_DE_ORIGEM';
 
 export interface OpcoesDeImportacao {
   ordem?: OrdemDasColunas;
@@ -132,7 +132,12 @@ export interface ResultadoDaImportacao {
     cabecalho?: boolean;
     ordem: 'NEZ' | 'ENZ' | 'GEO';
     unidade: 'M' | 'MM' | 'UTM' | 'GEO' | 'SVG';
-    ancoragem: 'DIRETO' | 'CENTRO_DO_LOTE' | 'GEORREFERENCIA';
+    ancoragem: 'DIRETO' | 'CENTRO_DO_LOTE' | 'GEORREFERENCIA' | 'PONTO_DE_ORIGEM';
+    /**
+     * L3 (14/12/2026): quanto os pontos andaram (mm) do sistema do arquivo para o desenho — coordenada local em m/mm.
+     * O ponto do arquivo que foi para (0, 0) é `(−dx, −dy)`: o que a primeira importação grava como origem do projeto.
+     */
+    deslocamentoMm?: { dx: number; dy: number };
     zonaUtm?: number;
     linhasLidas: number;
     linhasIgnoradas: number;
@@ -162,6 +167,8 @@ export interface ContextoDaImportacao {
    * distância e posição — onde um PERFIL importado se apoia (fase 10).
    */
   linhaDoPerfil?: { distM: number; x: number; y: number }[] | null;
+  /** L3: o ponto do arquivo (m) que é a origem do projeto — `origemDoProjeto.noArquivo`. */
+  origemDoProjeto?: { xM: number; yM: number } | null;
 }
 
 // ── Perfil do ÒPURA (fase 10) ─────────────────────────────────────────────
@@ -1560,11 +1567,17 @@ export function importarPontos(
   }
 
   // Ancoragem para o que não veio pela georreferência.
+  let deslocamentoMm: { dx: number; dy: number } | undefined;
   if (ancoragem !== 'GEORREFERENCIA' && pontos.length > 0) {
     const pedida = opcoes.ancoragem ?? 'AUTO';
-    let escolha: 'DIRETO' | 'CENTRO_DO_LOTE' = 'DIRETO';
-    if (pedida === 'CENTRO_DO_LOTE') escolha = 'CENTRO_DO_LOTE';
-    else if (pedida === 'DIRETO' || pedida === 'GEORREFERENCIA') escolha = 'DIRETO';
+    // L3 (14/12/2026): a origem do projeto vale para coordenada LOCAL em m/mm — a do mesmo sistema do CAD/topógrafo.
+    const origem = unidade === 'M' || unidade === 'MM' ? (ctx.origemDoProjeto ?? null) : null;
+    let escolha: 'DIRETO' | 'CENTRO_DO_LOTE' | 'PONTO_DE_ORIGEM' = 'DIRETO';
+    if (pedida === 'PONTO_DE_ORIGEM' && origem) escolha = 'PONTO_DE_ORIGEM';
+    else if (pedida === 'CENTRO_DO_LOTE') escolha = 'CENTRO_DO_LOTE';
+    else if (pedida === 'DIRETO' || pedida === 'GEORREFERENCIA' || pedida === 'PONTO_DE_ORIGEM') escolha = 'DIRETO';
+    // Automático com origem gravada: ela manda — é o que faz este arquivo cair sobre o anterior.
+    else if (origem) escolha = 'PONTO_DE_ORIGEM';
     else if (ctx.anel && ctx.anel.length >= 3) {
       const dentro = pontos.filter((p) => pointInPolygon(ctx.anel!, p)).length;
       if (dentro < Math.max(1, Math.ceil(pontos.length * 0.3))) {
@@ -1572,13 +1585,25 @@ export function importarPontos(
         avisos.push('Os pontos não caem sobre o lote como estão: o centro do conjunto foi levado ao centro do lote. Se as coordenadas já são as do desenho, escolha "Direto".');
       }
     }
-    if (escolha === 'CENTRO_DO_LOTE' && ctx.anel && ctx.anel.length >= 3) {
+    let dx = 0;
+    let dy = 0;
+    if (escolha === 'PONTO_DE_ORIGEM' && origem) {
+      dx = -origem.xM * 1000;
+      dy = -origem.yM * 1000;
+    } else if (escolha === 'CENTRO_DO_LOTE' && ctx.anel && ctx.anel.length >= 3) {
       const cp = centro(pontos);
       const cl = centro(ctx.anel);
-      const dx = cl.x - cp.x;
-      const dy = cl.y - cp.y;
-      pontos = pontos.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy }));
+      dx = cl.x - cp.x;
+      dy = cl.y - cp.y;
     }
+    if (dx !== 0 || dy !== 0) pontos = pontos.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy }));
+    if (escolha === 'PONTO_DE_ORIGEM' && ctx.anel && ctx.anel.length >= 3) {
+      const dentro = pontos.filter((p) => pointInPolygon(ctx.anel!, p)).length;
+      if (dentro < Math.max(1, Math.ceil(pontos.length * 0.3))) {
+        avisos.push('Pelo ponto de origem do projeto, os pontos não caem sobre o lote: o arquivo pode estar em outro sistema de coordenadas. Confira, ou escolha "Centro dos pontos no centro do lote".');
+      }
+    }
+    if (unidade === 'M' || unidade === 'MM') deslocamentoMm = { dx: Math.round(dx), dy: Math.round(dy) };
     ancoragem = escolha;
   }
 
@@ -1665,6 +1690,7 @@ export function importarPontos(
       unidade,
       ancoragem,
       zonaUtm,
+      ...(deslocamentoMm ? { deslocamentoMm } : {}),
       linhasLidas: brutos.length,
       linhasIgnoradas: ignoradas,
       curvasLidas,

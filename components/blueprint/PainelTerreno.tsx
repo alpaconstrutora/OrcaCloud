@@ -14,7 +14,7 @@ import {
 } from '../../utils/geo';
 import { AlertTriangle, Keyboard, LandPlot, MapPinned, Save, Table2 } from 'lucide-react';
 import FichaDoTerrenoNaPlanta, { type FichaNoPainel } from './FichaDoTerrenoNaPlanta';
-import type { Boundary, BoundaryPapel, Georreferencia } from '../../utils/blueprintKernel';
+import type { Boundary, BoundaryPapel, Georreferencia, OrigemDoProjeto } from '../../utils/blueprintKernel';
 import {
   areaEmM2,
   PAPEIS_DE_DIVISA,
@@ -248,6 +248,12 @@ interface Props {
   georreferencia: Georreferencia | null;
   onGeorreferencia: (g: Georreferencia | null) => void;
   /**
+   * L3 (14/12/2026): o ponto de origem do projeto — o ponto do arquivo que é o zero do desenho e a cota desse zero.
+   * Ausente = o painel não mostra (telas que não editam o lote).
+   */
+  origemDoProjeto?: OrigemDoProjeto | null;
+  onOrigemDoProjeto?: (o: OrigemDoProjeto | null) => void;
+  /**
    * O painel de zona urbanística, montado pelo editor.
    *
    * Slot em vez de props: o seletor de zona precisa de zonas, carregamento,
@@ -318,6 +324,8 @@ export default function PainelTerreno({
   alturaDesenhadaM,
   georreferencia,
   onGeorreferencia,
+  origemDoProjeto = null,
+  onOrigemDoProjeto,
 }: Props) {
   const raizDoPainel = emDrawer ? 'space-y-3' : 'border-b border-slate-200 bg-slate-50 px-4 py-3';
   const empSelecionado = empreendimentos.find((e) => e.id === empreendimentoId) ?? null;
@@ -376,6 +384,7 @@ export default function PainelTerreno({
         )}
         {ficha && <FichaDoTerrenoNaPlanta ficha={ficha} onLevar={() => onLevarAFicha?.()} onCriarLote={onCriarLotePelaFicha} gravando={gravando} erro={erro} />}
         <Georreferenciar valor={georreferencia} onMudar={onGeorreferencia} />
+        {onOrigemDoProjeto && <PontoDeOrigemDoProjeto valor={origemDoProjeto} onMudar={onOrigemDoProjeto} />}
         {zonaSlot}
         {topografiaSlot}
       </div>
@@ -787,6 +796,7 @@ export default function PainelTerreno({
       )}
 
       <Georreferenciar valor={georreferencia} onMudar={onGeorreferencia} />
+      {onOrigemDoProjeto && <PontoDeOrigemDoProjeto valor={origemDoProjeto} onMudar={onOrigemDoProjeto} />}
 
       {topografiaSlot}
 
@@ -917,6 +927,84 @@ function CampoNumero({
         {sufixo && <span className="w-6 text-slate-400">{sufixo}</span>}
       </span>
     </label>
+  );
+}
+
+/**
+ * O PONTO DE ORIGEM DO PROJETO (L3, 14/12/2026) — *"um ponto de origem ou um ponto que o usuário escolher para que uma
+ * importação caia na mesma coordenada que a outra"*. O ponto do arquivo (m) que é o zero do desenho: as importações
+ * com a Posição "Ponto de origem do projeto" caem por ele. A primeira importação (ou o levantamento que lança o lote)
+ * o grava sozinha; aqui se confere, digita, troca ou limpa — cada mudança é um comando (Ctrl+Z desfaz).
+ *
+ * O sistema sai do campo: com o nome do sistema (o CRS do topógrafo), UTM; vazio, coordenada local do CAD. Assim não
+ * existe UTM sem sistema, que o desenho recusa.
+ */
+function PontoDeOrigemDoProjeto({ valor, onMudar }: { valor: OrigemDoProjeto | null; onMudar: (o: OrigemDoProjeto | null) => void }) {
+  const noArquivo = valor?.noArquivo ?? null;
+  /**
+   * X e Y andam juntos: o desenho só recebe o ponto com os dois. Enquanto falta um, o que já foi digitado fica aqui
+   * (senão o campo voltaria vazio e não haveria como digitar X e depois Y). Ctrl+Z ou outra mudança de fora descarta.
+   */
+  const [parcial, setParcial] = useState<{ xM: number | null; yM: number | null; crs: string } | null>(null);
+  const [vistoDeFora, setVistoDeFora] = useState(noArquivo);
+  if (vistoDeFora !== noArquivo) {
+    setVistoDeFora(noArquivo);
+    setParcial(null);
+  }
+  const atual = parcial ?? { xM: noArquivo?.xM ?? null, yM: noArquivo?.yM ?? null, crs: noArquivo?.crs ?? '' };
+  const mudarPonto = (campo: { xM?: number | null; yM?: number | null; crs?: string }) => {
+    const xM = campo.xM !== undefined ? campo.xM : atual.xM;
+    const yM = campo.yM !== undefined ? campo.yM : atual.yM;
+    const crs = (campo.crs !== undefined ? campo.crs : atual.crs).trim();
+    if ((xM === null) !== (yM === null)) {
+      setParcial({ xM, yM, crs });
+      return;
+    }
+    setParcial(null);
+    const ponto = xM === null || yM === null ? null : { xM, yM, sistema: crs ? ('UTM' as const) : ('LOCAL' as const), ...(crs ? { crs } : {}) };
+    if (!ponto && !noArquivo) return;
+    onMudar({ ...(valor ?? {}), noArquivo: ponto, definidaPor: 'Digitado em Dados do lote' });
+  };
+  return (
+    <div className="mt-3 border-t border-slate-200 pt-3" data-testid="ponto-de-origem-do-projeto">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-slate-700">Ponto de origem do projeto</p>
+        {valor && (
+          <button type="button" onClick={() => onMudar(null)} className="text-[11px] text-slate-500 transition-colors hover:text-slate-700">
+            Limpar
+          </button>
+        )}
+      </div>
+      <div className="mt-1.5 space-y-1">
+        <CampoNumero rotulo="X no arquivo (E)" valor={atual.xM} onMudar={(v) => mudarPonto({ xM: v })} sufixo="m" />
+        <CampoNumero rotulo="Y no arquivo (N)" valor={atual.yM} onMudar={(v) => mudarPonto({ yM: v })} sufixo="m" />
+        <label className="flex items-center justify-between gap-2 text-xs text-slate-600">
+          <span className="shrink-0">Sistema</span>
+          <input
+            type="text"
+            key={atual.crs}
+            defaultValue={atual.crs}
+            placeholder="local do CAD"
+            aria-label="Sistema de coordenadas da origem"
+            title="Vazio: coordenada local do CAD. Para UTM, o sistema do topógrafo (por exemplo, SIRGAS 2000 / UTM 23S)."
+            onBlur={(e) => {
+              if (e.target.value.trim() !== atual.crs) mudarPonto({ crs: e.target.value });
+            }}
+            className="w-40 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-slate-800 enabled:hover:border-gray-400"
+          />
+        </label>
+        <CampoNumero rotulo="Cota do zero" valor={valor?.cotaM} onMudar={(v) => onMudar({ ...(valor ?? {}), cotaM: v })} sufixo="m" />
+      </div>
+      <p className="mt-1.5 text-xs text-slate-500">
+        {parcial
+          ? `Falta o ${parcial.xM === null ? 'X' : 'Y'}: o ponto só vale com os dois.`
+          : noArquivo
+          ? `O ponto (${noArquivo.xM.toLocaleString('pt-BR', { maximumFractionDigits: 3 })}; ${noArquivo.yM.toLocaleString('pt-BR', { maximumFractionDigits: 3 })}) m do arquivo é o zero do desenho — importar com a Posição "Ponto de origem do projeto" põe outro arquivo do mesmo sistema em cima.`
+          : 'Ainda sem ponto: a primeira importação (DXF/DWG, IFC, SketchUp ou o levantamento que lança o lote) o define.'}
+        {valor?.cotaM != null && ' A cota do zero vale no lugar da "Cota do terreno" de Onde fica.'}
+        {valor?.definidaPor && ` Definido por: ${valor.definidaPor}.`}
+      </p>
+    </div>
   );
 }
 

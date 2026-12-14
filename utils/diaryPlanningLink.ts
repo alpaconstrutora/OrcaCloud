@@ -3,6 +3,7 @@ import type { DiaryActivity, DiaryEntry } from '../types/diary';
 import type { ProjectSchedule } from '../types/project';
 import type { ItemScheduleDetails } from '../types/schedule';
 import { isUnplannedActivity } from './diaryActivities';
+import { isObra, isOrcamento, isPlanejamento } from './projectClassification';
 
 /**
  * Diário ↔ cronograma do Planejamento — regras puras, as MESMAS na tela desktop
@@ -31,28 +32,29 @@ export function resolverPlanejamentoDoDiario(
 
     const linked = projects.find(p => p.id === baseId);
     if (!linked) return baseId;
-    const cls = linked.settings?.classification;
-    if (cls === 'PLANEJAMENTO') return baseId;
+    // Classificação SEMPRE pelos helpers (REGRA #3, `check-project-classification.sh`): normalizam caixa e espaço,
+    // e "obra" sem classificação segue a regra única de `isObra`.
+    if (isPlanejamento(linked)) return baseId;
 
     const ehPlanejamentoDe = (p: ProjetoParaVinculo, alvo: string) =>
-        p.settings?.classification === 'PLANEJAMENTO' && p.settings?.linkedProjectId === alvo;
+        isPlanejamento(p) && p.settings?.linkedProjectId === alvo;
 
     // 1. Planejamento que aponta direto para o vínculo
     const direto = projects.find(p => ehPlanejamentoDe(p, baseId));
     if (direto) return direto.id;
 
     // 2. Obra → Orçamento da obra → Planejamento desse orçamento
-    if (cls === 'OBRA') {
+    if (isObra(linked)) {
         const orcamentos = projects
-            .filter(p => p.settings?.classification === 'ORCAMENTO' && p.settings?.linkedProjectId === baseId)
+            .filter(p => isOrcamento(p) && p.settings?.linkedProjectId === baseId)
             .map(p => p.id);
         const indireto = projects.find(p =>
-            p.settings?.classification === 'PLANEJAMENTO' && orcamentos.includes(p.settings?.linkedProjectId ?? ''));
+            isPlanejamento(p) && orcamentos.includes(p.settings?.linkedProjectId ?? ''));
         if (indireto) return indireto.id;
     }
 
     // 3. Orçamento → Obra dele → Planejamento da obra
-    if (cls === 'ORCAMENTO' && linked.settings?.linkedProjectId) {
+    if (isOrcamento(linked) && linked.settings?.linkedProjectId) {
         const obraId = linked.settings.linkedProjectId;
         const viaObra = projects.find(p => ehPlanejamentoDe(p, obraId));
         if (viaObra) return viaObra.id;

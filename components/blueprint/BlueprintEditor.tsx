@@ -620,6 +620,7 @@ import PainelTopografia, { mensagemDeExcluirPlatoDesenhado } from './PainelTopog
 import type { ModoDoPainelDoPlato } from './PainelDoPlato3d';
 import QuadroDeDivisas from './QuadroDeDivisas';
 import { useConfirm, useEscolha } from '../ui/confirm';
+import { useToast } from '../../hooks/useToast';
 import { planoDeExcluirVaos, vaosLivres, type SaidaDoVao } from '../../utils/blueprintExcluirVao';
 import { planoDeCortarTrecho } from '../../utils/blueprintCortarTrecho';
 import { usePersistedState } from '../ui/TableUtils';
@@ -3083,6 +3084,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   );
 
   const confirmar = useConfirm();
+  const { showToast } = useToast();
   // Excluir vão livre pergunta o que fica no lugar (07/12/2026): parede, separador ou os ambientes juntos.
   const escolher = useEscolha();
   /** O modelo de AGORA, para conferir depois de uma pergunta (o Ctrl+Z segue valendo com o diálogo aberto). */
@@ -6460,7 +6462,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    */
   const publicarComTopografia = useCallback(async () => {
     const snapshotId = await editor.publish();
+    // Falhou: o `lastError` do editor já diz por quê (faixa vermelha).
     if (!snapshotId) return;
+    // O que não acompanhou a versão. Antes tudo ia só ao console e a tela ficava muda — até no sucesso (caso Garden,
+    // 13/12/2026: "cliquei, mas não recebi nenhum aviso de versão publicada").
+    const faltou: string[] = [];
     // ESTUDO DE MASSA (M4): o produto em uso é congelado junto da versão — é o
     // que o envio ao Empreendimento lê, e não a linha viva que muda depois.
     if (produtoDoEstudo.produto.tipologias.length > 0) {
@@ -6468,6 +6474,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         await blueprintSnapshotProdutoService.congelar(snapshotId, study.id, study.organization_id, produtoDoEstudo.produto);
       } catch (e) {
         console.warn('[produto] versão publicada sem o produto congelado:', e);
+        faltou.push('o produto (tipologias)');
       }
     }
     // ÁREAS NBR 12721 (Fase 7): os quadros desta versão são congelados junto dela — é
@@ -6478,14 +6485,19 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       if (congelado) await blueprintSnapshotNbr12721Service.congelar(snapshotId, study.id, study.organization_id, congelado);
     } catch (e) {
       console.warn('[nbr12721] versão publicada sem os quadros congelados:', e);
+      faltou.push('os quadros da NBR 12721');
     }
-    if (!topografia.selecionada) return;
-    try {
-      await blueprintSnapshotTopografiaService.vincular(snapshotId, topografia.selecionada);
-    } catch (e) {
-      console.warn('[topografia] versão publicada sem o vínculo com a topografia:', e);
+    if (topografia.selecionada) {
+      try {
+        await blueprintSnapshotTopografiaService.vincular(snapshotId, topografia.selecionada);
+      } catch (e) {
+        console.warn('[topografia] versão publicada sem o vínculo com a topografia:', e);
+        faltou.push('o vínculo com a topografia');
+      }
     }
-  }, [editor, topografia.selecionada, produtoDoEstudo.produto, study.id, study.organization_id]);
+    if (faltou.length === 0) showToast('Versão publicada.', 'success');
+    else showToast(`Versão publicada, mas sem ${faltou.join(', ')} congelado(s) junto dela.`, 'error');
+  }, [editor, topografia.selecionada, produtoDoEstudo.produto, study.id, study.organization_id, showToast]);
   // ── Fase 8: drenagem e muros no 3D ─────────────────────────────────────────
   const extrasDoRelevo3d = useMemo<ExtrasDoRelevo3d | null>(() => {
     const v = topografia.selecionada;

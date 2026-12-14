@@ -350,9 +350,9 @@ export default function EditorDeModeloDeComposicao({ familia, tipos, inicial, co
                 </label>
               )}
               <span className="ml-auto flex items-center gap-0.5">
-                <button type="button" onClick={() => mover(i, -1)} disabled={i === 0} title={i === 0 ? 'Já é a primeira camada' : 'Subir'} aria-label={`Subir camada ${i + 1}`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
-                <button type="button" onClick={() => mover(i, 1)} disabled={i === camadas.length - 1} title={i === camadas.length - 1 ? 'Já é a última camada' : 'Descer'} aria-label={`Descer camada ${i + 1}`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
-                <button type="button" onClick={() => excluirCamada(i)} title="Excluir a camada" aria-label={`Excluir camada ${i + 1}`} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700"><Trash2 className="h-4 w-4" /></button>
+                <button type="button" onClick={() => mover(i, -1)} disabled={i === 0} title={i === 0 ? 'Já é a primeira camada' : 'Subir'} aria-label={`Subir camada ${i + 1}`} className="rounded p-1.5 pointer-coarse:p-2 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
+                <button type="button" onClick={() => mover(i, 1)} disabled={i === camadas.length - 1} title={i === camadas.length - 1 ? 'Já é a última camada' : 'Descer'} aria-label={`Descer camada ${i + 1}`} className="rounded p-1.5 pointer-coarse:p-2 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
+                <button type="button" onClick={() => excluirCamada(i)} title="Excluir a camada" aria-label={`Excluir camada ${i + 1}`} className="rounded p-1.5 pointer-coarse:p-2 text-slate-500 hover:bg-red-50 hover:text-red-700"><Trash2 className="h-4 w-4" /></button>
               </span>
             </li>
           ))}

@@ -3797,6 +3797,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   /** O pedaço do `AddWall` que o modelo ativo acrescenta (cópia das camadas, nunca o array do catálogo). */
   const doModeloDaFerramenta = (): { camadas?: CamadaParede[]; modelo?: string } =>
     camadasDaFerramenta ? { camadas: camadasDaFerramenta.camadas.map((c) => ({ ...c })), modelo: camadasDaFerramenta.modelo } : {};
+  /** A espessura com que a ferramenta Parede desenha: a soma do modelo ativo, ou a da barra — o canvas resolve o eixo (traço
+   *  pela face), a prévia e as mitras com ESTA, a mesma que o `AddWall` grava (revisão final, 13/12/2026). */
+  const espessuraDaFerramenta = camadasDaFerramenta?.espessuraMm ?? espessura;
   const selecaoSplit = useMemo(
     () => (tarefa === 'selecaoSplit' && cargaDoNivel ? selecaoDoNivel(editor.model, cargaDoNivel, climatizacaoDoEstudo.hipoteses.selecao, modelosDeClimatizacao) : null),
     [tarefa, cargaDoNivel, editor.model, climatizacaoDoEstudo.hipoteses.selecao, modelosDeClimatizacao],
@@ -4438,7 +4441,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       levelId,
       a,
       b,
-      thicknessMm: espessura,
+      thicknessMm: espessuraDaFerramenta,
       heightMm: ALTURA_PADRAO_MM,
       ...doModeloDaFerramenta(),
       // `a`/`b` JÁ são o eixo resolvido por `eixoDaParede`. Isto aqui não move
@@ -4605,7 +4608,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         levelId,
         a: e.a,
         b: e.b,
-        thicknessMm: espessura,
+        thicknessMm: espessuraDaFerramenta,
         heightMm: ALTURA_PADRAO_MM,
         ...doModeloDaFerramenta(),
       })),
@@ -15244,7 +15247,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             // Ajustar separadores (07/12/2026): os MESMOS comandos da planta; a tela confere se o gesto junta cômodos e roda.
             comandosDaPontaDoSeparador={loteDaPontaDoLimite}
             comandosDeDeslocarSeparadores={(ids, delta) => [comandoDeTranslacao([], ids, [], [], delta)]}
-            espessuraMm={espessura}
+            espessuraMm={espessuraDaFerramenta}
             ortogonal={ortogonal}
             onAlternarOrtogonal={() => setOrtogonal((v) => !v)}
             encaixesAtivos={encaixesAtivos}
@@ -15507,6 +15510,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       data-planta-estado={sinalDaPlanta}
       data-rascunho={sinalDoRascunho(editor.saveState)}
       data-ferramenta={editor.tool}
+      data-espessura-da-ferramenta={espessuraDaFerramenta}
       hidden={telaAberta != null}
     >
 
@@ -19131,7 +19135,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   onDelete={removerSelecionada}
                   onCopiar={copiar}
                   onColar={colar}
-                  espessuraMm={espessura}
+                  espessuraMm={espessuraDaFerramenta}
                   passoGradeMm={passoGrade}
                   onPassoEfetivo={setPassoEmVigor}
                   vaos={vaosSugeridos}

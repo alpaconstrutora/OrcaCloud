@@ -7138,6 +7138,7 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
     case 'MoveVertex':
     case 'SetThickness':
     case 'SetWallHeight':
+    case 'FlipWallLayers':
     case 'SetWallLayers':
     case 'SplitWall':
     case 'DeleteWall':

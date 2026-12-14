@@ -41,7 +41,7 @@ describe('sementes dos modelos de composição', () => {
     for (const s of SEMENTES_DE_COMPOSICAO) expect(SEMENTES_DE_TIPOS).toContain(s);
   });
 
-  it('camadas em milímetro inteiro; a cerâmica 14 externa é bloco + chapisco 5 + reboco + pintura, a externa mais grossa', () => {
+  it('camadas em milímetro inteiro; a cerâmica 14 externa vai do reboco ao reboco (bloco + chapisco 5), a externa mais grossa', () => {
     for (const s of SEMENTES_DE_COMPOSICAO) {
       for (const c of camadasDe(s.propriedades as unknown as Record<string, unknown>)) {
         expect(Number.isInteger(c.espessuraMm) && c.espessuraMm >= 1, `${s.nome}: ${c.descricao}`).toBe(true);
@@ -50,9 +50,12 @@ describe('sementes dos modelos de composição', () => {
     }
     const ext = daFamilia('PAREDE').find((s) => s.nome === 'Alvenaria cerâmica 14 — externa')!.propriedades as { camadas: CamadaParede[]; camadaQueVaria?: number; funcaoDaParede: string };
     expect(ext.funcaoDaParede).toBe('EXTERNA');
-    expect(ext.camadas.map((c) => c.itemCode)).toEqual(['INT-PINTURA-ACRILICA', 'INT-REBOCO', 'INT-CHAPISCO', 'INT-BLOCO-CER-14', 'INT-CHAPISCO', 'INT-REBOCO', 'INT-PINTURA-ACRILICA']);
+    expect(ext.camadas.map((c) => c.itemCode)).toEqual(['INT-REBOCO', 'INT-CHAPISCO', 'INT-BLOCO-CER-14', 'INT-CHAPISCO', 'INT-REBOCO']);
     expect(ext.camadas[ext.camadaQueVaria!].itemCode).toBe('INT-BLOCO-CER-14');
-    expect(ext.camadas[1].espessuraMm).toBeGreaterThan(ext.camadas[5].espessuraMm);
+    expect(ext.camadas[0].espessuraMm).toBeGreaterThan(ext.camadas[4].espessuraMm);
+    // Resposta do usuário (13/12): o modelo de parede vai do bloco ao reboco — o acabamento (pintura, cerâmica) é do
+    // AMBIENTE; pintura na semente de parede contaria em dobro com o revestimento.
+    for (const s of daFamilia('PAREDE')) expect(camadasDe(s.propriedades as unknown as Record<string, unknown>).some((c) => c.funcao === 'ACABAMENTO' && c.itemCode === 'INT-PINTURA-ACRILICA'), s.nome).toBe(false);
     // Cobertura: a espessura é a soma das camadas.
     for (const s of daFamilia('TELHADO')) {
       const p = s.propriedades as { espessuraMm: number; camadas: CamadaParede[] };

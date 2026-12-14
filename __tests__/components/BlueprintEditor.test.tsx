@@ -3064,7 +3064,7 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(linha('Dormitório 2')).toHaveTextContent(/0,00/);
     // Tipo PISO salvo na organização: aplicar troca as camadas e o rodapé (3,3 cm de piso, rodapé 5 cm).
     const seletorPiso = await within(within(g()).getByTestId('editor-de-acabamentos')).findByTestId('seletor-de-tipo-piso');
-    const selectTipo = (await within(seletorPiso).findByLabelText(/Aplicar um tipo de piso/)) as HTMLSelectElement;
+    const selectTipo = (await within(seletorPiso).findByLabelText(/Aplicar um modelo de piso/)) as HTMLSelectElement;
     await waitFor(() => expect(selectTipo).toBeEnabled());
     await user.selectOptions(selectTipo, 'tp_piso');
     expect(linha('Dormitório 1')).toHaveTextContent(/Vinílico · 33 mm/);
@@ -3309,6 +3309,8 @@ describe('BlueprintEditor · quantitativos', () => {
     const esp = within(daFerramenta.closest('label')!.parentElement!).getByRole('combobox', { name: /^espessura/i });
     expect(esp).toBeDisabled();
     expect(esp).toHaveAttribute('title', expect.stringMatching(/vem do modelo.*180 mm/));
+    // Revisão final: o canvas resolve o eixo (traço pela face), a prévia e as mitras com a espessura do MODELO.
+    expect(document.querySelector('[data-ferramenta]')).toHaveAttribute('data-espessura-da-ferramenta', '180');
     catalogoDeTipos.splice(catalogoDeTipos.findIndex((x) => x.id === 'tp_par'), 1);
   }, 60000);
 
@@ -7668,13 +7670,10 @@ describe('BlueprintEditor · catálogo de tipos (P2.3)', () => {
     const k = await import('../../utils/blueprintKernel');
     const nivel = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });
     const t = nivel.model.levels[0].id;
-    // Dois pilares 19×40 — a assinatura da semente "Pilar 19×40".
-    loadBranchModel.mockResolvedValue(
-      k.applyBatch(nivel.model, [
-        { type: 'AddStructural', levelId: t, kind: 'PILAR', pontos: [k.point(1000, 1000)], larguraMm: 190, profundidadeMm: 400, alturaMm: 2800, baseMm: 0 },
-        { type: 'AddStructural', levelId: t, kind: 'PILAR', pontos: [k.point(4000, 1000)], larguraMm: 190, profundidadeMm: 400, alturaMm: 2800, baseMm: 0 },
-      ]).model,
-    );
+    // MODELOS DE PAREDE (13/12/2026): estrutura e telhado foram para Modelos › Construção — a tela Tipos ficou com os
+    // pontos (TERMINAL); a contagem de usos por assinatura segue coberta em blueprintCatalogoDeTipos.test.ts.
+    void t;
+    loadBranchModel.mockResolvedValue(nivel.model);
     const { useStore } = await import('../../store/useStore');
     const orgsAntes = useStore.getState().organizations;
     useStore.setState({ organizations: [{ id: 'org_1', name: 'Org de teste', members: [] }] as never });
@@ -7686,35 +7685,36 @@ describe('BlueprintEditor · catálogo de tipos (P2.3)', () => {
       const tela = await screen.findByTestId('tela-catalogo-de-tipos');
       expect(document.querySelector('[data-tela="tipos"]')?.className).not.toMatch(/fixed|inset-0/);
       expect(tela).toHaveTextContent(/Nenhum tipo ainda/);
-      // Semear: uma organização na loja → sem modal; o dublê recebe a org e as 18 sementes.
+      // Semear: uma organização na loja → sem modal; o dublê recebe a org e só as sementes de ponto.
       await user.click(within(tela).getByTestId('semear-tipos'));
-      await waitFor(() => expect(upsertElementTypes).toHaveBeenCalledWith('org_1', expect.arrayContaining([expect.objectContaining({ nome: 'Pilar 19×40' })])));
-      await waitFor(() => expect(within(tela).getByText('Pilar 19×40')).toBeInTheDocument());
-      // 24 (09/12/2026): as escadas passaram para Modelos de componentes — a tela Tipos semeia só as famílias dela.
-      expect(within(tela).getByTestId('aviso-do-catalogo')).toHaveTextContent(/24 tipo\(s\) padrão criados/);
+      await waitFor(() => expect(upsertElementTypes).toHaveBeenCalledWith('org_1', expect.arrayContaining([expect.objectContaining({ nome: 'TUG 100 VA a 30 cm' })])));
+      const semeadas = (upsertElementTypes.mock.calls[0][1] as { propriedades: { familia: string } }[]).map((x) => x.propriedades.familia);
+      expect(new Set(semeadas)).toEqual(new Set(['TERMINAL']));
+      await waitFor(() => expect(within(tela).getByText('TUG 100 VA a 30 cm')).toBeInTheDocument());
+      expect(within(tela).getByTestId('aviso-do-catalogo')).toHaveTextContent(new RegExp(`${semeadas.length} tipo\\(s\\) padrão criados`));
       expect(within(tela).getByTestId('semear-tipos')).toBeDisabled();
-      const p1940 = catalogoDeTipos.find((x) => x.nome === 'Pilar 19×40')!;
-      expect(within(tela).getByTestId(`usos-${p1940.id}`)).toHaveTextContent('2');
+      const tug = catalogoDeTipos.find((x) => x.nome === 'TUG 100 VA a 30 cm')!;
+      expect(within(tela).getByTestId(`usos-${tug.id}`)).toHaveTextContent('—');
       // Renomear: duplicado na família é recusado; nome novo grava.
-      await user.click(within(tela).getByRole('button', { name: 'Renomear Pilar 19×40' }));
+      await user.click(within(tela).getByRole('button', { name: 'Renomear TUG 100 VA a 30 cm' }));
       const campo = within(tela).getByLabelText('Novo nome do tipo');
       await user.clear(campo);
-      await user.type(campo, 'pilar 20×40');
+      await user.type(campo, 'tug 100 va a 110 cm');
       await user.click(within(tela).getByTestId('salvar-nome-do-tipo'));
       expect(within(tela).getByTestId('erro-do-catalogo')).toHaveTextContent(/Já existe/);
       await user.clear(within(tela).getByLabelText('Novo nome do tipo'));
-      await user.type(within(tela).getByLabelText('Novo nome do tipo'), 'Pilar padrão P1');
+      await user.type(within(tela).getByLabelText('Novo nome do tipo'), 'Tomada padrão T1');
       await user.click(within(tela).getByTestId('salvar-nome-do-tipo'));
-      await waitFor(() => expect(within(tela).getByText('Pilar padrão P1')).toBeInTheDocument());
-      // Desativar: risca e muda o status; excluir passa pela confirmação e avisa dos usos.
-      await user.click(within(tela).getByRole('button', { name: /^Desativar Pilar padrão P1/ }));
-      await waitFor(() => expect(within(tela).getByText('Pilar padrão P1').className).toMatch(/line-through/));
-      await user.click(within(tela).getByRole('button', { name: 'Excluir Pilar padrão P1' }));
+      await waitFor(() => expect(within(tela).getByText('Tomada padrão T1')).toBeInTheDocument());
+      // Desativar: risca e muda o status; excluir passa pela confirmação.
+      await user.click(within(tela).getByRole('button', { name: /^Desativar Tomada padrão T1/ }));
+      await waitFor(() => expect(within(tela).getByText('Tomada padrão T1').className).toMatch(/line-through/));
+      await user.click(within(tela).getByRole('button', { name: 'Excluir Tomada padrão T1' }));
       const dialog = await screen.findByRole('dialog');
-      expect(dialog).toHaveTextContent(/2 peça\(s\) do desenho têm esta assinatura e CONTINUAM/);
+      expect(dialog).toHaveTextContent(/some do seletor/);
       await user.click(within(dialog).getByRole('button', { name: /^excluir$/i }));
-      await waitFor(() => expect(within(tela).queryByText('Pilar padrão P1')).toBeNull());
-      expect(catalogoDeTipos.find((x) => x.nome === 'Pilar padrão P1')).toBeUndefined();
+      await waitFor(() => expect(within(tela).queryByText('Tomada padrão T1')).toBeNull());
+      expect(catalogoDeTipos.find((x) => x.nome === 'Tomada padrão T1')).toBeUndefined();
     } finally {
       useStore.setState({ organizations: orgsAntes });
     }

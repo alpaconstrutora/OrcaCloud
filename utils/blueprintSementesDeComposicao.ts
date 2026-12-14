@@ -4,7 +4,8 @@
  * "Semear padrões" nas abas de Construção (Paredes, Pisos, Forros, Revestimentos, Estrutura, Coberturas) cria estes
  * modelos e, se faltarem, os MATERIAIS da biblioteca que as camadas citam (código interno `INT-*`, custo zero — a
  * organização preenche). Medidas de pré-projeto residencial, não norma: a externa leva reboco mais grosso que a
- * interna (NBR 13749 pede 20–30 mm fora e 5–20 mm dentro); pintura conta 1 mm (o kernel só aceita milímetro inteiro).
+ * interna (NBR 13749 pede 20–30 mm fora e 5–20 mm dentro). A PAREDE vai do reboco ao reboco — o acabamento (pintura,
+ * cerâmica) é do ambiente (resposta do usuário, 13/12); pintura conta 1 mm onde aparece (milímetro inteiro).
  * Quem tem outro padrão edita o modelo — tudo aqui é ponto de partida.
  */
 import type { CamadaParede, FuncaoCamada } from './blueprintKernel';
@@ -25,22 +26,22 @@ const CONTRAPISO = c('INT-CONTRAPISO', 'Contrapiso', 30, 'REVESTIMENTO');
 const ARGAMASSA_COLANTE = c('INT-ARGAMASSA-COLANTE', 'Argamassa colante', 5, 'REVESTIMENTO');
 const CERAMICA = c('INT-CERAMICA', 'Cerâmica', 8, 'ACABAMENTO');
 
-/** Alvenaria cerâmica: as camadas da face EXTERNA para a INTERNA; a camada que varia (o bloco) é a do meio. */
-const alvenaria = (bloco: CamadaParede, reb: number): CamadaParede[] => [PINTURA, reboco(reb), CHAPISCO, bloco, CHAPISCO, reboco(20), PINTURA];
+/** Alvenaria: as camadas da face EXTERNA para a INTERNA, sem acabamento; a camada que varia (o bloco) é a do meio. */
+const alvenaria = (bloco: CamadaParede, reb: number): CamadaParede[] => [reboco(reb), CHAPISCO, bloco, CHAPISCO, reboco(20)];
 
 export const SEMENTES_DE_COMPOSICAO: readonly SementeDeTipo[] = [
   // ── Paredes ────────────────────────────────────────────────────────────────
   ...[9, 14, 19].map((cm): SementeDeTipo => ({
     nome: `Alvenaria cerâmica ${cm} — externa`,
-    propriedades: { familia: 'PAREDE', funcaoDaParede: 'EXTERNA', camadas: alvenaria(blocoCeramico(cm), 25), camadaQueVaria: 3, grupo: 'Alvenaria cerâmica — externa' },
+    propriedades: { familia: 'PAREDE', funcaoDaParede: 'EXTERNA', camadas: alvenaria(blocoCeramico(cm), 25), camadaQueVaria: 2, grupo: 'Alvenaria cerâmica — externa' },
   })),
   ...[9, 14, 19].map((cm): SementeDeTipo => ({
     nome: `Alvenaria cerâmica ${cm} — interna`,
-    propriedades: { familia: 'PAREDE', funcaoDaParede: 'INTERNA', camadas: alvenaria(blocoCeramico(cm), 20), camadaQueVaria: 3, grupo: 'Alvenaria cerâmica — interna' },
+    propriedades: { familia: 'PAREDE', funcaoDaParede: 'INTERNA', camadas: alvenaria(blocoCeramico(cm), 20), camadaQueVaria: 2, grupo: 'Alvenaria cerâmica — interna' },
   })),
   ...[14, 19].map((cm): SementeDeTipo => ({
     nome: `Bloco de concreto ${cm}`,
-    propriedades: { familia: 'PAREDE', funcaoDaParede: 'EXTERNA', camadas: alvenaria(blocoDeConcreto(cm), 20), camadaQueVaria: 3, grupo: 'Bloco de concreto' },
+    propriedades: { familia: 'PAREDE', funcaoDaParede: 'EXTERNA', camadas: alvenaria(blocoDeConcreto(cm), 20), camadaQueVaria: 2, grupo: 'Bloco de concreto' },
   })),
   // Drywall: a placa de 12,5 mm vira 12 + 13 (milímetro inteiro), a soma é a nominal.
   { nome: 'Drywall 95 — placa ST', propriedades: { familia: 'PAREDE', funcaoDaParede: 'INTERNA', camadas: [PLACA_ST(13), MONTANTE, PLACA_ST(12)], grupo: 'Drywall' } },

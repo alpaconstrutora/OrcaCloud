@@ -16,6 +16,7 @@
  */
 import {
   assinaturaDasCamadas,
+  copiasDeInstancia,
   deslocamentoParaManterFace,
   pointInPolygon,
   somaDasCamadas,
@@ -374,22 +375,34 @@ export function comandosParaAplicarModeloDeParede(
 
 // ─── Quem usa o modelo e atualizar as peças ───────────────────────────────────
 
-/** Quantas peças do desenho levam algum destes nomes de modelo, na família. */
+/**
+ * A peça é editada à mão? A cópia do pavimento-tipo e a cópia de instância de grupo NÃO: o kernel recusa editá-las
+ * (`LEVEL_LINKED`) e elas seguem a origem pela sincronização — contá-las inflaria "N peças", e mandá-las no lote
+ * derrubaria a atualização inteira (revisão final, 13/12/2026).
+ */
+function pecaEditavel(model: BlueprintModel): (p: { levelId?: string; uid?: string }) => boolean {
+  const vinculados = new Set(model.levels.filter((l) => l.tipoDeId !== undefined).map((l) => l.id));
+  const copias = (model.grupos ?? []).some((g) => g.instancias.length > 0) ? copiasDeInstancia(model) : null;
+  return (p) => !(p.levelId && vinculados.has(p.levelId)) && !(p.uid && copias?.has(p.uid as never));
+}
+
+/** Quantas peças do desenho levam algum destes nomes de modelo, na família (as editáveis — sem as cópias vinculadas). */
 export function pecasComModeloDeComposicao(model: BlueprintModel, familia: FamiliaDeComposicao, nomes: readonly string[]): number {
+  const ok = pecaEditavel(model);
   const tem = (n: string | undefined) => !!n && nomes.includes(n);
   switch (familia) {
     case 'PAREDE':
-      return model.walls.filter((w) => tem(w.modelo)).length;
+      return model.walls.filter((w) => ok(w) && tem(w.modelo)).length;
     case 'ESTRUTURA':
-      return model.structures.filter((s) => tem(s.modelo)).length;
+      return model.structures.filter((s) => ok(s) && tem(s.modelo)).length;
     case 'TELHADO':
-      return model.roofs.filter((r) => tem(r.modelo)).length;
+      return model.roofs.filter((r) => ok(r) && tem(r.modelo)).length;
     case 'PISO':
-      return model.labels.filter((l) => tem(l.acabamentos?.modeloDoPiso)).length;
+      return model.labels.filter((l) => ok(l) && tem(l.acabamentos?.modeloDoPiso)).length;
     case 'FORRO':
-      return model.labels.filter((l) => tem(l.acabamentos?.modeloDoForro)).length;
+      return model.labels.filter((l) => ok(l) && tem(l.acabamentos?.modeloDoForro)).length;
     case 'REVESTIMENTO':
-      return model.labels.filter((l) => tem(l.acabamentos?.parede?.modelo)).length + (model.revestimentos ?? []).filter((r) => tem(r.modelo)).length;
+      return model.labels.filter((l) => ok(l) && tem(l.acabamentos?.parede?.modelo)).length + (model.revestimentos ?? []).filter((r) => ok(r) && tem(r.modelo)).length;
   }
 }
 
@@ -405,7 +418,9 @@ const mesmo = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.str
 /**
  * Os comandos (num lote) que levam as peças de cada `antes` ao `depois`, pela regra do override: peça igual ao modelo
  * antigo (camadas e os campos da família; na parede, em qualquer orientação) segue o novo e leva o nome novo; peça
- * diferente fica como está e é contada em `ajustadas`. A parede mantém a orientação que tinha.
+ * diferente fica como está e é contada em `ajustadas`. A parede mantém a orientação que tinha — e, quando o modelo
+ * antigo é simétrico (não diz de que lado era a face externa), o modelo novo é orientado pelo ambiente. Cópias
+ * vinculadas (pavimento-tipo, instância de grupo) ficam de fora: seguem a origem pela sincronização.
  */
 export function comandosParaAtualizarComposicoes(
   model: BlueprintModel,
@@ -415,10 +430,12 @@ export function comandosParaAtualizarComposicoes(
   const comandos: Command[] = [];
   let pecas = 0;
   let ajustadas = 0;
+  const ok = pecaEditavel(model);
   const parDe = (nome: string | undefined) => (nome ? pares.find((p) => p.antes.nome === nome) : undefined);
 
   if (familia === 'PAREDE') {
     for (const w of model.walls) {
+      if (!ok(w)) continue;
       const par = parDe(w.modelo);
       if (!par) continue;
       pecas++;
@@ -435,7 +452,8 @@ export function comandosParaAtualizarComposicoes(
         ajustadas++;
         continue;
       }
-      const camadas = invertido ? clonar(depois).reverse() : clonar(depois);
+      const simetrico = assinaturaDasCamadas([...antes]) === assinaturaDasCamadas([...antes].reverse());
+      const camadas = simetrico ? camadasOrientadas(model, w, depois) : invertido ? clonar(depois).reverse() : clonar(depois);
       comandos.push(...comandosDeCamadasMantendoFace(w, camadas, par.depois.nome));
     }
     return { comandos, pecas, ajustadas };
@@ -443,6 +461,7 @@ export function comandosParaAtualizarComposicoes(
 
   if (familia === 'ESTRUTURA') {
     for (const s of model.structures) {
+      if (!ok(s)) continue;
       const par = parDe(s.modelo);
       if (!par || par.antes.propriedades.familia !== 'ESTRUTURA' || par.depois.propriedades.familia !== 'ESTRUTURA') continue;
       pecas++;
@@ -467,6 +486,7 @@ export function comandosParaAtualizarComposicoes(
 
   if (familia === 'TELHADO') {
     for (const r of model.roofs) {
+      if (!ok(r)) continue;
       const par = parDe(r.modelo);
       if (!par || par.antes.propriedades.familia !== 'TELHADO' || par.depois.propriedades.familia !== 'TELHADO') continue;
       pecas++;
@@ -489,7 +509,7 @@ export function comandosParaAtualizarComposicoes(
   // PISO, FORRO e REVESTIMENTO moram nos acabamentos da etiqueta; o revestimento também nos trechos.
   for (const l of model.labels) {
     const a = l.acabamentos;
-    if (!a) continue;
+    if (!a || !ok(l)) continue;
     let novo: AcabamentosDoAmbiente | null = null;
     if (familia === 'PISO') {
       const par = parDe(a.modeloDoPiso);
@@ -531,6 +551,7 @@ export function comandosParaAtualizarComposicoes(
   }
   if (familia === 'REVESTIMENTO') {
     for (const r of model.revestimentos ?? []) {
+      if (!ok(r)) continue;
       const par = parDe(r.modelo);
       if (!par || par.antes.propriedades.familia !== 'REVESTIMENTO' || par.depois.propriedades.familia !== 'REVESTIMENTO') continue;
       pecas++;

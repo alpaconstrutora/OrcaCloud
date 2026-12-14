@@ -148,3 +148,21 @@ describe('conta-gotas: aberturas (F4)', () => {
     expect([o.kind, o.widthMm, o.heightMm, o.sillMm]).toEqual(['window', 1500, 1200, 1000]);
   });
 });
+
+describe('Igualar leva o MODELO da parede (13/12/2026)', () => {
+  it('o destino fica com as camadas E o nome do modelo da referência; referência sem modelo tira o nome do destino', () => {
+    const { m: base, ids } = sala();
+    const m = applyBatch(base, [
+      { type: 'SetWallLayers', wallId: ids[0], camadas: CAMADAS.map((c) => ({ ...c, itemCode: 'X' })), modelo: 'Alvenaria Y' },
+      { type: 'SetWallLayers', wallId: ids[1], camadas: CAMADAS.map((c) => ({ ...c, itemCode: 'X' })), modelo: 'Alvenaria X' },
+      { type: 'SetWallLayers', wallId: ids[2], camadas: CAMADAS.map((c) => ({ ...c, itemCode: 'X' })) },
+    ]).model;
+    // Mesmas camadas, nome diferente: ainda assim muda (o total por modelo depende do nome).
+    const r = comandosParaIgualar(m, ids[0], [ids[1]], { parede: ['composicao'], abertura: [] });
+    expect(r.aplicados).toEqual([ids[1]]);
+    expect(applyBatch(m, r.comandos).model.walls.find((w) => w.id === ids[1])!.modelo).toBe('Alvenaria Y');
+    // Referência sem modelo: o destino perde o nome.
+    const r2 = comandosParaIgualar(m, ids[2], [ids[1]], { parede: ['composicao'], abertura: [] });
+    expect(applyBatch(m, r2.comandos).model.walls.find((w) => w.id === ids[1])!.modelo).toBeUndefined();
+  });
+});

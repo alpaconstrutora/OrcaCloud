@@ -232,3 +232,49 @@ describe('atualizar as peças que usam o modelo', () => {
     expect(lote).toHaveLength(4);
   });
 });
+
+describe('revisão final (13/12/2026): pavimento-tipo e modelo simétrico', () => {
+  const REB = (mm: number, code = 'REB'): CamadaParede => ({ espessuraMm: mm, itemCode: code, descricao: 'Reboco', funcao: 'REVESTIMENTO' });
+  const BLC: CamadaParede = { espessuraMm: 140, itemCode: 'BLC14', descricao: 'Bloco', funcao: 'VEDACAO' };
+  const TEX: CamadaParede = { espessuraMm: 5, itemCode: 'TEX', descricao: 'Textura externa', funcao: 'ACABAMENTO' };
+  const modelo = (nome: string, camadas: CamadaParede[]) => ({ nome, propriedades: { familia: 'PAREDE' as const, funcaoDaParede: 'EXTERNA' as const, camadas } });
+
+  /** Sala no tipo (Térreo) com o modelo M e uma cópia viva (1º andar). */
+  function predio(camadas: CamadaParede[]): BlueprintModel {
+    const m0 = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const t = m0.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number): Command => ({ type: 'AddWall', levelId: t, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800, camadas: camadas.map((c) => ({ ...c })), modelo: 'M' });
+    const m1 = applyBatch(m0, [w(0, 0, 4000, 0), w(4000, 0, 4000, 3000), w(4000, 3000, 0, 3000), w(0, 3000, 0, 0)]).model;
+    return applyCommand(m1, { type: 'AddLevel', name: '1º andar', elevationMm: 2800, defaultHeightMm: 2800, tipoDeId: t }).model;
+  }
+
+  it('atualizar peças num prédio: só as do tipo entram no lote (a cópia segue pela sincronização) e o lote passa', () => {
+    const m = predio([REB(20), BLC, REB(20)]);
+    const copia = m.levels[1].id;
+    expect(m.walls.filter((w) => w.levelId === copia && w.modelo === 'M')).toHaveLength(4);
+    expect(pecasComModeloDeComposicao(m, 'PAREDE', ['M'])).toBe(4);
+    const r = comandosParaAtualizarComposicoes(m, 'PAREDE', [{ antes: modelo('M', [REB(20), BLC, REB(20)]), depois: modelo('M', [REB(25), BLC, REB(20)]) }]);
+    expect(r.pecas).toBe(4);
+    const depois = applyBatch(m, r.comandos).model;
+    for (const w of depois.walls) expect(w.camadas!.map((c) => c.espessuraMm).sort()).toEqual([140, 20, 25]);
+  });
+
+  it('virar faces na parede da cópia do pavimento-tipo é recusado (edita-se o tipo)', () => {
+    const m = predio([REB(20), BLC, REB(20)]);
+    const daCopia = m.walls.find((w) => w.levelId === m.levels[1].id)!;
+    expect(() => applyCommand(m, { type: 'FlipWallLayers', wallId: daCopia.id })).toThrow(/LEVEL_LINKED|cópia do pavimento tipo/);
+  });
+
+  it('modelo antigo simétrico: a camada nova assimétrica vai para o lado de fora pelo ambiente, não pela ordem crua', () => {
+    const { m: base, ids } = sala();
+    const simetrica = [REB(20), BLC, REB(20)];
+    const m = applyBatch(base, ids.map((id): Command => ({ type: 'SetWallLayers', wallId: id, camadas: simetrica.map((c) => ({ ...c })), modelo: 'M' }))).model;
+    const novo = [TEX, REB(20), BLC, REB(20)];
+    const r = comandosParaAtualizarComposicoes(m, 'PAREDE', [{ antes: modelo('M', simetrica), depois: modelo('M', novo) }]);
+    const depois = applyBatch(m, r.comandos).model;
+    for (const id of ids) {
+      const w = depois.walls.find((x) => x.id === id)!;
+      expect(assin(w.camadas)).toBe(assin(camadasOrientadas(m, m.walls.find((x) => x.id === id)!, novo)));
+    }
+  });
+});

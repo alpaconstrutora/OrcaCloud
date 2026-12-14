@@ -4,7 +4,7 @@
  * não se edita nem se apaga). Puro: os indicadores que a versão grava e a
  * comparação entre duas versões. Testes: __tests__/imovibVersoes.test.ts.
  */
-import type { ImovibStudy, ImovibRisk, ImovibScenario, ImovibLandChecklistItem } from '../types';
+import type { ImovibStudy, ImovibRisk, ImovibScenario, ImovibLandChecklistItem, ImovibLeituraDoMercado } from '../types';
 import type { DadosDoRelatorio } from './imovibRelatorio';
 import type { CalculoDaVersao } from './imovibCalculoDaVersao';
 import type { ImovibComparable } from './imovibMercado';
@@ -158,6 +158,8 @@ export type SnapshotDaVersao = ImovibStudy & {
         riscos?: ImovibRisk[];
         dueDiligence?: ImovibLandChecklistItem[];
         socios?: ImovibPartner[];
+        /** Leituras do Painel do mercado (14/12/2026); fora da edição do investidor. */
+        leituras?: ImovibLeituraDoMercado[];
     };
 };
 
@@ -176,6 +178,7 @@ export function dadosDoRelatorioDaVersao(snapshot: SnapshotDaVersao, versao: Pic
         cenarios: cenarios ?? [],
         dueDiligence: relatorio?.dueDiligence ?? [],
         socios: relatorio?.socios ?? [],
+        leituras: relatorio?.leituras ?? [],
         hoje: diaDeBrasilia(versao.created_at),
     };
 }

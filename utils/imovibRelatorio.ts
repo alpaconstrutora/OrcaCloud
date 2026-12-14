@@ -5,7 +5,7 @@
  * Seção sem dado sai com a frase de vazio (`vazio`), não some.
  * Testes: __tests__/imovibRelatorio.test.ts.
  */
-import type { ImovibStudy, ImovibRisk, ImovibScenario, ImovibLandChecklistItem } from '../types';
+import type { ImovibStudy, ImovibRisk, ImovibScenario, ImovibLandChecklistItem, ImovibLeituraDoMercado } from '../types';
 import { rotuloDaCategoria, rotuloDaSituacao } from '../constants/imovibRiscos';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
 import { computeImovibMath } from './imovibMotor';
@@ -21,6 +21,7 @@ import { compararRegimes } from './imovibComparacaoDeRegimes';
 import { ROTULO_DO_REGIME, type RegimeTributarioDoEstudo } from './imovibTributos';
 import { resultadoPorSocio, type ImovibPartner } from './imovibSocios';
 import { descreverFonte } from './imovibFontes';
+import { descreverRecorte, type RecorteDaLeitura } from './opuraMarketLeituras';
 
 export const ORDEM_DAS_SECOES = ['capa', 'indicadores', 'premissas', 'mercado', 'produto', 'cronograma', 'fluxo', 'sensibilidade', 'riscos', 'due_diligence', 'tributos', 'capital'] as const;
 export type SecaoId = typeof ORDEM_DAS_SECOES[number];
@@ -61,6 +62,8 @@ export interface DadosDoRelatorio {
     cenarios: ImovibScenario[];
     dueDiligence: ImovibLandChecklistItem[];
     socios: ImovibPartner[];
+    /** Leituras congeladas do Painel do mercado (só na edição interna). Ausente = nenhuma. */
+    leituras?: ImovibLeituraDoMercado[];
     /** 'AAAA-MM-DD' de hoje (comparáveis e data do relatório). */
     hoje?: string;
 }
@@ -205,20 +208,35 @@ export function secoesDoRelatorio(d: DadosDoRelatorio, opcoes: OpcoesDoRelatorio
         }],
     });
 
-    // 4. Mercado
+    // 4. Mercado: comparáveis e, na edição interna, as leituras congeladas do Painel do mercado
+    // (plano 2026-12-14-imovib-mercado-do-painel; não vão ao investidor: citam anúncios de imobiliárias).
     const resumo = resumoDosComparaveis(d.comparaveis, hoje);
-    const mercado = d.comparaveis.length === 0
-        ? secao('mercado', 'Mercado', { vazio: 'Sem comparáveis cadastrados (Premissas › Mercado).' })
+    const leituras = doInvestidor ? [] : d.leituras ?? [];
+    const tabelasDasLeituras: TabelaDoRelatorio[] = leituras.map(l => ({
+        titulo: `${l.titulo} · ${descreverRecorte(l.recorte as unknown as RecorteDaLeitura)} · Ópura Market, lido em ${dataBRDeBrasilia(l.lida_em)} (${l.n_anuncios} anúncios)`,
+        colunas: l.tabela.colunas,
+        linhas: l.tabela.linhas,
+    }));
+    const mercado = d.comparaveis.length === 0 && leituras.length === 0
+        ? secao('mercado', 'Mercado', { vazio: 'Sem comparáveis cadastrados nem leituras do Painel do mercado (Premissas › Mercado).' })
         : secao('mercado', 'Mercado', {
             paragrafos: [
-                `${resumo.n} comparáveis. Preço médio ${resumo.precoM2Medio == null ? '—' : `${brl(resumo.precoM2Medio)}/m²`}; VSO média ${resumo.vsoMediaMensal == null ? '—' : `${pct(resumo.vsoMediaMensal)} ao mês`}.`,
+                ...(d.comparaveis.length === 0 ? [] : [
+                    `${resumo.n} comparáveis. Preço médio ${resumo.precoM2Medio == null ? '—' : `${brl(resumo.precoM2Medio)}/m²`}; VSO média ${resumo.vsoMediaMensal == null ? '—' : `${pct(resumo.vsoMediaMensal)} ao mês`}.`,
+                ]),
                 `Preço do estudo: ${r.produto.vgvPorM2Privativo == null ? '—' : `${brl(r.produto.vgvPorM2Privativo)}/m²`}.`,
+                ...(leituras.length === 0 ? [] : [
+                    `${leituras.length === 1 ? '1 leitura' : `${leituras.length} leituras`} do Painel do mercado do Ópura Market, congeladas na data indicada em cada tabela: medianas dos anúncios ativos; grupo com menos de 5 anúncios não vira número.`,
+                ]),
             ],
-            tabelas: [{
-                colunas: ['Empreendimento', 'Preço/m²', 'Vendidas / total', 'Lançamento', 'Distância'],
-                linhas: d.comparaveis.map(c => [c.name, c.price_sqm ? brl(Number(c.price_sqm)) : '—', `${c.sold_units ?? '—'} / ${c.total_units ?? '—'}`,
-                    c.launch_date ? c.launch_date.slice(0, 7).split('-').reverse().join('/') : '—', c.distance_km != null ? `${num(Number(c.distance_km))} km` : '—']),
-            }],
+            tabelas: [
+                ...(d.comparaveis.length === 0 ? [] : [{
+                    colunas: ['Empreendimento', 'Preço/m²', 'Vendidas / total', 'Lançamento', 'Distância'],
+                    linhas: d.comparaveis.map(c => [c.name, c.price_sqm ? brl(Number(c.price_sqm)) : '—', `${c.sold_units ?? '—'} / ${c.total_units ?? '—'}`,
+                        c.launch_date ? c.launch_date.slice(0, 7).split('-').reverse().join('/') : '—', c.distance_km != null ? `${num(Number(c.distance_km))} km` : '—']),
+                }]),
+                ...tabelasDasLeituras,
+            ],
         });
 
     // 5. Produto

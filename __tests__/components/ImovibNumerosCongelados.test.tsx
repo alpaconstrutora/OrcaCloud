@@ -46,7 +46,7 @@ beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
 
 describe('números congelados na versão', () => {
     it('congelar grava o cálculo junto do estudo', async () => {
-        for (const m of ['listarCenarios', 'listarComparaveis', 'listarRiscos', 'listarDueDiligence', 'listarSocios'] as const) {
+        for (const m of ['listarCenarios', 'listarComparaveis', 'listarRiscos', 'listarDueDiligence', 'listarSocios', 'listarLeituras'] as const) {
             vi.spyOn(imovibService, m).mockResolvedValue([] as never);
         }
         await imovibService.congelarVersao(baseStudy() as never, 'Comitê', null);

@@ -8,6 +8,7 @@ import ImovibZoneamentoCard from './ImovibZoneamentoCard';
 import ImovibEstruturaJuridicaCard from './ImovibEstruturaJuridicaCard';
 import ImovibComparaveisCard from './ImovibComparaveisCard';
 import ImovibMercadoDeOrigemCard from './ImovibMercadoDeOrigemCard';
+import ImovibMercadoDoPainel from './ImovibMercadoDoPainel';
 import ImovibMemorialTab from './ImovibMemorialTab';
 import { TabsBar, type TabsBarItem } from './ui/TabsBar';
 
@@ -280,7 +281,16 @@ const ImovibPremisesForm: React.FC<ImovibPremisesFormProps> = ({ study, onDataCh
                         </fieldset>
                     </div>
 
-                    <ImovibComparaveisCard study={study} onUsarVso={usarVso('comparaveis')} tipoDaCurva={String(formData.sales_curve_type ?? 'linear')} />
+                    {/* 14/12/2026: Painel do mercado (leitura ao vivo + leituras gravadas). Ordem pela regra
+                        "nada abaixo de tabela" (guia §6.14): a tabela de comparáveis, que cresce, fica por último. */}
+                    <ImovibMercadoDoPainel
+                        study={study}
+                        marketCityId={(formData.market_city_id as string | null | undefined) ?? null}
+                        marketNeighborhoodId={(formData.market_neighborhood_id as string | null | undefined) ?? null}
+                        onEscolherLugar={(cidadeId, bairroId) => { setCampo('market_city_id', cidadeId); setCampo('market_neighborhood_id', bairroId); }}
+                    />
+
+                    <ImovibMercadoDeOrigemCard study={study} onUsarVso={usarVso('market')} tipoDaCurva={String(formData.sales_curve_type ?? 'linear')} />
 
                     <div className="bg-white rounded-[10px] p-6 border border-slate-100 shadow-sm">
                         <fieldset disabled={!pode} title={!pode ? motivo : undefined} className="imovib-ro min-w-0 border-0 p-0 m-0">
@@ -288,7 +298,7 @@ const ImovibPremisesForm: React.FC<ImovibPremisesFormProps> = ({ study, onDataCh
                         </fieldset>
                     </div>
 
-                    <ImovibMercadoDeOrigemCard study={study} onUsarVso={usarVso('market')} tipoDaCurva={String(formData.sales_curve_type ?? 'linear')} />
+                    <ImovibComparaveisCard study={study} onUsarVso={usarVso('comparaveis')} tipoDaCurva={String(formData.sales_curve_type ?? 'linear')} />
                 </div>
             )}
         </div>

@@ -14,13 +14,12 @@ import {
 } from '../analysis/chartKit';
 import { PADROES_CONSTRUTIVOS } from './MarketTabelaOcorrencias';
 import { opuraMarketService } from '../../services/opuraMarketService';
-import { cubDoPadrao, type CubDoPadrao } from '../../services/cubService';
+import { cubDoPadrao } from '../../services/cubService';
 import MarketCruzamentos from './MarketCruzamentos';
 import {
-  filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios, produtoPorAreaDeTerreno,
-  viabilidadePorBairro, codigoDoCub, reguaDoTipo, padraoEfetivo, precosSuspeitos, LIMITE_DE_PRECO_SUSPEITO, faixaDaRegua, rotuloDaFaixa, porFaixaDaRegua, padraoForaDaFaixa, oportunidades, tempoNoAr, velocidade, porFonte,
-  comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro, tipoDoPainel, areaDo, CASA_AREA_GRANDE, AREA_DE_CASA_GRANDE, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, SEM_BAIRRO, SEM_PADRAO, TODOS,
-  type LinhaDeProduto, type GrupoRepetido, type MesDoHistorico, type ReguaDoTipo, type LinhaDaRegua, type CubDaVenda,
+  calcularPainel, rotuloDaFaixa, tipoDoPainel, areaDo, LIMITE_DE_PRECO_SUSPEITO,
+  CASA_AREA_GRANDE, AREA_DE_CASA_GRANDE, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, MESES_DE_SAIDAS, SEM_BAIRRO, SEM_PADRAO, TODOS,
+  type LinhaDeProduto, type GrupoRepetido, type MesDoHistorico, type LinhaDaRegua, type CubsDoPainel,
 } from '../../utils/opuraMarketPainel';
 
 /**
@@ -56,7 +55,6 @@ interface Props {
 }
 
 const CAMPO = 'h-9 px-3 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none';
-const MESES_DE_SAIDAS = 6;
 const MAX_BAIRROS_NO_GRAFICO = 15;
 
 const m2BRL = (v: number) => `${moneyBRL(v)}/m²`;
@@ -84,16 +82,6 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
     if (bairroId !== TODOS && bairroId !== SEM_BAIRRO) ids.add(bairroId);
     return [...ids].map(id => ({ id, nome: nomes.get(id) ?? 'Bairro sem nome' })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }, [listings, nomes, bairroId]);
-
-  // ── Régua da praça por tipo (Regras da Praça; casa sem régua salva = null) ──
-  const reguaApto = React.useMemo(() => reguaDoTipo('Apartamento', cityConfig), [cityConfig]);
-  const reguaCasa = React.useMemo(() => reguaDoTipo('Casa', cityConfig), [cityConfig]);
-  const reguas = React.useMemo(() => [reguaApto, reguaCasa].filter((r): r is ReguaDoTipo => r != null), [reguaApto, reguaCasa]);
-
-  // O filtro de padrão usa o padrão pela régua em casa e apartamento (padraoEfetivo).
-  const filtros = { tipo, padrao, bairroId, reguas };
-  const recorte = React.useMemo(() => filtrarParaPainel(listings, filtros), [listings, tipo, padrao, bairroId, reguas]); // eslint-disable-line react-hooks/exhaustive-deps
-  const r = React.useMemo(() => resumo(recorte, agora), [recorte, agora]);
 
   // ── Saídas do ar (consulta própria: falha sozinha) ──
   const [saidas, setSaidas] = React.useState<OpuraMarketListing[]>([]);
@@ -126,8 +114,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
 
   // ── CUB (consulta própria): os três padrões, porque em "Todos os padrões" cada
   // bairro usa o do padrão em que o R$/m² de venda dele cai na régua da praça. ──
-  const codigoCub = codigoDoCub(padrao);
-  const [cubs, setCubs] = React.useState<Partial<Record<'R8-B' | 'R8-N' | 'R8-A', CubDoPadrao>>>({});
+  const [cubs, setCubs] = React.useState<CubsDoPainel>({});
   React.useEffect(() => {
     if (!uf) { setCubs({}); return; }
     let vivo = true;
@@ -136,66 +123,25 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
       .then(vs => { if (vivo) setCubs(Object.fromEntries(codigos.flatMap((c, i) => (vs[i] ? [[c, vs[i]]] : [])))); });
     return () => { vivo = false; };
   }, [uf]);
-  const cub = cubs[codigoCub] ?? null;
-
-  const cubDaVenda = React.useCallback<CubDaVenda>((vendaM2, tipoDaVenda) => {
-    const regua = tipoDaVenda === 'Apartamento' ? reguaApto : reguaCasa;
-    const codigo = regua ? codigoDoCub(faixaDaRegua(vendaM2, regua.regras).standard) : 'R8-N';
-    const c = cubs[codigo];
-    return c ? { codigo, valorM2: c.valorM2 } : null;
-  }, [reguaApto, reguaCasa, cubs]);
-
-  // ── Séries ──
-  // "Todos os tipos": nada que seja R$/m² mistura os tipos (terreno ≈ R$ 320, apartamento ≈ R$ 5.700).
-  // O que é contagem segue junto; o que é R$/m² vira "por tipo" ou pede um tipo.
-  const todosOsTipos = tipo === TODOS;
-  const bairros = React.useMemo(() => porBairro(recorte, nomes), [recorte, nomes]);
-  const oferta = React.useMemo(() => (todosOsTipos ? ofertaPorBairro(recorte, nomes) : []), [recorte, nomes, todosOsTipos]);
-  const faixas = React.useMemo(() => faixasDePreco(recorte), [recorte]);
-  const ehTerreno = tipo === 'Terreno';
-  const produto = React.useMemo(
-    () => (todosOsTipos ? produtoPorTipo(recorte) : ehTerreno ? produtoPorAreaDeTerreno(recorte) : produtoPorDormitorios(recorte)),
-    [recorte, ehTerreno, todosOsTipos],
-  );
-  // Régua do tipo escolhido: o card não segue o filtro de padrão (o padrão aqui é o do preço).
-  const reguaDoRecorte = tipo === 'Apartamento' ? reguaApto : tipo === 'Casa' ? reguaCasa : null;
-  const porRegua = React.useMemo(
-    () => (reguaDoRecorte ? porFaixaDaRegua(filtrarParaPainel(listings, { ...filtros, padrao: TODOS }), reguaDoRecorte, agora) : null),
-    [listings, tipo, bairroId, reguaDoRecorte, reguas, agora], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  // Viabilidade cruza os tipos: o terreno não segue o padrão construtivo escolhido.
-  const viabilidade = React.useMemo(() => viabilidadePorBairro(
-    listings.filter(l =>
-      (bairroId === TODOS || l.neighborhoodId === bairroId)
-      && (l.propertyType === 'Terreno' || padrao === TODOS || (padrao === SEM_PADRAO ? !padraoEfetivo(l, reguas) : padraoEfetivo(l, reguas) === padrao))),
-    nomes, padrao === TODOS ? cubDaVenda : cub?.valorM2 ?? null,
-  ), [listings, bairroId, padrao, nomes, cub, cubDaVenda, reguas]);
-  const ops = React.useMemo(() => oportunidades(recorte), [recorte]);
-  const suspeitos = React.useMemo(() => precosSuspeitos(recorte), [recorte]);
+  // ── Séries: todas as contas do recorte numa função só (utils/opuraMarketPainel.ts),
+  // a mesma que as leituras do estudo de viabilidade usam. ──
+  const calc = React.useMemo(() => calcularPainel(
+    { listings, nomes, cityConfig, saidas: estadoSaidas === 'ready' ? saidas : null, fotos, cubs, agora },
+    { tipo, padrao, bairroId },
+  ), [listings, nomes, cityConfig, saidas, estadoSaidas, fotos, cubs, agora, tipo, padrao, bairroId]);
+  const {
+    reguaApto, reguaCasa, reguas, reguaDoRecorte, recorte, r, todosOsTipos, ehTerreno, codigoCub, cub,
+    bairros, oferta, faixas, produto, regraDoProduto, porRegua, viabilidade, suspeitos, tempo, reducoes, meses,
+    fontes, comodidades, qualidade, foraDaFaixa, repetidos,
+  } = calc;
+  const ops = calc.oportunidades;
+  const vel = calc.velocidade;
   const [verSuspeitos, setVerSuspeitos] = React.useState(false);
-  const tempo = React.useMemo(() => tempoNoAr(recorte, agora), [recorte, agora]);
-  const vel = React.useMemo(
-    () => (estadoSaidas === 'ready' ? velocidade(recorte.length, filtrarParaPainel(saidas, filtros), agora, MESES_DE_SAIDAS) : null),
-    [estadoSaidas, saidas, recorte, agora, tipo, padrao, bairroId, reguas], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  const reducoes = React.useMemo(() => reducoesDePreco(recorte, fotos), [recorte, fotos]);
-  // O mês passado conta também quem saiu do ar depois dele.
-  const meses = React.useMemo(
-    () => variacaoMensal([...recorte, ...filtrarParaPainel(saidas, filtros)], fotos, agora),
-    [recorte, saidas, fotos, agora, tipo, padrao, bairroId, reguas], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  const fontes = React.useMemo(() => porFonte(recorte), [recorte]);
-  const comodidades = React.useMemo(() => comodidadesMaisFrequentes(recorte), [recorte]);
-  const qualidade = React.useMemo(() => qualidadeDosDados(recorte), [recorte]);
-  const foraDaFaixa = React.useMemo(() => padraoForaDaFaixa(recorte, reguas), [recorte, reguas]);
   const [verForaDaFaixa, setVerForaDaFaixa] = React.useState(false);
-  // Tipologias sugeridas: a regra do padrão em que cai o R$/m² mediano do apartamento.
-  const regraDoProduto = tipo === 'Apartamento' && reguaApto && r.m2Mediano != null ? faixaDaRegua(r.m2Mediano, reguaApto.regras) : null;
   const ofertadoPorDormitorio = React.useMemo(() => {
     const total = produto.reduce((s, p) => s + p.n, 0);
     return total ? produto.map(p => `${p.rotulo} ${percent1(p.n / total)}`).join(' · ') : '';
   }, [produto]);
-  const repetidos = React.useMemo(() => anunciosRepetidos(recorte), [recorte]);
 
   const doTipo = todosOsTipos ? 'todos os tipos' : tipo.toLowerCase();
   // A Tabela filtra pelo tipo gravado: "Casa com terreno acima de 1.000 m²" é casa lá.

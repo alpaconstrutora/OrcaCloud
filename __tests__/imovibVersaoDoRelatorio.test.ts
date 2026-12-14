@@ -25,6 +25,12 @@ const cenarios = [{ id: 'c1', study_id: 'estudo-teste', name: 'Pessimista', kind
 const dueDiligence = [{ id: 'd1', study_id: 'estudo-teste', item_key: 'matricula', label: 'Matrícula atualizada', status: 'ok', notes: 'Conferida', sort_order: 0 }];
 const comparaveis = [{ id: 'm1', study_id: 'estudo-teste', name: 'Edifício Vizinho', price_sqm: 9_500, private_area: 80, sale_date: '2026-09-01', source: 'Corretor', sort_order: 0 }];
 const socios = [{ id: 's1', study_id: 'estudo-teste', name: 'Sócio A', share_percent: 60, capital_percent: 60, sort_order: 0 }];
+const leituras = [{
+    id: 'l1', study_id: 'estudo-teste', leitura: 'm2_por_bairro', titulo: 'R$/m² por bairro',
+    recorte: { praca: { id: 'c1', nome: 'Cambuí' }, bairro: null, tipo: 'Apartamento', padrao: 'Todos' },
+    tabela: { colunas: ['Bairro', 'R$/m² mediano'], linhas: [['Centro', 'R$ 6.198']] }, nota: null,
+    n_anuncios: 49, lida_em: '2026-12-14T12:00:00Z', criado_por: null, ordem: 0, created_at: '2026-12-14T12:00:00Z',
+}];
 
 beforeEach(() => {
     gravado.linha = null;
@@ -33,6 +39,7 @@ beforeEach(() => {
     vi.spyOn(imovibService, 'listarDueDiligence').mockResolvedValue(dueDiligence as never);
     vi.spyOn(imovibService, 'listarComparaveis').mockResolvedValue(comparaveis as never);
     vi.spyOn(imovibService, 'listarSocios').mockResolvedValue(socios as never);
+    vi.spyOn(imovibService, 'listarLeituras').mockResolvedValue(leituras as never);
 });
 
 describe('versão congelada completa', () => {
@@ -40,7 +47,7 @@ describe('versão congelada completa', () => {
         await imovibService.congelarVersao(baseStudy() as never, 'Comitê', null);
         const snapshot = gravado.linha!.snapshot as Record<string, unknown>;
         expect(snapshot.cenarios).toEqual(cenarios);
-        expect(snapshot.relatorio).toEqual({ comparaveis, riscos, dueDiligence, socios });
+        expect(snapshot.relatorio).toEqual({ comparaveis, riscos, dueDiligence, socios, leituras });
         expect(snapshot.name).toBe('Estudo teste');
     });
 
@@ -73,7 +80,7 @@ describe('versão congelada completa', () => {
         await imovibService.congelarVersao(estudo as never, 'Comitê', null);
         const snapshot = JSON.parse(JSON.stringify(gravado.linha!.snapshot));
         const daVersao = secoesDoRelatorio(dadosDoRelatorioDaVersao(snapshot, { created_at: '2026-11-15T13:40:00Z' }));
-        const aoVivo = secoesDoRelatorio({ study: estudo as never, comparaveis, riscos, cenarios, dueDiligence, socios, hoje: '2026-11-15' } as never);
+        const aoVivo = secoesDoRelatorio({ study: estudo as never, comparaveis, riscos, cenarios, dueDiligence, socios, leituras, hoje: '2026-11-15' } as never);
         expect(daVersao).toEqual(aoVivo);
     });
 });

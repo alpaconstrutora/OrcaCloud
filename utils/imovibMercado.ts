@@ -26,6 +26,8 @@ export interface ImovibComparable {
     notes?: string | null;
     sort_order?: number;
     created_at?: string;
+    /** Anúncio do Ópura Market de onde o comparável veio (aplicar_20271214100000; único por estudo). */
+    market_listing_id?: string | null;
 }
 
 export interface ResumoDosComparaveis {

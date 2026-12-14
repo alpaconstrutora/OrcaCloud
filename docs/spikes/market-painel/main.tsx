@@ -51,6 +51,15 @@ svc.salvarLeituras = async (studyId: string, ls: Record<string, unknown>[]) => {
     return linhas;
 };
 
+// "Enviar como comparável" (F3): o estudo-1 já tem um comparável sem vínculo; gravação em window.__COMPARAVEIS__.
+svc.listarComparaveis = async (studyId: string) => ((window as unknown as { __COMPARAVEIS__?: { study_id: string }[] }).__COMPARAVEIS__ ?? []).filter(c => c.study_id === studyId);
+svc.salvarComparaveis = async (ls: Record<string, unknown>[]) => {
+    const w = window as unknown as { __COMPARAVEIS__?: unknown[] };
+    const linhas = ls.map((c, i) => ({ ...c, id: `c${(w.__COMPARAVEIS__?.length ?? 0) + i}` }));
+    w.__COMPARAVEIS__ = [...(w.__COMPARAVEIS__ ?? []), ...linhas];
+    return linhas;
+};
+
 function Casca() {
     const [evento, setEvento] = React.useState('');
     return (

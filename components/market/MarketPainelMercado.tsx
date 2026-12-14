@@ -17,9 +17,11 @@ import { opuraMarketService } from '../../services/opuraMarketService';
 import { cubDoPadrao } from '../../services/cubService';
 import MarketCruzamentos, { useEscolhaDoCruzamento } from './MarketCruzamentos';
 import MarketEnviarAoEstudoSheet from './MarketEnviarAoEstudoSheet';
+import MarketEnviarComparaveisSheet from './MarketEnviarComparaveisSheet';
 import ActionIconButton from '../ui/ActionIconButton';
 import Button from '../ui/Button';
 import type { IdDaLeitura, RecorteDaLeitura } from '../../utils/opuraMarketLeituras';
+import { nomeDaFonte } from '../../utils/marketConcorrentes';
 import {
   calcularPainel, rotuloDaFaixa, tipoDoPainel, areaDo, LIMITE_DE_PRECO_SUSPEITO,
   CASA_AREA_GRANDE, AREA_DE_CASA_GRANDE, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, MESES_DE_SAIDAS, SEM_BAIRRO, SEM_PADRAO, TODOS,
@@ -67,8 +69,6 @@ const MAX_BAIRROS_NO_GRAFICO = 15;
 
 const m2BRL = (v: number) => `${moneyBRL(v)}/m²`;
 const areaBR = (v: number) => `${decimalBR(v, 0)} m²`;
-/** "Site imobiliariasulminas.com.br" → "imobiliariasulminas.com.br": o eixo não comporta o prefixo. */
-const nomeDaFonte = (f: string) => f.replace(/^Site\s+/i, '');
 /** Rótulo de eixo com no máximo `max` letras: o nome inteiro fica no tooltip (o eixo cortava à esquerda). */
 const curto = (t: string, max = 26) => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
 /** Altura de gráfico de barras horizontais: por linha, nunca fixa (§28.2). */
@@ -143,6 +143,8 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
   // inclusive o cruzamento como está. undefined = fechado; null = aberto pelo topo. ──
   const escolha = useEscolhaDoCruzamento();
   const [enviar, setEnviar] = React.useState<Exclude<IdDaLeitura, 'posicao_do_estudo'> | null | undefined>(undefined);
+  // F3: anúncio das Oportunidades vira comparável de um estudo.
+  const [comoComparavel, setComoComparavel] = React.useState<OpuraMarketListing[] | null>(null);
   const recorteDaLeitura = React.useMemo<RecorteDaLeitura>(() => ({
     praca: { id: cityId, nome: nomeDaPraca },
     bairro: bairroId === TODOS ? null
@@ -380,9 +382,9 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
           ) : (
             <ul className="divide-y divide-gray-50">
               {ops.map(o => (
-                <li key={o.anuncio.id}>
+                <li key={o.anuncio.id} className="flex items-center gap-1">
                   <button type="button" onClick={() => onDetalhes(o.anuncio)}
-                    className="w-full flex items-center justify-between gap-3 py-2 text-left hover:bg-gray-50 rounded-[6px] px-1">
+                    className="flex-1 min-w-0 flex items-center justify-between gap-3 py-2 text-left hover:bg-gray-50 rounded-[6px] px-1">
                     <span className="min-w-0">
                       <span className="block text-sm text-gray-800 truncate">
                         {nomes.get(o.anuncio.neighborhoodId!) ?? 'Bairro sem nome'} · {moneyBRL(o.anuncio.price)}
@@ -395,6 +397,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
                       <span className="block text-xs text-gray-500 tabular-nums">{percent1(o.abaixo)} abaixo de {moneyBRL(o.m2MedianoDoGrupo)}{o.comparadoCom ? ` (${o.comparadoCom})` : ''}</span>
                     </span>
                   </button>
+                  <ActionIconButton kind="send" size="sm" title="Enviar como comparável a um estudo de viabilidade" onClick={() => setComoComparavel([o.anuncio])} />
                 </li>
               ))}
             </ul>
@@ -676,6 +679,9 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
 
       {enviar !== undefined && (
         <MarketEnviarAoEstudoSheet dados={dados} recorte={recorteDaLeitura} calc={calc} inicial={enviar} onClose={() => setEnviar(undefined)} />
+      )}
+      {comoComparavel && (
+        <MarketEnviarComparaveisSheet anuncios={comoComparavel} nomes={nomes} onClose={() => setComoComparavel(null)} />
       )}
     </div>
   );

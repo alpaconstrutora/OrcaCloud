@@ -3,6 +3,8 @@ import { PADROES_DO_MARKET } from '../../supabase/functions/opura-market-import/
 import type { OpuraMarketListing, OpuraMarketNeighborhood } from '../../types';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import { CHAVE_VAZIA, type ChaveDeGrupo } from '../../utils/agruparLinhas';
+import Button from '../ui/Button';
+import MarketEnviarComparaveisSheet from './MarketEnviarComparaveisSheet';
 
 /**
  * Tabela de ocorrências (anúncios de concorrência da praça) do ÒPURA Market.
@@ -107,6 +109,11 @@ interface Props {
 }
 
 export default function MarketTabelaOcorrencias({ rows, neighborhoods, search, onSearchChange, filtroFonte, onVerNoMapa, onDetalhes }: Props) {
+  // F3 do plano 2026-12-14-imovib-mercado-do-painel: anúncios marcados viram comparáveis de um estudo.
+  const [selecionados, setSelecionados] = React.useState<Set<string>>(new Set());
+  const [enviando, setEnviando] = React.useState<OpuraMarketListing[] | null>(null);
+  const nomes = React.useMemo(() => new Map(neighborhoods.map(n => [n.id, n.name])), [neighborhoods]);
+  const marcados = rows.filter(l => selecionados.has(l.id));
   // O agrupador agrupa as linhas DEPOIS da busca: as médias saem das mesmas linhas.
   const visiveis = React.useMemo(() => {
     const t = search.trim().toLowerCase();
@@ -146,6 +153,7 @@ export default function MarketTabelaOcorrencias({ rows, neighborhoods, search, o
   };
 
   return (
+    <>
     <StandardTable<OpuraMarketListing>
       columns={COLUNAS}
       storageKey="opuraMarketOcorrencias"
@@ -161,6 +169,14 @@ export default function MarketTabelaOcorrencias({ rows, neighborhoods, search, o
       onSearchChange={onSearchChange}
       filters={filtroFonte}
       onRowClick={onVerNoMapa}
+      selection={{ selected: selecionados, onChange: setSelecionados, label: l => `Selecionar ${l.propertyType} ${l.address ?? l.sourceCode ?? ''}`.trim() }}
+      toolbarRight={
+        <span className="inline-flex" title={marcados.length ? 'Os anúncios marcados viram comparáveis de um estudo de viabilidade.' : 'Marque os anúncios na tabela.'}>
+          <Button variant="secondary" disabled={!marcados.length} onClick={() => setEnviando(marcados)}>
+            Enviar como comparável{marcados.length ? ` (${marcados.length})` : ''}…
+          </Button>
+        </span>
+      }
       agrupamento={{
         opcoes: OPCOES_AGRUPAR,
         chave: (campo, l) => chaveDoGrupo(campo, l, neighborhoods),
@@ -203,5 +219,9 @@ export default function MarketTabelaOcorrencias({ rows, neighborhoods, search, o
       }}
       empty={{ icon: <span className="text-3xl">📂</span>, title: 'Nenhum anúncio encontrado', subtitle: 'Tente ajustar a busca ou a fonte.' }}
     />
+    {enviando && (
+      <MarketEnviarComparaveisSheet anuncios={enviando} nomes={nomes} onClose={() => setEnviando(null)} onEnviados={() => setSelecionados(new Set())} />
+    )}
+    </>
   );
 }

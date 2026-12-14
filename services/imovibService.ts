@@ -48,7 +48,7 @@ const FONTE_COLS = 'id, study_id, name, kind, amount, entry_month, remuneration,
 
 // Comparáveis de mercado (aplicar_20271112300000).
 const LEITURA_COLS = 'id, study_id, leitura, titulo, recorte, tabela, nota, n_anuncios, lida_em, criado_por, ordem, created_at';
-const COMPARAVEL_COLS = 'id, study_id, name, developer, address, distance_km, launch_date, total_units, sold_units, typical_area, price_sqm, ticket, appreciation_pct, source, collected_at, notes, sort_order, created_at';
+const COMPARAVEL_COLS = 'id, study_id, name, developer, address, distance_km, launch_date, total_units, sold_units, typical_area, price_sqm, ticket, appreciation_pct, source, collected_at, notes, sort_order, created_at, market_listing_id';
 
 // Riscos do estudo (aplicar_20271111910000 + aplicar_20271121950000: causa, consequência, tendência, contingência, prazo).
 const COLUNAS_DO_RISCO = 'id, study_id, category, description, causa, consequencia, probability, impact, tendencia, mitigation, contingencia, owner, prazo, status, so_interno, sort_order, created_at, project_risk_id';
@@ -1007,6 +1007,23 @@ export const imovibService = {
         if (error) throw new Error(error.message.includes('vendidas_total_check') ? 'Vendidas não pode passar do total.' : `Falha ao salvar o comparável: ${error.message}`);
         if (!data?.length) throw new Error('Sem permissão para salvar comparáveis deste estudo.');
         return data[0] as ImovibComparable;
+    },
+
+    /**
+     * Grava vários comparáveis de uma vez (anúncios do Market, F3 do plano
+     * 2026-12-14-imovib-mercado-do-painel). O índice único (estudo, anúncio)
+     * recusa o anúncio que já estava: quem chama filtra antes com `listarComparaveis`.
+     */
+    async salvarComparaveis(lista: Omit<ImovibComparable, 'id' | 'created_at'>[]): Promise<ImovibComparable[]> {
+        if (!lista.length) return [];
+        const { data, error } = await supabase.from('imovib_market_comparables').insert(lista).select(COMPARAVEL_COLS);
+        if (error) {
+            throw new Error(error.code === '23505'
+                ? 'Algum destes anúncios já está nos comparáveis do estudo (outra pessoa pode ter enviado agora). Abra de novo e envie os que faltam.'
+                : `Falha ao salvar os comparáveis: ${error.message}`);
+        }
+        if ((data?.length ?? 0) < lista.length) throw new Error('Sem permissão para salvar comparáveis deste estudo.');
+        return data as ImovibComparable[];
     },
 
     async excluirComparavel(id: string): Promise<void> {

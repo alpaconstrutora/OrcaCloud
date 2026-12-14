@@ -3,6 +3,7 @@ import { volumeDoAmbienteM3 } from '../../utils/blueprintNumeracao';
 import { Calculator, Send } from 'lucide-react';
 import { ROTULO_DA_CONEXAO, medidaDaBitola, nomeDoTipoEstrutural, type BlueprintModel, type DisciplinaDeRede, type MaterialDeTubo, type TipoDePontoEletrico, type TipoDePontoHidraulico, type computeQuantities } from '../../utils/blueprintKernel';
 import { FICHA_DO_MATERIAL } from '../../utils/blueprintHidraulicaPressao';
+import { totaisPorModeloDeParede } from '../../utils/blueprintModelosDeComposicao';
 import { ROTULO_DA_DISCIPLINA, ROTULO_DO_PONTO_ELETRICO } from '../../utils/blueprintRede';
 import { ROTULO_DO_CONDUTOR } from '../../utils/blueprintKernel';
 import { ROTULO_DO_PONTO_HIDRAULICO } from '../../utils/blueprintHidraulica';
@@ -64,7 +65,7 @@ interface LinhaDeInstalacao {
 
 interface LinhaDoResumo {
   chave: string;
-  grupo: 'Arquitetura' | 'Estrutura' | 'Aço' | 'Material' | 'Acabamento' | 'Instalações' | 'Demolição';
+  grupo: 'Arquitetura' | 'Modelo de parede' | 'Estrutura' | 'Aço' | 'Material' | 'Acabamento' | 'Instalações' | 'Demolição';
   item: string;
   valor: number;
   unidade: string;
@@ -271,10 +272,14 @@ export default function TelaQuantitativos({ model, quant, armadura, revisao, ofi
         const custo = mat ? custoDe(mat, { areaM2: m.areaFaceM2, volumeM3: m.volumeM3 }) : null;
         add({ grupo: 'Material', item: m.descricao || mat?.nome || m.itemCode || 'Sem material', valor: m.volumeM3, unidade: 'm³', detalhe: `${fmt(m.areaFaceM2)} m² de face · função ${m.funcao}${kg != null ? ` · ≈ ${Math.round(kg).toLocaleString('pt-BR')} kg` : ''}${custo ? ` · R$ ${fmt(custo)}` : ''}${m.itemCode && !mat && porCodigoDeMaterial ? ' · fora da biblioteca' : ''}` });
       }
+      // MODELOS DE PAREDE (13/12/2026): m² de uma face por modelo — só quando alguma parede tem modelo.
+      for (const g of totaisPorModeloDeParede(quant.paredes)) {
+        add({ grupo: 'Modelo de parede', item: g.modelo ?? 'Sem modelo', valor: g.areaFaceM2, unidade: 'm²', detalhe: `${g.paredes} parede(s) · ${fmt(g.comprimentoM)} m · uma face, descontadas as aberturas` });
+      }
       add({ grupo: 'Arquitetura', item: 'Rodapé', valor: t.comprimentoRodapeM, unidade: 'm', detalhe: 'Perímetro interno menos os vãos de porta; zero onde o ambiente declarou "sem rodapé"' });
       // ACABAMENTOS DECLARADOS (E7.2): piso e forro por material (m² e m³), rodapé declarado por material (m).
       for (const m of t.porAcabamento ?? []) {
-        const escopo = m.escopo === 'PISO' ? 'Piso' : m.escopo === 'FORRO' ? 'Forro' : 'Rodapé';
+        const escopo = m.escopo === 'PISO' ? 'Piso' : m.escopo === 'FORRO' ? 'Forro' : m.escopo === 'REVESTIMENTO' ? 'Revestimento de parede' : 'Rodapé';
         add({
           grupo: 'Acabamento',
           item: `${escopo} · ${m.descricao || m.itemCode || 'sem material'}`,

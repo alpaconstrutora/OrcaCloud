@@ -975,8 +975,11 @@ function medir(quant: Quantitativos, medidaId: string, filtro: string[], extras:
       // rótulo dela é "P1", que ninguém filtra por termo. Aplicá-lo aqui
       // esvaziaria a medida em silêncio sempre que houvesse um filtro montado
       // para outra coisa.
+      // MATERIAL DA PEÇA (13/12/2026): a peça nova com código já é linha pelo código (`gerarLancamentosDeEstruturas`) —
+      // no VOLUME do de-para ela entraria de novo. Fôrma, comprimento e contagem seguem valendo para ela.
+      const pelaPeca = (e: { itemCode?: string; fase: string }) => medidaId.startsWith('VOLUME_CONCRETO') && !!e.itemCode && e.fase === 'NOVO';
       return (quant.estruturas ?? [])
-        .filter((e) => tipos.includes(e.kind))
+        .filter((e) => tipos.includes(e.kind) && !pelaPeca(e))
         .map((e) => ({
           ref: e.uid,
           rotulo: e.rotulo
@@ -1896,6 +1899,65 @@ export function gerarLancamentosDeGuardaCorpos(
 }
 
 /**
+ * Lançamentos da ESTRUTURA COM MATERIAL (13/12/2026, modelos de parede) — a peça nova (pilar, viga, laje, fundação)
+ * que declarou o código do concreto vira linha por código × tipo, em m³ (o volume líquido do quantitativo). Mesmo
+ * contrato dos guarda-corpos: outra unidade ou código fora do catálogo é divergência, nenhuma linha. Peça sem código
+ * segue o de-para (`VOLUME_CONCRETO_*`), que deixa de fora a com código — o concreto não entra duas vezes.
+ */
+export function gerarLancamentosDeEstruturas(
+  quant: Quantitativos,
+  itensPorCodigo: Map<string, SinapiItem>,
+  ctx: ContextoGeracao,
+  equivalencias: EquivalenciasPorItem = new Map(),
+): ResultadoGeracao {
+  const entries: BudgetEntry[] = [];
+  const divergencias: Divergencia[] = [];
+  const procedencia =
+    `Gerado das peças estruturais com material da planta "${ctx.studyName}", versão ${ctx.revision} ` +
+    `(hash ${ctx.snapshotHash.slice(0, 12)}). Política ${quant.policy.version}, kernel ${quant.kernelVersion || '—'}.`;
+  const grupos = new Map<string, { itemCode: string; kind: StructuralKind; volumeM3: number; pecas: number }>();
+  for (const e of quant.estruturas ?? []) {
+    if (!e.itemCode || e.fase !== 'NOVO') continue;
+    const chave = `${e.itemCode}|${e.kind}`;
+    const g = grupos.get(chave) ?? { itemCode: e.itemCode, kind: e.kind, volumeM3: 0, pecas: 0 };
+    g.volumeM3 += e.volumeConcretoM3;
+    g.pecas++;
+    grupos.set(chave, g);
+  }
+  for (const g of [...grupos.values()].sort((a, b) => a.itemCode.localeCompare(b.itemCode) || a.kind.localeCompare(b.kind))) {
+    const tipo = nomeDoTipoEstrutural(g.kind);
+    const item = itensPorCodigo.get(g.itemCode);
+    if (!item) {
+      divergencias.push({ mapeamentoId: `estrutura:${g.kind}:${g.itemCode}`, medida: 'ESTRUTURA', itemCode: g.itemCode, motivo: `Item ${g.itemCode} (${tipo.toLowerCase()}) não encontrado no catálogo (SINAPI nem base própria).` });
+      continue;
+    }
+    const conv = resolverUnidadeDaMedida(item, ['M3'], equivalencias);
+    const dim = conv?.dimensao ?? dimensaoDaUnidade(item.unit);
+    if (dim !== 'M3') {
+      divergencias.push({ mapeamentoId: `estrutura:${g.kind}:${g.itemCode}`, medida: 'ESTRUTURA', itemCode: g.itemCode, motivo: `A peça estrutural produz M3 (volume de concreto), mas o item ${g.itemCode} é cotado em "${item.unit}". Nenhuma linha foi gerada.` });
+      continue;
+    }
+    if (g.volumeM3 <= 0) continue;
+    entries.push({
+      id: `bp:${ctx.studyId}:estrutura:${g.kind}:${g.itemCode}`,
+      sinapiItem: item,
+      ...comFator(conv, g.volumeM3),
+      phase: '',
+      group: `Estrutura — ${tipo.toLowerCase()}`,
+      discipline: 'Planta Inteligente',
+      notes: procedencia,
+      calculationMemory: memoriaComFator(conv, {
+        formula: 'Σ volume de concreto das peças (líquido do que cedem)',
+        variables: { tipo, pecas: g.pecas, volumeM3: g.volumeM3, snapshot: ctx.snapshotId },
+        result: g.volumeM3,
+        justification: procedencia,
+      }),
+    });
+  }
+  return { entries, divergencias };
+}
+
+/**
  * As redes que se lançam por PEÇA: as hidrossanitárias (E8.2 do roadmap
  * hidro) e, desde a E0.3 do roadmap elétrico (29/09/2026), a ELÉTRICA —
  * ponto com código vira linha UN, eletroduto com código vira linha M.
@@ -1984,6 +2046,8 @@ export function codigosDoQuantitativo(quant: Quantitativos, composicoes: readonl
     ...(t.porMaterial ?? []).map((m) => m.itemCode),
     ...(t.porAcabamento ?? []).map((m) => m.itemCode),
     ...(t.porGuardaCorpo ?? []).map((m) => m.itemCode),
+    // Material da peça estrutural (13/12/2026).
+    ...(quant.estruturas ?? []).map((e) => e.itemCode ?? ''),
     ...(t.porEsquadria ?? []).map((m) => m.itemCode),
     // Frente 3a: o código de cada PARTE (marco, folha, vidro, travessa) do modelo.
     ...(t.porEsquadria ?? []).flatMap((m) => Object.values(m.materiais ?? {})),

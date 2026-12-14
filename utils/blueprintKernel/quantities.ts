@@ -227,6 +227,8 @@ export const POLITICA_PADRAO: QuantityPolicy = {
   // quant-1.30.0 (08/12/2026, "guarda corpo e área do guarda corpo sempre alinhado à parede"): o GUARDA-CORPO conta
   // como parede na área (`paredesDaArea`) — o piso da varanda vai até a face de dentro dele (espessura declarada ou
   // a nominal de 50 mm), e a construída até a face de fora. Desenho sem guarda-corpo fechando ambiente não muda.
+  // quant-1.31.0 (13/12/2026, modelos de parede): também o `modelo` da parede e o `itemCode`/`descricao` da peça
+  // estrutural com material (só quando existem — o payload de quem não os usa não muda).
   // quant-1.31.0 (13/12/2026, modelos de parede): REVESTIMENTO DE PAREDE — o ambiente declara a composição e a faixa
   // (`acabamentos.parede`), medida por (perímetro − lado sem parede) × faixa − vãos na faixa; o trecho desenhado
   // (`revestimentos`) mede comprimento × faixa − vãos das paredes sob ele, e o ambiente com trecho deixa o derivado.
@@ -433,6 +435,8 @@ export interface QuantidadeParede {
   cortina?: { painel: PainelDeCortina; areaM2: number; paineis: number; montantesM: number };
   /** BRISE (quant-1.15.0): m² de fachada sombreada, nº de lâminas e metros de lâmina. */
   brise?: { orientacao: OrientacaoDeBrise; areaM2: number; laminas: number; comprimentoLaminasM: number };
+  /** MODELO DE PAREDE (quant-1.31.0): o nome do modelo aplicado — a tela soma m² por modelo. Ausente = sem modelo. */
+  modelo?: string;
 }
 
 export interface QuantidadeAbertura {
@@ -545,6 +549,12 @@ export interface QuantidadeEstrutural {
   volumeCedidoM3: number;
   /** De onde saiu o volume, para conferência (RF-121). */
   formula: string;
+  /**
+   * MATERIAL DA PEÇA (quant-1.31.0): o código e a descrição do material do concreto. Presente, a peça gera a linha
+   * do orçamento pelo código (`gerarLancamentosDeEstruturas`) e sai do de-para de volume. Ausente = o de-para decide.
+   */
+  itemCode?: string;
+  descricao?: string;
 }
 
 /**
@@ -1865,6 +1875,7 @@ export function computeQuantities(
             return { brise: { orientacao: b.orientacao, areaM2: bruta / MM2_PARA_M2, laminas, comprimentoLaminasM: Math.round(((laminas * compLaminaMm) / 1000) * 100) / 100 } };
           })()
         : {}),
+      ...(w.modelo ? { modelo: w.modelo } : {}),
     };
   });
   // FASES DE REFORMA (E10.2): daqui para baixo, `paredes` são as que se CONSTROEM.
@@ -2051,6 +2062,7 @@ export function computeQuantities(
       areaFormaM2: m.areaFormaMm2 / MM2_PARA_M2,
       volumeCedidoM3: cedidoMm3 / MM3_PARA_M3,
       formula: cedidoMm3 > 0 ? `${m.formula} − volume cedido à alvenaria` : m.formula,
+      ...(s.itemCode ? { itemCode: s.itemCode, descricao: s.descricao ?? '' } : {}),
     };
   });
   const estruturas = estruturasTodas.filter((q) => q.fase === 'NOVO');

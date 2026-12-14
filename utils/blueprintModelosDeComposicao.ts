@@ -585,3 +585,33 @@ export async function gravarGrupoDeComposicao(g: GravacaoDeComposicao, deps: Dep
   }
   if (r.ajustadas > 0) deps.avisar(`${r.ajustadas} peça(s) ajustada(s) à mão ficaram como estavam.`);
 }
+
+/** Um grupo do total por modelo de parede: `modelo: null` = as paredes sem modelo. */
+export interface TotalDoModeloDeParede {
+  modelo: string | null;
+  paredes: number;
+  comprimentoM: number;
+  /** m² de UMA face, líquida (vãos e estrutura descontados) — a mesma área do resumo, por modelo. */
+  areaFaceM2: number;
+}
+
+/**
+ * QUANTITATIVOS › total por MODELO DE PAREDE (13/12/2026): só o que se CONSTRÓI (fase NOVO), um grupo por modelo em
+ * ordem de nome e "sem modelo" por último. Nenhuma parede com modelo = lista vazia (a tela não mostra o bloco).
+ */
+export function totaisPorModeloDeParede(
+  paredes: readonly { modelo?: string; fase?: string; comprimentoM: number; areaFaceLiquidaM2: number }[],
+): TotalDoModeloDeParede[] {
+  const novas = paredes.filter((p) => !p.fase || p.fase === 'NOVO');
+  if (!novas.some((p) => p.modelo)) return [];
+  const grupos = new Map<string | null, TotalDoModeloDeParede>();
+  for (const p of novas) {
+    const chave = p.modelo || null;
+    const g = grupos.get(chave) ?? { modelo: chave, paredes: 0, comprimentoM: 0, areaFaceM2: 0 };
+    g.paredes++;
+    g.comprimentoM += p.comprimentoM;
+    g.areaFaceM2 += p.areaFaceLiquidaM2;
+    grupos.set(chave, g);
+  }
+  return [...grupos.values()].sort((a, b) => (a.modelo === null ? 1 : b.modelo === null ? -1 : a.modelo.localeCompare(b.modelo, 'pt-BR', { numeric: true })));
+}

@@ -36,6 +36,9 @@ import {
   TipoDeQuadro,
   type TipoDeAmbiente,
   type Georreferencia,
+  type OrigemDoProjeto,
+  MAX_ORIGEM_DEFINIDA_POR,
+  MAX_COORDENADA_DO_ARQUIVO_M,
   type ObjectId,
   type Opening,
   type Wall,
@@ -727,6 +730,8 @@ export type Command =
       sigmaNMm?: number | null;
       sigmaHMm?: number | null;
       altitudeM?: number | null;
+      /** 0.127.0: cota do levantamento (m), no sistema do topógrafo. `null` apaga; ausente não mexe. */
+      cotaM?: number | null;
     }
   | { type: 'RemoverVerticeDoTerreno'; ponto: Point }
   | {
@@ -1205,6 +1210,14 @@ export type Command =
       type: 'SetGeorreferencia';
       georreferencia: Georreferencia | null;
     }
+  | {
+      /**
+       * PONTO DE ORIGEM DO PROJETO (0.127.0): onde o (0,0) do desenho cai no sistema dos arquivos, e a cota absoluta
+       * dele. Substitui o registro inteiro; `null` apaga. Sem `diff`, como `SetGeorreferencia`.
+       */
+      type: 'SetOrigemDoProjeto';
+      origem: OrigemDoProjeto | null;
+    }
   /**
    * REGISTRO DO LANÇAMENTO (0.105.0): grava COM QUE ESCOLHAS um motor lançou a rede de um alvo (`null` = a planta
    * inteira; senão um quadro ou um pavimento). Upsert por (motor, alvo): as escolhas são SUBSTITUÍDAS inteiras. Vai
@@ -1668,6 +1681,41 @@ export interface CommandResult {
   model: BlueprintModel;
   diff: Diff;
   hash: string;
+}
+
+/**
+ * A origem do projeto validada e limpa (0.127.0). Recusa número que não é número e coordenada fora de qualquer sistema;
+ * UTM sem o sistema (CRS) é recusado pela razão de `Georreferencia.projetada`: o número existe e ninguém sabe de onde é.
+ * Sem coordenada e sem cota não há o que guardar: vira `null`.
+ */
+function origemNormalizada(o: OrigemDoProjeto | null): OrigemDoProjeto | null {
+  if (!o) return null;
+  const p = o.noArquivo ?? null;
+  if (p) {
+    if (!Number.isFinite(p.xM) || !Number.isFinite(p.yM)) {
+      throw new KernelError('BAD_ORIGEM', 'A coordenada do ponto de origem não é um número');
+    }
+    if (Math.abs(p.xM) > MAX_COORDENADA_DO_ARQUIVO_M || Math.abs(p.yM) > MAX_COORDENADA_DO_ARQUIVO_M) {
+      throw new KernelError('BAD_ORIGEM', `Coordenada do ponto de origem fora de qualquer sistema: ${p.xM}, ${p.yM}`);
+    }
+    if (p.sistema !== 'LOCAL' && p.sistema !== 'UTM') {
+      throw new KernelError('BAD_ORIGEM', `Sistema do ponto de origem desconhecido: ${String(p.sistema)}`);
+    }
+    if (p.sistema === 'UTM' && !(p.crs ?? '').trim()) {
+      throw new KernelError('BAD_ORIGEM', 'Ponto de origem em UTM sem o sistema (CRS)');
+    }
+  }
+  if (o.cotaM != null && !Number.isFinite(o.cotaM)) {
+    throw new KernelError('BAD_ORIGEM', 'A cota do ponto de origem não é um número');
+  }
+  if (!p && o.cotaM == null) return null;
+  const crs = p?.sistema === 'UTM' ? (p.crs ?? '').trim() : '';
+  const definidaPor = o.definidaPor?.trim().slice(0, MAX_ORIGEM_DEFINIDA_POR) || null;
+  return {
+    noArquivo: p ? { xM: p.xM, yM: p.yM, sistema: p.sistema, ...(crs ? { crs } : {}) } : null,
+    cotaM: o.cotaM ?? null,
+    definidaPor,
+  };
 }
 
 function emptyDiff(): Diff {
@@ -3339,7 +3387,11 @@ function aplicarSemHash(
         ...(command.sigmaNMm !== undefined ? { sigmaNMm: command.sigmaNMm ?? undefined } : {}),
         ...(command.sigmaHMm !== undefined ? { sigmaHMm: command.sigmaHMm ?? undefined } : {}),
         ...(command.altitudeM !== undefined ? { altitudeM: command.altitudeM ?? undefined } : {}),
+        ...(command.cotaM !== undefined ? { cotaM: command.cotaM ?? undefined } : {}),
       };
+      if (dados.cotaM !== undefined && !Number.isFinite(dados.cotaM)) {
+        throw new KernelError('BAD_VERTEX', 'A cota do vértice não é um número');
+      }
       if (existente) {
         Object.assign(existente, dados);
         diff.updated.push(existente.uid);
@@ -4681,6 +4733,12 @@ function aplicarSemHash(
         : null;
       // Sem `diff.updated`: é do DESENHO, não de um objeto com id — a mesma
       // razão de `SetAreaEscritura`.
+      break;
+    }
+
+    case 'SetOrigemDoProjeto': {
+      next.origemDoProjeto = origemNormalizada(command.origem);
+      // Sem `diff`: é do DESENHO, como a georreferência.
       break;
     }
 
@@ -6046,7 +6104,9 @@ function aplicarSemHash(
         });
         diff.created.push(id);
       }
-      for (const b of next.boundaries.filter((b) => b.levelId === origem.id)) {
+      // O LOTE NÃO SE COPIA (0.127.0): o estudo tem um lote só, no pavimento em que entrou — copiar o pavimento criava
+      // um segundo lote calado, e depois todo caminho de criar lote recusava.
+      for (const b of next.boundaries.filter((b) => b.levelId === origem.id && b.kind !== 'TERRENO')) {
         const id = nextId(next, 'bnd');
         next.boundaries.push({ ...b, id, uid: novoUid(), levelId: novoNivelId, a: { ...b.a }, b: { ...b.b } });
         diff.created.push(id);
@@ -6270,7 +6330,8 @@ function aplicarSemHash(
         diff.created.push(id);
       }
 
-      for (const b of limites) {
+      // O LOTE NÃO SE COLA (0.127.0): mesma regra do `DuplicateLevel` — um lote por estudo.
+      for (const b of limites.filter((x) => x.kind !== 'TERRENO')) {
         const id = nextId(next, 'bnd');
         next.boundaries.push({
           ...b,

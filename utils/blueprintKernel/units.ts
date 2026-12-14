@@ -926,7 +926,17 @@
  * no Garden as 3 varandas não viraram ambiente e ambientes separados por parede e porta viraram um só.
  * Modelo com pontas inteiras: payload idêntico. Plano: `docs/planos/2026-12-14-planta-parede-em-mm-inteiro.md`.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.126.0';
+/**
+ * ─── 0.126.0 → 0.127.0 (14/12/2026) — PONTO DE ORIGEM DO PROJETO, COTA DO VÉRTICE, UM LOTE SÓ ───────────────────
+ *
+ * `origemDoProjeto` (+ `SetOrigemDoProjeto`): a coordenada do arquivo que cai no (0,0) do desenho e a cota absoluta do
+ * zero — para uma importação cair sobre a outra e para o lote pela topografia trazer a elevação exata (a
+ * `georreferencia` exige latitude/longitude, que o levantamento local não tem). `VerticeDoTerreno.cotaM`: a cota do
+ * levantamento no vértice (não é a `altitudeM` elipsoidal do SIGEF). `DuplicateLevel` e colar deixam de copiar as
+ * divisas do LOTE (`TERRENO`): o estudo tem um lote só. Modelo sem os campos novos: payload idêntico.
+ * Plano: `docs/planos/2026-12-14-lote-topografia-e-origem.md`.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.127.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

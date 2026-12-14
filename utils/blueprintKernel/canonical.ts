@@ -802,6 +802,8 @@ function projetar(model: BlueprintModel): {
       sigmaNMm: v.sigmaNMm ?? undefined,
       sigmaHMm: v.sigmaHMm ?? undefined,
       altitudeM: v.altitudeM ?? undefined,
+      // 0.127.0: cota do levantamento; omitida quando ausente.
+      cotaM: v.cotaM ?? undefined,
     }),
     (x, y) => x.ponto.x - y.ponto.x || x.ponto.y - y.ponto.y || cmpStr(x.nome, y.nome),
   );
@@ -1449,6 +1451,24 @@ function projetar(model: BlueprintModel): {
             : {}),
         }
       : undefined,
+    // PONTO DE ORIGEM (0.127.0): mesma regra da georreferência — ausente não muda o payload de nenhum desenho do
+    // acervo, e campo de dentro ausente não vira `null`.
+    origemDoProjeto: model.origemDoProjeto
+      ? {
+          ...(model.origemDoProjeto.noArquivo
+            ? {
+                noArquivo: {
+                  xM: model.origemDoProjeto.noArquivo.xM,
+                  yM: model.origemDoProjeto.noArquivo.yM,
+                  sistema: model.origemDoProjeto.noArquivo.sistema,
+                  ...(model.origemDoProjeto.noArquivo.crs ? { crs: model.origemDoProjeto.noArquivo.crs } : {}),
+                },
+              }
+            : {}),
+          ...(model.origemDoProjeto.cotaM == null ? {} : { cotaM: model.origemDoProjeto.cotaM }),
+          ...(model.origemDoProjeto.definidaPor ? { definidaPor: model.origemDoProjeto.definidaPor } : {}),
+        }
+      : undefined,
     levels: levels.map((l) => l.geom),
     etapas: etapas.length ? etapas.map((e) => e.geom) : undefined,
     walls: walls.map((w) => w.geom),
@@ -1658,6 +1678,12 @@ export interface CanonicalPayload {
     elevacaoM?: number;
     rotacaoNorteDeg?: number;
     projetada?: { lesteM: number; norteM: number; crs: string };
+  };
+  /** Ausente em payload gravado sob kernel < 0.127.0, e em todo desenho sem ponto de origem. */
+  origemDoProjeto?: {
+    noArquivo?: { xM: number; yM: number; sistema: 'LOCAL' | 'UTM'; crs?: string };
+    cotaM?: number;
+    definidaPor?: string;
   };
   levels: { name: string; elevationMm: number; defaultHeightMm: number; /** Índice do pavimento TIPO (0.36.0); ausente = pavimento próprio. */ tipoDe?: number; /** 0.106.0: o tipo copia as instalações; ausente = não. */ copiaInstalacoes?: true }[];
   /** ETAPAS DE OBRA (0.57.0). Ausente quando não há nenhuma. */
@@ -1920,7 +1946,7 @@ export interface CanonicalPayload {
   /** Ambientes de área declarada. Ausente sob kernel < 0.100.0 e quando não há. Unidade por índice em `unidades`. */
   ambientesDeclarados?: { level: number; nome: string; areaMm2: number; unidade?: number; nbr12721?: Nbr12721Canonica }[];
   /** VÉRTICES NOMEADOS do terreno. Ausente sob kernel < 0.59.0 e em desenho sem nenhum. */
-  verticesDoTerreno?: { ponto: { x: number; y: number }; nome: string; tipo?: 'M' | 'P' | 'V'; sigmaMm?: number; metodo?: string; sigmaEMm?: number; sigmaNMm?: number; sigmaHMm?: number; altitudeM?: number }[];
+  verticesDoTerreno?: { ponto: { x: number; y: number }; nome: string; tipo?: 'M' | 'P' | 'V'; sigmaMm?: number; metodo?: string; sigmaEMm?: number; sigmaNMm?: number; sigmaHMm?: number; altitudeM?: number; cotaM?: number }[];
   /** LOTEAMENTO. Ausentes sob kernel < 0.58.0 e em desenho sem nenhum. A quadra do lote vai por ÍNDICE. */
   quadras?: { level: number; nome: string; pontos: { x: number; y: number }[]; parametros?: Parametros }[];
   lotes?: { level: number; quadra: number | null; numero: string; pontos: { x: number; y: number }[]; testadaIndex: number | null; tipo: TipoDeLote; parametros?: Parametros }[];
@@ -2253,6 +2279,13 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
         projetada: payload.georreferencia.projetada
           ? { ...payload.georreferencia.projetada }
           : null,
+      }
+    : null;
+  model.origemDoProjeto = payload.origemDoProjeto
+    ? {
+        noArquivo: payload.origemDoProjeto.noArquivo ? { ...payload.origemDoProjeto.noArquivo } : null,
+        cotaM: payload.origemDoProjeto.cotaM ?? null,
+        definidaPor: payload.origemDoProjeto.definidaPor ?? null,
       }
     : null;
 
@@ -2623,6 +2656,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...(v.sigmaNMm != null ? { sigmaNMm: v.sigmaNMm } : {}),
       ...(v.sigmaHMm != null ? { sigmaHMm: v.sigmaHMm } : {}),
       ...(v.altitudeM != null ? { altitudeM: v.altitudeM } : {}),
+      ...(v.cotaM != null ? { cotaM: v.cotaM } : {}),
     });
   });
 

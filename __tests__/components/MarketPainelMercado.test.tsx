@@ -207,4 +207,18 @@ describe('Painel do mercado', () => {
     fireEvent.click(screen.getByText(/informado Econômico · pelo preço Alto Padrão/));
     expect(onDetalhes).toHaveBeenCalledWith(fora);
   });
+  it('cruzamentos: bairro × padrão em R$/m², troca de medida e aviso de tipos misturados', async () => {
+    await abrir([
+      ...Array.from({ length: 5 }, () => anuncio({ pricePerM2: 4000, price: 400000 })),
+      ...Array.from({ length: 5 }, () => anuncio({ pricePerM2: 6000, price: 600000 })),
+    ]);
+    const tabela = () => screen.getByRole('table', { name: 'Cruzamento' }).textContent ?? '';
+    expect(tabela()).toMatch(/CentroR\$\s4\.0005R\$\s6\.0005R\$\s5\.00010/);
+    fireEvent.change(screen.getByLabelText('Medida do cruzamento'), { target: { value: 'n' } });
+    expect(tabela()).toMatch(/Centro5510/);
+    fireEvent.change(screen.getByLabelText('Medida do cruzamento'), { target: { value: 'm2' } });
+    fireEvent.change(screen.getByLabelText('Tipo de imóvel'), { target: { value: 'Todos' } });
+    expect(screen.getByText(/a medida R\$\/m² \(mediana\) misturaria terreno e apartamento/)).toBeTruthy();
+  });
+
 });

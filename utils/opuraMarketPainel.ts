@@ -94,12 +94,27 @@ export interface FiltrosDoPainel {
   tipo: string;
   padrao: string;
   bairroId: string;
+  /** Réguas da praça: com elas, o padrão de casa e apartamento é o da faixa de preço (padraoEfetivo). */
+  reguas?: readonly ReguaDoTipo[];
+}
+
+/**
+ * Padrão construtivo do anúncio PARA O PAINEL: em casa e apartamento, a faixa da
+ * régua da praça em que o R$/m² cai; nos outros tipos (ou sem R$/m²), o padrão
+ * informado pela fonte. O informado ficou raro: o "Médio" da Conexão 381 vinha
+ * da importação, não da fonte, e foi apagado (13/12/2026).
+ */
+export function padraoEfetivo(l: OpuraMarketListing, reguas: readonly ReguaDoTipo[] = []): string | null {
+  const regua = reguas.find(r => r.tipo === tipoDoPainel(l));
+  const m2 = m2Do(l);
+  if (regua && m2 != null) return faixaDaRegua(m2, regua.regras).standard;
+  return normalizarPadrao(l.constructionStandard);
 }
 
 export function filtrarParaPainel(ls: readonly OpuraMarketListing[], f: FiltrosDoPainel): OpuraMarketListing[] {
   return ls.filter(l =>
     (f.tipo === TODOS || tipoDoPainel(l) === f.tipo)
-    && (f.padrao === TODOS || (f.padrao === SEM_PADRAO ? !l.constructionStandard : normalizarPadrao(l.constructionStandard) === f.padrao))
+    && (f.padrao === TODOS || (f.padrao === SEM_PADRAO ? !padraoEfetivo(l, f.reguas) : padraoEfetivo(l, f.reguas) === f.padrao))
     && (f.bairroId === TODOS || (f.bairroId === SEM_BAIRRO ? !l.neighborhoodId : l.neighborhoodId === f.bairroId)));
 }
 
@@ -204,17 +219,24 @@ export interface Faixa { rotulo: string; n: number }
  * (terreno não chega a R$ 3 mi, apartamento não fica abaixo de R$ 100 mil); as do
  * meio ficam, com zero, para o eixo não pular faixa.
  */
+/** Rótulos das faixas de preço, na ordem. */
+export const ROTULOS_DE_PRECO: readonly string[] = [
+  `até ${milOuMi(LIMITES_DE_PRECO[0])}`,
+  ...LIMITES_DE_PRECO.slice(1).map((lim, i) => `${milOuMi(LIMITES_DE_PRECO[i])}–${milOuMi(lim)}`),
+  `acima de ${milOuMi(LIMITES_DE_PRECO[LIMITES_DE_PRECO.length - 1])}`,
+];
+
+/** Índice da faixa de preço em ROTULOS_DE_PRECO. */
+export function faixaDePreco(preco: number): number {
+  const i = LIMITES_DE_PRECO.findIndex(lim => preco <= lim);
+  return i === -1 ? ROTULOS_DE_PRECO.length - 1 : i;
+}
+
 export function faixasDePreco(ls: readonly OpuraMarketListing[]): Faixa[] {
-  const faixas: Faixa[] = [
-    { rotulo: `até ${milOuMi(LIMITES_DE_PRECO[0])}`, n: 0 },
-    ...LIMITES_DE_PRECO.slice(1).map((lim, i) => ({ rotulo: `${milOuMi(LIMITES_DE_PRECO[i])}–${milOuMi(lim)}`, n: 0 })),
-    { rotulo: `acima de ${milOuMi(LIMITES_DE_PRECO[LIMITES_DE_PRECO.length - 1])}`, n: 0 },
-  ];
+  const faixas: Faixa[] = ROTULOS_DE_PRECO.map(rotulo => ({ rotulo, n: 0 }));
   for (const l of ls) {
     const p = precoDo(l);
-    if (p == null) continue;
-    const i = LIMITES_DE_PRECO.findIndex(lim => p <= lim);
-    faixas[i === -1 ? faixas.length - 1 : i].n++;
+    if (p != null) faixas[faixaDePreco(p)].n++;
   }
   const primeira = faixas.findIndex(f => f.n > 0);
   if (primeira === -1) return [];
@@ -514,34 +536,75 @@ export interface Oportunidade {
   anuncio: OpuraMarketListing;
   m2: number;
   m2MedianoDoGrupo: number;
-  /** 0,25 = 25% abaixo da mediana do bairro e tipo. */
+  /** 0,25 = 25% abaixo da mediana do grupo. */
   abaixo: number;
   nDoGrupo: number;
+  /** Com quem foi comparado, além do bairro e do tipo: "2 dormitórios", "lote 360 a 1.000 m²" ou null. */
+  comparadoCom: string | null;
 }
 
 /**
- * Anúncios com R$/m² mais abaixo da mediana do MESMO bairro e tipo (grupo com
- * amostra) — terreno, também da mesma faixa de tamanho de lote. Anúncio sem
- * bairro não tem com quem comparar e fica de fora.
+ * Acima disto abaixo da mediana do grupo, o preço é mais provável erro de
+ * cadastro do que oportunidade (13/12/2026: lote de R$ 1.000 por 4.000 m² em
+ * Água Comprida liderava a lista de terrenos). Vai para "conferir preço".
  */
-export function oportunidades(ls: readonly OpuraMarketListing[], limite = 10): Oportunidade[] {
-  const grupos = new Map<string, OpuraMarketListing[]>();
+export const LIMITE_DE_PRECO_SUSPEITO = 0.7;
+
+const faixaDeDormitorios = (d: number) => (d >= 4 ? '4 ou mais dormitórios' : d === 1 ? '1 dormitório' : `${d} dormitórios`);
+
+/**
+ * Todo anúncio abaixo da mediana do seu grupo. O grupo é o MESMO bairro e tipo;
+ * terreno, também a mesma faixa de lote. Casa e apartamento são comparados com
+ * os do mesmo número de dormitórios quando esse grupo tem amostra: sem isso, o
+ * de 3 dormitórios (R$/m² menor) parecia oportunidade só por ser grande. Anúncio
+ * sem bairro não tem com quem comparar e fica de fora.
+ */
+function abaixoDaMediana(ls: readonly OpuraMarketListing[]): Oportunidade[] {
+  const base = new Map<string, OpuraMarketListing[]>();
+  const fino = new Map<string, OpuraMarketListing[]>();
+  const chaves = new Map<OpuraMarketListing, { base: string; fino: string | null; rotulo: string | null }>();
+  const juntar = (m: Map<string, OpuraMarketListing[]>, k: string, l: OpuraMarketListing) => m.set(k, [...(m.get(k) ?? []), l]);
   for (const l of ls) {
     if (!l.neighborhoodId || m2Do(l) == null) continue;
-    const lote = l.propertyType === 'Terreno' ? faixaDoLote(areaDo(l)) : '';
-    const chave = `${l.neighborhoodId}|${tipoDoPainel(l)}|${lote}`;
-    grupos.set(chave, [...(grupos.get(chave) ?? []), l]);
+    const tipo = tipoDoPainel(l);
+    const lote = l.propertyType === 'Terreno' ? faixaDoLote(areaDo(l)) : null;
+    const k = `${l.neighborhoodId}|${tipo}|${lote ?? ''}`;
+    juntar(base, k, l);
+    const dorm = (tipo === 'Casa' || tipo === 'Apartamento') && l.bedrooms > 0 ? faixaDeDormitorios(l.bedrooms) : null;
+    if (dorm) juntar(fino, `${k}|${dorm}`, l);
+    chaves.set(l, { base: k, fino: dorm ? `${k}|${dorm}` : null, rotulo: dorm ?? (lote ? `lote ${lote}` : null) });
   }
+  const medianas = new Map<string, number>();
+  const medianaDo = (k: string, g: OpuraMarketListing[]) => {
+    if (!medianas.has(k)) medianas.set(k, mediana(g.map(l => m2Do(l)!))!);
+    return medianas.get(k)!;
+  };
   const saida: Oportunidade[] = [];
-  for (const grupo of grupos.values()) {
-    if (grupo.length < AMOSTRA_MINIMA) continue;
-    const med = mediana(grupo.map(l => m2Do(l)!))!;
-    for (const l of grupo) {
-      const v = m2Do(l)!;
-      if (v < med) saida.push({ anuncio: l, m2: v, m2MedianoDoGrupo: med, abaixo: 1 - v / med, nDoGrupo: grupo.length });
+  for (const [l, c] of chaves) {
+    const gFino = c.fino ? fino.get(c.fino)! : null;
+    const usarFino = gFino != null && gFino.length >= AMOSTRA_MINIMA;
+    const g = usarFino ? gFino : base.get(c.base)!;
+    if (g.length < AMOSTRA_MINIMA) continue;
+    const med = medianaDo(usarFino ? c.fino! : c.base, g);
+    const v = m2Do(l)!;
+    if (v < med) {
+      saida.push({
+        anuncio: l, m2: v, m2MedianoDoGrupo: med, abaixo: 1 - v / med, nDoGrupo: g.length,
+        comparadoCom: usarFino ? c.rotulo : l.propertyType === 'Terreno' ? c.rotulo : null,
+      });
     }
   }
-  return saida.sort((a, b) => b.abaixo - a.abaixo).slice(0, limite);
+  return saida.sort((a, b) => b.abaixo - a.abaixo);
+}
+
+/** Os mais abaixo da mediana do grupo, até LIMITE_DE_PRECO_SUSPEITO (acima disso, `precosSuspeitos`). */
+export function oportunidades(ls: readonly OpuraMarketListing[], limite = 10): Oportunidade[] {
+  return abaixoDaMediana(ls).filter(o => o.abaixo <= LIMITE_DE_PRECO_SUSPEITO).slice(0, limite);
+}
+
+/** Abaixo da mediana do grupo em mais de LIMITE_DE_PRECO_SUSPEITO: conferir o preço na fonte. */
+export function precosSuspeitos(ls: readonly OpuraMarketListing[]): Oportunidade[] {
+  return abaixoDaMediana(ls).filter(o => o.abaixo > LIMITE_DE_PRECO_SUSPEITO);
 }
 
 // ── Tempo no ar ──────────────────────────────────────────────────────────────
@@ -549,14 +612,16 @@ export function oportunidades(ls: readonly OpuraMarketListing[], limite = 10): O
 export interface FaixaDeTempo extends Faixa { acimaDoLimiar: boolean }
 
 /** Faixas de dias desde a publicação na fonte; só quem publica a data entra. */
+export const FAIXAS_DE_TEMPO: readonly (readonly [string, number, number])[] = [
+  ['até 30 dias', 0, 30],
+  ['31 a 90 dias', 31, 90],
+  ['91 a 180 dias', 91, 180],
+  ['181 a 365 dias', 181, 365],
+  ['mais de 1 ano', 366, Infinity],
+];
+
 export function tempoNoAr(ls: readonly OpuraMarketListing[], agora: Date): FaixaDeTempo[] {
-  const faixas: [string, number, number][] = [
-    ['até 30 dias', 0, 30],
-    ['31 a 90 dias', 31, 90],
-    ['91 a 180 dias', 91, 180],
-    ['181 a 365 dias', 181, 365],
-    ['mais de 1 ano', 366, Infinity],
-  ];
+  const faixas = FAIXAS_DE_TEMPO;
   const dias = numeros(ls.map(l => diasDesdeAPublicacao(l, agora)));
   if (dias.length === 0) return [];
   return faixas.map(([rotulo, de, ate]) => ({

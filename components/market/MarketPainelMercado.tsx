@@ -15,9 +15,10 @@ import {
 import { PADROES_CONSTRUTIVOS } from './MarketTabelaOcorrencias';
 import { opuraMarketService } from '../../services/opuraMarketService';
 import { cubDoPadrao, type CubDoPadrao } from '../../services/cubService';
+import MarketCruzamentos from './MarketCruzamentos';
 import {
   filtrarParaPainel, resumo, porBairro, faixasDePreco, produtoPorDormitorios, produtoPorAreaDeTerreno,
-  viabilidadePorBairro, codigoDoCub, reguaDoTipo, faixaDaRegua, rotuloDaFaixa, porFaixaDaRegua, padraoForaDaFaixa, oportunidades, tempoNoAr, velocidade, porFonte,
+  viabilidadePorBairro, codigoDoCub, reguaDoTipo, padraoEfetivo, precosSuspeitos, LIMITE_DE_PRECO_SUSPEITO, faixaDaRegua, rotuloDaFaixa, porFaixaDaRegua, padraoForaDaFaixa, oportunidades, tempoNoAr, velocidade, porFonte,
   comodidadesMaisFrequentes, qualidadeDosDados, anunciosRepetidos, reducoesDePreco, variacaoMensal, produtoPorTipo, ofertaPorBairro, tipoDoPainel, areaDo, CASA_AREA_GRANDE, AREA_DE_CASA_GRANDE, AMOSTRA_MINIMA, LIMIAR_DIAS_NO_AR, SEM_BAIRRO, SEM_PADRAO, TODOS,
   type LinhaDeProduto, type GrupoRepetido, type MesDoHistorico, type ReguaDoTipo, type LinhaDaRegua, type CubDaVenda,
 } from '../../utils/opuraMarketPainel';
@@ -84,8 +85,14 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
     return [...ids].map(id => ({ id, nome: nomes.get(id) ?? 'Bairro sem nome' })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }, [listings, nomes, bairroId]);
 
-  const filtros = { tipo, padrao, bairroId };
-  const recorte = React.useMemo(() => filtrarParaPainel(listings, filtros), [listings, tipo, padrao, bairroId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ── Régua da praça por tipo (Regras da Praça; casa sem régua salva = null) ──
+  const reguaApto = React.useMemo(() => reguaDoTipo('Apartamento', cityConfig), [cityConfig]);
+  const reguaCasa = React.useMemo(() => reguaDoTipo('Casa', cityConfig), [cityConfig]);
+  const reguas = React.useMemo(() => [reguaApto, reguaCasa].filter((r): r is ReguaDoTipo => r != null), [reguaApto, reguaCasa]);
+
+  // O filtro de padrão usa o padrão pela régua em casa e apartamento (padraoEfetivo).
+  const filtros = { tipo, padrao, bairroId, reguas };
+  const recorte = React.useMemo(() => filtrarParaPainel(listings, filtros), [listings, tipo, padrao, bairroId, reguas]); // eslint-disable-line react-hooks/exhaustive-deps
   const r = React.useMemo(() => resumo(recorte, agora), [recorte, agora]);
 
   // ── Saídas do ar (consulta própria: falha sozinha) ──
@@ -131,10 +138,6 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
   }, [uf]);
   const cub = cubs[codigoCub] ?? null;
 
-  // ── Régua da praça por tipo (Regras da Praça; casa sem régua salva = null) ──
-  const reguaApto = React.useMemo(() => reguaDoTipo('Apartamento', cityConfig), [cityConfig]);
-  const reguaCasa = React.useMemo(() => reguaDoTipo('Casa', cityConfig), [cityConfig]);
-  const reguas = React.useMemo(() => [reguaApto, reguaCasa].filter((r): r is ReguaDoTipo => r != null), [reguaApto, reguaCasa]);
   const cubDaVenda = React.useCallback<CubDaVenda>((vendaM2, tipoDaVenda) => {
     const regua = tipoDaVenda === 'Apartamento' ? reguaApto : reguaCasa;
     const codigo = regua ? codigoDoCub(faixaDaRegua(vendaM2, regua.regras).standard) : 'R8-N';
@@ -158,26 +161,28 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
   const reguaDoRecorte = tipo === 'Apartamento' ? reguaApto : tipo === 'Casa' ? reguaCasa : null;
   const porRegua = React.useMemo(
     () => (reguaDoRecorte ? porFaixaDaRegua(filtrarParaPainel(listings, { ...filtros, padrao: TODOS }), reguaDoRecorte, agora) : null),
-    [listings, tipo, bairroId, reguaDoRecorte, agora], // eslint-disable-line react-hooks/exhaustive-deps
+    [listings, tipo, bairroId, reguaDoRecorte, reguas, agora], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // Viabilidade cruza os tipos: o terreno não segue o padrão construtivo escolhido.
   const viabilidade = React.useMemo(() => viabilidadePorBairro(
     listings.filter(l =>
       (bairroId === TODOS || l.neighborhoodId === bairroId)
-      && (l.propertyType === 'Terreno' || padrao === TODOS || (padrao === SEM_PADRAO ? !l.constructionStandard : l.constructionStandard === padrao))),
+      && (l.propertyType === 'Terreno' || padrao === TODOS || (padrao === SEM_PADRAO ? !padraoEfetivo(l, reguas) : padraoEfetivo(l, reguas) === padrao))),
     nomes, padrao === TODOS ? cubDaVenda : cub?.valorM2 ?? null,
-  ), [listings, bairroId, padrao, nomes, cub, cubDaVenda]);
+  ), [listings, bairroId, padrao, nomes, cub, cubDaVenda, reguas]);
   const ops = React.useMemo(() => oportunidades(recorte), [recorte]);
+  const suspeitos = React.useMemo(() => precosSuspeitos(recorte), [recorte]);
+  const [verSuspeitos, setVerSuspeitos] = React.useState(false);
   const tempo = React.useMemo(() => tempoNoAr(recorte, agora), [recorte, agora]);
   const vel = React.useMemo(
     () => (estadoSaidas === 'ready' ? velocidade(recorte.length, filtrarParaPainel(saidas, filtros), agora, MESES_DE_SAIDAS) : null),
-    [estadoSaidas, saidas, recorte, agora, tipo, padrao, bairroId], // eslint-disable-line react-hooks/exhaustive-deps
+    [estadoSaidas, saidas, recorte, agora, tipo, padrao, bairroId, reguas], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const reducoes = React.useMemo(() => reducoesDePreco(recorte, fotos), [recorte, fotos]);
   // O mês passado conta também quem saiu do ar depois dele.
   const meses = React.useMemo(
     () => variacaoMensal([...recorte, ...filtrarParaPainel(saidas, filtros)], fotos, agora),
-    [recorte, saidas, fotos, agora, tipo, padrao, bairroId], // eslint-disable-line react-hooks/exhaustive-deps
+    [recorte, saidas, fotos, agora, tipo, padrao, bairroId, reguas], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const fontes = React.useMemo(() => porFonte(recorte), [recorte]);
   const comodidades = React.useMemo(() => comodidadesMaisFrequentes(recorte), [recorte]);
@@ -206,7 +211,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
           <option value={TODOS}>Todos os tipos</option>
           {tipos.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
-        <select aria-label="Padrão construtivo" value={padrao} onChange={e => setPadrao(e.target.value)} className={CAMPO}>
+        <select aria-label="Padrão construtivo" title="Em casa e apartamento, o padrão pela régua da praça (faixa de R$/m²); nos outros tipos, o informado pela fonte." value={padrao} onChange={e => setPadrao(e.target.value)} className={CAMPO}>
           <option value={TODOS}>Todos os padrões</option>
           {PADROES_CONSTRUTIVOS.map(p => <option key={p} value={p}>{p}</option>)}
           <option value={SEM_PADRAO}>Sem padrão</option>
@@ -392,9 +397,12 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
           )}
         </ChartCard>
 
+        {/* Cruzamentos: o usuário escolhe linha × coluna × medida */}
+        <MarketCruzamentos anuncios={recorte} reguas={reguas} nomes={nomes} agora={agora} todosOsTipos={todosOsTipos} doTipo={doTipo} />
+
         {/* Oportunidades */}
         <ChartCard title="Oportunidades"
-          subtitle={`Os ${ops.length || 10} anúncios de ${doTipo} com R$/m² mais abaixo da mediana do mesmo bairro${todosOsTipos ? ' e do mesmo tipo (terreno, na mesma faixa de lote)' : ehTerreno ? ' e da mesma faixa de tamanho de lote' : ''} (grupos com ${AMOSTRA_MINIMA}+ anúncios). Clique para abrir o anúncio.`}>
+          subtitle={`Os ${ops.length || 10} anúncios de ${doTipo} com R$/m² mais abaixo da mediana do mesmo bairro${todosOsTipos ? ' e do mesmo tipo' : ''}: terreno na mesma faixa de lote; casa e apartamento com o mesmo número de dormitórios quando há ${AMOSTRA_MINIMA}+ para comparar. Mais de ${percent1(LIMITE_DE_PRECO_SUSPEITO)} abaixo vai para "conferir preço" em Qualidade dos dados. Clique para abrir o anúncio.`}>
           {ops.length === 0 ? (
             <ChartEmpty>Nenhum bairro tem {AMOSTRA_MINIMA} anúncios de {doTipo} para comparar.{r.semBairro ? ` Anúncio sem bairro não entra: ${r.semBairro} neste recorte.` : ''}</ChartEmpty>
           ) : (
@@ -412,7 +420,7 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
                     </span>
                     <span className="shrink-0 text-right">
                       <span className="block text-sm font-medium text-gray-900 tabular-nums">{m2BRL(o.m2)}</span>
-                      <span className="block text-xs text-gray-500 tabular-nums">{percent1(o.abaixo)} abaixo de {moneyBRL(o.m2MedianoDoGrupo)}</span>
+                      <span className="block text-xs text-gray-500 tabular-nums">{percent1(o.abaixo)} abaixo de {moneyBRL(o.m2MedianoDoGrupo)}{o.comparadoCom ? ` (${o.comparadoCom})` : ''}</span>
                     </span>
                   </button>
                 </li>
@@ -656,8 +664,31 @@ const MarketPainelMercado: React.FC<Props> = ({ listings, neighborhoods, cityId,
                   {foraDaFaixa.length > 20 && <p className="text-xs text-gray-500 mt-1">E mais {foraDaFaixa.length - 20}.</p>}
                 </li>
               )}
+              {suspeitos.length > 0 && (
+                <LinhaDeQualidade n={suspeitos.length} total={qualidade.total} rotulo="com preço a conferir"
+                  efeito={`mais de ${percent1(LIMITE_DE_PRECO_SUSPEITO)} abaixo da mediana dos comparáveis: mais provável erro de cadastro do que oportunidade`}
+                  acao={{ label: verSuspeitos ? 'Esconder' : 'Ver quais', onClick: () => setVerSuspeitos(v => !v) }} />
+              )}
+              {verSuspeitos && suspeitos.length > 0 && (
+                <li className="py-2">
+                  <ul className="space-y-1">
+                    {suspeitos.slice(0, 20).map(o => (
+                      <li key={o.anuncio.id}>
+                        <button type="button" onClick={() => onDetalhes(o.anuncio)}
+                          className="w-full flex items-center justify-between gap-3 text-left text-xs hover:bg-gray-50 rounded-[6px] px-1 py-1">
+                          <span className="min-w-0 truncate text-gray-800">
+                            {tipoDoPainel(o.anuncio)} · {nomes.get(o.anuncio.neighborhoodId!) ?? 'Bairro sem nome'} · {moneyBRL(o.anuncio.price)} · {nomeDaFonte(o.anuncio.source)}
+                          </span>
+                          <span className="shrink-0 text-gray-600 tabular-nums">{m2BRL(o.m2)} · {percent1(o.abaixo)} abaixo de {moneyBRL(o.m2MedianoDoGrupo)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {suspeitos.length > 20 && <p className="text-xs text-gray-500 mt-1">E mais {suspeitos.length - 20}.</p>}
+                </li>
+              )}
               <LinhaDeQualidade n={qualidade.semPadrao} total={qualidade.total} rotulo="sem padrão construtivo informado"
-                efeito="o padrão deles vem só da régua de preço; o filtro por padrão acima usa o informado"
+                efeito="em casa e apartamento, o padrão vem da régua de preço; nos outros tipos, ficam fora do filtro por padrão"
                 acao={qualidade.semPadrao > 0 ? { label: 'Ver na tabela', onClick: () => onVerNaTabela({ tipo: tipoNaTabela, padrao: SEM_PADRAO, soSemBairro: false }) } : undefined} />
               <LinhaDeQualidade n={qualidade.semM2} total={qualidade.total} rotulo="sem R$/m² (falta área)" efeito="entram na contagem e no preço, não no R$/m²" />
               {!ehTerreno && (

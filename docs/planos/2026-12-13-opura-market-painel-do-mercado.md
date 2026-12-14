@@ -319,3 +319,36 @@ dados", "Régua por tipo", "Padrão informado × preço" e "Lacuna de produto".
 - [x] Conferência visual com os dados reais de 13/12 (810 anúncios) e régua de apartamento
   5.000/5.700/6.500/7.400. As faixas ficaram com 23/25/23/19/10 apartamentos; a régua padrão do sistema
   punha 64 de 101 em Alto ou Luxo.
+
+### Pedido posterior 7 (13/12/2026): cruzamentos e Oportunidades melhores
+Pedido literal: "sim, Não vi uma seria de analias possiveis. Me mostre se passou batido por mim. preco / m2
+preco medio / padrao preco medio /  por bairro, preco medio / por bairro / padrão. entendeu como pode-se
+fazer muitos cruzamentos de dados?". O "sim" aceita a melhoria proposta para as Oportunidades: separar
+os preços suspeitos e comparar casa e apartamento com o mesmo número de dormitórios.
+Escolhas do usuário: "Card Cruzamentos (Recomendado)" e, no filtro de padrão do topo, "Pela régua (Recomendado)".
+
+**Mudanças:**
+1. **Card "Cruzamentos"** (largura total, logo depois da Viabilidade). O usuário escolhe:
+   - Linhas e Colunas entre bairro, padrão, dormitórios, faixa de área, faixa de preço, tempo no ar,
+     fonte e tipo; a coluna pode ser "Nenhuma (só o total)";
+   - a Medida: R$/m², preço, área ou dias no ar (todos pela mediana), ou o número de anúncios.
+
+   O card mostra a linha e a coluna de total; o total é a mediana do grupo inteiro, e não a mediana das
+   medianas. Célula com menos de 5 valores mostra só a contagem. Ficam no máximo 30 linhas e 10 colunas,
+   e o que sobra é avisado. Em "Todos os tipos", R$/m² e área só aparecem se o tipo for linha ou coluna.
+   As contas estão em `utils/opuraMarketCruzamento.ts`.
+2. **Padrão pela régua em todo o Painel.** Casa e apartamento usam a faixa da régua da praça pelo R$/m²
+   (`padraoEfetivo`); os outros tipos usam o padrão informado. Isso vale no filtro do topo, na
+   Viabilidade e no Cruzamento.
+3. **Oportunidades:**
+   - Casa e apartamento são comparados com o mesmo bairro, tipo e faixa de dormitórios quando há pelo
+     menos 5 anúncios iguais; senão, com bairro e tipo. O terreno continua na mesma faixa de lote.
+   - O texto ao lado da mediana diz com o quê foi comparado.
+   - Anúncio mais de 70% abaixo da mediana sai das oportunidades e vai para "com preço a conferir", em
+     Qualidade dos dados (é provável erro de digitação, como o terreno de R$ 1.000 em 4.000 m²).
+
+**Feito:**
+- [x] Código, testes (`__tests__/opuraMarketCruzamento.test.ts` e o caso novo no teste de tela), tsc e
+  check-ui-standard.
+- [x] Passeio no harness com os dados de 13/12 e as regras salvas: o cruzamento bairro × padrão do
+  apartamento fecha com 23/25/23/19/10, igual ao card da régua.

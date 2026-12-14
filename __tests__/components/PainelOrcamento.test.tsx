@@ -950,6 +950,24 @@ describe('PainelOrcamento · sugerir e confirmar o de-para (F3)', () => {
     expect(within(lista).queryByText(/Palpite fraco/)).toBeNull();
   });
 
+  it('item sem preço na referência: o fraco diz POR QUÊ e a tela avisa que a linha entraria com R$ 0', async () => {
+    const user = userEvent.setup();
+    preverLancamentos.mockResolvedValue(FALTA);
+    sugerirDePara.mockResolvedValue({
+      ...SUGESTAO,
+      sugestoes: [{ ...SUGESTAO.sugestoes[0], item: { code: '106218', description: 'GUARDA-CORPO DE VIDRO', unit: 'M2', price: 0 }, palpite: 'FRACO', fracoPorque: 'o item não tem preço na referência do orçamento' }],
+    });
+    await montar({ project_id: 'prj_1' });
+    await user.click(await screen.findByRole('button', { name: /prévia/i }));
+    const sugerir = await screen.findByRole('button', { name: 'Sugerir itens (2)' });
+    await waitFor(() => expect(sugerir).toBeEnabled());
+    await user.click(sugerir);
+    const lista = await screen.findByTestId('sugestoes-do-de-para');
+    expect(within(lista).getByRole('checkbox', { name: 'Confirmar Área de piso' })).not.toBeChecked();
+    expect(within(lista).getByText(/Palpite fraco: o item não tem preço na referência do orçamento/)).toBeInTheDocument();
+    expect(within(lista).getByText(/a linha entraria com R\$ 0/)).toBeInTheDocument();
+  });
+
   it('sem nenhuma marcada, Confirmar fica desligado e diz por quê', async () => {
     const { user, lista } = await comSugestao();
     await user.click(within(lista).getByRole('checkbox', { name: 'Confirmar Área de piso' }));

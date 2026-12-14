@@ -199,7 +199,35 @@ Garden têm parede — registrar, não inventar andares).
   prévia nem o aviso). Agora só a troca de orçamento volta a "procurando"; teste de regressão no `PlantaNoOrcamento.test.tsx`.
   Para a F5: um de-para ANTIGO da organização (gravado antes da F3, etapa vazia) põe a linha em "Planta Inteligente › Geral";
   e o aviso no topo, somado aos KPIs, quebra a faixa em duas linhas a 1600 px (como os outros chips dali).
-- [ ] F5
+- [x] F5 — caso real Garden (13–14/12), pelo caminho do usuário, numa CÓPIA descartável do orçamento "Garden" (decisão do
+  usuário: aplicar no real só depois de olhar a cópia; os de-para confirmados FICAM na org do Garden). Roteiro
+  `c:/tmp/pwtest/conferencia-planta-orcamento-f5.cjs` (avulso, porta 3189, sem janela, conta do usuário com OK dele;
+  reaproveita a cópia em vez de criar outra; aborta toda escrita no rascunho da planta real e devolve o vínculo ao de antes):
+  15/15 portões — "Enviar ao orçamento" ligado; o destino resolve pelo Empreendimento (empreendimento › obra) e, com dois
+  orçamentos na obra, pede a escolha; cobertura 0 → 6 de 15 medidas ao confirmar as sugestões FORTES; 6 linhas em 3
+  etapas da EAP do orçamento (nunca "Geral"); as 2 linhas à mão preservadas; reaplicar não duplica (8 → 8); preço = catálogo
+  na UF/encargos/competência do orçamento; "Planta" na coluna Base e botão ligado no orçamento; sem aviso de versão nova.
+  Pavimento-tipo (`conferencia-planta-orcamento-f5-pavimentos`, só leitura, kernel no Node): a soma da aba "Por pavimento"
+  = a linha do orçamento = o resumo, em piso, parede (duas faces) e rodapé. ⚠️ Só 3 dos 16 níveis do modelo têm desenho
+  ("Térreo", "Torre A · Pavimento 1" e um segundo "Pavimento 1" noutra cota): o orçamento leva o que está desenhado,
+  não o prédio — não se inventa andar. Medições × reenvio: a cópia não tem linha medida; coberto pelos testes da F0.1.
+  O caso real achou e corrigiu, antes do PR:
+  - **publicar recusava a planta** ("invalid input syntax for type bigint"): ambiente com área de meio mm² no
+    `area_mm2` bigint de `fn_blueprint_publish_snapshot`. Migration `aplicar_20271213900000_…` (só `ROUND(...)::BIGINT`;
+    corpo copiado do banco, SECURITY INVOKER e ACL iguais), **aplicada com OK do usuário em 13/12**;
+  - **termos de busca sem acento** não achavam nada no SINAPI acentuado (busca `ilike`): `TERMO_POR_MEDIDA` conferido no
+    catálogo 12/2025 ("RODAPÉ", "MASSA ÚNICA", "REVESTIMENTO CERÂMICO PARA PISO", "CONCRETAGEM DE PILARES"…) e o
+    fallback mantém o acento do rótulo;
+  - **primeiro uso trancado**: "Ver prévia" ficava desligado com zero de-para e zero composição, e é a prévia que mostra
+    a cobertura e libera "Sugerir itens" — a org que começa do zero nunca chegava ao primeiro de-para. Agora só desliga
+    calculando;
+  - **sugestão FORTE com preço zero**: "GUARDA-CORPO DE VIDRO…" vinha marcado com R$ 0,00 na referência do orçamento e
+    virava linha de R$ 0. FORTE agora exige preço > 0 (o com preço vence, mesmo vindo depois); o FRACO diz o motivo
+    ("sem preço na referência", "é insumo", "o nome não começa…"); a tela avisa "a linha entraria com R$ 0" em qualquer
+    item escolhido sem preço. O de-para do guarda-corpo confirmado ANTES desta correção ficou na org (decisão "ficam").
+  Observações sem correção aqui: "Publicar versão" não dá aviso de sucesso (no `BlueprintEditor.tsx`, área da outra
+  sessão); as sugestões FRACAS do catálogo são ruins em várias medidas (perímetro/comprimento de parede → "POÇO DE
+  VISITA", volume de alvenaria → "DEMOLIÇÃO") — vêm desmarcadas e dizendo "confira", e o "Escolher item" resolve.
 
 ## Verificação
 

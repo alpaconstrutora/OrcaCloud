@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: '8df5570a59e6a544f1ef9a2406375d55327603cede9faea22b7988b6f012e286',
+    hash: '32386db052053e18e359e20eb2909cf05b1d81eb01dd8de5b8d5401fef34ae49',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: '93e48b0f0172402832048f2f0a97b48af7f5716a729bdc35d109ca18728d7e3e',
+    hash: 'eae00ba7ca7e3c340c19dc639a79274c0ec032f5d9b858d0eb3d824bb90cceab',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: '891c22ebf984d61c98cb21e8b8938cab83dae54f34b9033c5935811835fcef07',
+    hash: '79e8409677ad5df7c8f622b48b602be3b73829d10d5ecfc448894d845f4ab806',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: '06f5c08306c2c9230e6ad106227603b547bd1e45457905f65abd3f722b1fcb3f',
+    hash: 'ffdaf17d1f2abf612ce3d968633ca6eebc96ad7b9d0f37cd7968a684a929d814',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: 'a6a85a950f1c871a9542d9422862f3010f51ee44215a0a5df547a881011ecd2b',
+    hash: 'f8bb3fab44ad03437c6b391652073125410263e97fb327c50c853400a2f70b70',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '6110986f1fe6c49c78bf259ea91c83b2a362cb009f8a08c2dc50a5d2ed01cc3d',
+    hash: '014c176c86a717996016e4934f526137d4b1dd2d792dcb9c9591489eb41a3e1f',
   },
 };
 

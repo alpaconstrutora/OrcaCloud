@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.125.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.126.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -2023,32 +2023,33 @@ function trechosDoGuardaCorpo(model, level) {
   }
   return saida;
 }
+function encostaEmLinha(w, p, longeW, o, q, longeO, tolerance) {
+  const ux = p.x - longeW.x;
+  const uy = p.y - longeW.y;
+  const cw = Math.hypot(ux, uy);
+  const vx = longeO.x - q.x;
+  const vy = longeO.y - q.y;
+  const co = Math.hypot(vx, vy);
+  if (cw === 0 || co === 0) return false;
+  if (Math.abs(ux * vy - uy * vx) / (cw * co) >= SENO_MINIMO_CANTO) return false;
+  if (ux * vx + uy * vy <= 0) return false;
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  const aoLongo = (dx * ux + dy * uy) / cw;
+  if (aoLongo > tolerance || aoLongo < -Math.max(w.thicknessMm, o.thicknessMm)) return false;
+  const lateral = Math.abs((dx * uy - dy * ux) / cw);
+  const folgaLateral = Math.abs(w.thicknessMm - o.thicknessMm) / 2 + tolerance;
+  return lateral > tolerance && lateral <= folgaLateral;
+}
 function pontesEmLinha(paredes, tolerance) {
   const pontes = [];
   for (let i = 0; i < paredes.length; i++) {
     const w = paredes[i];
     for (const [p, longeW] of [[w.a, w.b], [w.b, w.a]]) {
-      const ux = p.x - longeW.x;
-      const uy = p.y - longeW.y;
-      const cw = Math.hypot(ux, uy);
-      if (cw === 0) continue;
       for (let j = i + 1; j < paredes.length; j++) {
         const o = paredes[j];
-        const folgaLateral = Math.abs(w.thicknessMm - o.thicknessMm) / 2 + tolerance;
         for (const [q, longeO] of [[o.a, o.b], [o.b, o.a]]) {
-          const vx = longeO.x - q.x;
-          const vy = longeO.y - q.y;
-          const co = Math.hypot(vx, vy);
-          if (co === 0) continue;
-          if (Math.abs(ux * vy - uy * vx) / (cw * co) >= SENO_MINIMO_CANTO) continue;
-          if (ux * vx + uy * vy <= 0) continue;
-          const dx = q.x - p.x;
-          const dy = q.y - p.y;
-          const aoLongo = (dx * ux + dy * uy) / cw;
-          if (aoLongo > tolerance || aoLongo < -Math.max(w.thicknessMm, o.thicknessMm)) continue;
-          const lateral = Math.abs((dx * uy - dy * ux) / cw);
-          if (lateral <= tolerance || lateral > folgaLateral) continue;
-          pontes.push({ a: { ...p }, b: { ...q } });
+          if (encostaEmLinha(w, p, longeW, o, q, longeO, tolerance)) pontes.push({ a: { ...p }, b: { ...q } });
         }
       }
     }
@@ -3388,8 +3389,10 @@ function modelFromCanonicalPayload(payload) {
       id,
       uid: uidDe("walls", i, payload.walls.length),
       levelId: levelIds[w.level],
-      a: { x: w.a.x, y: w.a.y },
-      b: { x: w.b.x, y: w.b.y },
+      // CONSERTO NA LEITURA (14/12/2026): rascunho gravado antes do arredondamento do `AddWall` pode trazer ponta
+      // fracionada (Importar "pela prancha"). Arredonda aqui — o invariante agora a recusa, e o estudo não abriria.
+      a: { x: Math.round(w.a.x), y: Math.round(w.a.y) },
+      b: { x: Math.round(w.b.x), y: Math.round(w.b.y) },
       thicknessMm: w.thicknessMm,
       heightMm: w.heightMm,
       // Ausente = `'EIXO'`, e `'EIXO'` não volta ao modelo como campo: assim o

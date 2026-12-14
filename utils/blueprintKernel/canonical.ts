@@ -2302,8 +2302,10 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       id,
       uid: uidDe('walls', i, payload.walls.length),
       levelId: levelIds[w.level],
-      a: { x: w.a.x, y: w.a.y },
-      b: { x: w.b.x, y: w.b.y },
+      // CONSERTO NA LEITURA (14/12/2026): rascunho gravado antes do arredondamento do `AddWall` pode trazer ponta
+      // fracionada (Importar "pela prancha"). Arredonda aqui — o invariante agora a recusa, e o estudo não abriria.
+      a: { x: Math.round(w.a.x), y: Math.round(w.a.y) },
+      b: { x: Math.round(w.b.x), y: Math.round(w.b.y) },
       thicknessMm: w.thicknessMm,
       heightMm: w.heightMm,
       // Ausente = `'EIXO'`, e `'EIXO'` não volta ao modelo como campo: assim o

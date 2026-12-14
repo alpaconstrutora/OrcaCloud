@@ -1485,13 +1485,27 @@ export function aberturasDoDxf(
     const perto = tampas.filter((t) => t.L >= ESPESSURA_MIN_MM && t.L <= 300 && distSegP(arco.c, t) <= arco.raio * 1.3);
     type Achado = { A: (typeof tampas)[number]; d: Ponto; s: number; eA: Ponto; eB: Ponto; qA: ParedeComAberturas; erro: number };
     let melhor: Achado | null = null;
-    /** A parede atrás da tampa: paralela a ela, cruzando a reta `m + d·t` a até COLUNETE_MAX_MM + meia espessura. */
+    /**
+     * A parede atrás da tampa: paralela a ela, cruzando a reta `m + d·t` a até COLUNETE_MAX_MM + meia espessura — ou
+     * a que está EM LINHA com a porta e termina na tampa (a tampa é a ponta dela: o toco do `tipo-limpa`, 14/12/2026).
+     */
     const atras = (m: Ponto, d: Ponto): { q: ParedeComAberturas; e: Ponto } | null => {
       let achado: { q: ParedeComAberturas; e: Ponto; t: number } | null = null;
       for (const q of emendadas) {
         const Lq = Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y) || 1;
         const qx = (q.b.x - q.a.x) / Lq;
         const qy = (q.b.y - q.a.y) / Lq;
+        if (Math.abs(qx * d.x + qy * d.y) >= 0.999) {
+          // Em linha: o eixo passa pela tampa (dentro da meia espessura) e a ponta mais perto fica logo atrás dela.
+          if (Math.abs((m.x - q.a.x) * -qy + (m.y - q.a.y) * qx) > q.espessuraMm / 2) continue;
+          const ao = (p: Ponto) => (p.x - m.x) * d.x + (p.y - m.y) * d.y;
+          const [perto, longe] = ao(q.a) <= ao(q.b) ? [q.a, q.b] : [q.b, q.a];
+          const t = ao(perto);
+          if (t < -5 || t > COLUNETE_MAX_MM || ao(longe) <= t) continue;
+          const tt = Math.max(0, t);
+          if (!achado || tt < achado.t) achado = { q, e: { x: m.x + d.x * tt, y: m.y + d.y * tt }, t: tt };
+          continue;
+        }
         if (Math.abs(qx * d.x + qy * d.y) > 0.1) continue;
         const seno = d.x * qy - d.y * qx;
         const t = ((q.a.x - m.x) * qy - (q.a.y - m.y) * qx) / seno;

@@ -11,7 +11,7 @@
  * `useBlueprintMedicoes`), e nenhum destes gestos as toca.
  */
 import type { BlueprintModel, Command, ObjectId, Point } from './blueprintKernel';
-import { contornoEmPlanta } from './blueprintKernel';
+import { contornoEmPlanta, ehConjunto } from './blueprintKernel';
 
 /** A seleção separada por família — o formato que os comandos de lote pedem. */
 export interface FamiliasDaSelecao {
@@ -124,6 +124,20 @@ export function familiasDaSelecao(model: BlueprintModel, selectedIds: readonly s
     terminalIds: (model.terminais ?? []).filter((t) => sel.has(t.id)).map((t) => t.id),
     quadroIds: (model.quadros ?? []).filter((q) => sel.has(q.id)).map((q) => q.id),
   };
+}
+
+/**
+ * Os componentes da seleção que vão no lote de EXCLUSÃO — sem o filho cujo conjunto também está selecionado.
+ *
+ * `DeleteComponente` do conjunto JÁ apaga os filhos; mandar o filho depois procuraria uma peça que não existe mais e
+ * abortaria o lote inteiro (o laço que pega o conjunto pega cada peça dele — 14/12/2026). É a mesma regra da abertura
+ * cuja parede está na seleção.
+ */
+export function componentesParaExcluir(model: BlueprintModel, selectedIds: readonly string[]): ObjectId[] {
+  const sel = new Set(selectedIds);
+  const componentes = (model.componentes ?? []).filter((c) => sel.has(c.id));
+  const conjuntos = new Set(componentes.filter((c) => ehConjunto(c.tipoId)).map((c) => c.uid));
+  return componentes.filter((c) => !c.paiUid || !conjuntos.has(c.paiUid)).map((c) => c.id);
 }
 
 /** Quantas peças de kernel a partição alcança (abertura avulsa inclusive). */

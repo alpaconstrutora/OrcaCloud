@@ -10,7 +10,7 @@
  * corpo da grossa. Nenhuma parede anda nem gira.
  */
 import { describe, expect, it } from 'vitest';
-import { applyBatch, applyCommand, emptyModel, pontasSoltasDoNivel, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
+import { applyBatch, applyCommand, paredeQueContinuaNaPonta, emptyModel, pontasSoltasDoNivel, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
 
 type Parede = [number, number, number, number, number?];
 function cena(paredes: Parede[]): BlueprintModel {
@@ -81,5 +81,34 @@ describe('parede em linha de espessura diferente, encostada ponta com ponta', ()
   it('lado a lado (as duas voltam para o mesmo lado a partir do encontro) não une', () => {
     const m = cena([...SALA, [2000, 0, 2000, 1500, 200], [2025, 1500, 2025, 800, 150]]);
     expect(soltas(m)).toEqual(['2000,1500', '2025,1500', '2025,800']);
+  });
+});
+
+/** A parede de um cenário pela ponta (a, b) — os ids são do kernel. */
+const pela = (m: BlueprintModel, ax: number, ay: number) => m.walls.find((w) => w.a.x === ax && w.a.y === ay)!;
+
+describe('paredeQueContinuaNaPonta — a mesma regra, por ponta, para o DESENHO (14/12/2026, varanda do Garden)', () => {
+  // A planta baixa pinta cada parede com a ponta fechada por uma linha; na continuação alinhada pela face a linha
+  // atravessava o encontro (a de 15 em cima da de 20 com um risco no meio). O desenho pergunta, por ponta, se ela
+  // segue numa paralela — e qual.
+  it('20 embaixo e 15 em cima (eixos a 25 mm): cada ponta do encontro devolve a outra parede', () => {
+    const m = divisoria([2000, 0, 2000, 1500, 200], [2025, 1500, 2025, 3000, 150]);
+    const grossa = pela(m, 2000, 0);
+    const fina = pela(m, 2025, 1500);
+    const ws = m.walls;
+    expect(paredeQueContinuaNaPonta(ws, fina, 'a')?.id).toBe(grossa.id);
+    expect(paredeQueContinuaNaPonta(ws, grossa, 'b')?.id).toBe(fina.id);
+    // As pontas de fora, presas na sala, não continuam em paralela nenhuma.
+    expect(paredeQueContinuaNaPonta(ws, fina, 'b')).toBeNull();
+    expect(paredeQueContinuaNaPonta(ws, grossa, 'a')).toBeNull();
+  });
+
+  it('lado a lado, folga ao longo do eixo e mesma espessura deslocada: nenhuma', () => {
+    const lado = cena([...SALA, [2000, 0, 2000, 1500, 200], [2025, 1500, 2025, 800, 150]]);
+    expect(paredeQueContinuaNaPonta(lado.walls, pela(lado, 2025, 1500), 'a')).toBeNull();
+    const folga = divisoria([2000, 0, 2000, 1500, 200], [2025, 1600, 2025, 3000, 150]);
+    expect(paredeQueContinuaNaPonta(folga.walls, pela(folga, 2025, 1600), 'a')).toBeNull();
+    const mesma = divisoria([2000, 0, 2000, 1500, 150], [2025, 1500, 2025, 3000, 150]);
+    expect(paredeQueContinuaNaPonta(mesma.walls, pela(mesma, 2025, 1500), 'a')).toBeNull();
   });
 });

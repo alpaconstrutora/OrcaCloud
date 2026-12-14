@@ -10,12 +10,12 @@ import {
   circuitosDoTrecho,
   travarOrtogonal,
   isFreeWallEnd,
+  paredeQueContinuaNaPonta,
   extensaoDeCanto,
   cantosDaParede,
   eixoDaParede,
   poligonoPeloLado,
   retanguloPorCantos,
-  intersectSegments,
   cantoEntreEixos,
   interiorPoint,
   pointInPolygon,
@@ -70,6 +70,7 @@ import {
   acabamentosDoAmbiente,
 } from '../../utils/blueprintKernel';
 import { TIPOS_DE_INFRAESTRUTURA_ELETRICA } from '../../utils/blueprintKernel';
+import { idsDeTodasAsPecas, idsNoLaco as idsNoLacoDasPecas, type PecasDoLaco } from '../../utils/blueprintLacoDeSelecao';
 import { anotacoesNaOrdem, cantosDoRetangulo, contornoDaNuvem, cotaAngularDesenhada, cotaLinearDesenhada, distanciaAAnotacao, linhasDaHachura, linhasDaRegiao, pontaDaSeta, posicaoDaEtiquetaDaNuvem, tracejadoMm } from '../../utils/blueprintAnotacoes';
 import { ambienteNoPonto } from '../../utils/blueprintAmbienteNoPonto';
 import { linhasDoPadrao } from '../../utils/blueprintPadroes';
@@ -986,41 +987,6 @@ function desenharMarcaDeEncaixe(
   ctx.fillStyle = COR_ENCAIXE;
   ctx.fillText(texto, x + r + 5, y + r + 14);
   ctx.restore();
-}
-
-/** As arestas de uma sequência de pontos. `fechado` acrescenta a de volta. */
-function arestas(pontos: Point[], fechado: boolean) {
-  const saida: { a: Point; b: Point }[] = [];
-  for (let i = 0; i + 1 < pontos.length; i++) saida.push({ a: pontos[i], b: pontos[i + 1] });
-  if (fechado && pontos.length > 2) {
-    saida.push({ a: pontos[pontos.length - 1], b: pontos[0] });
-  }
-  return saida;
-}
-
-/** Todos os vértices caem dentro do retângulo? — o laço "janela". */
-function anelDentroDe(pontos: Point[], ret: Point[]): boolean {
-  return pontos.length > 0 && pontos.every((p) => pointInPolygon(ret, p));
-}
-
-/**
- * A figura encosta no retângulo? — o laço "interseção".
- *
- * Três testes, e os três são necessários: vértice dentro do retângulo (figura
- * parcialmente dentro), canto do retângulo dentro da figura (retângulo pequeno
- * inteiramente dentro de uma parede grossa) e cruzamento de arestas (a figura
- * atravessa o retângulo de lado a lado, sem nenhum vértice dentro).
- */
-function anelToca(pontos: Point[], ret: Point[], fechado: boolean): boolean {
-  if (pontos.length === 0) return false;
-  if (pontos.some((p) => pointInPolygon(ret, p))) return true;
-  if (fechado && pontos.length > 2 && ret.some((p) => pointInPolygon(pontos, p))) return true;
-  for (const s of arestas(pontos, fechado)) {
-    for (const t of arestas(ret, true)) {
-      if (intersectSegments(s, t).kind !== 'none') return true;
-    }
-  }
-  return false;
 }
 
 /** Correção de uma ponta já criada, para o canto fechar mitrado. */
@@ -3796,82 +3762,42 @@ export default function BlueprintCanvas({
   );
 
   /**
-   * O que o laço pegou.
-   *
-   * A parede é testada pelo CORPO, não pelo eixo: parede grossa raspando a borda
-   * do retângulo se comportaria de um jeito que ninguém consegue explicar
-   * olhando para a tela. `cantosDaParede` é a mesma função que o desenho usa,
-   * então o que se vê e o que o laço pega são a mesma figura.
+   * As peças do pavimento que o LAÇO e o Ctrl+A enxergam — as mesmas famílias que o clique seleciona (ver
+   * `utils/blueprintLacoDeSelecao`). Os REAIS (no modelo), não os deslocados de um arraste em curso.
    */
-  const idsNoLaco = useCallback(
-    (origem: Point, atual: Point): string[] => {
-      const ret = retanguloPorCantos(origem, atual);
-      if (ret.length === 0) return [];
-      // Esquerda → direita: só o que está INTEIRO dentro. Direita → esquerda:
-      // tudo que TOCA. É a convenção do AutoCAD, e o rótulo na tela a anuncia.
-      const soDentro = atual.x >= origem.x;
-      const pegos: string[] = [];
-
-      for (const w of paredesDoNivel) {
-        const corpo = cantosDaParede(w.a, w.b, w.thicknessMm);
-        if (corpo.length === 0) continue;
-        if (soDentro ? anelDentroDe(corpo, ret) : anelToca(corpo, ret, true)) pegos.push(w.id);
-      }
-
-      // Limite é uma linha sem corpo: o "anel" dele são as duas pontas.
-      for (const b of limitesDoNivel) {
-        const seg = [b.a, b.b];
-        if (soDentro ? anelDentroDe(seg, ret) : anelToca(seg, ret, false)) pegos.push(b.id);
-      }
-
-      // Estrutura pelo CORPO, como a parede — `contornoEmPlanta` é a mesma
-      // função que o desenho usa, então o que se vê e o que o laço pega são a
-      // mesma figura. A peça circular entra pelo quadrado envolvente, que é o
-      // que o contorno devolve: aqui a folga é a favor do usuário (laçar de
-      // leve pega), ao contrário do acerto do cursor, onde ela selecionaria uma
-      // peça onde não há concreto.
-      for (const s of estruturasDoNivel) {
-        const anel = contornoEmPlanta(s);
-        if (anel.length === 0) continue;
-        if (soDentro ? anelDentroDe(anel, ret) : anelToca(anel, ret, true)) pegos.push(s.id);
-      }
-
-      for (const f of medicoes) {
-        if (f.pontos.length === 0) continue;
-        const fechado = f.tipo === 'POLIGONO';
-        const dentro = f.pontos.every((p) => pointInPolygon(ret, p));
-        if (soDentro ? dentro : anelToca(f.pontos, ret, fechado)) pegos.push(f.id);
-      }
-
-      // A REDE no laço. ⚠️ O terminal e o quadro são PONTOS: para eles as duas
-      // convenções (só dentro / toca) dão a mesma resposta, e é o `pointInPolygon`
-      // que decide. O trecho entra pelas duas pontas, como o limite — e a
-      // PRUMADA, com as duas no mesmo lugar, vira um ponto, que é o que ela é
-      // em planta.
-      for (const t of trechosReais) {
-        const seg = [t.a, t.b];
-        if (soDentro ? anelDentroDe(seg, ret) : anelToca(seg, ret, false)) pegos.push(t.id);
-      }
-      for (const t of terminaisReais) {
-        if (pointInPolygon(ret, arredondar(t.at))) pegos.push(t.id);
-      }
-      for (const q of quadrosReais) {
-        if (pointInPolygon(ret, arredondar(q.at))) pegos.push(q.id);
-      }
-
-      // Camada em meio-tom é referência: o laço não a pega.
-      return atenuados.size ? pegos.filter((id) => !atenuados.has(id)) : pegos;
-    },
-    [
-      atenuados,
-      paredesDoNivel,
-      limitesDoNivel,
-      estruturasDoNivel,
+  const pecasDoLaco = useMemo<PecasDoLaco>(() => {
+    const visivel = <T extends { id: string }>(xs: readonly T[]) => xs.filter((x) => !ocultos.has(x.id));
+    return {
+      paredes: paredesDoNivel,
+      limites: limitesDoNivel,
+      estruturas: estruturasDoNivel,
       medicoes,
-      trechosReais,
-      terminaisReais,
-      quadrosReais,
-    ],
+      trechos: trechosReais,
+      terminais: terminaisReais,
+      quadros: quadrosReais,
+      guardaCorpos,
+      muros,
+      rodapes,
+      revestimentos,
+      cameras,
+      componentes: visivel(componentesReais),
+      vagas: visivel(vagasReais),
+      nucleos: visivel(nucleosReais),
+      escadas: escadasDoNivel,
+      blocos: visivel((model.blocos ?? []).filter((b) => !levelId || b.levelId === levelId)),
+      subRegioes: visivel(subRegioes),
+      aguas: aguasDoNivel,
+    };
+  }, [
+    ocultos, paredesDoNivel, limitesDoNivel, estruturasDoNivel, medicoes, trechosReais, terminaisReais, quadrosReais,
+    guardaCorpos, muros, rodapes, revestimentos, cameras, componentesReais, vagasReais, nucleosReais, escadasDoNivel,
+    model.blocos, levelId, subRegioes, aguasDoNivel,
+  ]);
+
+  /** O que o laço pegou — esquerda → direita só o INTEIRO dentro; direita → esquerda tudo que toca. */
+  const idsNoLaco = useCallback(
+    (origem: Point, atual: Point): string[] => idsNoLacoDasPecas(origem, atual, pecasDoLaco, atenuados),
+    [pecasDoLaco, atenuados],
   );
 
   // ── Tamanho ───────────────────────────────────────────────────────────────
@@ -4548,8 +4474,16 @@ export default function BlueprintCanvas({
       //
       // A mesma conta serve para a ponta livre, onde `ext` é 0 e o resultado fica
       // negativo — ou seja, recua e deixa borda fechando a extremidade.
-      const recA = t.emendaA ? LINHA_PAREDE_PX : t.extA - LINHA_PAREDE_PX;
-      const recB = t.emendaB ? LINHA_PAREDE_PX : t.extB - LINHA_PAREDE_PX;
+      //
+      // CONTINUAÇÃO EM LINHA (14/12/2026, varanda do Garden): a ponta que segue numa paralela tão ou mais grossa
+      // (20 + 15 cm alinhadas pela face) passa o miolo por cima da linha que fecha a outra — senão um risco atravessa
+      // o encontro, que no CAD é uma face só. A mais grossa mantém a linha: é o degrau que sobra ao lado da fina.
+      const continuaNaGrossa = (end: 'a' | 'b') => {
+        const o = paredeQueContinuaNaPonta(paredesDoNivel, t.w, end);
+        return !!o && o.thicknessMm >= t.w.thicknessMm;
+      };
+      const recA = t.emendaA ? LINHA_PAREDE_PX : continuaNaGrossa('a') ? Math.max(LINHA_PAREDE_PX, t.extA - LINHA_PAREDE_PX) : t.extA - LINHA_PAREDE_PX;
+      const recB = t.emendaB ? LINHA_PAREDE_PX : continuaNaGrossa('b') ? Math.max(LINHA_PAREDE_PX, t.extB - LINHA_PAREDE_PX) : t.extB - LINHA_PAREDE_PX;
       if (t.comp + recA + recB <= 0) continue;
 
       ctx.lineWidth = miolo;
@@ -12610,22 +12544,11 @@ export default function BlueprintCanvas({
       onInverterLado();
       return;
     }
-    // Ctrl+A seleciona o nível inteiro — paredes e medições. É o caminho para
-    // "mover a planta toda" sem laçar de canto a canto com o zoom afastado.
+    // Ctrl+A seleciona o nível inteiro — as famílias do laço. É o caminho para "mover a planta toda" sem laçar de canto
+    // a canto com o zoom afastado; a rede e a varanda entram para não ficarem para trás sem ninguém perceber.
     if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
       e.preventDefault();
-      onSelecionar([
-        ...paredesDoNivel.map((w) => w.id),
-        ...limitesDoNivel.map((b) => b.id),
-        ...estruturasDoNivel.map((s) => s.id),
-        ...medicoes.map((f) => f.id),
-        // A rede entra aqui pela mesma razão de tudo o mais: "mover a planta
-        // toda" com a instalação deixada para trás moveria a casa e não os
-        // canos, e ninguém percebe isso olhando.
-        ...trechosDoNivel.map((t) => t.id),
-        ...terminaisDoNivel.map((t) => t.id),
-        ...quadrosDoNivel.map((q) => q.id),
-      ]);
+      onSelecionar(idsDeTodasAsPecas(pecasDoLaco));
       return;
     }
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BookMarked, Search, X } from 'lucide-react';
+import { BookMarked, Pencil, Search, X } from 'lucide-react';
 import {
   FATOR_DE_SOMBREAMENTO_DA_PROTECAO,
   PROTECOES_SOLARES,
@@ -14,6 +14,7 @@ import {
 } from '../../utils/blueprintKernel';
 import { textoEmCm } from '../../utils/blueprintMedidaCm';
 import DatabasePickerModal from '../DatabasePickerModal';
+import { useAbrirModelo } from './abrirModeloContexto';
 import { useOrgContext, useOrgWriteTarget, forEachTargetOrg } from '../../hooks/useOrgContext';
 import {
   listOpeningTypes,
@@ -129,6 +130,9 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
   // aplicar numa porta trocaria o tipo da abertura por tabela, e quem quer
   // trocar porta por janela tem o seletor de tipo logo acima.
   const compativeis = tipos.filter((t) => t.kind === abertura.kind);
+  // "Editar modelo" (14/12/2026): o modelo que a peça segue é o do NOME dela, entre os salvos do mesmo kind.
+  const abrirModelo = useAbrirModelo();
+  const modeloSalvo = esq ? compativeis.find((t) => t.nome === esq.nome) ?? null : null;
 
   function definirNome(nome: string) {
     const limpo = nome.trim();
@@ -228,6 +232,24 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
           <BookMarked className="h-3.5 w-3.5" />
           Salvar tipo
         </button>
+        {abrirModelo && (
+          <button
+            type="button"
+            onClick={() => modeloSalvo && abrirModelo('ESQUADRIA', modeloSalvo.nome)}
+            disabled={!modeloSalvo}
+            title={
+              modeloSalvo
+                ? `Abre ${modeloSalvo.nome} em Gerenciar › Modelos — o que mudar lá vale para as peças com este nome`
+                : esq
+                  ? `"${esq.nome}" não é um modelo salvo — salve o tipo ou aplique um salvo para editá-lo em Gerenciar › Modelos`
+                  : 'Dê um nome à esquadria (ou aplique um tipo salvo) para editar o modelo dela'
+            }
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95 disabled:opacity-40"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Editar modelo
+          </button>
+        )}
       </div>
 
       {/* O NOME de projeto. Vazio = sem tipo. */}

@@ -67,12 +67,15 @@ describe('BlueprintCanvas · a rede é alcançável', () => {
     antesDaParede(cadeia, 'terminalClicado?.id');
   });
 
-  it('o LAÇO pega as três famílias', () => {
+  it('o LAÇO pega as três famílias (e o guarda-corpo e os móveis, 14/12/2026)', () => {
+    // Desde 14/12/2026 o laço e o Ctrl+A leem as MESMAS peças (`pecasDoLaco`); a regra mora em
+    // `utils/blueprintLacoDeSelecao`, testada com geometria em `blueprintLacoDeSelecao.test.ts`.
     const s = fonte();
-    const laco = s.slice(s.indexOf('const idsNoLaco'), s.indexOf('// ── Tamanho'));
-    for (const fonte2 of ['trechosReais', 'terminaisReais', 'quadrosReais']) {
-      expect(laco, `o laço precisa varrer ${fonte2}`).toContain(fonte2);
+    const pecas = s.slice(s.indexOf('const pecasDoLaco = useMemo'), s.indexOf('const idsNoLaco'));
+    for (const fonte2 of ['trechos: trechosReais', 'terminais: terminaisReais', 'quadros: quadrosReais', 'guardaCorpos', 'componentes: visivel(componentesReais)']) {
+      expect(pecas, `o laço precisa varrer ${fonte2}`).toContain(fonte2);
     }
+    expect(s.slice(s.indexOf('const idsNoLaco'), s.indexOf('// ── Tamanho'))).toContain('pecasDoLaco');
   });
 
   it('o Ctrl+A leva a rede junto', () => {
@@ -80,10 +83,9 @@ describe('BlueprintCanvas · a rede é alcançável', () => {
     // para trás — calado, que é o pior jeito de errar.
     const s = fonte();
     const trecho = s.slice(s.indexOf("(e.key === 'a' || e.key === 'A')"));
-    const chamada = trecho.slice(0, trecho.indexOf(']);'));
-    for (const familia of ['trechosDoNivel', 'terminaisDoNivel', 'quadrosDoNivel']) {
-      expect(chamada, `o Ctrl+A precisa incluir ${familia}`).toContain(familia);
-    }
+    const chamada = trecho.slice(0, trecho.indexOf('return;'));
+    // As mesmas peças do laço — que incluem a rede (ver o teste acima).
+    expect(chamada, 'o Ctrl+A precisa ler as peças do laço').toContain('idsDeTodasAsPecas(pecasDoLaco)');
   });
 
   it('⚠️ a PRÉVIA do arraste desloca a rede', () => {

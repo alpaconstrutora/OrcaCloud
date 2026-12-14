@@ -606,7 +606,7 @@ import PainelMedicoes from './PainelMedicoes';
 import PainelUnifilar from './PainelUnifilar';
 import PainelParedeSelecionada from './PainelParedeSelecionada';
 import PainelCamadasParede from './PainelCamadasParede';
-import { AbrirModeloContexto } from './abrirModeloContexto';
+import { AbrirModeloContexto, type FamiliaDoModelo } from './abrirModeloContexto';
 import PainelRevestimentoSelecionado from './PainelRevestimentoSelecionado';
 import PainelSelecaoMultipla from './PainelSelecaoMultipla';
 import PainelGrupoDeFundacao from './PainelGrupoDeFundacao';
@@ -740,6 +740,7 @@ import {
   comandosDeAlinhamento,
   comandosDeDistribuicao,
   comandosDeMatriz,
+  componentesParaExcluir,
   idsParaIsolar,
   type ParametrosDaMatriz,
 } from '../../utils/blueprintSelecao';
@@ -3127,7 +3128,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     aba?: 'paredes' | 'pisos' | 'forros' | 'revestimentos' | 'estrutura' | 'coberturas';
     novo?: { familia: FamiliaDeComposicao; propriedades: PropriedadesDoTipo };
     /** "Editar modelo" (14/12/2026): o modelo a abrir no editor dele. */
-    abrir?: { familia: FamiliaDeTipo; nome: string };
+    abrir?: { familia: FamiliaDoModelo; nome: string; organizationId?: string };
   } | null>(null);
   const [catalogoCarregando, setCatalogoCarregando] = useState(false);
   const [catalogoIndisponivel, setCatalogoIndisponivel] = useState<string | null>(null);
@@ -4593,13 +4594,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * aberto. Um abridor só para todos os painéis (`AbrirModeloContexto`) e para a barra da ferramenta Parede.
    */
   const abrirModeloNaTela = useCallback(
-    (familia: FamiliaDeTipo, nome: string) => {
-      setModelosAbertoEm({ chave: `abrir-${Date.now()}`, abrir: { familia, nome } });
+    (familia: FamiliaDoModelo, nome: string) => {
+      // O mesmo nome pode existir em mais de uma organização (topo em "Todas"): vale o da organização da planta.
+      setModelosAbertoEm({ chave: `abrir-${Date.now()}`, abrir: { familia, nome, organizationId: study.organization_id } });
       recarregarCatalogoDeTipos();
       recarregarModelosDeEsquadria();
       setTelaAberta('modelos');
     },
-    [recarregarCatalogoDeTipos, recarregarModelosDeEsquadria],
+    [recarregarCatalogoDeTipos, recarregarModelosDeEsquadria, study.organization_id],
   );
   // O pedido de abertura ("Editar modelo", "Criar modelo a partir desta parede") vale para UMA ida à tela: saindo dela,
   // some — senão Gerenciar › Modelos, mais tarde, reabriria o último modelo editado (revisão, 14/12/2026).
@@ -9351,7 +9353,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const vagas = ids.filter((id) => (editor.model.vagas ?? []).some((v) => v.id === id));
     const blocosSel = ids.filter((id) => (editor.model.blocos ?? []).some((b) => b.id === id));
     const camerasSel = ids.filter((id) => (editor.model.cameras ?? []).some((c) => c.id === id));
-    const componentesSel = ids.filter((id) => (editor.model.componentes ?? []).some((c) => c.id === id));
+    // O filho cujo conjunto também está na seleção sai com ele — mandá-lo de novo abortaria o lote.
+    const componentesSel = componentesParaExcluir(editor.model, ids);
     const guardaCorposSel = ids.filter((id) => (editor.model.guardaCorpos ?? []).some((g) => g.id === id));
     const murosSel = ids.filter((id) => (editor.model.muros ?? []).some((m) => m.id === id));
     const rodapesSel = ids.filter((id) => (editor.model.rodapes ?? []).some((r) => r.id === id));

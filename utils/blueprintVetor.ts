@@ -310,9 +310,17 @@ export function parearFaces(faces: Face[], opcoes: OpcoesPareamento): EixoDeriva
   // entre a de 15 e a de 20 encostadas; por último, só o que SOBROU livre (a
   // regra dos 60% abaixo) ainda acha par — e as faces encostadas já foram
   // consumidas pelo par da própria camada.
+  //
+  // ⚠️ A cobertura é comparada ARREDONDADA (14/12/2026). Medido no `tipo limpa tipos.dwg` (em METRO): numa caixa de
+  // churrasqueira de 10 cm, o par certo (faces a 100 mm) e o par das duas faces internas (a 500 mm) cobriam 100%
+  // cada, mas o resíduo do ponto flutuante dava 1,0000001 ao errado — o desempate pela distância nunca era lido,
+  // nascia um bloco de 500 mm e a lateral sumia. Empate de verdade é decidido pela distância.
+  const coberturaComparavel = (c: { cobertura: number }) => Math.round(c.cobertura * 1e6);
   candidatos.sort(
     (a, b) =>
-      Number(a.entreGrupos) - Number(b.entreGrupos) || b.cobertura - a.cobertura || a.dist - b.dist,
+      Number(a.entreGrupos) - Number(b.entreGrupos) ||
+      coberturaComparavel(b) - coberturaComparavel(a) ||
+      a.dist - b.dist,
   );
 
   const consumido: [number, number][][] = faces.map(() => []);

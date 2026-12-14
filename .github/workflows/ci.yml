@@ -5,8 +5,8 @@
 # Requests no mês e o Vercel PAUSOU o site — ver `vercel.json` (mantido só para
 # um eventual retorno). Desde então o site é estático na Cloudflare Pages:
 #
-#   push em `main` → `verificacoes` (tsc, travas, build) e `testes` (leves)
-#   passam → `publicar` envia o `dist/` JÁ COMPILADO aqui (Direct Upload).
+#   push em `main` → `verificacoes` (tsc, travas, build) e `testes` (leves, nas
+#   4 partes) passam → `publicar` envia o `dist/` JÁ COMPILADO aqui (Direct Upload).
 #
 # Por que enviar o build pronto e não conectar o repositório na Cloudflare: lá
 # cada build conta no teto de 500/mês do plano gratuito (novembro teve ~750
@@ -82,9 +82,16 @@ jobs:
           path: dist
           retention-days: 3
 
+  # Os leves em QUATRO partes paralelas (14/12/2026). Num job só eram 2.062 arquivos e 13–17 min — o gargalo de todo
+  # PR e de toda publicação (o `publicar` espera por eles). O Vitest reparte os arquivos pelo hash do caminho
+  # (`--shard`); cada parte confere o teto de tempo dos SEUS arquivos.
   testes:
-    name: testes (leves)
+    name: testes (leves ${{ matrix.parte }}/4)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
@@ -97,7 +104,7 @@ jobs:
         run: npm ci
 
       - name: Testes leves
-        run: npx vitest run --project leves --reporter=default --reporter=json --outputFile.json=relatorio-testes-leves.json
+        run: npx vitest run --project leves --shard=${{ matrix.parte }}/4 --reporter=default --reporter=json --outputFile.json=relatorio-testes-leves.json
 
       # O tempo da CI não tinha dono: os pesados entraram um por fase na suíte que
       # roda sempre, e ninguém olhou o total. Arquivo de `leves` acima do teto

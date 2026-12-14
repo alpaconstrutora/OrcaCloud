@@ -49,4 +49,4 @@
   - 1 com a planta real da prefeitura (só nesta máquina): ≥ 40 muros com 150 e a face de fora na divisa;
   - 1 gate de ligação no painel.
 - [x] tsc 0; DXF e importador: 32 arquivos, 306 testes verdes; check-ui-standard limpo.
-- [ ] PR, CI, merge, produção.
+- [x] PR #1099, CI verde, squash b46e291, domínio em b46e291.

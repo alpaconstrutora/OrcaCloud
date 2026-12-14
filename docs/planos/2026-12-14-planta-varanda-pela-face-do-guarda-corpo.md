@@ -29,5 +29,5 @@
 - [x] `__tests__/blueprintCanvasAmbienteNaFaceDoGuardaCorpo.test.ts`: 5 testes, vermelho (função inexistente) →
       verde.
 - [x] tsc 0; vizinhos (canvas, guarda-corpo, área, editor): 12 arquivos, 113 testes verdes; check-ui-standard limpo.
-- [ ] PR, CI, merge, produção.
+- [x] PR #1098, CI verde (o 1º vermelho era real: o registro de chamadas do canvas — o recorte passou a só salvar o contexto com guarda-corpo; o 2º, o intermitente do PainelVersoes), squash 06cd59a, domínio em 06cd59a.
 - [ ] Conferência visual no Garden, só leitura (`draft_saved_at` igual antes e depois).

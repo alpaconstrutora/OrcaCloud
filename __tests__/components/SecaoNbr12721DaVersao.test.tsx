@@ -36,6 +36,7 @@ vi.mock('../../services/nbr12721ExportService', () => ({
 vi.mock('../../lib/supabase', () => ({ supabase: { auth: { getUser: async () => ({ data: { user: { id: 'eu-uuid' } } }) } } }));
 
 import SecaoNbr12721DaVersao from '../../components/blueprint/SecaoNbr12721DaVersao';
+import { blueprintSnapshotNbr12721Service } from '../../services/blueprintSnapshotNbr12721Service';
 
 const edicao: { pode: boolean; motivo?: string } = { pode: true };
 vi.mock('../../hooks/useAreasNbr12721Edicao', () => ({ useAreasNbr12721PodeEditar: () => edicao }));
@@ -163,5 +164,37 @@ describe('SecaoNbr12721DaVersao', () => {
     render(<SecaoNbr12721DaVersao snapshotId="s1" />);
     await userEvent.click(await screen.findByRole('button', { name: 'Aprovar técnica' }));
     expect((await screen.findByRole('alert')).textContent).toBe('você não é membro da organização desta versão');
+  });
+
+  /**
+   * TESTE INTERMITENTE DA CI (14/12/2026; #1094 e #1098 refeitos): `PainelVersoes` desmonta a seção e o arquivo acaba
+   * com a leitura do quadro ainda no ar. Ela volta DEPOIS de o ambiente tirar o `window`, o `setQuadro` chega ao React
+   * (`window.event` em `resolveUpdatePriority`) e estoura "window is not defined" — rejeição solta, job vermelho com
+   * todos os testes verdes. Seção desmontada não grava estado.
+   */
+  it('desmontada antes de a leitura voltar: nenhum estado gravado depois (sem rejeição solta)', async () => {
+    let soltar!: (v: unknown) => void;
+    vi.mocked(blueprintSnapshotNbr12721Service.daVersao).mockImplementationOnce(
+      () => new Promise((r) => (soltar = r)) as ReturnType<typeof blueprintSnapshotNbr12721Service.daVersao>,
+    );
+    const rejeicoes: unknown[] = [];
+    const ouvir = (e: unknown) => rejeicoes.push(e);
+    const doVitest = process.listeners('unhandledRejection');
+    process.removeAllListeners('unhandledRejection');
+    process.on('unhandledRejection', ouvir);
+    const { unmount } = render(<SecaoNbr12721DaVersao snapshotId="s1" />);
+    unmount();
+    const g = globalThis as { window?: unknown };
+    const janela = g.window;
+    delete g.window; // como o ambiente faz quando o arquivo termina
+    try {
+      soltar(quadroOk);
+      await new Promise((r) => setTimeout(r, 30));
+    } finally {
+      g.window = janela;
+      process.off('unhandledRejection', ouvir);
+      for (const l of doVitest) process.on('unhandledRejection', l as (...a: unknown[]) => void);
+    }
+    expect(rejeicoes.map(String)).toEqual([]);
   });
 });

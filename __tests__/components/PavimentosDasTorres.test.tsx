@@ -22,8 +22,8 @@ const ANDARES = [
   { numero: 1, nome: 'Pavimento 1' },
 ];
 const torres = (a: [number, string][], b: [number, string][]): TorreDosVinculos[] => [
-  { torreId: 'A', nome: 'Torre A', andaresDoCadastro: ANDARES, vinculos: new Map(a) },
-  { torreId: 'B', nome: 'Torre B', andaresDoCadastro: ANDARES, vinculos: new Map(b) },
+  { torreId: 'A', nome: 'Torre A', andaresDoCadastro: ANDARES, vinculos: new Map(a), ambientes: new Set() },
+  { torreId: 'B', nome: 'Torre B', andaresDoCadastro: ANDARES, vinculos: new Map(b), ambientes: new Set() },
 ];
 
 // "Junto" desenha o andar 1 das duas torres (coladas); "Só A" é o térreo da A; "Rascunho" não está ligado.

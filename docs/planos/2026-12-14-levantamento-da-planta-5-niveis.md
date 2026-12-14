@@ -26,6 +26,13 @@ Pedidos posteriores que mudaram o rumo, ambos de 14/12, na mesma sessão:
 O segundo pedido veio com um print do painel Pavimentos: "Torre A/B · Pavimento 1…3",
 "Pavimento 1", "Térreo", e o botão "Importar do Empreendimento".
 
+Depois do merge da F0 (#1092), o pedido que trocou a F0.4 (14/12, mesma sessão, com prints da tela de Ambientes e do
+"Trazer unidades do Empreendimento"):
+
+> Outra maneira de também criar as torres é na tela de ambientes, veja que ja temos uma linha pontilhada separando as unidades. Ao importar do empreendimento ja vem a informacao da torre.
+> E podemos também ao informar a unidade de cada ambiente, também informar a torre de cada unidade
+> Avalie
+
 ## Decisões tomadas com o usuário
 
 | Data | Pergunta | Resposta |
@@ -34,6 +41,7 @@ O segundo pedido veio com um print do painel Pavimentos: "Torre A/B · Pavimento
 | 14/12 | Como as linhas por torre, pavimento, unidade ou ambiente aparecem na EAP? | **Na mesma etapa, com o local preenchido.** O orçamento ganha filtro e agrupamento por local. |
 | 14/12 | Como a Planta sabe a torre de cada peça (torres coladas, 0 m)? | **"Os dois".** No pavimento de uma torre só, o pavimento grava a torre. No pavimento compartilhado, a torre sai da unidade e, para paredes e áreas comuns, da divisão entre as torres desenhada pelo usuário. |
 | 14/12 | Plano aprovado? | Sim. |
+| 14/12 | (Avaliação do pedido da tela de Ambientes) | **A F0.4 deixa de desenhar contorno.** A torre da unidade vem da ligação com o Comercial (o "Trazer unidades" já a faz — sem campo digitado, que seria uma 2ª fonte); a do ambiente comum, das vizinhas, ou escolhida em Ambientes › Editar em lote › Torre; a da parede, dos ambientes dos dois lados (divisa meio a meio). O contorno sai da conta: o do Garden não bate com o desenho. |
 
 ## O que a análise encontrou (14/12, origin/main + banco)
 
@@ -114,22 +122,25 @@ Restrições de convivência com a outra sessão que trabalha na Planta:
     - ⋮ › "Ligar aos andares do Empreendimento…" abre um Sheet;
     - "Vincular a tipo" avisa quando o tipo é de outra torre.
   - **Como sei que terminou:** teste do componente e `check-ui-standard` = 0.
-- **F0.4 — Contorno das torres no pavimento compartilhado.**
+- **F0.4 — A torre pelos ambientes (revisada em 14/12, pedido da tela de Ambientes; substitui o desenho do contorno).**
   - **O que muda:**
-    - a ação desenha ou ajusta o polígono de cada torre;
-    - o polígono vem pré-preenchido pela envoltória das unidades da torre;
-    - grava em `contorno_na_planta`;
-    - um aviso diz que o Espelho 3D usa o mesmo contorno.
-  - **Como sei que terminou:** teste da envoltória e conferência na tela.
+    - `utils/blueprintTorresDosAmbientes.ts` (puro), sobre o grafo espacial do pavimento:
+      - ambiente de unidade ligada ao Comercial → a torre da unidade;
+      - ambiente comum escolhido pelo usuário → a escolha;
+      - senão, pelas vizinhas (parede ou porta), em rodadas: todas de uma torre → essa; de torres diferentes → dividido em partes iguais;
+      - a unidade não ligada é um nó só (os ambientes dela ficam na mesma torre);
+      - parede → o comprimento de cada face vai para a torre do ambiente daquele lado: entre torres = DIVISA meio a meio, fachada pelas duas = na proporção.
+    - a escolha mora em `andares_na_planta.ambientes` (etiquetas, por torre): sem migration nova, kernel intocado;
+    - tela de Ambientes (só com 2+ torres): a linha da unidade diz a torre ("101 · Torre A"); agrupar por Torre; os detalhes dizem a torre do ambiente; Editar em lote ganha Torre (Não alterar / Automática / cada torre), desligada com motivo para ambiente de unidade, pavimento de uma torre só, sem etiqueta e leitor.
+  - **Como sei que terminou:** testes da regra (vizinhas, dividido, escolha, unidade não ligada, divisa, fachada, sobre o grafo de verdade) e da tela; `check-ui-standard` = 0.
 - **F0.5 — `utils/blueprintTorreDaPeca.ts` (puro).**
   - **O que muda:** a torre de cada peça é decidida nesta ordem:
     1. pavimento de uma torre só;
     2. unidade ligada ao Comercial;
-    3. ponto dentro do contorno;
-    4. parede sobre a divisa, dividida meio a meio;
+    3. o ambiente da peça (F0.4: escolhido, pelas vizinhas ou dividido);
+    4. a parede da peça (F0.4: a dos ambientes dos lados; entre torres, a divisa);
     5. "Sem torre".
-    - Se unidade e contorno discordarem, gera uma pendência.
-  - **Como sei que terminou:** testes das 5 regras, das torres coladas, da divisa e do conflito.
+  - **Como sei que terminou:** testes das 5 regras.
 
 ### F1 — Levantamento com as 4 chaves, congelado por versão
 
@@ -198,7 +209,7 @@ Restrições de convivência com a outra sessão que trabalha na Planta:
 ### F5 — Caso real Garden (critério de pronto)
 
 - **O que muda:**
-  - arrumar a planta com o usuário: ligar os pavimentos, fazer o contorno e publicar;
+  - arrumar a planta com o usuário: ligar os pavimentos, ligar as unidades ao Comercial, escolher a torre dos ambientes comuns ambíguos e publicar;
   - na cópia descartável, detalhar em cada nível.
 - **Como sei que terminou:**
   - a soma de cada nível bate com o Global;
@@ -225,12 +236,13 @@ Restrições de convivência com a outra sessão que trabalha na Planta:
 
 ## Estado
 
-- [x] F0.1 — migration `aplicar_20271214200000_torre_andares_na_planta.sql` (coluna `andares_na_planta` por ANDAR, não por linha de `empreendimento_floors`: "repetir N vezes" vira N andares). Serviço tolerante à coluna ausente. ⏳ Aplicar no banco: aguarda OK do usuário.
+- [x] F0.1 — migration `aplicar_20271214200000_torre_andares_na_planta.sql` (coluna `andares_na_planta` por ANDAR, não por linha de `empreendimento_floors`: "repetir N vezes" vira N andares). Serviço tolerante à coluna ausente. Aplicada no banco em 14/12 com o OK do usuário.
 - [x] F0.2 — o "Importar do Empreendimento" liga (o pavimento criado nasce com o uid do vínculo; planta já igual → botão "Ligar às torres"); "Criar estudo de áreas" também grava.
 - [x] F0.3 — painel Pavimentos: linha "Torre A · Térreo" / "Compartilhado: Torre A e Torre B" / "Sem torre"; ⋮ › "Ligar aos andares do Empreendimento…" (Sheet `LigarPavimentoAosAndares`); "Vincular a um tipo" marca o tipo de outra torre.
-- [ ] F0.4 — contorno das torres no pavimento compartilhado (desenho no canvas) — PR seguinte.
-- [x] F0.5 — `utils/blueprintTorreDaPeca.ts` (pavimento → unidade → contorno → divisa meio a meio → sem torre; conflito unidade × contorno).
-- Verificação F0 (sem F0.4): 57/57 + 38/38 + 359/359 (reporter JSON), `tsc` 0, `check-ui-standard` 0 nos 4 `.tsx`.
+- F0.1–F0.3 e F0.5 (1ª versão) no ar: #1092 (14/12). Verificação: 57/57 + 38/38 + 359/359 (reporter JSON), `tsc` 0, `check-ui-standard` 0 nos 4 `.tsx`.
+- [x] F0.4 — a torre pelos ambientes (`utils/blueprintTorresDosAmbientes.ts`, `hooks/useTorresNaTelaAmbientes.ts`, Editar em lote › Torre); `andares_na_planta.ambientes`.
+- [x] F0.5 — revisada: pavimento → unidade → ambiente → parede → sem torre (o contorno saiu).
+- Verificação F0.4: 535/535 (TelaAmbientes, TorresNaTelaAmbientes, Pavimentos, Importar, estudo, grafo espacial, regras, orgContextGuard, BlueprintEditor — reporter JSON), `tsc` 0, `check-ui-standard` 0 em TelaAmbientes e BlueprintEditor.
 - [ ] F1.1 · [ ] F1.2
 - [ ] F2
 - [ ] F3

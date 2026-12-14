@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   aplicarVinculos,
+  escolherTorreDosAmbientes,
+  lerAmbientesNaPlanta,
   lerAndaresNaPlanta,
   montarAndaresNaPlanta,
   religarPavimento,
@@ -25,6 +27,7 @@ const torre = (torreId: string, nome: string, vinculos: [number, string][] = [])
   nome,
   andaresDoCadastro: ANDARES,
   vinculos: new Map(vinculos),
+  ambientes: new Set(),
 });
 
 describe('lerAndaresNaPlanta / montarAndaresNaPlanta', () => {
@@ -132,5 +135,28 @@ describe('religarPavimento (Ligar aos andares)', () => {
     const torres = [torre('A', 'Torre A', [[0, 'p'], [1, 'q']])];
     const r = religarPavimento(torres, 'p', []);
     expect([...r.get('A')!]).toEqual([[1, 'q']]);
+  });
+});
+
+describe('ambientes escolhidos por torre (F0.4)', () => {
+  it('ida e volta; sem ambientes a chave nem vai ao JSON; outro estudo ou formato estranho = nenhum', () => {
+    const gravado = montarAndaresNaPlanta('estudo-1', new Map([[1, 'u1']]), ['et-2', 'et-1', 'et-2']);
+    expect(gravado).toEqual({ v: 1, estudo_id: 'estudo-1', andares: { '1': 'u1' }, ambientes: ['et-1', 'et-2'] });
+    expect([...lerAmbientesNaPlanta(gravado, 'estudo-1')]).toEqual(['et-1', 'et-2']);
+    expect(montarAndaresNaPlanta('estudo-1', new Map())).not.toHaveProperty('ambientes');
+    expect(lerAmbientesNaPlanta(gravado, 'outro').size).toBe(0);
+    expect(lerAmbientesNaPlanta({ v: 1, estudo_id: 'estudo-1', andares: {}, ambientes: 'et-1' }, 'estudo-1').size).toBe(0);
+    expect([...lerAmbientesNaPlanta({ v: 1, estudo_id: 'estudo-1', andares: {}, ambientes: ['et-1', 3, ''] }, 'estudo-1')]).toEqual(['et-1']);
+  });
+
+  it('escolher a torre tira o ambiente da outra; automática tira de todas; repetir não muda nada', () => {
+    const a = { ...torre('A', 'Torre A'), ambientes: new Set(['et-1']) };
+    const b = torre('B', 'Torre B');
+    const paraB = escolherTorreDosAmbientes([a, b], ['et-1', 'et-2'], 'B');
+    expect([...paraB.get('A')!]).toEqual([]);
+    expect([...paraB.get('B')!].sort()).toEqual(['et-1', 'et-2']);
+    const auto = escolherTorreDosAmbientes([a, b], ['et-1'], null);
+    expect([...auto.keys()]).toEqual(['A']);
+    expect(escolherTorreDosAmbientes([a, b], ['et-1'], 'A').size).toBe(0);
   });
 });

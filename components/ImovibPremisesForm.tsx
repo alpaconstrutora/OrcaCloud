@@ -298,7 +298,9 @@ const ImovibPremisesForm: React.FC<ImovibPremisesFormProps> = ({ study, onDataCh
                         </fieldset>
                     </div>
 
-                    <ImovibComparaveisCard study={study} onUsarVso={usarVso('comparaveis')} tipoDaCurva={String(formData.sales_curve_type ?? 'linear')} />
+                    <ImovibComparaveisCard study={study} onUsarVso={usarVso('comparaveis')} tipoDaCurva={String(formData.sales_curve_type ?? 'linear')}
+                        marketCityId={(formData.market_city_id as string | null | undefined) ?? null}
+                        marketNeighborhoodId={(formData.market_neighborhood_id as string | null | undefined) ?? null} />
                 </div>
             )}
         </div>

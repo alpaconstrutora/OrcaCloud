@@ -32,6 +32,10 @@ versão congelada, mas NÃO na edição do investidor por enquanto: o portal do 
 no banco (`fn_investor_portal_get_versao`) e as leituras citam anúncios de imobiliárias. Levar ao
 investidor é uma decisão a pedir ao usuário.
 
+**Decisão do usuário (14/12, depois da F2):** "Sim, mas o usuário decide quais devem aparecer no
+portal do investidor". Vira a F5: cada leitura gravada ganha a escolha "mostrar ao investidor"
+(desligada por padrão); só as marcadas entram na edição do investidor.
+
 ## Desenho
 
 **Uma leitura = uma tabela congelada.** Cada card do Painel vira uma `TabelaDoRelatorio`
@@ -153,10 +157,40 @@ Não há função nova, então não há REVOKE. Rodar `verificar-views-anon.sh` 
   lado de `comparavelDoConcorrente`. A deduplicação passa a usar `market_listing_id` (e
   `jaEhComparavel`, por nome e endereço, para os antigos).
 
+**Como ficou (14/12, implementação):**
+- Conversor único `comparavelDoAnuncio` (nome "Apartamento 3 dorm. · Centro", R$/m² e área os
+  mesmos do Painel — `m2Do`/`areaDo` —, fonte, código e link nas notas, `market_listing_id`).
+  Anúncio é uma unidade à venda, não um empreendimento: total, vendidas e lançamento ficam em
+  branco, então ele entra no preço médio e não na VSO (o texto da tela diz isso).
+- `comparavelDoConcorrente` também leva `market_listing_id` quando o concorrente é anúncio: o
+  mesmo anúncio não entra duas vezes por origens diferentes.
+- Deduplicação `anuncioJaEhComparavel`: pelo vínculo; só os comparáveis SEM vínculo caem no nome
+  e endereço (dois anúncios do mesmo prédio são unidades diferentes).
+- Gravação em lote `imovibService.salvarComparaveis` (um insert); o índice único recusa o anúncio
+  que outra pessoa enviou no meio do caminho, com mensagem clara.
+- Viabilidade: "Importar do Market" deixou de exigir estudo de terreno. O Sheet tem a origem
+  (Anúncios do Market / Concorrentes do estudo de terreno); em Anúncios, tipo (a mesma escolha da
+  Leitura do bairro), "Só no bairro X" e "Só a faixa do estudo (…)" ligados de início, do R$/m²
+  mais perto do estudo ao mais longe, com "% vs. estudo".
+- Praça, bairro e dados do Market do estudo saíram do card da F1 para `hooks/useMercadoDoEstudo.ts`
+  (o card e o Sheet usam a mesma conta).
+- Market: o campo "Estudo de destino" da F2 virou `components/market/EstudoDeDestino.tsx`
+  (usado pelos dois Sheets). Tabela de Ocorrências ganhou seleção de linhas e "Enviar como
+  comparável (N)…"; Oportunidades, um ícone de enviar por anúncio. Sheet
+  `MarketEnviarComparaveisSheet`: lê os comparáveis do estudo escolhido e mostra o que já está lá.
+
 ### F4: "Atualizar leituras"
 - Na seção de leituras, o botão relê todas com o mesmo recorte e grava a data nova. Não acumula
   versões: a anterior é substituída e o título diz "atualizada em".
 - Se o recorte não existir mais (bairro apagado, por exemplo), avisa em vez de gravar vazio.
+
+### F5: leituras no Portal do Investidor, as que o usuário escolher
+- Pedido do usuário (14/12): "Sim, mas o usuário decide quais devem aparecer no portal do investidor".
+- Coluna `imovib_market_readings.no_portal_investidor boolean default false` (migration aplicada
+  pelo usuário); na lista de leituras do estudo, a escolha por leitura, com o motivo quando o
+  usuário não pode editar.
+- `fn_investor_portal_get_versao` (ou a versão congelada que ela lê) passa a levar só as marcadas;
+  a edição do investidor mostra a seção com a mesma `TabelaDaLeitura`.
 
 ## Verificação
 - **Testes de utils:**

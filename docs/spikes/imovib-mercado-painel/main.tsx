@@ -13,6 +13,8 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../../index.css';
 import ImovibMercadoDoPainel from '../../../components/ImovibMercadoDoPainel';
+import ImovibComparaveisCard from '../../../components/ImovibComparaveisCard';
+import type { ImovibComparable } from '../../../utils/imovibMercado';
 import { ToastProvider } from '../../../components/ui/toast';
 import { ConfirmProvider } from '../../../components/ui/confirm';
 import { ImovibEdicaoProvider } from '../../../hooks/useImovibEdicao';
@@ -50,6 +52,16 @@ s.salvarLeituras = async (studyId: string, ls: Omit<ImovibLeituraDoMercado, 'id'
     return novas;
 };
 
+// Comparáveis (F3): em memória; window.__COMPARAVEIS__ para o passeio conferir.
+const comparaveis: ImovibComparable[] = [];
+(window as unknown as { __COMPARAVEIS__: ImovibComparable[] }).__COMPARAVEIS__ = comparaveis;
+s.listarComparaveis = async () => [...comparaveis];
+s.salvarComparaveis = async (ls: Omit<ImovibComparable, 'id'>[]) => {
+    const novos = ls.map((c, i) => ({ ...c, id: `c${comparaveis.length + i}` }) as ImovibComparable);
+    comparaveis.push(...novos);
+    return novos;
+};
+
 // Como o Garden Cambuhy: torres a R$ 8.000/m², sem Empreendimento no harness (praça e bairro escolhidos no estudo).
 const centro = fx.bairros.find(b => b.name === 'Centro')!;
 const estudo = {
@@ -65,6 +77,8 @@ function Casca() {
             <main className="flex-1 overflow-y-auto [scrollbar-gutter:stable] p-4 md:p-6 relative space-y-6">
                 <ImovibMercadoDoPainel study={estudo as never} marketCityId={lugar.c} marketNeighborhoodId={lugar.b}
                     onEscolherLugar={(c, b) => setLugar({ c, b })} />
+                <ImovibComparaveisCard study={estudo as never} onUsarVso={() => undefined} tipoDaCurva="linear"
+                    marketCityId={lugar.c} marketNeighborhoodId={lugar.b} />
             </main>
         </div>
     );

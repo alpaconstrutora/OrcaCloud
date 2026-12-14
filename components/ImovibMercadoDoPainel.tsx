@@ -1,21 +1,18 @@
 import React from 'react';
 import { LineChart, Loader2, Ruler, MapPin, Users, Clock } from 'lucide-react';
-import type { ImovibStudy, ImovibLeituraDoMercado, OpuraMarketCity } from '../types';
-import { opuraMarketService } from '../services/opuraMarketService';
-import { empreendimentoService } from '../services/empreendimentoService';
+import type { ImovibStudy, ImovibLeituraDoMercado } from '../types';
 import { imovibService } from '../services/imovibService';
 import { useImovibEdicao } from '../hooks/useImovibEdicao';
 import { useImovibMath } from '../hooks/useImovibMath';
 import { useToast } from '../hooks/useToast';
 import { useStore } from '../store/useStore';
-import { useDadosDoMercado } from '../hooks/useDadosDoMercado';
+import { useMercadoDoEstudo } from '../hooks/useMercadoDoEstudo';
 import { usePersistedState } from './ui/TableUtils';
 import { KpiCard } from './ui/KpiCard';
 import { InlineDisclosureMenu } from './ui/inline-disclosure-menu';
 import { SecaoRecolhivel } from './reconciliation/SecaoRecolhivel';
 import TabelaDaLeitura from './market/TabelaDaLeitura';
 import ImovibImportarDoPainelSheet from './ImovibImportarDoPainelSheet';
-import { lugarDoMercado, type EnderecoDoEmpreendimento } from '../utils/imovibLugarDoMercado';
 import { tipoDoPainel, TODOS, LIMIAR_DIAS_NO_AR, AMOSTRA_MINIMA } from '../utils/opuraMarketPainel';
 import { posicaoDoEstudo, leituraDaPosicao, descreverRecorte, linhaDaLeitura, type LeituraMontada, type RecorteDaLeitura } from '../utils/opuraMarketLeituras';
 
@@ -49,35 +46,9 @@ const ImovibMercadoDoPainel: React.FC<Props> = ({ study, marketCityId, marketNei
     const email = useStore(s => s.session?.user?.email ?? null);
     const precoDoEstudo = useImovibMath(study).produto.vgvPorM2Privativo;
 
-    // ── Praça e bairro ──
-    const [cidades, setCidades] = React.useState<OpuraMarketCity[] | null>(null);
-    const empreendimentoId = study.estrutura?.origem === 'empreendimento' ? study.estrutura.empreendimento_id ?? null : null;
-    const [empreendimento, setEmpreendimento] = React.useState<EnderecoDoEmpreendimento | null | undefined>(empreendimentoId ? undefined : null);
-    const [erroDoLugar, setErroDoLugar] = React.useState<string | null>(null);
-    React.useEffect(() => {
-        let vivo = true;
-        opuraMarketService.listCities()
-            .then(cs => { if (vivo) setCidades(cs); })
-            .catch(e => { if (vivo) { setCidades([]); setErroDoLugar((e as Error).message); } });
-        return () => { vivo = false; };
-    }, []);
-    React.useEffect(() => {
-        if (!empreendimentoId) { setEmpreendimento(null); return; }
-        let vivo = true;
-        setEmpreendimento(undefined);
-        empreendimentoService.getById(empreendimentoId)
-            .then(e => { if (vivo) setEmpreendimento(e ? { nome: e.name, ...e } : null); })
-            .catch(e => { if (vivo) { setEmpreendimento(null); setErroDoLugar((e as Error).message); } });
-        return () => { vivo = false; };
-    }, [empreendimentoId]);
-
-    const escolha = { market_city_id: marketCityId, market_neighborhood_id: marketNeighborhoodId };
-    const lendoLugar = cidades == null || empreendimento === undefined;
-    const lugarDaCidade = lendoLugar ? null : lugarDoMercado(empreendimento ?? null, escolha, cidades!, null);
-    const cidade = cidades?.find(c => c.id === lugarDaCidade?.cidadeId) ?? null;
-    const { estado, erro, dados, bairros, tentarDeNovo } = useDadosDoMercado(cidade?.id ?? null, cidade?.state ?? null, study.organization_id ?? null);
-    const lugar = lendoLugar ? null : lugarDoMercado(empreendimento ?? null, escolha, cidades!, estado === 'pronto' ? bairros : null);
-    const bairro = lugar?.bairroId ? bairros.find(b => b.id === lugar.bairroId) ?? null : null;
+    // ── Praça, bairro e dados do Market (o mesmo hook do "Importar do Market › Anúncios") ──
+    const { cidades, empreendimento, erroDoLugar, lendoLugar, lugar, cidade, bairro, bairros, estado, erro, dados, tentarDeNovo } =
+        useMercadoDoEstudo(study, marketCityId, marketNeighborhoodId);
 
     // ── Tipo comparado (escolha de visão, por estudo) ──
     const [tipo, setTipo] = usePersistedState<string>(`imovib:mercado:tipo:${study.id}`, 'Apartamento');

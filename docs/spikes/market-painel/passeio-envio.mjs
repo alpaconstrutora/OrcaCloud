@@ -79,6 +79,32 @@ const total = l.tabela?.linhas?.at(-1)?.at(-1) ?? '';
 const numero = total.replace(/\s+/g, ' ').match(/R\$ [\d.]+/)?.[0] ?? '?';
 exigir(naTela.includes(numero), `total da leitura (${total}) bate com a tela`);
 portoes.push(`info  tabela enviada: ${JSON.stringify(l.tabela?.linhas?.at(-1))}`);
+
+// F3: anúncio das Oportunidades vira comparável (window.__COMPARAVEIS__).
+const iconeComp = page.getByRole('button', { name: 'Enviar como comparável a um estudo de viabilidade' });
+exigir(await iconeComp.count() > 0, `ícone "Enviar como comparável" em cada Oportunidade (${await iconeComp.count()})`);
+const primeira = page.locator('li', { has: iconeComp }).first();
+await primeira.locator('button').first().click();
+const idDoAnuncio = (await page.locator('span[data-evento]').getAttribute('data-evento')).replace('detalhes:', '');
+await primeira.getByRole('button', { name: 'Enviar como comparável a um estudo de viabilidade' }).click();
+await page.getByRole('heading', { name: 'Enviar como comparável' }).waitFor({ timeout: 10000 });
+const enviarComp = page.getByRole('button', { name: 'Enviar 1 comparável' });
+exigir(await enviarComp.isDisabled(), 'comparável: sem estudo escolhido, Enviar fica desligado');
+await page.getByLabel('Estudo de destino').selectOption('estudo-1');
+await page.screenshot({ path: path.join(saida, 'comparavel-sheet-1600.png') });
+await enviarComp.click();
+await page.getByText('1 anúncio enviado como comparável ao estudo «Estudo do harness» (Premissas › Mercado › Comparáveis).').waitFor({ timeout: 10000 });
+const comps = await page.evaluate(() => window.__COMPARAVEIS__ ?? []);
+const anuncioOp = FIXTURE.anuncios.find((a) => a.id === idDoAnuncio);
+exigir(comps.length === 1 && comps[0].market_listing_id === idDoAnuncio && comps[0].study_id === 'estudo-1'
+    && comps[0].price_sqm === Number(anuncioOp?.pricePerM2), `o anúncio da Oportunidade virou comparável do estudo-1 (${comps[0]?.name}, R$/m² ${comps[0]?.price_sqm})`);
+// De novo o mesmo: já está lá, não vai.
+await primeira.getByRole('button', { name: 'Enviar como comparável a um estudo de viabilidade' }).click();
+await page.getByLabel('Estudo de destino').selectOption('estudo-1');
+await page.getByText('1 anúncio já está nos comparáveis deste estudo e não vai de novo.').waitFor({ timeout: 10000 });
+exigir(await page.getByRole('button', { name: 'Enviar 0 comparáveis' }).isDisabled(), 'reenviar o mesmo anúncio: desligado, "já está nos comparáveis"');
+await page.keyboard.press('Escape');
+
 exigir(erros.length === 0, `sem erro no console${erros.length ? ' — ' + erros.join(' | ') : ''}`);
 
 await browser.close();

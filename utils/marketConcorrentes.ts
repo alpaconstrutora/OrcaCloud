@@ -7,6 +7,8 @@
  * terreno (`imovib_studies.opura_terrain_study_id`) importa os concorrentes como comparáveis.
  */
 import type { ImovibComparable } from './imovibMercado';
+import type { OpuraMarketListing } from '../types';
+import { areaDo, m2Do } from './opuraMarketPainel';
 
 export interface Ponto { latitude: number; longitude: number }
 
@@ -84,6 +86,8 @@ export function comparavelDoConcorrente(
         collected_at: hoje,
         notes: null,
         sort_order: ordem,
+        // O mesmo anúncio não entra duas vezes, venha do concorrente ou do anúncio direto.
+        market_listing_id: c.listingId,
     };
 }
 
@@ -91,4 +95,59 @@ export function comparavelDoConcorrente(
 export function jaEhComparavel(c: Pick<ConcorrenteMonitorado, 'nome' | 'endereco'>, comparaveis: Pick<ImovibComparable, 'name' | 'address'>[]): boolean {
     const n = (s: string | null | undefined) => String(s ?? '').trim().toLowerCase();
     return comparaveis.some(x => n(x.name) === n(c.nome) && n(x.address) === n(c.endereco));
+}
+
+// ── Anúncio do Market → comparável (F3 do plano docs/planos/2026-12-14-imovib-mercado-do-painel.md) ──
+
+/** "Site imobiliariasulminas.com.br" → "imobiliariasulminas.com.br" (o rótulo do Painel; o eixo não comporta o prefixo). */
+export const nomeDaFonte = (f: string) => f.replace(/^Site\s+/i, '');
+
+/** Nome do comparável que veio de um anúncio: "Apartamento 3 dorm. · Centro". */
+export function nomeDoAnuncio(l: Pick<OpuraMarketListing, 'propertyType' | 'bedrooms'>, bairro: string | null): string {
+    const dorm = l.bedrooms > 0 && l.propertyType !== 'Terreno' ? ` ${l.bedrooms} dorm.` : '';
+    return `${l.propertyType}${dorm}${bairro ? ` · ${bairro}` : ''}`;
+}
+
+/**
+ * O anúncio como comparável do estudo. Um anúncio é uma unidade à venda, não um
+ * empreendimento: total, vendidas e lançamento ficam em branco (o anúncio não
+ * entra na VSO, só no preço médio). A fonte, o código e o link vão nas notas.
+ */
+export function comparavelDoAnuncio(
+    l: OpuraMarketListing,
+    estudoId: string,
+    bairro: string | null,
+    hoje: string,
+    ordem: number,
+): Omit<ImovibComparable, 'id' | 'created_at'> {
+    const fonte = [nomeDaFonte(l.source), l.sourceCode ? `código ${l.sourceCode}` : null].filter(Boolean).join(', ');
+    return {
+        study_id: estudoId,
+        name: nomeDoAnuncio(l, bairro),
+        developer: null,
+        address: l.address,
+        distance_km: null,
+        launch_date: null,
+        total_units: null,
+        sold_units: null,
+        typical_area: areaDo(l),
+        price_sqm: m2Do(l),
+        ticket: l.price > 0 ? l.price : null,
+        appreciation_pct: null,
+        source: 'Ópura Market (anúncio)',
+        collected_at: hoje,
+        notes: [fonte, l.sourceUrl].filter(Boolean).join(' · ') || null,
+        sort_order: ordem,
+        market_listing_id: l.id,
+    };
+}
+
+/** O anúncio já é comparável do estudo: pelo vínculo; nos antigos (sem vínculo), pelo nome e endereço. */
+export function anuncioJaEhComparavel(
+    l: Pick<OpuraMarketListing, 'id' | 'address' | 'propertyType' | 'bedrooms'>,
+    bairro: string | null,
+    comparaveis: Pick<ImovibComparable, 'name' | 'address' | 'market_listing_id'>[],
+): boolean {
+    return comparaveis.some(c => c.market_listing_id === l.id)
+        || jaEhComparavel({ nome: nomeDoAnuncio(l, bairro), endereco: l.address }, comparaveis.filter(c => !c.market_listing_id));
 }

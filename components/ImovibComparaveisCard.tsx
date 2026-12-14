@@ -22,6 +22,9 @@ interface ImovibComparaveisCardProps {
     onUsarVso: (vsoPct: number) => void;
     /** Tipo atual da curva de vendas: a VSO mensal só vale na curva VSO. */
     tipoDaCurva: string;
+    /** Praça e bairro do Market escolhidos no estudo (formulário de Premissas; ver useMercadoDoEstudo). */
+    marketCityId: string | null;
+    marketNeighborhoodId: string | null;
 }
 
 const ROTULO_DA_CURVA: Record<string, string> = { linear: 'linear', lancamento: 'de lançamento', vso: 'VSO', custom: 'personalizada' };
@@ -47,7 +50,7 @@ const COLUNAS: StandardTableColumn[] = [
  * docs/planos/2026-11-11-imovib-viabilidade-de-excelencia.md): concorrentes com
  * preço/m², vendas e lançamento; o preço do estudo contra a média e a VSO média.
  */
-const ImovibComparaveisCard: React.FC<ImovibComparaveisCardProps> = ({ study, onUsarVso, tipoDaCurva }) => {
+const ImovibComparaveisCard: React.FC<ImovibComparaveisCardProps> = ({ study, onUsarVso, tipoDaCurva, marketCityId, marketNeighborhoodId }) => {
     const { pode, motivo } = useImovibEdicao();
     const { showToast } = useToast();
     const r = useImovibMath(study);
@@ -79,10 +82,9 @@ const ImovibComparaveisCard: React.FC<ImovibComparaveisCardProps> = ({ study, on
     const posicao = posicaoDoPreco(precoDoEstudo, resumo);
     const motivoVso = !pode ? motivo : resumo.vsoMediaMensal == null ? 'Sem VSO: cadastre comparáveis com total, vendidas e data de lançamento.' : undefined;
 
-    // Fase 7.7 (plano 2026-11-21-imovib-oportunidades-consolidacao): concorrentes do Market viram comparáveis.
-    const motivoImportar = !pode ? motivo
-        : !study.opura_terrain_study_id ? 'Este estudo não nasceu de um estudo de terreno do Market (Market › Estudos & Análise › Criar viabilidade).'
-            : undefined;
+    // Anúncios do Market (F3 do plano 2026-12-14-imovib-mercado-do-painel) e concorrentes do
+    // estudo de terreno (Fase 7.7 do plano 2026-11-21-imovib-oportunidades-consolidacao) viram comparáveis.
+    const motivoImportar = !pode ? motivo : undefined;
 
     const excluir = async (c: ImovibComparable) => {
         try {
@@ -104,7 +106,7 @@ const ImovibComparaveisCard: React.FC<ImovibComparaveisCardProps> = ({ study, on
                     <p className="text-slate-500 text-sm mt-1">Empreendimentos concorrentes: o preço médio ponderado pelas unidades e a VSO de cada um (vendidas ÷ total ÷ meses desde o lançamento).</p>
                 </div>
                 <div className="flex items-center gap-2">
-                <span className="inline-flex" title={motivoImportar ?? 'Concorrentes monitorados no estudo de terreno do Market de onde este estudo nasceu.'}>
+                <span className="inline-flex" title={motivoImportar ?? 'Anúncios que o Ópura Market coletou na praça do estudo, ou os concorrentes do estudo de terreno de onde ele nasceu.'}>
                     <button
                         type="button"
                         disabled={!!motivoImportar}
@@ -202,10 +204,12 @@ const ImovibComparaveisCard: React.FC<ImovibComparaveisCardProps> = ({ study, on
                 }}
             />
 
-            {importando && study.opura_terrain_study_id && (
+            {importando && (
                 <ImovibImportarDoMarketSheet
-                    studyId={study.id}
-                    terrainStudyId={study.opura_terrain_study_id}
+                    study={study}
+                    marketCityId={marketCityId}
+                    marketNeighborhoodId={marketNeighborhoodId}
+                    precoDoEstudo={precoDoEstudo || null}
                     existentes={lista}
                     hoje={hojeLocal()}
                     onClose={() => setImportando(false)}

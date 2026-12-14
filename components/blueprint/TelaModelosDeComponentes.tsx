@@ -18,7 +18,7 @@
  * Coberturas: as composições em camadas, `EditorDeModeloDeComposicao`) e Componentes (as sete de antes). Pisos, forros,
  * estrutura e coberturas saíram da tela Tipos, que ficou só com os pontos de instalação.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
 import TelaCatalogoDeTipos from './TelaCatalogoDeTipos';
 import TabelaDeModelosDeEsquadria from './TabelaDeModelosDeEsquadria';
@@ -34,6 +34,7 @@ import type { GravacaoDoCatalogo } from '../../utils/blueprintGravarModeloDoCata
 import type { FamiliaComVariacoes } from '../../utils/blueprintVariacoesDoCatalogo';
 import type { Material } from '../../utils/blueprintMateriais';
 import type { FamiliaDeTipo, PropriedadesDoTipo } from '../../utils/blueprintTipos';
+import type { FamiliaDoModelo } from './abrirModeloContexto';
 import type { TipoDeEsquadria } from '../../services/blueprintOpeningTypeService';
 
 type Aba = 'portas' | 'janelas' | 'guarda-corpos' | 'muros' | 'vagas' | 'moveis' | 'escadas' | 'paredes' | 'pisos' | 'forros' | 'revestimentos' | 'estrutura' | 'coberturas';
@@ -82,20 +83,38 @@ interface Props {
   novoAPartirDe?: { familia: FamiliaDeComposicao; propriedades: PropriedadesDoTipo } | null;
   /**
    * "Editar modelo" (14/12/2026, o "Editar tipo" do Revit): abre na família do modelo com o editor dele aberto. Com o
-   * cadastro ainda carregando, abre quando o modelo chega — uma vez só (fechado, não reabre).
+   * cadastro ainda carregando, abre quando o modelo chega — uma vez só (fechado, não reabre). ESQUADRIA = porta ou
+   * janela (o cadastro delas é outro; a aba sai do kind do modelo achado). A peça guarda só o NOME: com o topo em
+   * "Todas" o cadastro traz várias organizações, e o mesmo nome pode existir em mais de uma — vale o da
+   * `organizationId` (a da planta).
    */
-  abrirModelo?: { familia: FamiliaDeTipo; nome: string } | null;
+  abrirModelo?: { familia: FamiliaDoModelo; nome: string; organizationId?: string } | null;
 }
 
 const SEM_MATERIAIS: readonly Material[] = [];
 
 /** A aba de uma família (Construção ou Componentes); undefined = família que não mora nesta tela. */
-function abaDaFamilia(familia: FamiliaDeTipo): Aba | undefined {
+function abaDaFamilia(familia: FamiliaDoModelo): Aba | undefined {
+  if (familia === 'ESQUADRIA') return 'portas';
   return (ABAS_DE_CONSTRUCAO.find((a) => a.familia === familia) ?? ABAS.find((a) => a.familia === familia))?.id;
 }
 
+/** O modelo pedido entre os do cadastro: o da organização pedida, senão o primeiro com o nome. */
+function modeloPedido<T extends { nome: string; organizationId: string }>(lista: readonly T[], pedido: { nome: string; organizationId?: string }, mesmo: (x: T) => boolean = () => true): T | undefined {
+  const candidatos = lista.filter((x) => x.nome === pedido.nome && mesmo(x));
+  return candidatos.find((x) => x.organizationId === pedido.organizationId) ?? candidatos[0];
+}
+
+const abaDaEsquadria = (t: TipoDeEsquadria): Aba => (t.kind === 'window' ? 'janelas' : 'portas');
+
 export default function TelaModelosDeComponentes({ catalogo, esquadrias, materiais = SEM_MATERIAIS, modelosDoCatalogo, composicoes, abaInicial, novoAPartirDe, abrirModelo }: Props) {
-  const [aba, setAba] = useState<Aba>((abrirModelo && abaDaFamilia(abrirModelo.familia)) ?? abaInicial ?? (composicoes ? 'paredes' : 'portas'));
+  const [aba, setAba] = useState<Aba>(() => {
+    if (abrirModelo?.familia === 'ESQUADRIA') {
+      const t = modeloPedido(esquadrias.tipos, abrirModelo);
+      return t ? abaDaEsquadria(t) : 'portas';
+    }
+    return (abrirModelo && abaDaFamilia(abrirModelo.familia)) ?? abaInicial ?? (composicoes ? 'paredes' : 'portas');
+  });
   const construcao = ABAS_DE_CONSTRUCAO.find((a) => a.id === aba) ?? null;
   const faixa: Faixa = construcao ? 'construcao' : 'componentes';
   const atual = ABAS.find((a) => a.id === aba) ?? ABAS[0];
@@ -107,16 +126,28 @@ export default function TelaModelosDeComponentes({ catalogo, esquadrias, materia
   );
   // "Editar modelo": o editor do modelo pedido, quando ele está no cadastro — uma vez só.
   const modeloJaAberto = useRef(false);
+  /** A porta ou janela a abrir no editor da tabela delas (some quando a tabela a abre). */
+  const [esquadriaParaAbrir, setEsquadriaParaAbrir] = useState<TipoDeEsquadria | null>(null);
   useEffect(() => {
     if (!abrirModelo || modeloJaAberto.current) return;
-    const t = catalogo.tipos.find((x) => x.familia === abrirModelo.familia && x.nome === abrirModelo.nome);
+    if (abrirModelo.familia === 'ESQUADRIA') {
+      const e = modeloPedido(esquadrias.tipos, abrirModelo);
+      if (!e) return;
+      setAba(abaDaEsquadria(e));
+      setEsquadriaParaAbrir(e);
+      modeloJaAberto.current = true;
+      return;
+    }
+    const familia = abrirModelo.familia;
+    const t = modeloPedido(catalogo.tipos, abrirModelo, (x) => x.familia === familia);
     if (!t) return;
     const deConstrucao = ABAS_DE_CONSTRUCAO.find((a) => a.familia === t.familia);
     if (deConstrucao && composicoes) setEditorDeComposicao({ familia: deConstrucao.familia, inicial: t });
     else if (modelosDoCatalogo && ABAS.some((a) => a.familia === t.familia)) setEditor({ familia: t.familia as FamiliaComVariacoes, inicial: t });
     else return;
     modeloJaAberto.current = true;
-  }, [abrirModelo, catalogo.tipos, composicoes, modelosDoCatalogo]);
+  }, [abrirModelo, catalogo.tipos, esquadrias.tipos, composicoes, modelosDoCatalogo]);
+  const limparEsquadriaParaAbrir = useCallback(() => setEsquadriaParaAbrir(null), []);
   const gravarComposicao = async (g: GravacaoDeComposicao) => {
     await composicoes!.onGravar(g);
     setEditorDeComposicao(null);
@@ -175,7 +206,13 @@ export default function TelaModelosDeComponentes({ catalogo, esquadrias, materia
             : {})}
         />
       ) : atual.kinds ? (
-        <TabelaDeModelosDeEsquadria key={aba} {...esquadrias} kinds={atual.kinds} />
+        <TabelaDeModelosDeEsquadria
+          key={aba}
+          {...esquadrias}
+          kinds={atual.kinds}
+          abrirNoEditor={esquadriaParaAbrir && atual.kinds.includes(esquadriaParaAbrir.kind) ? esquadriaParaAbrir : null}
+          onAbriuNoEditor={limparEsquadriaParaAbrir}
+        />
       ) : (
         <TelaCatalogoDeTipos
           key={aba}

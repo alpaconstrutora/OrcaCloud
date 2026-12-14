@@ -22,6 +22,7 @@ import type { Opening } from '../../utils/blueprintKernel';
 import type { TipoDeEsquadria } from '../../services/blueprintOpeningTypeService';
 import { saveOpeningType } from '../../services/blueprintOpeningTypeService';
 import { forEachTargetOrg } from '../../hooks/useOrgContext';
+import { AbrirModeloContexto } from '../../components/blueprint/abrirModeloContexto';
 
 const P1: TipoDeEsquadria = {
   id: 't1',
@@ -257,5 +258,45 @@ describe('PainelEsquadria · material por parte (frente 3a, revisão final)', ()
     await user.type(campo, 'P2');
     await user.tab();
     expect(props.onEsquadria).toHaveBeenCalledWith({ nome: 'P2', itemCode: '1', descricao: 'x', materiais: { VIDRO: 'VID-6' } });
+  });
+});
+
+describe('PainelEsquadria · Editar modelo (14/12/2026)', () => {
+  // O "Editar modelo" das outras peças, agora em porta e janela: abre Gerenciar › Modelos com o editor do modelo.
+  function comAbridor(abertura: Opening) {
+    const abrir = vi.fn();
+    render(
+      <AbrirModeloContexto.Provider value={abrir}>
+        <PainelEsquadria abertura={abertura} onEsquadria={vi.fn()} onAplicarTipo={vi.fn()} onVidro={vi.fn()} />
+      </AbrirModeloContexto.Provider>,
+    );
+    return abrir;
+  }
+
+  it('a porta que segue um modelo salvo abre o editor dele', async () => {
+    const abrir = comAbridor(porta({ esquadria: { nome: 'P1', itemCode: '90843', descricao: 'Porta semi-oca' } }));
+    const botao = await screen.findByRole('button', { name: /Editar modelo/ });
+    await waitFor(() => expect(botao).toBeEnabled());
+    await userEvent.setup().click(botao);
+    expect(abrir).toHaveBeenCalledWith('ESQUADRIA', 'P1');
+  });
+
+  it('sem modelo salvo com esse nome o botão fica desligado e diz por quê', async () => {
+    comAbridor(porta({ esquadria: { nome: 'P9', itemCode: '', descricao: '' } }));
+    const botao = await screen.findByRole('button', { name: /Editar modelo/ });
+    expect(botao).toBeDisabled();
+    expect(botao.getAttribute('title')).toMatch(/P9/);
+  });
+
+  it('sem nome de modelo na peça: desligado, com o motivo', async () => {
+    comAbridor(porta());
+    const botao = await screen.findByRole('button', { name: /Editar modelo/ });
+    expect(botao).toBeDisabled();
+    expect(botao.getAttribute('title')).toBeTruthy();
+  });
+
+  it('fora do editor da planta (sem abridor) o botão não aparece', () => {
+    montar({ abertura: porta({ esquadria: { nome: 'P1', itemCode: '', descricao: '' } }) });
+    expect(screen.queryByRole('button', { name: /Editar modelo/ })).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ vi.mock('../../components/espelho3d/webglDisponivel', () => ({ webglDisponivel: 
 import TelaModelosDeComponentes from '../../components/blueprint/TelaModelosDeComponentes';
 import { ConfirmProvider } from '../../components/ui/confirm';
 import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
+import type { TipoDeEsquadria } from '../../services/blueprintOpeningTypeService';
 
 const nada = async () => {};
 const PAREDE: TipoDoCatalogo = {
@@ -32,7 +33,7 @@ const PAREDE: TipoDoCatalogo = {
 };
 const MURO: TipoDoCatalogo = { id: 'm1', organizationId: 'o1', familia: 'MURO', nome: 'Muro de divisa', propriedades: { familia: 'MURO', tipo: 'ALVENARIA', alturaMm: 2000, espessuraMm: 150 }, active: true };
 
-function tela(tipos: TipoDoCatalogo[], abrirModelo: { familia: string; nome: string } | null) {
+function tela(tipos: TipoDoCatalogo[], abrirModelo: { familia: string; nome: string } | null, esquadrias: TipoDeEsquadria[] = []) {
   return (
     <ConfirmProvider>
       <TelaModelosDeComponentes
@@ -41,7 +42,7 @@ function tela(tipos: TipoDoCatalogo[], abrirModelo: { familia: string; nome: str
           carregando: false, indisponivel: null, usos: new Map(), nomeDaOrg: () => 'Org', mostrarOrg: false,
           onRenomear: nada, onAtivar: nada, onExcluir: nada, onSemear: nada, onCopiar: nada, onCriar: nada, onEditarPropriedades: nada,
         }}
-        esquadrias={{ tipos: [], usos: new Map(), carregando: false, onGravar: nada, onAtivar: nada, onExcluir: nada, onSemear: nada }}
+        esquadrias={{ tipos: esquadrias, usos: new Map(), carregando: false, onGravar: nada, onAtivar: nada, onExcluir: nada, onSemear: nada }}
         modelosDoCatalogo={{ usos: () => 0, onGravar: nada }}
         composicoes={{ usos: () => 0, onGravar: nada }}
         abrirModelo={abrirModelo as never}
@@ -75,6 +76,28 @@ describe('Tela Modelos aberta num modelo (Editar modelo)', () => {
     expect(screen.queryByTestId('modelo-de-parede')).toBeNull();
     rerender(tela([PAREDE, MURO], { familia: 'PAREDE', nome: 'Alvenaria 14 (teste)' }));
     expect(screen.queryByTestId('modelo-de-parede')).toBeNull();
+  });
+
+  it('topo em "Todas" com o MESMO nome em duas organizações: abre o da organização da planta, não o primeiro da lista', () => {
+    // A parede guarda só o nome do modelo; com o topo em "Todas" o cadastro traz as duas organizações.
+    const daOutra: TipoDoCatalogo = { ...PAREDE, id: 'p-o1', organizationId: 'o1', propriedades: { familia: 'PAREDE', camadas: [{ itemCode: 'INT-BLOCO-CER-14', descricao: 'Bloco da outra org', espessuraMm: 140, funcao: 'VEDACAO' }] } };
+    const daPlanta: TipoDoCatalogo = { ...PAREDE, id: 'p-o2', organizationId: 'o2', propriedades: { familia: 'PAREDE', camadas: [{ itemCode: 'INT-BLOCO-CER-14', descricao: 'Bloco da org da planta', espessuraMm: 140, funcao: 'VEDACAO' }] } };
+    render(tela([daOutra, daPlanta], { familia: 'PAREDE', nome: 'Alvenaria 14 (teste)', organizationId: 'o2' } as never));
+    expect(screen.getByTestId('modelo-de-parede')).toBeTruthy();
+    expect(screen.queryAllByDisplayValue('Bloco da org da planta').length + screen.queryAllByText('Bloco da org da planta').length).toBeGreaterThan(0);
+    expect(screen.queryAllByDisplayValue('Bloco da outra org').length + screen.queryAllByText('Bloco da outra org').length).toBe(0);
+  });
+
+  it('porta ou janela (ESQUADRIA): Componentes › Janelas com o editor do modelo aberto — o da organização da planta', () => {
+    const base: TipoDeEsquadria = {
+      id: 'j3-o1', organizationId: 'o1', nome: 'J3', kind: 'window', widthMm: 1200, heightMm: 1200, sillMm: 900, embutida: false,
+      itemCode: '', descricao: 'da outra org', vidro: null, configuracao: null, materiais: {}, grupo: null, active: true, createdAt: '', updatedAt: '',
+    };
+    const daPlanta: TipoDeEsquadria = { ...base, id: 'j3-o2', organizationId: 'o2', descricao: 'da org da planta' };
+    render(tela([PAREDE], { familia: 'ESQUADRIA', nome: 'J3', organizationId: 'o2' } as never, [base, daPlanta]));
+    expect(screen.getByRole('tab', { name: /^Janelas/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/Editar o modelo "J3"/)).toBeTruthy();
+    expect(screen.getByLabelText('Descrição')).toHaveValue('da org da planta');
   });
 
   it('modelo que não está no cadastro: abre na família, sem editor', () => {

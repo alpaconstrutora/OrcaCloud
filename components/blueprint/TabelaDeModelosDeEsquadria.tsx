@@ -10,7 +10,7 @@
  * cada linha é uma variação, e a tabela abre agrupada pelo modelo (`grupo`; o modelo sem variações é o próprio grupo).
  * Quem chama grava e decide se atualiza as peças do desenho.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pencil, Plus, Power, Sprout } from 'lucide-react';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import ActionIconButton from '../ui/ActionIconButton';
@@ -38,6 +38,9 @@ interface Props {
   onSemear: (lista: DadosDoTipoDeEsquadria[]) => Promise<void>;
   /** A biblioteca de materiais da organização — o editor escolhe dela o material de cada parte (frente 3a). */
   materiais?: readonly Material[];
+  /** "Editar modelo" (14/12/2026): o modelo a abrir no editor assim que a tabela monta; `onAbriuNoEditor` avisa que abriu. */
+  abrirNoEditor?: TipoDeEsquadria | null;
+  onAbriuNoEditor?: () => void;
 }
 
 const COLUNAS: StandardTableColumn[] = [
@@ -60,10 +63,15 @@ export function medidasDaEsquadria(t: Pick<TipoDeEsquadria, 'widthMm' | 'heightM
   return `${cm(t.widthMm)} × ${cm(t.heightMm)} cm${t.sillMm > 0 ? ` · peitoril ${cm(t.sillMm)} cm` : ''}`;
 }
 
-export default function TabelaDeModelosDeEsquadria({ tipos, kinds, usos, carregando, indisponivel = null, onGravar, onAtivar, onExcluir, onSemear, materiais = [] }: Props) {
+export default function TabelaDeModelosDeEsquadria({ tipos, kinds, usos, carregando, indisponivel = null, onGravar, onAtivar, onExcluir, onSemear, materiais = [], abrirNoEditor = null, onAbriuNoEditor }: Props) {
   const confirmar = useConfirm();
   /** O editor aberto: `inicial` null = modelo novo. */
   const [editor, setEditor] = useState<{ inicial: TipoDeEsquadria | null } | null>(null);
+  useEffect(() => {
+    if (!abrirNoEditor) return;
+    setEditor({ inicial: abrirNoEditor });
+    onAbriuNoEditor?.();
+  }, [abrirNoEditor, onAbriuNoEditor]);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);

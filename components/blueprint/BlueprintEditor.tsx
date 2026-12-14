@@ -633,6 +633,8 @@ import TelaCatalogoDeTipos from './TelaCatalogoDeTipos';
 import TelaParametros, { usosPorChave } from './TelaParametros';
 import { deleteElementType, listAllElementTypes, renameElementType, saveElementType, setElementTypeActive, updateElementTypeProps, upsertElementTypes, type TipoDeElemento } from '../../services/blueprintElementTypeService';
 import { usosPorAssinatura } from '../../utils/blueprintCatalogoDeTipos';
+import { codigosDasSementes, materiaisQueFaltamParaAsSementes } from '../../utils/blueprintSementesDeComposicao';
+import { blueprintMaterialService } from '../../services/blueprintMaterialService';
 import { abrirCotacao, lancarNoPlano, nomeDaObra, preverCompras, type PreviaDeCompras } from '../../services/blueprintComprasService';
 import { somarDias } from '../../utils/blueprintCompras';
 import TelaWebhooks from './TelaWebhooks';
@@ -14019,7 +14021,24 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     onSemear: async (lista) => {
       const alvo = await resolverOrgDeEscrita('all-allowed');
       if (!alvo) throw new Error('Escolha a organização que recebe os padrões.');
-      erroDasOrgs((await forEachTargetOrg(alvo, (org) => upsertElementTypes(org, lista))).failed);
+      // MODELOS DE PAREDE (13/12/2026): os modelos de composição citam materiais da biblioteca — semear cria, na org,
+      // só os que faltam (ativos ou não: o código é único por org), e depois os modelos.
+      const codigos = codigosDasSementes(lista);
+      erroDasOrgs(
+        (
+          await forEachTargetOrg(alvo, async (org) => {
+            if (codigos.length > 0) {
+              const existentes = new Set((await blueprintMaterialService.byCodigos(org, codigos)).map((m) => m.codigo));
+              for (const m of materiaisQueFaltamParaAsSementes(lista, existentes)) await blueprintMaterialService.create(org, m);
+            }
+            await upsertElementTypes(org, lista);
+          })
+        ).failed,
+      );
+      if (codigos.length > 0) {
+        biblioteca.recarregar();
+        bibliotecaDaAparencia.recarregar();
+      }
       recarregarCatalogoDeTipos();
     },
     onCopiar: async (lista) => {

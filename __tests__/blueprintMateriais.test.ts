@@ -104,11 +104,11 @@ describe('biblioteca de materiais (E7.4)', () => {
     expect(semLambda.camadasSemLambda).toEqual(['X']);
   });
 
-  it('sementes: 12 códigos internos únicos, com densidade e λ onde faz sentido; resumo de uso soma e converte em massa/custo', () => {
-    expect(MATERIAIS_SEMENTE).toHaveLength(12);
-    expect(new Set(MATERIAIS_SEMENTE.map((s) => s.codigo)).size).toBe(12);
+  it('sementes: 30 códigos internos únicos, com densidade e λ onde faz sentido; resumo de uso soma e converte em massa/custo', () => {
+    expect(MATERIAIS_SEMENTE).toHaveLength(30);
+    expect(new Set(MATERIAIS_SEMENTE.map((s) => s.codigo)).size).toBe(30);
     expect(MATERIAIS_SEMENTE.every((s) => s.codigo.startsWith('INT-') && s.custo === 0 && s.fonte === 'INTERNA')).toBe(true);
-    expect(MATERIAIS_SEMENTE.filter((s) => s.condutividadeWmK != null)).toHaveLength(9);
+    expect(MATERIAIS_SEMENTE.filter((s) => s.condutividadeWmK != null)).toHaveLength(24);
     const m: Material = materialDaLinha(linha({ unidade: 'm³', custo: 600, densidade_kg_m3: 2500 }));
     const r = resumirUso(
       [

@@ -29,6 +29,7 @@ import {
   type FamiliaDeTipo,
   type PropriedadesDoTipo,
 } from './blueprintTipos';
+import { SEMENTES_DE_COMPOSICAO } from './blueprintSementesDeComposicao';
 
 /** O mínimo de um tipo para este módulo: o que a tela lista e compara. */
 export interface TipoDoCatalogo {
@@ -106,6 +107,9 @@ export const SEMENTES_DE_TIPOS: readonly SementeDeTipo[] = [
       propriedades: { familia: 'COMPONENTE', tipoId, familiaDoComponente: f.familia, larguraMm: f.larguraMm, profundidadeMm: f.profundidadeMm, alturaMm: f.alturaMm, ...(f.cotaMm ? { cotaMm: f.cotaMm } : {}) },
     };
   }),
+  // MODELOS DE COMPOSIÇÃO (13/12/2026): paredes, pisos, forros, revestimentos, estrutura com material e coberturas —
+  // no fim, para a ordem das sementes de antes não mudar.
+  ...SEMENTES_DE_COMPOSICAO,
 ];
 
 const chaveDe = (familia: FamiliaDeTipo, nome: string) => `${familia}::${nome.trim().toLowerCase()}`;

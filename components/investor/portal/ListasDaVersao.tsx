@@ -10,6 +10,9 @@
  * menos, cada um com "como é tratado" em destaque (a tabela de cinco colunas escondia a mitigação); os marcados
  * "Só uso interno" já chegam fora. Comparáveis, due diligence e os números detalhados do estudo são evidência —
  * ficam recolhidos em "Evidências do estudo", com o resumo à vista ("14 de 14 itens conferidos").
+ *
+ * 14/12/2026 (F5 do plano docs/planos/2026-12-14-imovib-mercado-do-painel.md): as leituras do Painel do mercado
+ * que o usuário marcou "Mostrar ao investidor" no estudo entram nas evidências — tabela congelada, recorte e data.
  */
 import React from 'react';
 import type { VersaoPublicada } from '../../../utils/imovibVersoes';
@@ -18,7 +21,8 @@ import { RISK_ROTULO } from '../../../types/risk';
 import { vsoDoComparavel, type ImovibComparable } from '../../../utils/imovibMercado';
 import { ROTULO_DA_SITUACAO_DD, resumoDaDueDiligence } from '../../ImovibDueDiligenceCard';
 import { Th, Td, fmtBRL } from '../../portal/PortalKit';
-import type { ImovibRisk, ImovibLandChecklistItem } from '../../../types';
+import type { ImovibRisk, ImovibLandChecklistItem, ImovibLeituraDoMercado } from '../../../types';
+import { descreverRecorte, type RecorteDaLeitura } from '../../../utils/opuraMarketLeituras';
 
 const pct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -68,14 +72,16 @@ const ListasDaVersao: React.FC<{
     const riscos = [...((versaoPublicada.relatorio?.riscos ?? []) as ImovibRisk[])].sort((a, b) => severidade(b) - severidade(a));
     const comparaveis = (versaoPublicada.relatorio?.comparaveis ?? []) as ImovibComparable[];
     const dd = (versaoPublicada.relatorio?.dueDiligence ?? []) as ImovibLandChecklistItem[];
+    const leituras = (versaoPublicada.relatorio?.leituras ?? []) as ImovibLeituraDoMercado[];
     const dia = hoje();
     const colunas = COLUNAS_DO_COMPARAVEL.filter(col => comparaveis.some(c => col.tem(c, dia)));
     const rdd = resumoDaDueDiligence(dd);
     const conferidos = `${rdd.ok} de ${rdd.total} itens conferidos${rdd.problema ? `, ${rdd.problema} com problema` : ''}`;
-    const temEvidencias = comparaveis.length > 0 || dd.length > 0 || !!detalhamento;
+    const temEvidencias = comparaveis.length > 0 || leituras.length > 0 || dd.length > 0 || !!detalhamento;
     if (!vazioVisivel && !riscos.length && !temEvidencias) return null;
     const partes = [
         comparaveis.length > 0 && `${comparaveis.length} ${comparaveis.length === 1 ? 'comparável' : 'comparáveis'} de mercado`,
+        leituras.length > 0 && `${leituras.length} ${leituras.length === 1 ? 'leitura' : 'leituras'} do mercado`,
         dd.length > 0 && `due diligence: ${conferidos}`,
         !!detalhamento && 'orçamento, fluxo anual e premissas',
     ].filter(Boolean) as string[];
@@ -142,6 +148,30 @@ const ListasDaVersao: React.FC<{
                                     ))}
                                 </tbody>
                             </table>
+                        </Bloco>
+                        <Bloco titulo="Mercado: leituras dos anúncios da região" temLinhas={leituras.length > 0} vazioVisivel={vazioVisivel}
+                            vazio='Nenhuma leitura do Painel do mercado marcada "Mostrar ao investidor" nesta versão (Premissas › Mercado do estudo).'>
+                            <ul className="divide-y divide-[#F1F1F3]">
+                                {leituras.map(l => (
+                                    <li key={l.id} className="py-3 space-y-2">
+                                        <div className="px-5">
+                                            <p className="text-sm font-medium text-[#1F2430]">{l.titulo}</p>
+                                            <p className="text-[12px] text-[#5F6573]">
+                                                {descreverRecorte(l.recorte as unknown as RecorteDaLeitura)} · Ópura Market, lido em {new Date(l.lida_em).toLocaleDateString('pt-BR')} · {l.n_anuncios === 1 ? '1 anúncio' : `${l.n_anuncios} anúncios`}
+                                            </p>
+                                        </div>
+                                        <table className="w-full" aria-label={l.titulo}>
+                                            <thead><tr>{l.tabela.colunas.map((c, i) => <Th key={c} className={i > 0 ? 'text-right' : undefined}>{c}</Th>)}</tr></thead>
+                                            <tbody className="divide-y divide-[#F1F1F3]">
+                                                {l.tabela.linhas.map((linha, n) => (
+                                                    <tr key={n}>{linha.map((v, i) => <Td key={i} className={i > 0 ? 'text-right tabular-nums' : undefined}>{v}</Td>)}</tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                        {l.nota && <p className="px-5 text-[12px] text-[#5F6573]">{l.nota}</p>}
+                                    </li>
+                                ))}
+                            </ul>
                         </Bloco>
                         <Bloco titulo="Due diligence do terreno" vazio="O estudo não registrou a due diligence nesta versão." temLinhas={dd.length > 0} vazioVisivel={vazioVisivel}>
                             <details>

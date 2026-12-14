@@ -158,7 +158,7 @@ export type SnapshotDaVersao = ImovibStudy & {
         riscos?: ImovibRisk[];
         dueDiligence?: ImovibLandChecklistItem[];
         socios?: ImovibPartner[];
-        /** Leituras do Painel do mercado (14/12/2026); fora da edição do investidor. */
+        /** Leituras do Painel do mercado (14/12/2026); ao investidor, só as marcadas `no_portal_investidor` (F5). */
         leituras?: ImovibLeituraDoMercado[];
     };
 };
@@ -215,6 +215,7 @@ export const CAMPOS_PARA_O_INVESTIDOR = {
     riscos: ['id', 'category', 'description', 'probability', 'impact', 'mitigation', 'status', 'sort_order'],
     dueDiligence: ['id', 'item_key', 'label', 'status', 'notes', 'sort_order'],
     socios: ['id', 'name', 'share_percent', 'capital_percent', 'sort_order'],
+    leituras: ['id', 'leitura', 'titulo', 'recorte', 'tabela', 'nota', 'n_anuncios', 'lida_em', 'ordem', 'no_portal_investidor'],
 } as const;
 
 const so = <T>(lista: T[] | undefined, campos: readonly string[]): T[] =>
@@ -242,6 +243,8 @@ export function versaoPublicadaDoSnapshot(
             riscos: so(relatorio?.riscos?.filter(r => !r.so_interno), C.riscos),
             dueDiligence: so(relatorio?.dueDiligence, C.dueDiligence),
             socios: so(relatorio?.socios, C.socios),
+            // Leituras do Painel do mercado: só as marcadas "Mostrar ao investidor" (F5, 14/12/2026).
+            leituras: so(relatorio?.leituras?.filter(l => l.no_portal_investidor), C.leituras),
         },
         versao,
         organizacao,

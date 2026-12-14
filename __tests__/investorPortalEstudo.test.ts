@@ -64,7 +64,9 @@ describe('contrato com a função publicada (versão publicada pela oportunidade
         .sort((a, b) => (a.match(/\d{14}/)?.[0] ?? '').localeCompare(b.match(/\d{14}/)?.[0] ?? ''))
         .pop()!}`, 'utf-8');
     const sql = ultimaQueDefine('fn_investor_portal_get_versao');
-    const chave = (k: string) => new RegExp(`'${k}'\\s*,`).test(sql);
+    // Desde a landing (aplicar_20271204200000) a resposta é montada no miolo, que o portal chama.
+    const miolo = ultimaQueDefine('fn_oportunidade_versao_do_investidor');
+    const chave = (k: string) => new RegExp(`'${k}'\\s*,`).test(miolo);
 
     it('serve o snapshot da versão publicada na oportunidade, não o estudo vivo', () => {
         expect(sql).toMatch(/imovib_version_id/);
@@ -92,22 +94,25 @@ describe('contrato com a função publicada (versão publicada pela oportunidade
     it('as listas do relatório vão recortadas, com os mesmos campos do front', async () => {
         const { CAMPOS_PARA_O_INVESTIDOR } = await import('../utils/imovibVersoes');
         for (const [lista, campos] of Object.entries(CAMPOS_PARA_O_INVESTIDOR)) {
-            expect(sql, lista).toContain(`ARRAY[${campos.map(c => `'${c}'`).join(', ')}]`);
+            expect(miolo, lista).toContain(`ARRAY[${campos.map(c => `'${c}'`).join(', ')}]`);
         }
-        expect(sql).not.toMatch(/'relatorio',\s*COALESCE\(v_ver\.snapshot -> 'relatorio'/);
+        expect(miolo).not.toMatch(/'relatorio',\s*COALESCE\(v_ver\.snapshot -> 'relatorio'/);
+        // F5 (14/12/2026): leituras do Painel do mercado só as marcadas "Mostrar ao investidor".
+        expect(miolo).toMatch(/'leituras',[\s\S]*WHERE COALESCE\(\(x ->> 'no_portal_investidor'\)::boolean, FALSE\)/);
+        expect(miolo).toMatch(/REVOKE ALL ON FUNCTION public\.fn_oportunidade_versao_do_investidor\(public\.investor_opportunities\) FROM PUBLIC, anon, authenticated/);
     });
 
     it('tira do link toda coluna interna de governança (parecer, notas, mínimos) e as listas penduradas', async () => {
         const { CHAVES_INTERNAS_DO_ESTUDO } = await import('../utils/imovibVersoes');
-        const fora = /snapshot\s*-\s*ARRAY\[([^\]]*)\]/i.exec(sql)?.[1] ?? '';
+        const fora = /snapshot\s*-\s*ARRAY\[([^\]]*)\]/i.exec(miolo)?.[1] ?? '';
         for (const k of [...CHAVES_INTERNAS_DO_ESTUDO, 'cenarios', 'relatorio', 'calculo']) {
             expect(fora, k).toContain(`'${k}'`);
         }
     });
 
     it('Fase 6: o cálculo congelado vai em chave própria, só a parte do investidor', () => {
-        expect(sql).toMatch(/'calculo',\s*v_ver\.snapshot -> 'calculo' -> 'investidor'/);
-        expect(sql).not.toMatch(/'interno'/);
+        expect(miolo).toMatch(/'calculo',\s*v_ver\.snapshot -> 'calculo' -> 'investidor'/);
+        expect(miolo).not.toMatch(/'interno'/);
     });
 });
 

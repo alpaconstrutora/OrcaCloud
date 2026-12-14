@@ -220,9 +220,11 @@ describe('relatório', () => {
     expect(mercado.tabelas[0].linhas).toEqual([['Centro', 'R$ 6.198']]); // texto congelado: passa como foi gravado
   });
 
-  it('edição do investidor: sem as leituras', () => {
+  it('edição do investidor: sem as leituras não marcadas "Mostrar ao investidor" (F5)', () => {
     const mercado = secoesDoRelatorio(base, { edicao: 'investidor' }).find(s => s.id === 'mercado')!;
     expect(mercado.tabelas).toEqual([]);
     expect(mercado.vazio).toContain('Sem comparáveis');
+    const marcada = secoesDoRelatorio({ ...base, leituras: [{ ...leitura, no_portal_investidor: true }] }, { edicao: 'investidor' }).find(s => s.id === 'mercado')!;
+    expect(marcada.tabelas[0].linhas).toEqual([['Centro', 'R$ 6.198']]);
   });
 });

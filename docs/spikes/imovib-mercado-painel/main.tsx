@@ -14,6 +14,8 @@ import { createRoot } from 'react-dom/client';
 import '../../../index.css';
 import ImovibMercadoDoPainel from '../../../components/ImovibMercadoDoPainel';
 import ImovibComparaveisCard from '../../../components/ImovibComparaveisCard';
+import ListasDaVersao from '../../../components/investor/portal/ListasDaVersao';
+import { versaoPublicadaDoSnapshot, type VersaoPublicada } from '../../../utils/imovibVersoes';
 import type { ImovibComparable } from '../../../utils/imovibMercado';
 import { ToastProvider } from '../../../components/ui/toast';
 import { ConfirmProvider } from '../../../components/ui/confirm';
@@ -60,6 +62,11 @@ s.atualizarLeitura = async (id: string, l: Partial<ImovibLeituraDoMercado>) => {
     return gravadas[i];
 };
 
+s.marcarLeituraParaInvestidor = async (id: string, mostrar: boolean) => {
+    const i = gravadas.findIndex(x => x.id === id);
+    gravadas[i] = { ...gravadas[i], no_portal_investidor: mostrar };
+};
+
 // Comparáveis (F3): em memória; window.__COMPARAVEIS__ para o passeio conferir.
 const comparaveis: ImovibComparable[] = [];
 (window as unknown as { __COMPARAVEIS__: ImovibComparable[] }).__COMPARAVEIS__ = comparaveis;
@@ -77,6 +84,19 @@ const estudo = {
     blocks: baseStudy({}).blocks.map(b => ({ ...b, sales_price_sqm: 8_000 })),
 };
 
+/** F5: o que o investidor veria se a versão fosse congelada agora (as mesmas funções do portal). */
+function PreviaDoPortal() {
+    const [vp, setVp] = React.useState<VersaoPublicada | null>(null);
+    const montar = () => setVp(versaoPublicadaDoSnapshot({ ...estudo, relatorio: { leituras: [...gravadas] } } as never,
+        { id: 'v', label: 'Harness', created_at: new Date().toISOString() }, { name: null, logo_url: null }));
+    return (
+        <section aria-label="Prévia do portal (harness)" className="space-y-3">
+            <button type="button" onClick={montar} className="h-9 px-3.5 bg-white border border-gray-200 rounded-[6px] text-[13px]">Ver como o investidor</button>
+            {vp && <ListasDaVersao versaoPublicada={vp} vazioVisivel />}
+        </section>
+    );
+}
+
 function Casca() {
     const [lugar, setLugar] = React.useState<{ c: string | null; b: string | null }>({ c: fx.cidade.id, b: centro.id });
     return (
@@ -87,6 +107,7 @@ function Casca() {
                     onEscolherLugar={(c, b) => setLugar({ c, b })} />
                 <ImovibComparaveisCard study={estudo as never} onUsarVso={() => undefined} tipoDaCurva="linear"
                     marketCityId={lugar.c} marketNeighborhoodId={lugar.b} />
+                <PreviaDoPortal />
             </main>
         </div>
     );

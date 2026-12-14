@@ -156,6 +156,47 @@ describe('riscos e evidências na tela', () => {
     });
 });
 
+describe('leituras do Painel do mercado: ao investidor só as marcadas (F5, 14/12/2026)', () => {
+    const leitura = (id: string, no_portal_investidor: boolean) => ({
+        id, study_id: 'e', leitura: 'm2_por_bairro', titulo: `R$/m² por bairro ${id}`, criado_por: 'alguem@empresa', ordem: 0, created_at: '2026-12-14T12:00:00Z',
+        recorte: { praca: { id: 'c1', nome: 'Cambuí' }, bairro: { id: 'b1', nome: 'Centro' }, tipo: 'Apartamento', padrao: 'Todos' },
+        tabela: { colunas: ['Bairro', 'R$/m² mediano'], linhas: [['Centro', 'R$ 6.198']] }, nota: 'Medianas.', n_anuncios: 49, lida_em: '2026-12-14T12:00:00Z',
+        no_portal_investidor,
+    });
+    const snapshot = { ...baseStudy(), relatorio: { leituras: [leitura('marcada', true), leitura('interna', false)] } };
+
+    it('a versão do investidor (prévia do gestor) leva só as marcadas, sem quem gravou', () => {
+        const vp = versaoPublicadaDoSnapshot(snapshot as never, { id: 'v', label: 'V', created_at: '2026-12-14T12:00:00Z' }, { name: null, logo_url: null });
+        expect((vp.relatorio.leituras ?? []).map(l => l.id)).toEqual(['marcada']);
+        expect('criado_por' in (vp.relatorio.leituras ?? [])[0]).toBe(false);
+    });
+
+    it('o relatório do investidor também; o interno mostra todas', () => {
+        const d = { study: baseStudy(), comparaveis: [], riscos: [], cenarios: [], dueDiligence: [], socios: [], leituras: snapshot.relatorio.leituras as never, hoje: '2026-12-14' };
+        const tabelas = (edicao?: 'investidor') => secoesDoRelatorio(d as never, edicao ? { edicao } : {}).find(s => s.id === 'mercado')!.tabelas!.map(t => t.titulo);
+        expect(tabelas('investidor')).toEqual([expect.stringMatching(/^R\$\/m² por bairro marcada · /)]);
+        expect(tabelas()).toHaveLength(2);
+    });
+
+    it('no portal: nas evidências, com recorte, data e a tabela congelada', async () => {
+        const vp = { relatorio: { leituras: [leitura('marcada', true)] } } as unknown as VersaoPublicada;
+        render(<ListasDaVersao versaoPublicada={vp} />);
+        expect(screen.getByText('1 leitura do mercado')).toBeTruthy();
+        const bloco = screen.getByRole('region', { name: 'Mercado: leituras dos anúncios da região' });
+        expect(within(bloco).getByText(/Cambuí › Centro · Apartamento · todos os padrões · Ópura Market, lido em 14\/12\/2026 · 49 anúncios/)).toBeTruthy();
+        expect(within(within(bloco).getByRole('table', { name: 'R$/m² por bairro marcada' })).getByText('R$ 6.198')).toBeTruthy();
+    });
+
+    it('gestor sem leitura marcada vê onde marcar; investidor não vê a seção', () => {
+        const vazio = { relatorio: { leituras: [] } } as unknown as VersaoPublicada;
+        const { unmount } = render(<ListasDaVersao versaoPublicada={vazio} vazioVisivel />);
+        expect(screen.getByText(/Nenhuma leitura do Painel do mercado marcada "Mostrar ao investidor"/)).toBeTruthy();
+        unmount();
+        render(<ListasDaVersao versaoPublicada={vazio} />);
+        expect(screen.queryByRole('region', { name: 'Mercado: leituras dos anúncios da região' })).toBeNull();
+    });
+});
+
 describe('publicar com VPL negativo avisa', () => {
     it('texto do aviso só com VPL negativo', () => {
         expect(avisoDeRetornoAbaixoDaTaxa({ vpl: 100, tirAnual: 20 })).toBeNull();

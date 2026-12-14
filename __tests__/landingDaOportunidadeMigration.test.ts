@@ -4,15 +4,14 @@
  * ser encaminhado), então a segurança mora toda no banco.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { CAMPOS_PARA_O_INVESTIDOR } from '../utils/imovibVersoes';
 
 const ARQUIVO = path.resolve(__dirname, '../supabase/migrations/aplicar_20271204200000_landing_da_oportunidade.sql');
 const sql = () => readFileSync(ARQUIVO, 'utf-8').replace(/--.*$/gm, '');
 /** Corpo de uma função (do CREATE até o fim do bloco $…$). */
-const corpo = (funcao: string) => {
-    const s = sql();
+const corpo = (funcao: string, s = sql()) => {
     const i = s.search(new RegExp(String.raw`CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.${funcao}\(`, 'i'));
     expect(i, funcao).toBeGreaterThanOrEqual(0);
     const resto = s.slice(i);
@@ -46,7 +45,12 @@ describe('migration da landing da oportunidade', () => {
     });
 
     it('o miolo filtra risco só de uso interno e recorta como o front', () => {
-        const m = corpo('fn_oportunidade_versao_do_investidor');
+        // A definição que vale é a da migration mais recente que recria o miolo (F5 de 14/12 acrescentou as leituras).
+        const pasta = path.dirname(ARQUIVO);
+        const cria = /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.fn_oportunidade_versao_do_investidor\(/i;
+        const ultima = readdirSync(pasta).filter(f => f.endsWith('.sql') && cria.test(readFileSync(path.join(pasta, f), 'utf-8')))
+            .sort((a, b) => (a.match(/\d{14}/)?.[0] ?? '').localeCompare(b.match(/\d{14}/)?.[0] ?? '')).pop()!;
+        const m = corpo('fn_oportunidade_versao_do_investidor', readFileSync(path.join(pasta, ultima), 'utf-8').replace(/--.*$/gm, ''));
         expect(m).toMatch(/so_interno/);
         for (const [lista, campos] of Object.entries(CAMPOS_PARA_O_INVESTIDOR)) {
             expect(m, lista).toContain(`ARRAY[${campos.map(c => `'${c}'`).join(', ')}]`);

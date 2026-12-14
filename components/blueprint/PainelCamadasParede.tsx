@@ -16,7 +16,8 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowLeftRight, ChevronDown, ChevronUp, GripVertical, Layers, Plus, Search } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, ChevronUp, GripVertical, Layers, Pencil, Plus, Search } from 'lucide-react';
+import { useAbrirModelo } from './abrirModeloContexto';
 import type { CamadaParede, FuncaoCamada, HachuraDaCamada, QuantidadeCamada, Wall } from '../../utils/blueprintKernel';
 import CampoDeHachura, { camadaComHachura } from './CampoDeHachura';
 import { somaDasCamadas } from '../../utils/blueprintKernel';
@@ -386,6 +387,8 @@ function BlocoDoModelo({
 }) {
   const atual = parede.modelo ?? '';
   const doCatalogo = atual ? modelos.find((t) => t.nome === atual) ?? null : null;
+  /** "Editar modelo" (14/12/2026): o modelo da parede em Gerenciar › Modelos — só o do catálogo, só dentro do editor. */
+  const abrirModelo = useAbrirModelo();
   const ajustada = !!doCatalogo && !paredeIgualAoModelo(parede, camadasDoModelo(doCatalogo.propriedades));
   const grupos = new Map<string, TipoDeElemento[]>();
   const soltos: TipoDeElemento[] = [];
@@ -412,7 +415,7 @@ function BlocoDoModelo({
           aria-label="Modelo de parede"
           title={
             vazio && !atual
-              ? 'Nenhum modelo de parede nesta organização — crie em Modelos › Paredes'
+              ? 'Nenhum modelo de parede nesta organização — crie em Gerenciar › Modelos › Paredes'
               : 'Aplica o modelo: as camadas dele, com a face externa voltada para fora do ambiente'
           }
           className="h-9 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-500 enabled:hover:border-gray-400"
@@ -435,6 +438,17 @@ function BlocoDoModelo({
           >
             <ArrowLeftRight className="h-[15px] w-[15px]" />
             Virar faces
+          </button>
+        )}
+        {doCatalogo && abrirModelo && (
+          <button
+            type="button"
+            onClick={() => abrirModelo('PAREDE', doCatalogo.nome)}
+            title={`Abre ${doCatalogo.nome} em Gerenciar › Modelos — editar o modelo pergunta se atualiza as paredes`}
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95"
+          >
+            <Pencil className="h-[15px] w-[15px]" />
+            Editar modelo
           </button>
         )}
       </div>

@@ -24,6 +24,7 @@ import PainelCamadasParede from '../../components/blueprint/PainelCamadasParede'
 import { ConfirmProvider } from '../../components/ui/confirm';
 import { point, type CamadaParede, type Wall } from '../../utils/blueprintKernel';
 import type { TipoDeElemento } from '../../services/blueprintElementTypeService';
+import { AbrirModeloContexto } from '../../components/blueprint/abrirModeloContexto';
 
 const COMPOSICAO: CamadaParede[] = [
   { espessuraMm: 25, itemCode: '87879', descricao: 'Reboco externo', funcao: 'REVESTIMENTO' },
@@ -331,5 +332,41 @@ describe('painel de camadas · modelo de parede', () => {
   it('o painel não tem mais o "Salvar tipo" antigo', () => {
     montar({ modelos: MODELOS, aoAplicarModelo: vi.fn() });
     expect(screen.queryByRole('button', { name: /salvar tipo/i })).toBeNull();
+  });
+});
+
+// "EDITAR MODELO" (14/12/2026, docs/planos/2026-12-14-aba-gerenciar-e-editar-modelo.md): o "Editar tipo" do Revit.
+describe('painel de camadas · Editar modelo', () => {
+  function comAbridor(p: Partial<Wall>) {
+    const abrir = vi.fn();
+    render(
+      <AbrirModeloContexto.Provider value={abrir}>
+        <ConfirmProvider>
+          <PainelCamadasParede parede={parede(p)} medidas={MEDIDAS} aoMudar={vi.fn()} modelos={MODELOS} aoAplicarModelo={vi.fn()} />
+        </ConfirmProvider>
+      </AbrirModeloContexto.Provider>,
+    );
+    return abrir;
+  }
+
+  it('parede com modelo do catálogo: "Editar modelo" abre Modelos › Paredes nele', async () => {
+    const abrir = comAbridor({ modelo: 'Externa 19' });
+    await userEvent.click(screen.getByRole('button', { name: 'Editar modelo' }));
+    expect(abrir).toHaveBeenCalledWith('PAREDE', 'Externa 19');
+  });
+
+  it('parede sem modelo: sem o botão', () => {
+    comAbridor({ modelo: undefined });
+    expect(screen.queryByRole('button', { name: 'Editar modelo' })).toBeNull();
+  });
+
+  it('modelo fora do catálogo: sem o botão', () => {
+    comAbridor({ modelo: 'Antigo' });
+    expect(screen.queryByRole('button', { name: 'Editar modelo' })).toBeNull();
+  });
+
+  it('sem abridor (fora do editor): sem o botão', () => {
+    montar({ parede: parede({ modelo: 'Externa 19' }), modelos: MODELOS, aoAplicarModelo: vi.fn() });
+    expect(screen.queryByRole('button', { name: 'Editar modelo' })).toBeNull();
   });
 });

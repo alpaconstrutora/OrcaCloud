@@ -15,6 +15,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BookmarkPlus } from 'lucide-react';
 import { forEachTargetOrg, useOrgContext, useOrgWriteTarget } from '../../hooks/useOrgContext';
+import { useAbrirModelo } from './abrirModeloContexto';
 import { listElementTypes, saveElementType, type TipoDeElemento } from '../../services/blueprintElementTypeService';
 import {
   ROTULO_DA_FAMILIA_DE_TIPO,
@@ -90,6 +91,10 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
   // semente não recebia as peças dela — revisão final do guarda-corpo por peças, 10/12/2026).
   const tipoAtual = tipos.find((t) => assinaturaDoTipo(t.propriedades) === assinaturaAtual) ?? null;
   const doLote = modeloDaPeca ? (tipos.find((t) => t.nome === modeloDaPeca) ?? null) : null;
+  // "Editar modelo" (14/12/2026): o modelo da peça (pelo nome; sem nome, o de mesma assinatura), se está no cadastro.
+  // Só para modelo — o tipo de ponto de instalação não mora em Gerenciar › Modelos.
+  const abrirModelo = useAbrirModelo();
+  const modeloParaEditar = nomeDoItem === 'modelo' && abrirModelo ? (modeloDaPeca ? doLote : tipoAtual) : null;
   const motivoDoLote = !lote || !modeloDaPeca
     ? null
     : carregado === null
@@ -164,6 +169,19 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
           <>
             {' · '}
             {comAMesmaAssinatura === 1 ? 'só esta peça' : `${comAMesmaAssinatura} peças iguais no desenho`}
+          </>
+        )}
+        {modeloParaEditar && abrirModelo && (
+          <>
+            {' · '}
+            <button
+              type="button"
+              onClick={() => abrirModelo(familia, modeloParaEditar.nome)}
+              title={`Abre ${modeloParaEditar.nome} em Gerenciar › Modelos — editar o modelo pergunta se atualiza as peças`}
+              className="font-medium text-blue-700 underline-offset-2 transition-colors hover:text-blue-800 hover:underline pointer-coarse:-my-1.5 pointer-coarse:py-1.5"
+            >
+              Editar modelo
+            </button>
           </>
         )}
       </p>

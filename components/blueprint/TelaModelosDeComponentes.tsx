@@ -18,7 +18,7 @@
  * Coberturas: as composições em camadas, `EditorDeModeloDeComposicao`) e Componentes (as sete de antes). Pisos, forros,
  * estrutura e coberturas saíram da tela Tipos, que ficou só com os pontos de instalação.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
 import TelaCatalogoDeTipos from './TelaCatalogoDeTipos';
 import TabelaDeModelosDeEsquadria from './TabelaDeModelosDeEsquadria';
@@ -80,12 +80,22 @@ interface Props {
   abaInicial?: Aba;
   /** "Criar modelo a partir desta parede": abre o editor de parede novo com estas camadas. */
   novoAPartirDe?: { familia: FamiliaDeComposicao; propriedades: PropriedadesDoTipo } | null;
+  /**
+   * "Editar modelo" (14/12/2026, o "Editar tipo" do Revit): abre na família do modelo com o editor dele aberto. Com o
+   * cadastro ainda carregando, abre quando o modelo chega — uma vez só (fechado, não reabre).
+   */
+  abrirModelo?: { familia: FamiliaDeTipo; nome: string } | null;
 }
 
 const SEM_MATERIAIS: readonly Material[] = [];
 
-export default function TelaModelosDeComponentes({ catalogo, esquadrias, materiais = SEM_MATERIAIS, modelosDoCatalogo, composicoes, abaInicial, novoAPartirDe }: Props) {
-  const [aba, setAba] = useState<Aba>(abaInicial ?? (composicoes ? 'paredes' : 'portas'));
+/** A aba de uma família (Construção ou Componentes); undefined = família que não mora nesta tela. */
+function abaDaFamilia(familia: FamiliaDeTipo): Aba | undefined {
+  return (ABAS_DE_CONSTRUCAO.find((a) => a.familia === familia) ?? ABAS.find((a) => a.familia === familia))?.id;
+}
+
+export default function TelaModelosDeComponentes({ catalogo, esquadrias, materiais = SEM_MATERIAIS, modelosDoCatalogo, composicoes, abaInicial, novoAPartirDe, abrirModelo }: Props) {
+  const [aba, setAba] = useState<Aba>((abrirModelo && abaDaFamilia(abrirModelo.familia)) ?? abaInicial ?? (composicoes ? 'paredes' : 'portas'));
   const construcao = ABAS_DE_CONSTRUCAO.find((a) => a.id === aba) ?? null;
   const faixa: Faixa = construcao ? 'construcao' : 'componentes';
   const atual = ABAS.find((a) => a.id === aba) ?? ABAS[0];
@@ -95,6 +105,18 @@ export default function TelaModelosDeComponentes({ catalogo, esquadrias, materia
   const [editorDeComposicao, setEditorDeComposicao] = useState<{ familia: FamiliaDeComposicao; inicial: TipoDoCatalogo | null; copiaDe?: PropriedadesDoTipo | null } | null>(
     novoAPartirDe ? { familia: novoAPartirDe.familia, inicial: null, copiaDe: novoAPartirDe.propriedades } : null,
   );
+  // "Editar modelo": o editor do modelo pedido, quando ele está no cadastro — uma vez só.
+  const modeloJaAberto = useRef(false);
+  useEffect(() => {
+    if (!abrirModelo || modeloJaAberto.current) return;
+    const t = catalogo.tipos.find((x) => x.familia === abrirModelo.familia && x.nome === abrirModelo.nome);
+    if (!t) return;
+    const deConstrucao = ABAS_DE_CONSTRUCAO.find((a) => a.familia === t.familia);
+    if (deConstrucao && composicoes) setEditorDeComposicao({ familia: deConstrucao.familia, inicial: t });
+    else if (modelosDoCatalogo && ABAS.some((a) => a.familia === t.familia)) setEditor({ familia: t.familia as FamiliaComVariacoes, inicial: t });
+    else return;
+    modeloJaAberto.current = true;
+  }, [abrirModelo, catalogo.tipos, composicoes, modelosDoCatalogo]);
   const gravarComposicao = async (g: GravacaoDeComposicao) => {
     await composicoes!.onGravar(g);
     setEditorDeComposicao(null);

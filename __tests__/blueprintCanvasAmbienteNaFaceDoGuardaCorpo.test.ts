@@ -59,7 +59,7 @@ function contextoFalso() {
       expect(r.regra).toBe('evenodd');
       return r.caminhos.filter((c) => dentro(p, c)).length % 2 === 1;
     });
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, recortes, pintado, pilha: () => pilha };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, recortes, pintado, pilha: () => pilha, chamadas: () => recortes.length + pilha };
 }
 
 const gc = (over: Partial<GuardaCorpo>): GuardaCorpo => ({
@@ -88,6 +88,21 @@ describe('recortarForaDosGuardaCorpos', () => {
     expect(pintado(paraTela({ x: 500, y: 500 }))).toBe(true);
   });
 
+  it('sem guarda-corpo (ou só corrimão): nenhuma chamada ao contexto — o desenho sem varanda fica IDÊNTICO', () => {
+    for (const lista of [[], [gc({ tipo: 'CORRIMAO' })]]) {
+      const { ctx, recortes, pilha } = contextoFalso();
+      expect(recortarForaDosGuardaCorpos(ctx, lista, [], paraTela, 1000, 1000)).toBe(false);
+      expect(recortes).toHaveLength(0);
+      expect(pilha()).toBe(0);
+    }
+  });
+
+  it('com guarda-corpo: salva o contexto UMA vez antes de recortar e avisa quem chama (que restaura)', () => {
+    const { ctx, pilha } = contextoFalso();
+    expect(recortarForaDosGuardaCorpos(ctx, [gc({}), gc({ id: 'b' })], [], paraTela, 1000, 1000)).toBe(true);
+    expect(pilha()).toBe(1);
+  });
+
   it('sem espessura: a nominal (a mesma da área útil); corrimão não recorta', () => {
     const { ctx, pintado, recortes } = contextoFalso();
     recortarForaDosGuardaCorpos(ctx, [gc({}), gc({ id: 'c', tipo: 'CORRIMAO', pontos: [point(0, 1000), point(3000, 1000)] })], [], paraTela, 1000, 1000);
@@ -105,7 +120,8 @@ describe('BlueprintCanvas: o preenchimento do ambiente e o realce da ferramenta 
     const trecho = fonte.slice(i, fonte.indexOf('// F7 — REGIÕES NO PLANO DE FUNDO', i));
     expect(trecho).toMatch(/recortarForaDosGuardaCorpos\(ctx, guardaCorpos, paredesDoNivel/);
     expect(trecho.indexOf('recortarForaDosGuardaCorpos(')).toBeLessThan(trecho.indexOf("ctx.fill('evenodd')"));
-    expect(trecho).toMatch(/ctx\.restore\(\)/);
+    expect(trecho).toMatch(/const recortou = recortarForaDosGuardaCorpos\(/);
+    expect(trecho).toMatch(/if \(recortou\) ctx\.restore\(\)/);
   });
   it('o realce do ambiente sob o cursor também', () => {
     const i = fonte.indexOf('// AMBIENTE SOB O CURSOR (F2)');

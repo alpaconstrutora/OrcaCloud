@@ -363,7 +363,9 @@ export function desenharContornoDasUnidades(
  * contexto FORA da faixa de cada guarda-corpo (a do PDF/DXF; sem espessura, a nominal — a mesma da área útil).
  *
  * Um `clip` por faixa: cada um intersecta o anterior, então a sobreposição de duas faixas no canto também sai (num
- * caminho só, o par-ímpar a devolveria). Quem chama faz `save()` antes e `restore()` depois.
+ * caminho só, o par-ímpar a devolveria). Faz o `save()` antes do primeiro recorte e devolve `true`; quem chama faz o
+ * `restore()`. Sem guarda-corpo, NENHUMA chamada ao contexto: o desenho sem varanda fica idêntico, chamada a chamada
+ * (o registro de `BlueprintCanvasAnotacoesEletricas` prende isso).
  */
 export function recortarForaDosGuardaCorpos(
   ctx: CanvasRenderingContext2D,
@@ -372,11 +374,14 @@ export function recortarForaDosGuardaCorpos(
   paraTela: (p: { x: number; y: number }) => { x: number; y: number },
   largura: number,
   altura: number,
-): void {
+): boolean {
+  let salvou = false;
   for (const g of guardaCorpos) {
     if (g.tipo !== 'GUARDA_CORPO') continue;
     for (const t of tracosSimplesDoGuardaCorpo(g, paredes)) {
       if (!t.fechado || t.pontos.length < 3) continue;
+      if (!salvou) ctx.save();
+      salvou = true;
       ctx.beginPath();
       ctx.rect(0, 0, largura, altura);
       const q0 = paraTela(t.pontos[0]);
@@ -389,6 +394,7 @@ export function recortarForaDosGuardaCorpos(
       ctx.clip('evenodd');
     }
   }
+  return salvou;
 }
 const MEIO_TOM_POR_CONTEXTO = new WeakMap<CanvasRenderingContext2D, FatorDoMeioTom>();
 export function instalarMeioTom(ctx: CanvasRenderingContext2D): FatorDoMeioTom {
@@ -4257,8 +4263,7 @@ export default function BlueprintCanvas({
 
     // Ambientes derivados — pintados antes das paredes para ficarem por baixo.
     // Fora da faixa do guarda-corpo: a varanda para na face interna dele, como o ambiente na da parede.
-    ctx.save();
-    recortarForaDosGuardaCorpos(ctx, guardaCorpos, paredesDoNivel, paraTela, tamanho.w, tamanho.h);
+    const recortou = recortarForaDosGuardaCorpos(ctx, guardaCorpos, paredesDoNivel, paraTela, tamanho.w, tamanho.h);
     for (const s of mostrarPreenchimentoAmbientes ? ambientesDoNivel : []) {
       meioTom(atenuados.has(s.id));
       if (s.ring.length < 3) continue;
@@ -4316,7 +4321,7 @@ export default function BlueprintCanvas({
     }
     // O meio-tom volta ANTES do restore: o fator e o alfa real voltam juntos ao que eram no save.
     meioTom(false);
-    ctx.restore();
+    if (recortou) ctx.restore();
 
     // F7 — REGIÕES NO PLANO DE FUNDO: logo depois do piso, ABAIXO das paredes e dos móveis (o
     // tapete que não cobre o sofá). Só a região hachurada vai para cá (invariante do kernel).
@@ -4354,8 +4359,7 @@ export default function BlueprintCanvas({
     // vai nomear. Por baixo das paredes, como o preenchimento: tinge o interior,
     // não a alvenaria. Os furos ficam de fora (`evenodd`) — o pátio não é a casa.
     if (ambienteRealcado && ambienteRealcado.ring.length >= 3) {
-      ctx.save();
-      recortarForaDosGuardaCorpos(ctx, guardaCorpos, paredesDoNivel, paraTela, tamanho.w, tamanho.h);
+      const recortouRealce = recortarForaDosGuardaCorpos(ctx, guardaCorpos, paredesDoNivel, paraTela, tamanho.w, tamanho.h);
       ctx.fillStyle = 'rgba(37, 99, 235, 0.18)';
       ctx.strokeStyle = 'rgba(37, 99, 235, 0.9)';
       ctx.lineWidth = 2;
@@ -4372,7 +4376,7 @@ export default function BlueprintCanvas({
       }
       ctx.fill('evenodd');
       ctx.stroke();
-      ctx.restore();
+      if (recortouRealce) ctx.restore();
     }
 
     // HUMANIZADA (E8.4): a SOMBRA das paredes, sob as paredes e sobre os pisos.

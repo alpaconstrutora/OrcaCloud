@@ -19,6 +19,7 @@ const svc = vi.hoisted(() => ({
     salvarLeituras: vi.fn(),
     removerLeitura: vi.fn(),
     atualizarLeitura: vi.fn(),
+    marcarLeituraParaInvestidor: vi.fn(),
 }));
 const market = vi.hoisted(() => ({
     getTerrainStudy: vi.fn(), listCities: vi.fn(), listListings: vi.fn(), listNeighborhoods: vi.fn(),
@@ -246,6 +247,42 @@ describe('Premissas › Mercado', () => {
             }));
             expect(await screen.findByText(/atualizada em 14\/12\/2026 \(gravada em 01\/12\/2026\) · 10 anúncios/)).toBeTruthy();
             expect(screen.getByText(/Vila Apagada · Apartamento · todos os padrões · lida em 01\/12\/2026 · 3 anúncios/)).toBeTruthy();
+        });
+
+        it('"Mostrar ao investidor" (F5): desligada por padrão; marcar grava e o resumo conta', async () => {
+            const gravada = {
+                id: 'l1', study_id: 'estudo-teste', leitura: 'm2_por_bairro', titulo: 'R$/m² por bairro',
+                recorte: { praca: { id: 'c1', nome: 'Cambuí' }, bairro: null, tipo: 'Apartamento', padrao: 'Todos' },
+                tabela: { colunas: ['Bairro', 'R$/m² mediano'], linhas: [['Centro', 'R$ 7.500']] }, nota: null,
+                n_anuncios: 10, lida_em: '2026-12-14T12:00:00Z', criado_por: null, ordem: 0, created_at: '2026-12-14T12:00:00Z', no_portal_investidor: false,
+            };
+            svc.listarLeituras.mockResolvedValue([gravada]);
+            svc.marcarLeituraParaInvestidor.mockResolvedValue(undefined);
+            const user = await tela(comLugar);
+            const secao = await screen.findByRole('button', { name: /nenhuma ao investidor/ }, { timeout: 3000 });
+            if (secao.getAttribute('aria-expanded') !== 'true') await user.click(secao);
+            const caixa = screen.getByRole('checkbox', { name: 'Mostrar ao investidor: R$/m² por bairro' }) as HTMLInputElement;
+            expect(caixa.checked).toBe(false);
+            await user.click(caixa);
+            expect(svc.marcarLeituraParaInvestidor).toHaveBeenCalledWith('l1', true);
+            expect(caixa.checked).toBe(true);
+            expect(await screen.findByRole('button', { name: /1 ao investidor/ })).toBeTruthy();
+        });
+
+        it('"Mostrar ao investidor" sem permissão: desligada com o motivo', async () => {
+            svc.listarLeituras.mockResolvedValue([{
+                id: 'l1', study_id: 'estudo-teste', leitura: 'm2_por_bairro', titulo: 'R$/m² por bairro',
+                recorte: { praca: { id: 'c1', nome: 'Cambuí' }, bairro: null, tipo: 'Apartamento', padrao: 'Todos' },
+                tabela: { colunas: ['Bairro'], linhas: [['Centro']] }, nota: null,
+                n_anuncios: 10, lida_em: '2026-12-14T12:00:00Z', criado_por: null, ordem: 0, created_at: '2026-12-14T12:00:00Z', no_portal_investidor: true,
+            }]);
+            const user = await tela(comLugar, true);
+            const secao = await screen.findByRole('button', { name: /1 ao investidor/ }, { timeout: 3000 });
+            if (secao.getAttribute('aria-expanded') !== 'true') await user.click(secao);
+            const caixa = screen.getByRole('checkbox', { name: 'Mostrar ao investidor: R$/m² por bairro' }) as HTMLInputElement;
+            expect(caixa.disabled).toBe(true);
+            expect(caixa.checked).toBe(true);
+            expect(caixa.closest('label')?.getAttribute('title')).toBe('Sem permissão');
         });
 
         it('só leitura: registrar e importar desligados com o motivo', async () => {

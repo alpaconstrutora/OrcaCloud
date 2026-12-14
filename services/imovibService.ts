@@ -47,7 +47,7 @@ const SOCIO_COLS = 'id, study_id, name, share_percent, capital_percent, notes, c
 const FONTE_COLS = 'id, study_id, name, kind, amount, entry_month, remuneration, rate_annual, profit_share_percent, amortization, term_months, grace_months, sort_order, created_at';
 
 // Comparáveis de mercado (aplicar_20271112300000).
-const LEITURA_COLS = 'id, study_id, leitura, titulo, recorte, tabela, nota, n_anuncios, lida_em, criado_por, ordem, created_at';
+const LEITURA_COLS = 'id, study_id, leitura, titulo, recorte, tabela, nota, n_anuncios, lida_em, criado_por, ordem, created_at, no_portal_investidor';
 const COMPARAVEL_COLS = 'id, study_id, name, developer, address, distance_km, launch_date, total_units, sold_units, typical_area, price_sqm, ticket, appreciation_pct, source, collected_at, notes, sort_order, created_at, market_listing_id';
 
 // Riscos do estudo (aplicar_20271111910000 + aplicar_20271121950000: causa, consequência, tendência, contingência, prazo).
@@ -1081,6 +1081,13 @@ export const imovibService = {
         if (error) throw new Error(`Falha ao atualizar a leitura: ${error.message}`);
         if (!data?.length) throw new Error('Sem permissão para atualizar leituras deste estudo.');
         return data[0] as ImovibLeituraDoMercado;
+    },
+
+    /** "Mostrar ao investidor" (F5): a leitura entra na edição do investidor da próxima versão publicada. */
+    async marcarLeituraParaInvestidor(id: string, mostrar: boolean): Promise<void> {
+        const { data, error } = await supabase.from('imovib_market_readings').update({ no_portal_investidor: mostrar }).eq('id', id).select('id');
+        if (error) throw new Error(`Falha ao gravar a escolha do investidor: ${error.message}`);
+        if (!data?.length) throw new Error('Sem permissão para alterar leituras deste estudo.');
     },
 
     async removerLeitura(id: string): Promise<void> {

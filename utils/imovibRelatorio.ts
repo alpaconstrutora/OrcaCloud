@@ -208,10 +208,11 @@ export function secoesDoRelatorio(d: DadosDoRelatorio, opcoes: OpcoesDoRelatorio
         }],
     });
 
-    // 4. Mercado: comparáveis e, na edição interna, as leituras congeladas do Painel do mercado
-    // (plano 2026-12-14-imovib-mercado-do-painel; não vão ao investidor: citam anúncios de imobiliárias).
+    // 4. Mercado: comparáveis e as leituras congeladas do Painel do mercado (plano
+    // 2026-12-14-imovib-mercado-do-painel). Na edição do investidor, só as que o usuário marcou
+    // "Mostrar ao investidor" (F5): as leituras citam anúncios de imobiliárias, a escolha é dele.
     const resumo = resumoDosComparaveis(d.comparaveis, hoje);
-    const leituras = doInvestidor ? [] : d.leituras ?? [];
+    const leituras = (d.leituras ?? []).filter(l => !doInvestidor || l.no_portal_investidor);
     const tabelasDasLeituras: TabelaDoRelatorio[] = leituras.map(l => ({
         titulo: `${l.titulo} · ${descreverRecorte(l.recorte as unknown as RecorteDaLeitura)} · Ópura Market, lido em ${dataBRDeBrasilia(l.lida_em)} (${l.n_anuncios} anúncios)`,
         colunas: l.tabela.colunas,

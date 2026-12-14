@@ -846,4 +846,6 @@ export interface ImovibLeituraDoMercado {
     criado_por: string | null;
     ordem: number;
     created_at: string;
+    /** "Mostrar ao investidor" (aplicar_20271214300000, F5): entra no portal e no PDF do investidor a partir da próxima versão. */
+    no_portal_investidor?: boolean;
 }

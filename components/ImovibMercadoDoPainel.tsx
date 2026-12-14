@@ -27,6 +27,7 @@ import {
  *   bairro e da cidade, e a concorrência na mesma faixa da régua da praça.
  * - "Leituras do Painel do mercado": tabelas congeladas com data, que vão ao relatório.
  *   "Atualizar leituras" (F4) refaz todas com o recorte gravado e substitui no lugar.
+ *   "Mostrar ao investidor" (F5) escolhe, leitura a leitura, o que vai ao Portal do Investidor.
  *
  * Praça e bairro: do endereço do Empreendimento vinculado (editado lá); sem
  * vínculo ou sem casar com o Market, escolhidos aqui e gravados com "Salvar Premissas".
@@ -105,6 +106,19 @@ const ImovibMercadoDoPainel: React.FC<Props> = ({ study, marketCityId, marketNei
             showToast((e as Error).message, 'error');
         }
     };
+
+    // ── F5: "Mostrar ao investidor" — desligada por padrão; vale a partir da próxima versão publicada. ──
+    const marcarParaInvestidor = async (l: ImovibLeituraDoMercado, mostrar: boolean) => {
+        const com = (v: boolean) => setLeituras(prev => prev.map(x => (x.id === l.id ? { ...x, no_portal_investidor: v } : x)));
+        com(mostrar);
+        try {
+            await imovibService.marcarLeituraParaInvestidor(l.id, mostrar);
+        } catch (e) {
+            com(!mostrar);
+            showToast((e as Error).message, 'error');
+        }
+    };
+    const aoInvestidor = leituras.filter(l => l.no_portal_investidor).length;
 
     // ── F4: "Atualizar leituras" — refaz cada uma com o recorte gravado e os dados de hoje.
     // A que não dá para refazer (recorte sumiu, ou hoje dá vazio) fica como estava, com o motivo à vista.
@@ -297,7 +311,7 @@ const ImovibMercadoDoPainel: React.FC<Props> = ({ study, marketCityId, marketNei
             {leituras.length > 0 && (
                 <SecaoRecolhivel chave={`imovib-leituras-${study.id}`} icone={<LineChart className="w-4 h-4 text-indigo-500 shrink-0" />}
                     titulo="Leituras do Painel do mercado"
-                    resumo={`${leituras.length === 1 ? '1 leitura gravada' : `${leituras.length} leituras gravadas`} · a mais recente de ${dataBR(leituras.reduce((a, l) => (l.lida_em > a ? l.lida_em : a), leituras[0].lida_em))} · vão ao relatório`}
+                    resumo={`${leituras.length === 1 ? '1 leitura gravada' : `${leituras.length} leituras gravadas`} · a mais recente de ${dataBR(leituras.reduce((a, l) => (l.lida_em > a ? l.lida_em : a), leituras[0].lida_em))} · vão ao relatório · ${aoInvestidor === 0 ? 'nenhuma ao investidor' : `${aoInvestidor} ao investidor`}`}
                     acoes={(
                         <span className="inline-flex" title={motivoAtualizar ?? 'Refaz todas as leituras com o mesmo recorte (praça, bairro, tipo, padrão, fonte e cruzamento) e os anúncios de hoje. Cada uma é substituída no lugar; as versões já congeladas do estudo guardam os números antigos.'}>
                             <button type="button" className={BOTAO} disabled={!!motivoAtualizar} onClick={() => void atualizarLeituras()}>
@@ -316,7 +330,15 @@ const ImovibMercadoDoPainel: React.FC<Props> = ({ study, marketCityId, marketNei
                                             {descreverRecorte(l.recorte as unknown as RecorteDaLeitura)} · {foiAtualizada(l) ? `atualizada em ${dataBR(l.lida_em)} (gravada em ${dataBR(l.created_at)})` : `lida em ${dataBR(l.lida_em)}`} · {l.n_anuncios === 1 ? '1 anúncio' : `${l.n_anuncios} anúncios`}
                                         </p>
                                     </div>
-                                    {pode && <InlineDisclosureMenu showDelete onDelete={() => void remover(l)} />}
+                                    <div className="flex items-center gap-3 shrink-0">
+                                        <label className={`inline-flex items-center gap-1.5 text-xs text-gray-700 ${pode ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}
+                                            title={!pode ? motivo : 'Entra no Portal do Investidor e no PDF do investidor a partir da próxima versão publicada do estudo. Desmarcada, fica só no relatório interno.'}>
+                                            <input type="checkbox" className="w-4 h-4 rounded border-gray-300" checked={!!l.no_portal_investidor} disabled={!pode}
+                                                aria-label={`Mostrar ao investidor: ${l.titulo}`} onChange={e => void marcarParaInvestidor(l, e.target.checked)} />
+                                            Mostrar ao investidor
+                                        </label>
+                                        {pode && <InlineDisclosureMenu showDelete onDelete={() => void remover(l)} />}
+                                    </div>
                                 </div>
                                 <TabelaDaLeitura tabela={l.tabela} rotulo={l.titulo} />
                                 {l.nota && <p className="text-xs text-gray-500">{l.nota}</p>}

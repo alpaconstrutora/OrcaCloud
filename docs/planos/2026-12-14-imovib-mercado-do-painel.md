@@ -210,6 +210,23 @@ Não há função nova, então não há REVOKE. Rodar `verificar-views-anon.sh` 
 - `fn_investor_portal_get_versao` (ou a versão congelada que ela lê) passa a levar só as marcadas;
   a edição do investidor mostra a seção com a mesma `TabelaDaLeitura`.
 
+**Como ficou:**
+- Migration `aplicar_20271214300000_imovib_leituras_no_portal_investidor.sql` (o usuário aplica antes do
+  merge): coluna `no_portal_investidor boolean NOT NULL DEFAULT false` e o miolo do portal
+  `fn_oportunidade_versao_do_investidor` recriado a partir da definição em produção (pg_get_functiondef de
+  14/12) com uma chave nova, `relatorio.leituras`: só as marcadas, recortadas às colunas da tabela (sem
+  `criado_por`). Mesmo REVOKE (sem EXECUTE para ninguém; `fn_investor_portal_get_versao` não muda).
+  A landing pública (`fn_landing_resposta`) monta o próprio `relatorio` só com os riscos: não recebe leituras.
+- A marca vale a partir da próxima versão publicada: a versão congelada copia a linha inteira
+  (`snapshot.relatorio.leituras`) e o PDF do investidor sai de `calculo.investidor.secoes`, montado no
+  congelamento — igual ao "Só uso interno" dos riscos.
+- Front: `CAMPOS_PARA_O_INVESTIDOR.leituras` e `versaoPublicadaDoSnapshot` (prévia do gestor) com o mesmo
+  filtro; `secoesDoRelatorio` na edição do investidor leva só as marcadas; Portal › Evidências do estudo
+  ganha o bloco "Mercado: leituras dos anúncios da região" (recorte, data, nº de anúncios, tabela, nota).
+- Estudo: caixa "Mostrar ao investidor" em cada leitura (desligada com o motivo sem permissão); o resumo
+  da seção diz "N ao investidor". `imovibService.marcarLeituraParaInvestidor`.
+- Testes de texto da função passaram a ler a última definição do MIOLO (as listas moram nele desde a landing).
+
 ## Verificação
 - **Testes de utils:**
   - `__tests__/opuraMarketLeituras.test.ts`: cada item do catálogo dá a mesma conta da função do

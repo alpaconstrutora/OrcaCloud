@@ -64,6 +64,11 @@ export function useEscolha(): EscolhaFn {
   return ctx;
 }
 
+/** Como useEscolha, mas null sem <ConfirmProvider> (tela montada sozinha em teste): quem usa decide o que fazer. */
+export function useEscolhaOuNulo(): EscolhaFn | null {
+  return React.useContext(EscolhaContext);
+}
+
 /** Como useConfirm, mas null sem <ConfirmProvider> (tela montada sozinha em teste): quem usa decide o que fazer. */
 export function useConfirmOuNulo(): ConfirmFn | null {
   return React.useContext(ConfirmContext);

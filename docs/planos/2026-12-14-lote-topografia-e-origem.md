@@ -189,7 +189,10 @@ Em `utils/blueprintKernel/` (`model.ts`, `commands.ts`, `canonical.ts`, `units.t
 
 ## Estado
 
-- [ ] L0 — kernel 0.127.0 (origem do projeto, cota do vértice, um lote só) — em andamento (14/12)
-- [ ] L1 — "Substituir o lote?" em todo caminho
+- [x] L0 — kernel 0.127.0 (origem do projeto, cota do vértice, um lote só) — no ar: #1101 (b7946d341, 14/12)
+- [ ] L1 — "Substituir o lote?" em todo caminho — em revisão (14/12): `utils/blueprintSubstituirLote.ts` (`loteDoEstudo`,
+  `comandosParaApagarLote`, `perguntaDeSubstituirLote`, `decidirSobreOLote`); ligado em Terreno (ao armar), Digitar (sai a
+  caixinha), Mapa (deixa de recusar), ficha (botão com lote), Construir (pergunta em vez de erro), topografia, PDF,
+  Linha → Terreno, DXF/DWG e Collada (estudo inteiro; sem provedor, o lote atual fica)
 - [ ] L2 — lote pela topografia com cota
 - [ ] L3 — ponto de origem nas importações

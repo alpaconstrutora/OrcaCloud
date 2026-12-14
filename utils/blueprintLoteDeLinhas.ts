@@ -13,6 +13,7 @@
 // ⚠️ PURO. Devolve contornos e comandos; quem chama aplica a lista inteira de uma vez (um Ctrl+Z desfaz tudo).
 
 import type { BlueprintModel, BoundaryPapel, Command, ObjectId, Point } from './blueprintKernel';
+import { comandosParaApagarLote } from './blueprintSubstituirLote';
 
 /**
  * O nome de camada (DXF) ou de grupo (SketchUp) que declara o lote. Era o critério do contorno no levantamento
@@ -283,14 +284,18 @@ export function contornoDosTriangulos(tris: readonly { p: readonly [readonly num
 }
 
 /**
- * O terreno do nível pelo anel: um `AddBoundary` TERRENO por lado, fechando no primeiro. Com `substituir`, os
- * lados TERRENO que o nível já tem saem no mesmo lote (um Ctrl+Z traz o antigo de volta).
+ * O terreno do nível pelo anel: um `AddBoundary` TERRENO por lado, fechando no primeiro. Com `substituir`, o lote do
+ * ESTUDO (qualquer pavimento, com os vértices nomeados e, com `apagarMuros`, os muros dele) sai no mesmo lote de
+ * comandos — um Ctrl+Z traz o antigo de volta. Até 14/12/2026 só saía o do pavimento ativo, e o lote de outro pavimento
+ * ficava: dois lotes no estudo.
  */
-export function comandosDoTerreno(model: BlueprintModel, levelId: ObjectId, anel: readonly Point[], opcoes: { substituir: boolean }): Command[] {
-  const cmds: Command[] = [];
-  if (opcoes.substituir) {
-    for (const b of model.boundaries) if (b.levelId === levelId && b.kind === 'TERRENO') cmds.push({ type: 'DeleteBoundary', boundaryId: b.id });
-  }
+export function comandosDoTerreno(
+  model: BlueprintModel,
+  levelId: ObjectId,
+  anel: readonly Point[],
+  opcoes: { substituir: boolean; apagarMuros?: boolean },
+): Command[] {
+  const cmds: Command[] = opcoes.substituir ? comandosParaApagarLote(model, { muros: opcoes.apagarMuros }) : [];
   const pts = anel.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
   pts.forEach((a, i) => {
     const b = pts[(i + 1) % pts.length];
@@ -342,11 +347,11 @@ export function comandosDoLoteImportado(
   model: BlueprintModel,
   levelId: ObjectId,
   aneis: readonly Point[][],
-  escolha: { terreno: number | null; criarLotes: boolean; substituir: boolean },
+  escolha: { terreno: number | null; criarLotes: boolean; substituir: boolean; apagarMuros?: boolean },
 ): Command[] {
   const cmds: Command[] = [];
   const doTerreno = escolha.terreno !== null ? aneis[escolha.terreno] : undefined;
-  if (doTerreno) cmds.push(...comandosDoTerreno(model, levelId, doTerreno, { substituir: escolha.substituir }));
+  if (doTerreno) cmds.push(...comandosDoTerreno(model, levelId, doTerreno, { substituir: escolha.substituir, apagarMuros: escolha.apagarMuros }));
   if (escolha.criarLotes) {
     const demais = aneis.filter((_, i) => i !== escolha.terreno);
     const maior = (model.lotes ?? [])
@@ -368,7 +373,7 @@ export function comandosDaLinhaParaTerreno(
   model: BlueprintModel,
   levelId: ObjectId,
   ids: readonly ObjectId[],
-  opcoes: { substituir: boolean },
+  opcoes: { substituir: boolean; apagarMuros?: boolean },
 ): { comandos: Command[]; fecha: boolean; faltamM: number | null } {
   const sel = new Set(ids);
   const trechos: { a: Point; b: Point; papel: BoundaryPapel | null }[] = [];
@@ -385,9 +390,8 @@ export function comandosDaLinhaParaTerreno(
   }
   if (trechos.length === 0) return { comandos: [], fecha: false, faltamM: null };
   const comandos: Command[] = [...apagar];
-  if (opcoes.substituir) {
-    for (const b of model.boundaries) if (b.levelId === levelId && b.kind === 'TERRENO') comandos.push({ type: 'DeleteBoundary', boundaryId: b.id });
-  }
+  // O lote do ESTUDO (L1): não só o do pavimento ativo.
+  if (opcoes.substituir) comandos.push(...comandosParaApagarLote(model, { muros: opcoes.apagarMuros }));
   for (const t of trechos) {
     const a = { x: Math.round(t.a.x), y: Math.round(t.a.y) };
     const b = { x: Math.round(t.b.x), y: Math.round(t.b.y) };

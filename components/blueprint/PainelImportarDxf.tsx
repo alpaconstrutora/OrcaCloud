@@ -38,7 +38,8 @@ import {
 import { cmParaMm, mmParaCm } from '../../utils/blueprintMedidaCm';
 import { comandoDoGuardaCorpoImportado } from '../../utils/blueprintGuardaCorpoNaParede';
 import { comandosDoLoteImportado, contornosDosSegmentos, NOME_DE_CAMADA_DE_LOTE, segmentoMaisPerto } from '../../utils/blueprintLoteDeLinhas';
-import { useConfirmOuNulo } from '../ui/confirm';
+import { useEscolhaOuNulo } from '../ui/confirm';
+import { decidirSobreOLote, loteDoEstudo, type DecisaoDoLote } from '../../utils/blueprintSubstituirLote';
 import ContornosDoLoteImportado from './ContornosDoLoteImportado';
 import { usePreviaDasParedes, type ParedeProposta } from './usePreviaDasParedes';
 import PerguntaDoEsquadro, { grausDoEsquadro, MOTIVO_SEM_ESCOLHA_DO_ESQUADRO, type EscolhaDoEsquadro } from './PerguntaDoEsquadro';
@@ -277,7 +278,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   /** LOTE (09/12/2026): o contorno que vira o terreno (índice; null = nenhum) e se os demais viram lotes. */
   const [terrenoEscolhido, setTerrenoEscolhido] = useState<number | null>(0);
   const [criarLotes, setCriarLotes] = useState(false);
-  const confirmar = useConfirmOuNulo();
+  const escolher = useEscolhaOuNulo();
   /** O resultado do último clique na linha do lote ("Camada X passou para Lote/Terreno" / "nenhuma linha perto"). */
   const [avisoDoClique, setAvisoDoClique] = useState<string | null>(null);
   const [modo, setModo] = useState<Modo>('FACES');
@@ -586,7 +587,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     setAvisoDoClique(`Camada ${camada} passou para Lote/Terreno.`);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só o clique novo (seq) dispara; o resto é lido no momento.
   }, [seqDoClique]);
-  const jaTemTerreno = !!levelIdAtivo && model.boundaries.some((b) => b.levelId === levelIdAtivo && b.kind === 'TERRENO');
+  // O lote é do ESTUDO (L1, 14/12/2026): o de outro pavimento também conta.
+  const jaTemTerreno = useMemo(() => loteDoEstudo(model) !== null, [model]);
   const longe = !!pegada && Math.max(Math.abs(pegada.minX), Math.abs(pegada.maxX), Math.abs(pegada.minY), Math.abs(pegada.maxY)) > 900_000;
 
   const espessuras = [...new Set(paredes.map((p) => p.espessuraMm))].sort((a, b) => a - b);
@@ -597,10 +599,15 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
 
   async function importar() {
     if (!levelIdAtivo || paredes.length + outrosElementos + doLoteQueEntra === 0 || !nivel || importando || faltaEscolherEsquadro) return;
-    // LOTE: substituir o terreno do pavimento é perguntado ANTES de qualquer coisa entrar (guia §14, nunca o confirm nativo).
-    if (terrenoValido !== null && jaTemTerreno && confirmar) {
-      const ok = await confirmar({ title: 'Substituir o terreno atual?', message: 'O pavimento já tem terreno. O contorno importado toma o lugar dele (Ctrl+Z desfaz).', confirmLabel: 'Substituir', variant: 'warning' });
-      if (!ok) return;
+    // LOTE (L1, 14/12/2026): a pergunta única, olhando o estudo inteiro, ANTES de qualquer coisa entrar (guia §14).
+    // Sem provedor de escolha (painel sozinho, em teste) o lote atual fica e o do arquivo não entra.
+    let decisaoDoLote: DecisaoDoLote = { substituir: false, apagarMuros: false };
+    let semOLote = false;
+    if (terrenoValido !== null && jaTemTerreno) {
+      const d = await decidirSobreOLote(model, escolher, { levelIdNovo: levelIdAtivo, nomeDoPavimentoNovo: nivel.name });
+      if (d === null) return;
+      if (d === 'MANTER') semOLote = true;
+      else decisaoDoLote = d;
     }
     // FUNDO (P2.36) primeiro: se o raster falhar, as paredes entram do mesmo jeito, com o aviso.
     let avisoDoFundo: string | null = null;
@@ -700,8 +707,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     for (const amb of opura?.ambientes ?? []) {
       comandos.push({ type: 'PlaceSpaceLabel', levelId: levelIdAtivo, at: { x: amb.at.x + dx, y: amb.at.y + dy }, name: amb.nome });
     }
-    if (doLoteQueEntra > 0) {
-      comandos.push(...comandosDoLoteImportado(model, levelIdAtivo, aneisNoModelo, { terreno: terrenoValido, criarLotes, substituir: true }));
+    if (doLoteQueEntra > 0 && !semOLote) {
+      comandos.push(...comandosDoLoteImportado(model, levelIdAtivo, aneisNoModelo, { terreno: terrenoValido, criarLotes, ...decisaoDoLote }));
     }
     onImportar(comandos);
     // GERADO DA PRANCHA (01/12/2026): o desenho guardado passa a lembrar estas camadas também — é o

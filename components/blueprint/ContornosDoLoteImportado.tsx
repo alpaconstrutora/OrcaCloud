@@ -20,7 +20,7 @@ interface Props {
   onTerreno: (i: number | null) => void;
   criarLotes: boolean;
   onCriarLotes: (v: boolean) => void;
-  /** O pavimento já tem terreno: escolher um aqui o substitui. */
+  /** O ESTUDO já tem lote (qualquer pavimento) — importar vai perguntar se substitui (L1, 14/12/2026). */
   jaTemTerreno: boolean;
   /** De onde veio cada contorno (camada, grupo) — opcional. */
   origens?: readonly (string | null)[];
@@ -70,7 +70,7 @@ export default function ContornosDoLoteImportado({ aneis, abertos, terreno, onTe
       )}
       {jaTemTerreno && terreno !== null && (
         <p className="mt-1 text-[11px] text-amber-700" data-testid="contornos-lote-substitui">
-          O pavimento já tem terreno: o terreno atual será substituído por este contorno.
+          O estudo já tem lote: ao importar, o app pergunta se substitui o atual por este contorno.
         </p>
       )}
       {abertos.length > 0 && (

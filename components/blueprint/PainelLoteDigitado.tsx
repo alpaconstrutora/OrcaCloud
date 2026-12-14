@@ -58,7 +58,7 @@ export interface OpcoesDoLancamento {
 interface Props {
   rotacaoNorteDeg: number;
   georreferencia: Georreferencia | null;
-  /** O estudo já tem divisas de lote: lançar exige "substituir". */
+  /** O estudo já tem divisas de lote: lançar PERGUNTA se substitui (a pergunta única do editor, L1 14/12/2026). */
   temLote: boolean;
   /** Aplica o lote; devolve a mensagem de erro, ou `null` quando lançou. */
   onLancar: (lote: LoteFechado, opcoes: OpcoesDoLancamento) => Promise<string | null>;
@@ -213,7 +213,6 @@ export default function PainelLoteDigitado({ rotacaoNorteDeg, georreferencia, te
   const [decisao, setDecisao] = useState<DecisaoDeFechamento | null>(null);
   // Editando, a escritura que o lote já tem fica — a não ser que se diga que as medidas digitadas são as dela.
   const [medidasDaEscritura, setMedidasDaEscritura] = useState(!e);
-  const [substituir, setSubstituir] = useState(false);
   const [erroDoLancamento, setErroDoLancamento] = useState<string | null>(null);
   const [lancando, setLancando] = useState(false);
 
@@ -329,9 +328,7 @@ export default function PainelLoteDigitado({ rotacaoNorteDeg, georreferencia, te
     ? 'Digite as medidas do lote'
     : fechado?.problema
       ? fechado.problema
-      : temLote && !editando && !substituir
-        ? 'O estudo já tem lote: marque "Substituir o lote atual"'
-        : lancando
+      : lancando
           ? 'Lançando…'
           : null;
 
@@ -341,7 +338,8 @@ export default function PainelLoteDigitado({ rotacaoNorteDeg, georreferencia, te
     setErroDoLancamento(null);
     try {
       const erro = await onLancar(fechado, {
-        substituir: editando || (temLote && substituir),
+        // Lote novo com lote no estudo: quem lança pergunta (a mesma pergunta de todo caminho que cria lote).
+        substituir: editando,
         medidasDaEscritura: temMedidaDigitada && medidasDaEscritura,
         editando,
       });
@@ -712,10 +710,9 @@ export default function PainelLoteDigitado({ rotacaoNorteDeg, georreferencia, te
           </label>
         )}
         {temLote && !editando && (
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={substituir} onChange={(e) => setSubstituir(e.target.checked)} className="mt-0.5" />
-            <span>Substituir o lote atual — as divisas dele, as medidas de escritura e os nomes dos vértices saem</span>
-          </label>
+          <p data-testid="aviso-lote-existente" className="text-sm text-slate-700">
+            O estudo já tem um lote: ao lançar, o app pergunta se substitui o atual.
+          </p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
           {erroDoLancamento && <span className="text-xs text-red-600">{erroDoLancamento}</span>}

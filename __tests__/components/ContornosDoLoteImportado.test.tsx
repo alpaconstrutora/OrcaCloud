@@ -37,7 +37,7 @@ describe('ContornosDoLoteImportado', () => {
 
   it('avisa que o terreno atual será substituído, e quanto falta para fechar o que não fecha', () => {
     render(<ContornosDoLoteImportado aneis={[ret(0, 10000, 20000)]} abertos={[[{ x: 0, y: 0 }, { x: 10000, y: 0 }, { x: 10000, y: 5000 }, { x: 1000, y: 5000 }]]} terreno={0} onTerreno={() => {}} criarLotes={false} onCriarLotes={() => {}} jaTemTerreno />);
-    expect(screen.getByTestId('contornos-lote-substitui').textContent).toMatch(/terreno atual .* substituído/);
+    expect(screen.getByTestId('contornos-lote-substitui').textContent).toMatch(/pergunta se substitui o atual/);
     expect(screen.getByTestId('contornos-lote-abertos').textContent).toMatch(/1 contorno não fecha — faltam 5,10 m/);
   });
 });

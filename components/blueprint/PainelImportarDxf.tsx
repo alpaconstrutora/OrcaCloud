@@ -536,7 +536,11 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const pegada = caixaDePontos([...[...paredes, ...guardaCorpos, ...muros].flatMap((p) => [p.a, p.b]), ...aneisDoLote.flat(), ...pecasNaRegiao.map((p) => p.at)]);
   const desloc = deslocamentoDaImportacao(ancoragem, pegada, caixaDoDesenho(model));
   // P2.38: o desenho da prancha entra onde a planta de fundo está — é o que faz o gerado cair em cima dela.
-  const { dx, dy } = daPrancha ?? desloc;
+  // MILÍMETRO INTEIRO (14/12/2026): o deslocamento da prancha vem da calibração em pixel e é fracionado (−145,66…); a
+  // parede gravava a fração e as varandas do Garden não fechavam. O kernel também arredonda; aqui é para a PRÉVIA ser
+  // exatamente o que entra.
+  const dx = Math.round((daPrancha ?? desloc).dx);
+  const dy = Math.round((daPrancha ?? desloc).dy);
   // Gerar de novo pela prancha (P2.38) depois de uma importação que já trouxe os móveis: a mesma peça (mesmo modelo,
   // até 5 cm do mesmo centro, no pavimento) não entra outra vez.
   const pecasQueEntram = pecasNaRegiao.filter((p) => !levelIdAtivo || !jaNoLugar(model, levelIdAtivo, { x: p.at.x + dx, y: p.at.y + dy }, p.modelo.nome));

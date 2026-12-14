@@ -6754,6 +6754,15 @@ export function assertModelInvariants(model: BlueprintModel): void {
     if (wall.a.x === wall.b.x && wall.a.y === wall.b.y) {
       throw new KernelError('DEGENERATE_WALL', `Parede de comprimento zero: ${wall.id}`);
     }
+    // MILÍMETRO INTEIRO (14/12/2026), como o limite logo abaixo: ponta fracionada não casa com a do vizinho no arranjo
+    // (0,09 mm bastam), e o ambiente some ou vira outro SEM ERRO. Quem vazar uma fração é pego aqui, no comando.
+    for (const [ponta, p] of [
+      ['a', wall.a],
+      ['b', wall.b],
+    ] as const) {
+      assertIntegerMm(p.x, `${wall.id}.${ponta}.x`);
+      assertIntegerMm(p.y, `${wall.id}.${ponta}.y`);
+    }
     // ── A COMPOSIÇÃO ────────────────────────────────────────────────────────
     //
     // Só quando existe: parede sem camadas é homogênea e não tem o que checar.

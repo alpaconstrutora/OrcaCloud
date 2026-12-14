@@ -4792,8 +4792,10 @@ function aplicarSemHash(
 
     case 'MoveVertex': {
       const wall = findWall(next, command.wallId);
+      // MILÍMETRO INTEIRO (14/12/2026): o destino fracionado vira inteiro aqui, como nos outros comandos de ponto.
+      const to = pontoDaParede(command.to, 'to');
       const other = command.end === 'a' ? wall.b : wall.a;
-      if (pointsEqual(command.to, other)) {
+      if (pointsEqual(to, other)) {
         throw new KernelError('DEGENERATE_WALL', 'Mover o vértice colapsaria a parede');
       }
 
@@ -4801,7 +4803,7 @@ function aplicarSemHash(
       // lugar antigo — no novo é justamente onde ela não está.
       const antes = { ...wall[command.end] };
       const corpoNovo =
-        command.end === 'a' ? { a: { ...command.to }, b: wall.b } : { a: wall.a, b: { ...command.to } };
+        command.end === 'a' ? { a: { ...to }, b: wall.b } : { a: wall.a, b: { ...to } };
 
       if (command.manterJuncoes) {
         // Só o PAVIMENTO da parede (07/12/2026): a ponta de outro andar no mesmo x,y não é junção — e, com o separador
@@ -4810,7 +4812,7 @@ function aplicarSemHash(
           [...next.walls, ...next.boundaries].filter((x) => x.levelId === wall.levelId),
           wall.id,
           antes,
-          command.to,
+          to,
           corpoNovo,
         );
         for (const alvo of [...next.walls, ...next.boundaries]) {
@@ -4822,7 +4824,7 @@ function aplicarSemHash(
         }
       }
 
-      wall[command.end] = { ...command.to };
+      wall[command.end] = { ...to };
       diff.updated.push(wall.id);
 
       // §9.1: mexer na parede hospedeira pode invalidar a abertura. Erro explícito
@@ -6560,7 +6562,17 @@ function transferirEtiquetas(model: BlueprintModel, uids: ElementUid[], exceto: 
 }
 
 /** Os corpos de `AddWall`, `AddOpening` e `PlaceSpaceLabel` — usados pelo unitário e pelo lote atômico. */
-function adicionarParede(next: BlueprintModel, diff: Diff, command: ComandoAddWall): void {
+/**
+ * A ponta da parede em MILÍMETRO INTEIRO (14/12/2026). O ponto chegava como veio e o Importar, somando o deslocamento
+ * fracionado da prancha, gravava 52542,0914…: o guarda-corpo (que arredonda) ficava a 0,09 mm da parede, as varandas
+ * do Garden não fechavam e ambientes separados por parede viravam um só. Mesma regra dos outros comandos de ponto.
+ */
+function pontoDaParede(p: Point, campo: string): Point {
+  return { x: assertIntegerMm(roundToMm(p.x), `${campo}.x`), y: assertIntegerMm(roundToMm(p.y), `${campo}.y`) };
+}
+
+function adicionarParede(next: BlueprintModel, diff: Diff, comandoCru: ComandoAddWall): void {
+  const command = { ...comandoCru, a: pontoDaParede(comandoCru.a, 'a'), b: pontoDaParede(comandoCru.b, 'b') };
   if (pointsEqual(command.a, command.b)) {
     throw new KernelError('DEGENERATE_WALL', 'Parede de comprimento zero');
   }

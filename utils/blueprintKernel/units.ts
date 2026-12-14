@@ -917,7 +917,16 @@
  * Modelo sem nenhum desses campos: payload idêntico — goldens, marcos e plantaApi passaram com a string em 0.124.0.
  * Plano: `docs/planos/2026-12-13-modelos-de-parede-e-composicoes.md`.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.125.0';
+/**
+ * ─── 0.125.0 → 0.126.0 (14/12/2026) — PAREDE EM MILÍMETRO INTEIRO ─────────────────────────────────────────────
+ *
+ * `AddWall`/`AddWalls` e `MoveVertex` arredondam o ponto (como os outros comandos de ponto); o invariante passa a
+ * recusar ponta de parede fracionada (como já recusava a do limite); ler um payload com ponta fracionada arredonda.
+ * Caso real: o Importar "pela prancha" somava o deslocamento fracionado da prancha (−145,66… mm) e gravava 52542,09…;
+ * no Garden as 3 varandas não viraram ambiente e ambientes separados por parede e porta viraram um só.
+ * Modelo com pontas inteiras: payload idêntico. Plano: `docs/planos/2026-12-14-planta-parede-em-mm-inteiro.md`.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.126.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

@@ -225,8 +225,10 @@ Garden têm parede — registrar, não inventar andares).
     virava linha de R$ 0. FORTE agora exige preço > 0 (o com preço vence, mesmo vindo depois); o FRACO diz o motivo
     ("sem preço na referência", "é insumo", "o nome não começa…"); a tela avisa "a linha entraria com R$ 0" em qualquer
     item escolhido sem preço. O de-para do guarda-corpo confirmado ANTES desta correção ficou na org (decisão "ficam").
-  Observações sem correção aqui: "Publicar versão" não dá aviso de sucesso (no `BlueprintEditor.tsx`, área da outra
-  sessão); as sugestões FRACAS do catálogo são ruins em várias medidas (perímetro/comprimento de parede → "POÇO DE
+  "Publicar versão" sem aviso de sucesso: **corrigido depois da F5** (frente `pos-f5-sugestoes`, a pedido do usuário):
+  aviso "Versão publicada." e, se o produto, os quadros da NBR 12721 ou o vínculo com a topografia não acompanharem a
+  versão, o aviso diz o que faltou (antes só o console). No mesmo PR, `utils/diaryPlanningLink.ts` passou a ler a
+  classificação pelos helpers (REGRA #3). Observação sem correção: as sugestões FRACAS do catálogo são ruins em várias medidas (perímetro/comprimento de parede → "POÇO DE
   VISITA", volume de alvenaria → "DEMOLIÇÃO") — vêm desmarcadas e dizendo "confira", e o "Escolher item" resolve.
 
 ## Verificação

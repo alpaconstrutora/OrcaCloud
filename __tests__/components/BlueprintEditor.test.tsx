@@ -4109,6 +4109,60 @@ describe('BlueprintEditor · o editor não pode mentir que já publicou', () => 
   });
 });
 
+describe('BlueprintEditor · aviso ao publicar', () => {
+  // Caso Garden (13/12/2026): "cliquei, mas não recebi nenhum aviso de versão publicada". A tela só falava no erro;
+  // no sucesso ficava muda, e o que não acompanhava a versão (produto, NBR 12721, topografia) ia só ao console.
+  async function montarComAviso() {
+    const k = await import('../../utils/blueprintKernel');
+    const base = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const modelo = k.applyBatch(base, [
+      { type: 'AddWall', levelId: base.levels[0].id, a: k.point(0, 0), b: k.point(4000, 0), thicknessMm: 150, heightMm: 2800 },
+    ]).model;
+    loadBranchModel.mockResolvedValue(modelo);
+    const { default: BlueprintEditor } = await import('../../components/blueprint/BlueprintEditor');
+    const { ToastProvider } = await import('../../components/ui/toast');
+    // O `ToastProvider` vem do root do app (`index.tsx`), como o `ConfirmProvider`.
+    render(
+      <QueryClientProvider client={clienteDeConsulta}>
+        <ToastProvider>
+          <ConfirmProvider>
+            <BlueprintEditor study={study} branchId="brc_1" onBack={() => {}} onTrocarRamo={onTrocarRamo} />
+          </ConfirmProvider>
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByRole('toolbar')).toBeInTheDocument());
+    await waitFor(() => expect(botao(/publicar/i)).toBeEnabled());
+  }
+
+  it('publicou: o aviso diz "Versão publicada."', async () => {
+    // Estudo sem quadros da NBR 12721 gravados: nada a congelar, nada falta.
+    const { blueprintNbr12721Service } = await import('../../services/blueprintNbr12721Service');
+    const semQuadros = vi.spyOn(blueprintNbr12721Service, 'get').mockResolvedValue(null as never);
+    try {
+      await montarComAviso();
+      await userEvent.setup().click(botao(/publicar/i));
+      expect((await screen.findByText('Versão publicada.')).closest('[role=status]')).toHaveAttribute('aria-live', 'polite');
+    } finally {
+      semQuadros.mockRestore();
+    }
+  });
+
+  it('publicou, mas algo não acompanhou a versão: o aviso diz O QUE faltou (não fica só no console)', async () => {
+    const { blueprintNbr12721Service } = await import('../../services/blueprintNbr12721Service');
+    const falha = vi.spyOn(blueprintNbr12721Service, 'get').mockRejectedValue(new Error('rede'));
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await montarComAviso();
+      await userEvent.setup().click(botao(/publicar/i));
+      expect((await screen.findByText('Versão publicada, mas sem os quadros da NBR 12721 congelado(s) junto dela.')).closest('[role=status]')).toHaveAttribute('aria-live', 'assertive');
+    } finally {
+      falha.mockRestore();
+      aviso.mockRestore();
+    }
+  });
+});
+
 describe('BlueprintEditor · orto e mover ponta', () => {
   it('O ORTO NASCE LIGADO — é ele que impede a parede torta', async () => {
     // O defeito que motivou isto: uma ponta encaixou na grade de 200 mm, mas

@@ -50,6 +50,16 @@ describe('resolverPlanejamentoDoDiario', () => {
         expect(resolverPlanejamentoDoDiario('x', [])).toBe('x');
         expect(resolverPlanejamentoDoDiario('ob', [proj('ob', 'OBRA')])).toBe('ob');
     });
+    it('classificação lida pelos helpers: caixa e espaço não quebram o caminho Obra → Orçamento → Planejamento', () => {
+        // A comparação literal (=== 'PLANEJAMENTO') perdia o cronograma de um projeto gravado como "planejamento ".
+        const ps = [proj('ob', ' obra'), proj('or', 'Orcamento', 'ob'), proj('pl', 'planejamento ', 'or')];
+        expect(resolverPlanejamentoDoDiario('ob', ps)).toBe('pl');
+        expect(resolverPlanejamentoDoDiario('pl', ps)).toBe('pl');
+    });
+    it('orçamento LEGADO (COST_ESTIMATION) não entra no caminho da obra — como antes', () => {
+        const ps = [proj('ob', 'OBRA'), proj('or', 'COST_ESTIMATION', 'ob'), proj('pl', 'PLANEJAMENTO', 'or')];
+        expect(resolverPlanejamentoDoDiario('ob', ps)).toBe('ob');
+    });
 });
 
 describe('itensCronogramaVinculaveis', () => {

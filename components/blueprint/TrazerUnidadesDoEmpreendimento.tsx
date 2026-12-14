@@ -155,6 +155,15 @@ export default function TrazerUnidadesDoEmpreendimento({ aberto, onFechar, empre
                 </select>
               </div>
             </div>
+            {/* 14/12/2026 (retorno do usuário: "o app diz que a unidade já existe e o botão de importar fica
+                desabilitado"): o motivo ficava só no título do botão. Agora a tela diz, à vista, que não há o que trazer
+                e de onde vem a torre. */}
+            {!carregando && linhas.length > 0 && novas.length === 0 && (
+              <p data-testid="trazer-nada-a-fazer" className="rounded-[8px] border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+                As unidades deste andar já estão no estudo e ligadas ao Empreendimento: não há o que trazer. A torre delas já vem
+                dessa ligação — veja a coluna Torre na tela de Ambientes.
+              </p>
+            )}
             <StandardTable<LinhaParaTrazer>
               columns={COLUNAS}
               storageKey="blueprint:trazer-unidades"
@@ -170,7 +179,7 @@ export default function TrazerUnidadesDoEmpreendimento({ aberto, onFechar, empre
                   case 'estudo':
                     return l.existente ? (
                       <span className="text-sm text-gray-700">
-                        já existe ({l.existente.numero}){l.chaveGravada !== l.existente.chave ? ' — será ligada' : ''}
+                        {l.chaveGravada !== l.existente.chave ? `já existe (${l.existente.numero}) — será ligada` : `já no estudo e ligada (${l.existente.numero})`}
                       </span>
                     ) : (
                       <span className="text-sm text-gray-800">{l.numero === l.nome ? 'nova' : `nova, como "${l.numero}"`}</span>

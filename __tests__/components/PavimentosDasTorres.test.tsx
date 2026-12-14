@@ -57,7 +57,7 @@ describe('Pavimentos · torre de cada pavimento', () => {
     painel();
     expect(screen.getByTestId('torre-L0').textContent).toBe('Torre A · Térreo');
     expect(screen.getByTestId('torre-L1').textContent).toBe('Compartilhado: Torre A e Torre B');
-    expect(screen.getByTestId('torre-L2').textContent).toBe('Sem torre');
+    expect(screen.getByTestId('torre-L2').textContent).toBe('Não ligado aos andares');
   });
 
   it('enquanto lê as torres a linha não aparece ("Sem torre" seria falso)', () => {
@@ -125,7 +125,7 @@ describe('Pavimentos · torre de cada pavimento', () => {
 });
 
 describe('Sheet "Ligar aos andares do Empreendimento"', () => {
-  function sheet(o: { torres?: TorreDosVinculos[] | null; onGravar?: (m: ReadonlyMap<string, ReadonlyMap<number, string>>) => Promise<void>; somenteLeitura?: boolean } = {}) {
+  function sheet(o: { torres?: TorreDosVinculos[] | null; onGravar?: (m: ReadonlyMap<string, ReadonlyMap<number, string>>) => Promise<void>; somenteLeitura?: boolean; sugestao?: (uid: string) => { torreId: string; andar: number; unidades: string[] }[] } = {}) {
     const onGravar = vi.fn(o.onGravar ?? (async () => {}));
     const onFechar = vi.fn();
     render(
@@ -137,6 +137,7 @@ describe('Sheet "Ligar aos andares do Empreendimento"', () => {
           nomeDoPavimento={(uid) => NIVEIS.find((l) => l.uid === uid)?.name ?? null}
           onGravar={onGravar}
           somenteLeitura={o.somenteLeitura}
+          sugestao={o.sugestao}
         />
       </ToastProvider>,
     );
@@ -167,6 +168,15 @@ describe('Sheet "Ligar aos andares do Empreendimento"', () => {
     expect(m.get('B')!.get(0)).toBe('uid-L2');
     await waitFor(() => expect(onFechar).toHaveBeenCalled());
     expect(await screen.findByText('Rascunho ligado aos andares marcados.')).toBeTruthy();
+  });
+
+  it('pavimento sem andar ligado: abre com os andares das unidades ligadas dele marcados, e diz de onde veio', async () => {
+    const { onGravar } = sheet({ sugestao: (uid) => (uid === 'uid-L2' ? [{ torreId: 'B', andar: 1, unidades: ['305', '306'] }] : []) });
+    expect((within(screen.getByRole('group', { name: 'Torre B' })).getByRole('checkbox', { name: /Pavimento 1/ }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByTestId('sugestao-pelas-unidades').textContent).toContain('Torre B · Pavimento 1 (305, 306)');
+    fireEvent.click(salvar());
+    await waitFor(() => expect(onGravar).toHaveBeenCalledTimes(1));
+    expect(onGravar.mock.calls[0][0].get('B')!.get(1)).toBe('uid-L2');
   });
 
   it('falha ao gravar: o erro aparece e o Sheet fica aberto', async () => {

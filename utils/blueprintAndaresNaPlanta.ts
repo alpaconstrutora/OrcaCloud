@@ -149,9 +149,12 @@ export function situacaoDoPavimento(situacoes: ReadonlyMap<string, SituacaoDoPav
   return situacoes.get(levelUid) ?? SEM_TORRE;
 }
 
-/** "Torre A · Pavimento 1" · "Compartilhado: Torre A e Torre B" · "Sem torre". */
+/**
+ * "Torre A · Pavimento 1" · "Compartilhado: Torre A e Torre B" · "Não ligado aos andares". (Revisão de 14/12: era "Sem
+ * torre" — falso no Térreo do Garden, que tem unidades das duas torres; a torre das peças vem dos ambientes.)
+ */
 export function textoDaSituacao(s: SituacaoDoPavimento): string {
-  if (s.tipo === 'SEM_TORRE') return 'Sem torre';
+  if (s.tipo === 'SEM_TORRE') return 'Não ligado aos andares';
   if (s.tipo === 'TORRE') return `${s.torre} · ${s.andares.map((a) => a.nome).join(', ')}`;
   const nomes = s.torres.map((t) => t.torre);
   return `Compartilhado: ${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`;

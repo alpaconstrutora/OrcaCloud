@@ -709,6 +709,7 @@ import { useUnidadesDoEmpreendimento } from '../../hooks/useUnidadesDoEmpreendim
 import { useAndaresNaPlanta } from '../../hooks/useAndaresNaPlanta';
 import LigarPavimentoAosAndares from './LigarPavimentoAosAndares';
 import { situacaoDoPavimento } from '../../utils/blueprintAndaresNaPlanta';
+import { andaresPelasUnidades } from '../../utils/blueprintTorresDosAmbientes';
 import { blueprintEstudoDoEmpreendimento } from '../../services/blueprintEstudoDoEmpreendimento';
 import type { EmpreendimentoDaTela } from './TrazerUnidadesDoEmpreendimento';
 import type { EmpreendimentoUnit } from '../../types/empreendimento';
@@ -19816,6 +19817,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               nomeDoPavimento={(uid) => editor.model.levels.find((x) => x.uid === uid)?.name ?? null}
               onGravar={andaresNaPlanta.gravar}
               somenteLeitura={somenteLeitura}
+              sugestao={(uid) => {
+                const l = editor.model.levels.find((x) => x.uid === uid);
+                return l ? andaresPelasUnidades(editor.model, l.id, unidadesDoEmpreendimento.torres) : [];
+              }}
             />
           </SecaoAccordion>
           )}

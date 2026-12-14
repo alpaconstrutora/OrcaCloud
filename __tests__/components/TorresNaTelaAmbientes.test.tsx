@@ -44,14 +44,14 @@ function cena() {
   return { m, sp, un };
 }
 
-const torreDoCadastro = (id: string, name: string, chave: string) => ({ id, name, units: [{ id: `un-${id}`, blueprint_unidade_chave: chave }] }) as unknown as EmpreendimentoTower;
+const torreDoCadastro = (id: string, name: string, chave: string, numero: string) => ({ id, name, units: [{ id: `un-${id}`, name: numero, floor: 1, blueprint_unidade_chave: chave }] }) as unknown as EmpreendimentoTower;
 
 function montar(over: { torres?: Partial<TorresDaTelaAmbientes> | null; corredorNaB?: boolean } = {}) {
   const { m, sp, un } = cena();
   const linha = (nome: string, unidadeId: string | null): LinhaDoAmbiente => ({ id: sp(nome).id, nome, rotulo: nome, etiquetaId: 'x', unidadeId, uso: null, tipoDeAmbiente: null, areaM2: 12, perimetroM: 14 });
   const empreendimento: EmpreendimentoDaTela = {
     nome: 'Residencial Teste',
-    torres: [torreDoCadastro('A', 'Torre A', un('101').uid), torreDoCadastro('B', 'Torre B', un('201').uid)],
+    torres: [torreDoCadastro('A', 'Torre A', un('101').uid, '101'), torreDoCadastro('B', 'Torre B', un('201').uid, '201')],
     pavimentosPorTorre: new Map(),
     carregando: false,
     erro: null,
@@ -107,6 +107,20 @@ describe('Tela Ambientes — a torre de cada ambiente', () => {
     expect(screen.getByTestId(`torre-${salaB}`)).toHaveTextContent('Torre B');
     expect(screen.getByTestId(`torre-${corredor}`)).toHaveTextContent('Dividido');
     expect(screen.getByTestId(`torre-${corredor}`)).toHaveAttribute('title', 'Dividido: Torre A e Torre B');
+  });
+
+  it('o resumo acima da tabela conta os divididos entre torres (e os sem torre, quando há)', () => {
+    montar();
+    expect(screen.getByTestId('ambientes-divididos')).toHaveTextContent('1 dividido entre torres');
+    expect(screen.queryByTestId('ambientes-sem-torre')).not.toBeInTheDocument();
+  });
+
+  it('Trazer unidades: andar cujas unidades já estão no estudo e ligadas diz, à vista, que não há o que trazer', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByRole('button', { name: /Trazer unidades do Empreendimento/ }));
+    expect(await screen.findByTestId('trazer-nada-a-fazer')).toHaveTextContent('não há o que trazer');
+    expect(screen.getByText('já no estudo e ligada (101)')).toBeInTheDocument();
   });
 
   it('os botões de unidade e as opções de Unidade dizem a torre', () => {

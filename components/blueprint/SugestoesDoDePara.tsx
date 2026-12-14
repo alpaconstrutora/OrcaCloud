@@ -3,6 +3,7 @@ import DatabasePickerModal from '../DatabasePickerModal';
 import {
   fasesDaEap,
   itemServeParaMedida,
+  temPreco,
   type CandidatoDoCatalogo,
   type ResultadoDaSugestao,
   type SugestaoDoDePara,
@@ -136,7 +137,10 @@ export default function SugestoesDoDePara({
                     <p className="text-xs text-amber-700">Sem sugestão: {s.semItemPorque}.</p>
                   )}
                   {e.item && s.palpite === 'FRACO' && !e.aMao && (
-                    <p className="text-xs text-slate-500">Palpite fraco: o nome não começa pelo que a medida procura — confira antes de marcar.</p>
+                    <p className="text-xs text-slate-500">Palpite fraco: {s.fracoPorque ?? 'confira o item'} — confira antes de marcar.</p>
+                  )}
+                  {e.item && !temPreco(e.item) && (
+                    <p className="text-xs text-amber-700">Sem preço na referência do orçamento: a linha entraria com R$ 0.</p>
                   )}
                   {naoCasa && (
                     <p className="text-xs text-amber-700">

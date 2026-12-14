@@ -138,16 +138,17 @@ describe('cobertura do orçamento', () => {
  */
 describe('termo de busca da medida', () => {
   it('as medidas conhecidas têm termo próprio, não o rótulo', () => {
-    expect(termoDeBuscaDaMedida('COMPRIMENTO_RODAPE', 'Comprimento de rodapé')).toBe('RODAPE');
-    expect(termoDeBuscaDaMedida('AREA_PAREDE_DUAS_FACES', 'Área de parede (duas faces)')).toBe('REBOCO');
-    expect(termoDeBuscaDaMedida('VOLUME_CONCRETO_PILAR', 'Volume de concreto (pilar)')).toBe('CONCRETO PILAR');
+    expect(termoDeBuscaDaMedida('COMPRIMENTO_RODAPE', 'Comprimento de rodapé')).toBe('RODAPÉ');
+    expect(termoDeBuscaDaMedida('AREA_PAREDE_DUAS_FACES', 'Área de parede (duas faces)')).toBe('MASSA ÚNICA');
+    expect(termoDeBuscaDaMedida('VOLUME_CONCRETO_PILAR', 'Volume de concreto (pilar)')).toBe('CONCRETAGEM DE PILARES');
   });
 
   it('medida sem entrada cai na primeira palavra de CONTEÚDO do rótulo', () => {
     // "Área", "de" e "volume" não ajudam quem procura no catálogo.
-    expect(termoDeBuscaDaMedida('MEDIDA_NOVA', 'Área de impermeabilização')).toBe('IMPERMEABILIZACAO');
-    expect(termoDeBuscaDaMedida('OUTRA', 'Volume de escavação')).toBe('ESCAVACAO');
-    // Acento sai do termo: o catálogo é escrito sem acento.
-    expect(termoDeBuscaDaMedida('X', 'Comprimento de grádil')).toBe('GRADIL');
+    expect(termoDeBuscaDaMedida('MEDIDA_NOVA', 'Área de impermeabilização')).toBe('IMPERMEABILIZAÇÃO');
+    expect(termoDeBuscaDaMedida('OUTRA', 'Volume de escavação')).toBe('ESCAVAÇÃO');
+    // O acento FICA: o catálogo SINAPI é acentuado e a busca é ilike — "ESCAVACAO" não acha "ESCAVAÇÃO" (F5,
+    // 13/12/2026). A palavra vazia é reconhecida com ou sem acento ("Área", "Perímetro").
+    expect(termoDeBuscaDaMedida('X', 'Perímetro de calçada')).toBe('CALÇADA');
   });
 });

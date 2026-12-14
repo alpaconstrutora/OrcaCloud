@@ -219,6 +219,9 @@ export interface CandidatoDoCatalogo {
 /** Insumo (material solto) só entra se não houver serviço compatível: quantidade da planta se orça em serviço. */
 const ehInsumo = (c: CandidatoDoCatalogo) => c.type === 'INPUT';
 
+/** Preço maior que zero na referência (UF/encargos/competência) em que a busca rodou. */
+export const temPreco = (c: { price?: number | null }) => (c.price ?? 0) > 0;
+
 /** A medida que a cobertura apontou sem de-para. */
 export interface MedidaSemItem {
   medidaId: string;
@@ -236,6 +239,8 @@ export interface SugestaoDoDePara extends MedidaSemItem {
    * parede × "CHUMBAMENTO LINEAR EM ALVENARIA…").
    */
   palpite: 'FORTE' | 'FRACO' | null;
+  /** Por que o palpite é FRACO, na língua da tela; `null` quando é FORTE ou não há item. */
+  fracoPorque: string | null;
   semItemPorque: string | null;
   etapa: EtapaSugerida;
 }
@@ -280,12 +285,27 @@ export function sugerirItensDasMedidas(
     const compativeis = candidatos.filter((c) => itemServeParaMedida(c, m.dimensao, equivalencias));
     const termo = normalizar(termoDeBuscaDaMedida(m.medidaId, m.rotulo));
     const comeca = (c: CandidatoDoCatalogo) => normalizar(c.description).trimStart().startsWith(termo);
-    const forte = compativeis.find((c) => !ehInsumo(c) && comeca(c));
-    const item = forte ?? compativeis.find((c) => !ehInsumo(c)) ?? compativeis[0] ?? null;
+    // ⚠️ FORTE exige PREÇO na referência do orçamento (F5, Garden 13/12/2026): "GUARDA-CORPO DE VIDRO…" vinha
+    // marcado com R$ 0,00 em MG/12-2025 e virava linha de R$ 0 que a cobertura contava como "com preço".
+    const forte = compativeis.find((c) => !ehInsumo(c) && comeca(c) && temPreco(c));
+    const item =
+      forte ??
+      compativeis.find((c) => !ehInsumo(c) && temPreco(c)) ??
+      compativeis.find((c) => !ehInsumo(c)) ??
+      compativeis[0] ??
+      null;
     sugestoes.push({
       ...m,
       item,
       palpite: item ? (forte ? 'FORTE' : 'FRACO') : null,
+      fracoPorque:
+        !item || forte
+          ? null
+          : !temPreco(item)
+            ? 'o item não tem preço na referência do orçamento'
+            : ehInsumo(item)
+              ? 'é insumo, não serviço'
+              : 'o nome não começa pelo que a medida procura',
       semItemPorque: item
         ? null
         : candidatos.length === 0

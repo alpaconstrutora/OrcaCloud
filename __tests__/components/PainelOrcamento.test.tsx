@@ -164,14 +164,31 @@ describe('PainelOrcamento · o que o painel oferece', () => {
     expect(within(linha).getByText(/87251/)).toBeInTheDocument();
   });
 
-  it('sem de-para, a prévia nem é oferecida', async () => {
+  it('⚠️ sem de-para nenhum, a prévia CONTINUA oferecida: é ela que mostra o que falta e libera a sugestão', async () => {
+    // Regressão (F5, caso Garden 13/12/2026): a prévia ficava desligada com zero de-para e zero composição
+    // ("não há o que prever"). Só que é a prévia que mostra a cobertura e o botão "Sugerir itens" — a
+    // organização que começa do zero nunca chegava ao primeiro de-para.
     listMappings.mockResolvedValue([]);
-    await montar();
+    preverLancamentos.mockResolvedValue({
+      entries: [],
+      divergencias: [],
+      contexto: CONTEXTO,
+      totalEstimado: 0,
+      cobertura: {
+        linhas: [],
+        medidasComQuantidade: 1,
+        comPreco: 0,
+        totalEstimado: 0,
+        faltando: [{ medidaId: 'AREA_PISO', rotulo: 'Área de piso', dimensao: 'M2', quantidade: 120, estado: 'SEM_MAPEAMENTO', itemCode: '', precoUnitario: null, valor: null }],
+      },
+    });
+    await montar({ project_id: 'prj_1' });
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /prévia/i })).toBeDisabled(),
-    );
-    expect(screen.getByText(/Sem de-para/i)).toBeInTheDocument();
+    const previa = screen.getByRole('button', { name: /prévia/i });
+    await waitFor(() => expect(previa).toBeEnabled());
+    expect(screen.queryByText(/não há o que prever/i)).not.toBeInTheDocument();
+    await userEvent.click(previa);
+    expect(await screen.findByRole('button', { name: 'Sugerir itens (1)' })).toBeInTheDocument();
   });
 
   it('DIVERGÊNCIA RECUSADA APARECE — é o motivo de a prévia existir', async () => {
@@ -557,7 +574,7 @@ describe('PainelOrcamento · vincular item pela cobertura', () => {
 
     await user.click(await screen.findByRole('button', { name: /Vincular item a Comprimento de rodap/ }));
     // ⚠️ O catálogo abre buscando "RODAPE", não vazio.
-    expect(screen.getByTestId('termo-do-catalogo')).toHaveTextContent('RODAPE');
+    expect(screen.getByTestId('termo-do-catalogo')).toHaveTextContent('RODAPÉ');
 
     await user.click(screen.getByRole('button', { name: /escolher-item-dubl/ }));
     await waitFor(() => expect(saveMapping).toHaveBeenCalled());
@@ -931,6 +948,24 @@ describe('PainelOrcamento · sugerir e confirmar o de-para (F3)', () => {
     await user.click(screen.getByRole('button', { name: /escolher-item-dubl/ }));
     expect(within(lista).getByRole('checkbox', { name: 'Confirmar Área de piso' })).toBeChecked();
     expect(within(lista).queryByText(/Palpite fraco/)).toBeNull();
+  });
+
+  it('item sem preço na referência: o fraco diz POR QUÊ e a tela avisa que a linha entraria com R$ 0', async () => {
+    const user = userEvent.setup();
+    preverLancamentos.mockResolvedValue(FALTA);
+    sugerirDePara.mockResolvedValue({
+      ...SUGESTAO,
+      sugestoes: [{ ...SUGESTAO.sugestoes[0], item: { code: '106218', description: 'GUARDA-CORPO DE VIDRO', unit: 'M2', price: 0 }, palpite: 'FRACO', fracoPorque: 'o item não tem preço na referência do orçamento' }],
+    });
+    await montar({ project_id: 'prj_1' });
+    await user.click(await screen.findByRole('button', { name: /prévia/i }));
+    const sugerir = await screen.findByRole('button', { name: 'Sugerir itens (2)' });
+    await waitFor(() => expect(sugerir).toBeEnabled());
+    await user.click(sugerir);
+    const lista = await screen.findByTestId('sugestoes-do-de-para');
+    expect(within(lista).getByRole('checkbox', { name: 'Confirmar Área de piso' })).not.toBeChecked();
+    expect(within(lista).getByText(/Palpite fraco: o item não tem preço na referência do orçamento/)).toBeInTheDocument();
+    expect(within(lista).getByText(/a linha entraria com R\$ 0/)).toBeInTheDocument();
   });
 
   it('sem nenhuma marcada, Confirmar fica desligado e diz por quê', async () => {

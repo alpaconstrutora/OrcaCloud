@@ -143,6 +143,21 @@ describe('sugerirItensDasMedidas', () => {
     const comForte = new Map([['COMPRIMENTO_PAREDE', [...c.get('COMPRIMENTO_PAREDE')!, { code: '1', description: 'ALVENARIA DE VEDAÇÃO (ML)', unit: 'M', price: 9, type: 'COMPOSITION' }]]]);
     const s3 = sugerirItensDasMedidas([parede], comForte, EAP_DO_TEMPLATE).sugestoes[0];
     expect([s3.item?.code, s3.palpite]).toEqual(['1', 'FORTE']);
+    expect(s3.fracoPorque).toBeNull();
+    expect(s1.fracoPorque).toBe('o nome não começa pelo que a medida procura');
+    expect(s2.fracoPorque).toBe('é insumo, não serviço');
+  });
+
+  it('⚠️ item SEM PREÇO na referência nunca é palpite FORTE; um com preço vence, mesmo vindo depois', () => {
+    // Caso Garden (13/12/2026): "GUARDA-CORPO DE VIDRO…" com R$ 0,00 em MG/12-2025 vinha marcado e virava linha de
+    // R$ 0 que a cobertura contava como "com preço".
+    const gc: MedidaSemItem = { medidaId: 'COMPRIMENTO_GUARDA_CORPO', rotulo: 'Guarda-corpo — comprimento', dimensao: 'M', quantidade: 75 };
+    const semPreco = { code: '106218', description: 'GUARDA-CORPO DE VIDRO LAMINADO', unit: 'M', price: 0, type: 'COMPOSITION' };
+    const s1 = sugerirItensDasMedidas([gc], new Map([[gc.medidaId, [semPreco]]]), EAP_DO_TEMPLATE).sugestoes[0];
+    expect([s1.item?.code, s1.palpite, s1.fracoPorque]).toEqual(['106218', 'FRACO', 'o item não tem preço na referência do orçamento']);
+    const comPreco = { code: '99', description: 'GUARDA-CORPO DE ACO', unit: 'M', price: 300, type: 'COMPOSITION' };
+    const s2 = sugerirItensDasMedidas([gc], new Map([[gc.medidaId, [semPreco, comPreco]]]), EAP_DO_TEMPLATE).sugestoes[0];
+    expect([s2.item?.code, s2.palpite]).toEqual(['99', 'FORTE']);
   });
 
   it('com equivalência de unidade, o item cotado noutra grandeza passa (como na geração)', () => {

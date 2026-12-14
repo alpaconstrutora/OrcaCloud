@@ -3288,6 +3288,8 @@ describe('BlueprintEditor · quantitativos', () => {
     };
     await waitFor(() => expect(screen.getByRole('combobox', { name: /^modelo de parede$/i })).toHaveValue('Externa 19'));
     expect(ordem()).toBe('dentro-fora');
+    // 14/12/2026: o editor fornece o abridor — o painel da parede ganha "Editar modelo".
+    expect(within(screen.getByTestId('parede-modelo')).getByRole('button', { name: 'Editar modelo' })).toBeInTheDocument();
     expect(screen.getByText('soma das camadas').parentElement).toHaveTextContent('180 mm');
     // Virar faces: a ordem inverte e a peça continua "do modelo" (não fica ajustada).
     await user.click(screen.getByRole('button', { name: /virar faces/i }));
@@ -3305,12 +3307,28 @@ describe('BlueprintEditor · quantitativos', () => {
     // A ferramenta Parede: escolher o modelo trava a espessura na soma das camadas e diz por quê.
     // (a ferramenta Parede é a que o editor abre ativa — `data-ferramenta="parede"`)
     const daFerramenta = screen.getByRole('combobox', { name: /modelo da próxima parede/i });
+    // "Editar modelo" da barra (14/12/2026): sem modelo escolhido, desligado e diz por quê.
+    const editarDaBarra = () => within(daFerramenta.closest('label')!.parentElement!).getByRole('button', { name: 'Editar modelo' });
+    expect(editarDaBarra()).toBeDisabled();
+    expect(editarDaBarra()).toHaveAttribute('title', expect.stringMatching(/escolha um modelo/i));
     await user.selectOptions(daFerramenta, 'Externa 19');
+    expect(editarDaBarra()).toBeEnabled();
     const esp = within(daFerramenta.closest('label')!.parentElement!).getByRole('combobox', { name: /^espessura/i });
     expect(esp).toBeDisabled();
     expect(esp).toHaveAttribute('title', expect.stringMatching(/vem do modelo.*180 mm/));
     // Revisão final: o canvas resolve o eixo (traço pela face), a prévia e as mitras com a espessura do MODELO.
     expect(document.querySelector('[data-ferramenta]')).toHaveAttribute('data-espessura-da-ferramenta', '180');
+    // Clicar abre Gerenciar › Modelos › Paredes com o editor do modelo aberto.
+    await user.click(editarDaBarra());
+    expect(await screen.findByTestId('modelo-de-parede')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome do modelo')).toHaveValue('Externa 19');
+    expect(screen.getByRole('tab', { name: /^Paredes/ })).toHaveAttribute('aria-selected', 'true');
+    // Revisão: voltar ao editor e abrir Gerenciar › Modelos depois NÃO reabre o último modelo editado.
+    await user.click(within(document.querySelector('[data-tela="modelos"]') as HTMLElement).getByRole('button', { name: /^voltar ao editor$/i }));
+    await abrirAba(/^gerenciar$/i, false);
+    await user.click(within(screen.getByRole('group', { name: 'Bibliotecas da organização' })).getByRole('button', { name: /^Modelos/ }));
+    expect(await screen.findByTestId('tela-modelos-de-componentes')).toBeInTheDocument();
+    expect(screen.queryByTestId('modelo-de-parede')).toBeNull();
     catalogoDeTipos.splice(catalogoDeTipos.findIndex((x) => x.id === 'tp_par'), 1);
   }, 60000);
 
@@ -3335,7 +3353,7 @@ describe('BlueprintEditor · quantitativos', () => {
     loadBranchModel.mockResolvedValue(m);
     await montar();
     const user = userEvent.setup();
-    await abrirAba(/^arquitetura$/i);
+    await abrirAba(/^gerenciar$/i);
     // O botão do ribbon conta 1 código fora da biblioteca (X-FORA).
     const botao = () => {
       abrirMenusDoRibbon();
@@ -4382,8 +4400,8 @@ describe('BlueprintEditor · ribbon', () => {
     const abas = screen.getAllByRole('tab').map((t) => t.textContent);
     // 17/09/2026: "Instalações" virou Elétrica + Hidráulica; 20/09/2026 (E11.1): Mecânica entrou com a disciplina no kernel;
     // 30/09/2026 (incêndio E0): Incêndio entrou com a classificação e as exigências; 08/10/2026: a aba Estrutural.
-    // 23/10/2026: a aba Preferências (o que a planta escreve; tela e prancha).
-    expect(abas).toEqual(['Arquitetura', 'Estrutural', 'Terreno', 'Elétrica', 'Hidráulica', 'Mecânica', 'Incêndio', 'Inserir', 'Analisar', 'Colaborar', 'Vista', 'Preferências']);
+    // 23/10/2026: a aba Preferências (o que a planta escreve; tela e prancha). 14/12/2026: a aba Gerenciar (as bibliotecas).
+    expect(abas).toEqual(['Arquitetura', 'Estrutural', 'Terreno', 'Elétrica', 'Hidráulica', 'Mecânica', 'Incêndio', 'Inserir', 'Analisar', 'Colaborar', 'Vista', 'Gerenciar', 'Preferências']);
     expect(screen.getByRole('tab', { name: 'Arquitetura' })).toHaveAttribute('aria-selected', 'true');
     // O seletor de vista continua dentro da barra, mas não é aba: usa-se o tempo todo.
     expect(within(screen.getByRole('toolbar')).getByRole('button', { name: /^planta$/i })).toBeInTheDocument();
@@ -5001,6 +5019,7 @@ describe('BlueprintEditor · ribbon', () => {
       'Analisar',
       'Colaborar',
       'Vista',
+      'Gerenciar',
       'Preferências',
     ]);
     expect(screen.getByRole('tab', { name: 'Vista' })).toHaveAttribute('aria-selected', 'true');
@@ -7734,9 +7753,10 @@ describe('BlueprintEditor · catálogo de tipos (P2.3)', () => {
     try {
       await montar();
       const user = userEvent.setup();
-      await abrirAba(/^arquitetura$/i);
-      await user.click(botao(/^Tipos/));
+      await abrirAba(/^gerenciar$/i);
+      await user.click(botao(/^Tipos de ponto/));
       const tela = await screen.findByTestId('tela-catalogo-de-tipos');
+      expect(document.querySelector('[data-tela="tipos"]')).toHaveTextContent('Planta Inteligente · Gerenciar');
       expect(document.querySelector('[data-tela="tipos"]')?.className).not.toMatch(/fixed|inset-0/);
       expect(tela).toHaveTextContent(/Nenhum tipo ainda/);
       // Semear: uma organização na loja → sem modal; o dublê recebe a org e só as sementes de ponto.
@@ -7844,7 +7864,7 @@ describe('BlueprintEditor · definições de parâmetro (P2.5)', () => {
     try {
       await montar();
       const user = userEvent.setup();
-      await abrirAba(/^arquitetura$/i);
+      await abrirAba(/^gerenciar$/i);
       await user.click(botao(/^Parâmetros/));
       const tela = await screen.findByTestId('tela-parametros');
       expect(document.querySelector('[data-tela="parametros"]')?.className).not.toMatch(/fixed|inset-0/);
@@ -8753,6 +8773,8 @@ describe('BlueprintEditor · estender parede até a face', () => {
     expect(screen.queryByRole('button', { name: /^piso, forro e paredes/i })).not.toBeInTheDocument();
     await user.click(within(projeto).getByRole('button', { name: /^Acabamentos/ }));
     expect(screen.getByRole('button', { name: /^piso, forro e paredes/i })).toBeInTheDocument();
+    // 14/12/2026: as bibliotecas da organização saíram de Acabamentos para a aba Gerenciar — aqui só o desenho.
+    for (const nome of [/^Modelos/, /^Materiais/, /^Tipos/, /^Parâmetros/]) expect(screen.queryByRole('button', { name: nome })).toBeNull();
     await user.keyboard('{Escape}');
 
     // RECOLHER: some o painel (e o acesso rápido junto); as abas ficam.
@@ -8764,6 +8786,34 @@ describe('BlueprintEditor · estender parede até a face', () => {
 
     await user.click(screen.getByRole('button', { name: /mostrar a faixa de comandos/i }));
     expect(screen.getByRole('group', { name: 'Construir' })).toBeInTheDocument();
+  }, 60000);
+
+  /**
+   * ABA GERENCIAR (14/12/2026, docs/planos/2026-12-14-aba-gerenciar-e-editar-modelo.md) — *"modelos de construcão dentro
+   * de arquitetura > acabamento fica confuso para o usuário"*. As bibliotecas da organização numa aba própria, como a
+   * Gerenciar do Revit, à vista também fora da planta (modelo de estrutura, cobertura e escada não é arquitetura).
+   */
+  it('a aba Gerenciar reúne Modelos, Materiais, Tipos de ponto e Parâmetros — também no 3D', async () => {
+    await montar();
+    const user = userEvent.setup();
+    await abrirAba(/^gerenciar$/i, false);
+    const grupo = screen.getByRole('group', { name: 'Bibliotecas da organização' });
+    const ordem = within(grupo).getAllByRole('button').map((b) => (b.textContent ?? '').replace(/\d+$/, '').trim());
+    expect(ordem).toEqual(['Modelos', 'Materiais', 'Tipos de ponto', 'Parâmetros']);
+    // Nada de menu ▾ aqui: são quatro, cabem à vista (§19.5: nada escondido em overflow).
+    expect(grupo.querySelector('[data-menu-do-ribbon]')).toBeNull();
+    await user.click(within(grupo).getByRole('button', { name: /^Modelos/ }));
+    expect(await screen.findByTestId('tela-modelos-de-componentes')).toBeInTheDocument();
+    expect(document.querySelector('[data-tela="modelos"]')).toHaveTextContent('Planta Inteligente · Gerenciar');
+  }, 60000);
+
+  it('em 3D a aba Gerenciar continua e abre a tela Modelos', async () => {
+    localStorage.setItem('blueprint:vista', JSON.stringify('3d'));
+    await montar();
+    const user = userEvent.setup();
+    await abrirAba(/^gerenciar$/i, false);
+    await user.click(within(screen.getByRole('group', { name: 'Bibliotecas da organização' })).getByRole('button', { name: /^Modelos/ }));
+    expect(await screen.findByTestId('tela-modelos-de-componentes')).toBeInTheDocument();
   }, 60000);
 
   /**

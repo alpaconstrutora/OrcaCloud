@@ -606,6 +606,7 @@ import PainelMedicoes from './PainelMedicoes';
 import PainelUnifilar from './PainelUnifilar';
 import PainelParedeSelecionada from './PainelParedeSelecionada';
 import PainelCamadasParede from './PainelCamadasParede';
+import { AbrirModeloContexto } from './abrirModeloContexto';
 import PainelRevestimentoSelecionado from './PainelRevestimentoSelecionado';
 import PainelSelecaoMultipla from './PainelSelecaoMultipla';
 import PainelGrupoDeFundacao from './PainelGrupoDeFundacao';
@@ -1263,6 +1264,11 @@ const ABAS_DO_RIBBON = [
   // PREFERÊNCIAS (23/10/2026, pedido: *"Esse menu de preferencia diz respeito a planta inteligente. Mova para
   // planta inteligente"* + *"criar nova aba Preferências"*): o que a planta escreve (Tela, de quem está
   // logado) e o padrão da prancha (Prancha, da empresa). Começa pela Elétrica; outras disciplinas entram aqui.
+  // GERENCIAR (14/12/2026, docs/planos/2026-12-14-aba-gerenciar-e-editar-modelo.md): *"modelos de construcão dentro de
+  // arquitetura > acabamento fica confuso para o usuário"*. As bibliotecas da organização — Modelos, Materiais, Tipos de
+  // ponto, Parâmetros — numa aba própria, a Gerenciar do Revit; à vista também nas vistas e no 3D (modelo de estrutura,
+  // cobertura e escada não é arquitetura, e tipo de ponto é instalação).
+  { id: 'gerenciar', rotulo: 'Gerenciar', naVista: true },
   { id: 'preferencias', rotulo: 'Preferências', naVista: true },
   // A CONTEXTUAL (a "Modificar" do Revit): só existe com algo selecionado na
   // planta, por último e em verde. Nunca é persistida — ver `emModificar`.
@@ -3111,7 +3117,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   /** CATÁLOGO DE TIPOS (P2.3): todos os tipos da organização (inativos inclusive), carregados quando a tela abre. */
   const [tiposDoCatalogo, setTiposDoCatalogo] = useState<TipoDeElemento[]>([]);
   /** A tela Modelos aberta por um atalho (painel da parede): a aba e, no "criar a partir desta parede", as camadas. */
-  const [modelosAbertoEm, setModelosAbertoEm] = useState<{ chave: string; aba: 'paredes' | 'pisos' | 'forros' | 'revestimentos' | 'estrutura' | 'coberturas'; novo?: { familia: FamiliaDeComposicao; propriedades: PropriedadesDoTipo } } | null>(null);
+  const [modelosAbertoEm, setModelosAbertoEm] = useState<{
+    chave: string;
+    aba?: 'paredes' | 'pisos' | 'forros' | 'revestimentos' | 'estrutura' | 'coberturas';
+    novo?: { familia: FamiliaDeComposicao; propriedades: PropriedadesDoTipo };
+    /** "Editar modelo" (14/12/2026): o modelo a abrir no editor dele. */
+    abrir?: { familia: FamiliaDeTipo; nome: string };
+  } | null>(null);
   const [catalogoCarregando, setCatalogoCarregando] = useState(false);
   const [catalogoIndisponivel, setCatalogoIndisponivel] = useState<string | null>(null);
   const recarregarCatalogoDeTipos = useCallback(() => {
@@ -4570,6 +4582,25 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const lote = comandosParaAplicarModeloDeParede(editor.model, paredes.map((p) => p.id), nome, camadas);
     if (lote.length) editor.runBatch(lote);
   }
+
+  /**
+   * "Editar modelo" (14/12/2026, o "Editar tipo" do Revit): Gerenciar › Modelos na família do modelo, com o editor dele
+   * aberto. Um abridor só para todos os painéis (`AbrirModeloContexto`) e para a barra da ferramenta Parede.
+   */
+  const abrirModeloNaTela = useCallback(
+    (familia: FamiliaDeTipo, nome: string) => {
+      setModelosAbertoEm({ chave: `abrir-${Date.now()}`, abrir: { familia, nome } });
+      recarregarCatalogoDeTipos();
+      recarregarModelosDeEsquadria();
+      setTelaAberta('modelos');
+    },
+    [recarregarCatalogoDeTipos, recarregarModelosDeEsquadria],
+  );
+  // O pedido de abertura ("Editar modelo", "Criar modelo a partir desta parede") vale para UMA ida à tela: saindo dela,
+  // some — senão Gerenciar › Modelos, mais tarde, reabriria o último modelo editado (revisão, 14/12/2026).
+  useEffect(() => {
+    if (telaAberta !== 'modelos') setModelosAbertoEm(null);
+  }, [telaAberta]);
 
   /** "Criar modelo a partir desta parede": abre Modelos › Paredes com um modelo novo semeado com a composição dela. */
   function criarModeloDaParede(parede: Wall) {
@@ -13116,6 +13147,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               atual={propriedadesDaVaga(vagaSel)}
               onAplicar={(p, nome) => editor.run(comandoDoModelo({ familia: 'VAGA', id: vagaSel.id }, nome, p as PropriedadesDeVaga))}
               comAMesmaAssinatura={usosDeTipos.get(assinaturaDoTipo(propriedadesDaVaga(vagaSel)))}
+              modeloDaPeca={vagaSel.modelo}
             />
           ) : null
         }
@@ -13341,6 +13373,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               atual={propriedadesDoGuardaCorpo(guardaCorpoSel)}
               onAplicar={(p, nome) => editor.run(comandoDoModelo({ familia: 'GUARDA_CORPO', id: guardaCorpoSel.id }, nome, p as PropriedadesDeGuardaCorpo))}
               comAMesmaAssinatura={usosDeTipos.get(assinaturaDoTipo(propriedadesDoGuardaCorpo(guardaCorpoSel)))}
+              modeloDaPeca={guardaCorpoSel.modelo}
             />
           ) : null
         }
@@ -13359,6 +13392,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               atual={propriedadesDoMuro(muroSel)}
               onAplicar={(p, nome) => editor.run(comandoDoModelo({ familia: 'MURO', id: muroSel.id }, nome, p as PropriedadesDeMuro))}
               comAMesmaAssinatura={usosDeTipos.get(assinaturaDoTipo(propriedadesDoMuro(muroSel)))}
+              modeloDaPeca={muroSel.modelo}
             />
           ) : null
         }
@@ -14189,7 +14223,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   };
 
   return (
-    <>
+    <AbrirModeloContexto.Provider value={abrirModeloNaTela}>
       {telaAberta === 'quadro-de-cargas' && (
         <div className="space-y-6 pb-20 animate-in fade-in duration-300" data-tela="quadro-de-cargas">
         {/* Sem padding nem largura máxima próprios: o gutter (p-4 md:p-6) é do
@@ -14345,7 +14379,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             'Biblioteca de materiais',
             'Os materiais da organização — código (SINAPI ou interno), nome, unidade, custo, fabricante, densidade e condutividade. O código é o mesmo que a camada, o piso, o rodapé e o guarda-corpo carregam no desenho; a biblioteca o resolve na tela e no orçamento.',
             BookOpen,
-            'Arquitetura',
+            'Gerenciar',
           )}
           <div>
             <TelaMateriais
@@ -14713,7 +14747,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             'Catálogo de tipos',
             'Os tipos de ponto de instalação da organização (elétrica, hidráulica, incêndio, climatização) que o painel de cada ponto aplica e salva. Renomear, desativar, excluir, quantas peças do desenho têm cada assinatura, semear os padrões e copiar para outra organização.',
             BookMarked,
-            'Arquitetura',
+            'Gerenciar',
           )}
           <div>
             {/* MODELOS DE COMPONENTES (09/12/2026): uma operação, um lugar — as famílias de modelo moram na tela deles. */}
@@ -14732,7 +14766,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             'Modelos',
             'Os modelos da organização, como as famílias do Revit — Construção (paredes, pisos, forros, revestimentos, estrutura e coberturas, em camadas de material) e Componentes (portas, janelas, guarda-corpos, muros, vagas, móveis e escadas). Criar, editar com variações, desativar, excluir, quantas peças do desenho usam cada um e semear os padrões.',
             Boxes,
-            'Arquitetura',
+            'Gerenciar',
           )}
           <TelaModelosDeComponentes
             key={modelosAbertoEm?.chave ?? 'modelos'}
@@ -14743,6 +14777,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             composicoes={propsDasComposicoes}
             abaInicial={modelosAbertoEm?.aba}
             novoAPartirDe={modelosAbertoEm?.novo ?? null}
+            abrirModelo={modelosAbertoEm?.abrir ?? null}
           />
         </div>
       )}
@@ -14752,7 +14787,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             'Definições de parâmetro',
             'Os parâmetros personalizados da organização (E1.2) e as fórmulas (E1.3): editar nome, família, unidade, opções e fórmula, marcar o que sai no IFC e na planilha, excluir. A chave não muda — é o que a peça carrega.',
             Sigma,
-            'Arquitetura',
+            'Gerenciar',
           )}
           <div>
             <TelaParametros
@@ -15814,7 +15849,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   rotulo="Acabamentos"
                   icone={Layers}
                   contagem={esquadriasSemTipo || undefined}
-                  ajuda="Piso, forro e paredes, esquadrias, guarda-corpos, rodapés, materiais, tipos e parâmetros"
+                  ajuda="Piso, forro e paredes, esquadrias, guarda-corpos e rodapés — o que se aplica no desenho. Modelos e materiais da organização ficam na aba Gerenciar"
                 >
                   <BotaoDoRibbon
                     icone={Layers}
@@ -15850,50 +15885,6 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     ativo={tarefaAberta === 'rodapes'}
                     onClick={() => alternarTarefa('rodapes')}
                     ajuda="Rodapé como elemento (P2.21): trechos ao pé das paredes por ambiente, descontadas as portas; altura e item por trecho; com trechos, o quantitativo soma os trechos e não o perímetro"
-                  />
-                  <BotaoDoRibbon
-                    icone={BookOpen}
-                    rotulo="Materiais"
-                    contagem={[...usosPorCodigo.keys()].filter((c) => !biblioteca.porCodigo.has(c)).length || undefined}
-                    ativo={telaAberta === 'materiais'}
-                    onClick={() => alternarTela('materiais')}
-                    ajuda="Biblioteca de materiais da organização: código (SINAPI/interno), custo, fabricante, densidade e condutividade; resolve o código das camadas, pisos, rodapés e guarda-corpos na tela e no orçamento. O número é quantos códigos do desenho ainda não estão nela."
-                  />
-                  <BotaoDoRibbon
-                    icone={Boxes}
-                    rotulo="Modelos"
-                    contagem={tiposDoCatalogo.filter((t) => t.active && FAMILIAS_DE_MODELO.includes(t.familia)).length + tiposDeEsquadria.length || undefined}
-                    ativo={telaAberta === 'modelos'}
-                    onClick={() => {
-                      if (telaAberta !== 'modelos') {
-                        recarregarCatalogoDeTipos();
-                        recarregarModelosDeEsquadria();
-                      }
-                      alternarTela('modelos');
-                    }}
-                    ajuda="Modelos da organização, como as famílias do Revit: paredes, pisos, forros, revestimentos, estrutura e coberturas em camadas; portas, janelas, guarda-corpos, muros, vagas, móveis e escadas — criar, editar com variações, usos no desenho e semear os padrões"
-                  />
-                  <BotaoDoRibbon
-                    icone={BookMarked}
-                    rotulo="Tipos"
-                    contagem={tiposDoCatalogo.filter((t) => t.active && !FAMILIAS_DE_MODELO.includes(t.familia)).length || undefined}
-                    ativo={telaAberta === 'tipos'}
-                    onClick={() => {
-                      if (telaAberta !== 'tipos') recarregarCatalogoDeTipos();
-                      alternarTela('tipos');
-                    }}
-                    ajuda="Catálogo de tipos de ponto de instalação da organização: renomear, desativar, excluir, usos no desenho, semear padrões e copiar para outra organização"
-                  />
-                  <BotaoDoRibbon
-                    icone={Sigma}
-                    rotulo="Parâmetros"
-                    contagem={definicoesDeParametro.length || undefined}
-                    ativo={telaAberta === 'parametros'}
-                    onClick={() => {
-                      if (telaAberta !== 'parametros') recarregarDefinicoes();
-                      alternarTela('parametros');
-                    }}
-                    ajuda="Definições de parâmetro personalizado e fórmulas da organização: editar, marcar o que sai nas saídas, excluir; usos no desenho"
                   />
                 </MenuDoRibbon>
               )}
@@ -17500,6 +17491,58 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           </>
         )}
 
+        {/* GERENCIAR (14/12/2026): as bibliotecas da organização, à vista — quatro botões cabem sem menu (§19.5). */}
+        {aba === 'gerenciar' && (
+          <>
+            <GrupoDoRibbon rotulo="Bibliotecas da organização">
+              <BotaoDoRibbon
+                icone={Boxes}
+                rotulo="Modelos"
+                contagem={tiposDoCatalogo.filter((t) => t.active && FAMILIAS_DE_MODELO.includes(t.familia)).length + tiposDeEsquadria.length || undefined}
+                ativo={telaAberta === 'modelos'}
+                onClick={() => {
+                  if (telaAberta !== 'modelos') {
+                    recarregarCatalogoDeTipos();
+                    recarregarModelosDeEsquadria();
+                  }
+                  alternarTela('modelos');
+                }}
+                ajuda="Modelos da organização, como as famílias do Revit: paredes, pisos, forros, revestimentos, estrutura e coberturas em camadas; portas, janelas, guarda-corpos, muros, vagas, móveis e escadas — criar, editar com variações, usos no desenho e semear os padrões"
+              />
+              <BotaoDoRibbon
+                icone={BookOpen}
+                rotulo="Materiais"
+                contagem={[...usosPorCodigo.keys()].filter((c) => !biblioteca.porCodigo.has(c)).length || undefined}
+                ativo={telaAberta === 'materiais'}
+                onClick={() => alternarTela('materiais')}
+                ajuda="Biblioteca de materiais da organização: código (SINAPI/interno), custo, fabricante, densidade e condutividade; resolve o código das camadas, pisos, rodapés e guarda-corpos na tela e no orçamento. O número é quantos códigos do desenho ainda não estão nela."
+              />
+              <BotaoDoRibbon
+                icone={BookMarked}
+                rotulo="Tipos de ponto"
+                contagem={tiposDoCatalogo.filter((t) => t.active && !FAMILIAS_DE_MODELO.includes(t.familia)).length || undefined}
+                ativo={telaAberta === 'tipos'}
+                onClick={() => {
+                  if (telaAberta !== 'tipos') recarregarCatalogoDeTipos();
+                  alternarTela('tipos');
+                }}
+                ajuda="Catálogo de tipos de ponto de instalação da organização: renomear, desativar, excluir, usos no desenho, semear padrões e copiar para outra organização"
+              />
+              <BotaoDoRibbon
+                icone={Sigma}
+                rotulo="Parâmetros"
+                contagem={definicoesDeParametro.length || undefined}
+                ativo={telaAberta === 'parametros'}
+                onClick={() => {
+                  if (telaAberta !== 'parametros') recarregarDefinicoes();
+                  alternarTela('parametros');
+                }}
+                ajuda="Definições de parâmetro personalizado e fórmulas da organização: editar, marcar o que sai nas saídas, excluir; usos no desenho"
+              />
+            </GrupoDoRibbon>
+          </>
+        )}
+
         {aba === 'preferencias' && (
           <>
             <GrupoDoRibbon rotulo="Exibição">
@@ -18597,7 +18640,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   aria-label="Modelo da próxima parede"
                   title={
                     modelosDeParede.length === 0
-                      ? 'Nenhum modelo de parede nesta organização — crie em Modelos › Paredes'
+                      ? 'Nenhum modelo de parede nesta organização — crie em Gerenciar › Modelos › Paredes'
                       : 'A próxima parede nasce com as camadas deste modelo'
                   }
                   className="max-w-[12rem] rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400 disabled:bg-slate-50 disabled:text-slate-500"
@@ -18610,6 +18653,23 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   ))}
                 </select>
               </label>
+              {/* EDITAR MODELO (14/12/2026): o "Editar tipo" do Revit, ao lado do seletor — Gerenciar › Modelos nele. */}
+              <button
+                type="button"
+                onClick={() => abrirModeloNaTela('PAREDE', modeloDaFerramenta)}
+                disabled={!camadasDaFerramenta}
+                title={
+                  camadasDaFerramenta
+                    ? `Abre ${modeloDaFerramenta} em Gerenciar › Modelos — editar o modelo pergunta se atualiza as paredes`
+                    : modelosDeParede.length === 0
+                      ? 'Nenhum modelo de parede nesta organização — crie em Gerenciar › Modelos › Paredes'
+                      : 'Escolha um modelo de parede para editar'
+                }
+                className="flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-slate-700 transition-colors enabled:hover:border-blue-300 enabled:hover:text-blue-600 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 pointer-coarse:py-2"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Editar modelo
+              </button>
               <label className="flex items-center gap-2 text-xs text-slate-600">
                 Espessura
                 <select
@@ -24301,7 +24361,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           do editor, que fica `hidden` enquanto uma tela está aberta — dentro dele o
           modal existia mas não aparecia (a tela API mostrou isso em 20/09/2026). */}
       {modalDeOrgDosMateriais}
-    </>
+    </AbrirModeloContexto.Provider>
   );
 }
 

@@ -1651,13 +1651,20 @@ function ImportarPontos({
                   >
                     <option value="AUTO">
                       Automático (
-                      {resultado.detectado.ancoragem === 'DIRETO' ? 'direto' : resultado.detectado.ancoragem === 'PONTO_DE_ORIGEM' ? 'ponto de origem do projeto' : 'centro do lote'})
+                      {resultado.detectado.ancoragem === 'DIRETO'
+                        ? 'direto'
+                        : resultado.detectado.ancoragem === 'PONTO_DE_ORIGEM'
+                          ? 'ponto de origem do projeto'
+                          : resultado.detectado.ancoragem === 'CANTO_NA_ORIGEM'
+                            ? 'canto do lote no zero'
+                            : 'centro do lote'})
                     </option>
                     <option value="PONTO_DE_ORIGEM" disabled={!origemDoProjeto}>
                       Ponto de origem do projeto{origemDoProjeto ? '' : ' (ainda não definido)'}
                     </option>
                     <option value="DIRETO">Direto: já são coordenadas do desenho</option>
                     <option value="CENTRO_DO_LOTE">Centro dos pontos no centro do lote</option>
+                    <option value="CANTO_NA_ORIGEM">Encostar na origem: o canto do lote no zero do desenho</option>
                   </select>
                 </label>
               )}

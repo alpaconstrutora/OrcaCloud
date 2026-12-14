@@ -61,10 +61,31 @@ describe('o DWG do arquiteto e o levantamento caem um sobre o outro', () => {
     expect(r.detectado.deslocamentoMm).toEqual({ dx: -1_010_000, dy: -2_010_000 });
   });
 
-  it('sem origem, o mesmo levantamento cai noutro lugar (é o defeito que a origem resolve)', () => {
+  it('o PRIMEIRO levantamento, sem lote nem origem e longe do zero, encosta o canto do lote no zero — e o lote entra', () => {
+    // Conferência na tela (14/12/2026): com "Direto", a origem típica do topógrafo (1.000; 1.000) m punha o lote a
+    // 1 km do zero, além do que o desenho aceita (±1.000.000 mm) — o lote era recusado e a origem gravada era (0; 0).
     const r = importarPontos(LEVANTAMENTO, 'TEXTO', { anel: null, georreferencia: null }, { unidade: 'M' });
+    expect(r.detectado.ancoragem).toBe('CANTO_NA_ORIGEM');
+    // O canto do LOTE (M1), e não o dos pontos: o ponto da rua, fora do lote, fica em coordenada negativa.
+    expect(r.contorno!.pontos[0]).toMatchObject({ x: 0, y: 0, codigo: 'M1' });
+    expect(r.detectado.deslocamentoMm).toEqual({ dx: -1_000_000, dy: -2_000_000 });
+    expect(r.avisos.some((a) => /canto do lote foi levado ao zero/.test(a))).toBe(true);
+    const m = comNivel();
+    const cmds = comandosDoLoteDaTopografia(m, m.levels[0].id, r.contorno!, {
+      substituir: false,
+      cotaDoZeroM: 812.4,
+      origemNoArquivo: { xM: 1000, yM: 2000 },
+    });
+    const depois = applyBatch(m, cmds).model;
+    expect(depois.boundaries.filter((b) => b.kind === 'TERRENO')).toHaveLength(4);
+    expect(depois.origemDoProjeto?.noArquivo).toMatchObject({ xM: 1000, yM: 2000 });
+  });
+
+  it('perto do zero, o Automático continua Direto (o arquivo já está nas coordenadas do desenho)', () => {
+    const perto = ['1;0;0;10;M1', '2;0;30;10;M2', '3;20;30;10;M3', '4;20;0;10;M4'].join('\n');
+    const r = importarPontos(perto, 'TEXTO', { anel: null, georreferencia: null }, { unidade: 'M' });
     expect(r.detectado.ancoragem).toBe('DIRETO');
-    expect(r.contorno!.pontos[0]).toMatchObject({ x: 1_000_000, y: 2_000_000 });
+    expect(r.contorno!.pontos[1]).toMatchObject({ x: 30_000, y: 0 });
   });
 
   it('pela origem e fora do lote desenhado: avisa que o arquivo pode estar em outro sistema', () => {

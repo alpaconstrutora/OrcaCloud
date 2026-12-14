@@ -22,6 +22,7 @@ import { usePersistedState, useResizableColumns } from './ui/TableUtils';
 import { reconstruirWbsAPartirDoOrcamento, caminhoDoItem, caminhosDaWbs } from '../utils/wbsFromBudget';
 import Button from './ui/Button';
 import BudgetRibbon from './BudgetRibbon';
+import { usePlantaNoOrcamento } from './PlantaNoOrcamento';
 import { useTelaCheia } from '../hooks/useTelaCheia';
 import * as XLSX from 'xlsx';
 import { precoFinalDoOrcamento } from '../utils/totaisDoOrcamento';
@@ -189,6 +190,8 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
   // Tela cheia (21/11/2026), a mesma mecânica da Planta e do Planejamento — o botão mora no
   // acesso rápido do ribbon; a raiz vira `fixed inset-0 z-40` enquanto vale.
   const { telaCheia, alternarTelaCheia } = useTelaCheia();
+  // F4 (13/12/2026): botão "Planta" do ribbon e o drawer Planta → Orçamento, que aplica neste editor.
+  const plantaNoOrcamento = usePlantaNoOrcamento({ projectId, budget, settings, onUpdateBudget, onUpdateSettings });
   // Redimensionamento por arraste + autofit sob comando (§6.1/§6.1.2).
   const cols = useResizableColumns(DEFAULT_COL_WIDTHS, 'budgetEditorColWidths');
   const [generatingContract, setGeneratingContract] = React.useState(false);
@@ -2275,6 +2278,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
         onAlternarHistorico={() => setShowHistory(!showHistory)}
         onSalvarVersao={() => setIsVersionModalOpen(true)}
         contrato={canGenerateContract ? { gerando: generatingContract, onGerar: handleGenerateContract } : undefined}
+        planta={plantaNoOrcamento.ribbon}
         onParametrico={() => handleOpenParametric()}
         onCurvaAbc={onOpenDashboard}
         onOrcadoRealizado={handleOpenBudgetControl}
@@ -2285,6 +2289,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
         telaCheia={telaCheia}
         onAlternarTelaCheia={alternarTelaCheia}
       />
+      {plantaNoOrcamento.drawer}
       {orphanedItems.length > 0 && (
         <div className="mx-0 p-4 bg-amber-50 border border-amber-200 rounded-[10px] animate-in slide-in-from-top-2">
           <div className="flex items-center justify-between">

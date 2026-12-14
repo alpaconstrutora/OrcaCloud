@@ -8,6 +8,7 @@ import PainelComposicoesDePeca from './PainelComposicoesDePeca';
 import {
   listOrcamentosDaOrganizacao,
   listSnapshots,
+  recordAudit,
   setStudyProject,
 } from '../../services/blueprintService';
 import {
@@ -30,7 +31,7 @@ import {
 import { useConfirm } from '../ui/confirm';
 import SugestoesDoDePara from './SugestoesDoDePara';
 import { etapaNaEap, type ResultadoDaSugestao } from '../../utils/blueprintSugestaoDeItem';
-import type { WBSGroup } from '../../types';
+import type { BudgetEntry, WBSGroup } from '../../types';
 import { carregarDestinoDaPlanta, type DestinoDaPlanta } from '../../services/blueprintDestinoDoOrcamento';
 import { criarOrcamentoDaObra } from '../../services/orcamentoDaObraService';
 
@@ -52,6 +53,7 @@ export default function PainelOrcamento({
   revisao,
   dirty,
   onPrevia,
+  noEditor,
 }: {
   study: BlueprintStudy;
   revisao: number;
@@ -63,6 +65,15 @@ export default function PainelOrcamento({
    * vezes pelo mesmo número, com o risco de os dois divergirem.
    */
   onPrevia?: (p: PreviaOrcamento | null) => void;
+  /**
+   * F4: aberto pelo botão "Planta" do orçamento (BudgetEditor). "Aplicar" grava no ESTADO do editor, e o
+   * salvamento dele leva ao banco — gravar direto no banco com o editor aberto perderia para o auto-save,
+   * que regrava o orçamento que está na tela. Só aplica no orçamento aberto (`orcamentoId`).
+   */
+  noEditor?: {
+    orcamentoId: string;
+    aplicar: (novas: BudgetEntry[], studyId: string) => { removidas: number; adicionadas: number };
+  };
 }) {
   const [mapeamentos, setMapeamentos] = useState<MapeamentoOrcamento[]>([]);
   const [previa, setPrevia] = useState<PreviaOrcamento | null>(null);
@@ -88,6 +99,8 @@ export default function PainelOrcamento({
    */
   const [destino, setDestino] = useState<DestinoDaPlanta | null>(null);
   const orcamentoId = destino?.situacao === 'VINCULADO' ? destino.orcamento?.id ?? null : null;
+  /** Aberto no orçamento, mas a planta manda para OUTRO: aplicar aqui gravaria no orçamento errado. */
+  const destinoEhOutro = !!noEditor && !!orcamentoId && orcamentoId !== noEditor.orcamentoId;
   /** Só para a planta solta (sem Empreendimento): os orçamentos da organização. */
   const [orcamentosDaOrg, setOrcamentosDaOrg] = useState<{ id: string; name: string }[]>([]);
   const [nomeDoNovo, setNomeDoNovo] = useState('');
@@ -340,7 +353,7 @@ export default function PainelOrcamento({
   }
 
   async function aplicar() {
-    if (!previa || !orcamentoId) return;
+    if (!previa || !orcamentoId || destinoEhOutro) return;
     if (erroVinculos || (saemComVinculo && saemComVinculo.length > 0)) {
       const ok = await confirmar({
         title: 'Aplicar no orçamento?',
@@ -356,12 +369,32 @@ export default function PainelOrcamento({
     setOcupado(true);
     setErro(null);
     try {
-      const r = await aplicarNoProjeto(orcamentoId, previa.entries, previa.contexto, 'DERIVADO');
+      const r = noEditor
+        ? noEditor.aplicar(previa.entries, previa.contexto.studyId)
+        : await aplicarNoProjeto(orcamentoId, previa.entries, previa.contexto, 'DERIVADO');
+      if (noEditor) {
+        // Mesma trilha do envio pelo banco. Já aplicou na tela: a auditoria que falhar não desfaz nada.
+        await recordAudit({
+          organizationId: study.organization_id,
+          studyId: study.id,
+          action: 'ORCAMENTO_ATUALIZADO',
+          targetType: 'PROJECT',
+          targetId: orcamentoId,
+          metadata: {
+            snapshot_id: previa.contexto.snapshotId,
+            revision: previa.contexto.revision,
+            removidas: r.removidas,
+            adicionadas: r.adicionadas,
+            escopo: 'DERIVADO',
+            no_editor: true,
+          },
+        }).catch((e) => console.warn('auditoria do envio da planta:', e));
+      }
       // As que saíram já saíram: reaplicar esta mesma prévia não tira mais nada.
       setSaemComVinculo([]);
       setErroVinculos(null);
       setAviso(
-        `${r.adicionadas} linha(s) no orçamento` +
+        `${r.adicionadas} linha(s) no orçamento${noEditor ? ' aberto' : ''}` +
           (r.removidas > 0
             ? `, substituindo ${r.removidas} que esta planta havia gerado antes.`
             : '.'),
@@ -770,6 +803,8 @@ export default function PainelOrcamento({
                   title={
                     destinoFechado
                       ? 'O orçamento está fechado'
+                      : destinoEhOutro
+                        ? `A planta está vinculada ao orçamento "${destino?.orcamento?.name ?? ''}", não a este: abra-o para aplicar`
                       : !orcamentoId
                         ? 'A planta precisa estar vinculada a um orçamento'
                         : conferindoVinculos
@@ -780,7 +815,7 @@ export default function PainelOrcamento({
                   <button
                     type="button"
                     onClick={() => void aplicar()}
-                    disabled={ocupado || !orcamentoId || destinoFechado === true || conferindoVinculos}
+                    disabled={ocupado || !orcamentoId || destinoEhOutro || destinoFechado === true || conferindoVinculos}
                     className="h-9 w-full rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40"
                   >
                     Aplicar no orçamento

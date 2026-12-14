@@ -7,6 +7,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   ClipboardList,
+  DraftingCompass,
   FileDown,
   FileText,
   FileUp,
@@ -31,6 +32,7 @@ import { usePersistedState } from './ui/TableUtils';
 import { KpiCard } from './ui/KpiCard';
 import ActionIconButton from './ui/ActionIconButton';
 import Button from './ui/Button';
+import type { PlantaDoRibbon } from './PlantaNoOrcamento';
 
 /**
  * O RIBBON do Orçamento Analítico (21/11/2026) — o mesmo da Planta Inteligente e
@@ -96,6 +98,8 @@ export interface BudgetRibbonProps {
   onSalvarVersao: () => void;
   /** Ausente = não dá para gerar contrato (sem projeto, org ou itens): o grupo some. */
   contrato?: { gerando: boolean; onGerar: () => void };
+  /** F4: a Planta Inteligente que manda linhas a este orçamento. Ausente (orçamento sem id) = o grupo some. */
+  planta?: PlantaDoRibbon;
 
   /** Aba Análise. */
   onParametrico: () => void;
@@ -227,6 +231,23 @@ export default function BudgetRibbon(p: BudgetRibbonProps) {
                 <span className="text-sm font-medium text-amber-800 max-w-[140px] truncate">v{p.versaoAtiva.item} · {p.versaoAtiva.description}</span>
               </div>
             )}
+            {/* F4: a planta publicou versão depois do último envio — aviso no topo, nunca abaixo da tabela. */}
+            {p.planta?.versaoNova != null && (
+              <div
+                className="flex items-center gap-2 h-9 px-2.5 bg-violet-50 border border-violet-200 rounded-[6px]"
+                title={`A planta publicou a versão ${p.planta.versaoNova} depois do último envio: as linhas da Planta neste orçamento são de uma versão anterior.`}
+              >
+                <span className="text-sm font-medium text-violet-800 whitespace-nowrap">Planta: versão nova</span>
+                <button
+                  type="button"
+                  onClick={p.planta.onAbrir}
+                  title={p.isLocked ? 'Orçamento fechado: reabra-o para atualizar as linhas da Planta' : 'Abrir a planta para refazer a prévia e aplicar a versão nova'}
+                  className="h-7 px-2 rounded-[6px] text-sm font-medium text-violet-700 hover:bg-violet-100"
+                >
+                  Atualizar
+                </button>
+              </div>
+            )}
             {/* KPIs (§4.6): Preço Final é o total de que os outros dois são a decomposição
                 (Custo Direto + BDI) — quebra de simetria pela cor (§4.2). */}
             <KpiCard size="xs" label="Preço Final" value={reais(p.totalComBdi)} icon={<Banknote className="w-4 h-4" />} color="emerald" title={`Preço Final = Custo Direto + BDI · ${p.rotuloBasePreco}`} />
@@ -317,6 +338,11 @@ export default function BudgetRibbon(p: BudgetRibbonProps) {
               />
               <BotaoDoRibbon icone={Save} rotulo="Salvar versão" onClick={p.onSalvarVersao} ajuda="Salvar uma nova versão (snapshot) deste orçamento" />
             </GrupoDoRibbon>
+            {p.planta && (
+              <GrupoDoRibbon rotulo="Planta Inteligente">
+                <BotaoDoRibbon icone={DraftingCompass} rotulo="Planta" disabled={!p.planta.disponivel} onClick={p.planta.onAbrir} ajuda={p.planta.ajuda} />
+              </GrupoDoRibbon>
+            )}
             {p.contrato && (
               <GrupoDoRibbon rotulo="Contrato">
                 <BotaoDoRibbon

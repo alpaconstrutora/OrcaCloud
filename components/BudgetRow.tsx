@@ -10,6 +10,7 @@ import { InlineDisclosureMenu } from './ui/inline-disclosure-menu';
 import { useConfirm } from './ui/confirm';
 import { converterQuantidade, unidadeInformadaValida } from '../utils/equivalenciaUnidades';
 import { Copy } from 'lucide-react';
+import { AJUDA_DA_ORIGEM_DA_PLANTA, ROTULO_DA_ORIGEM_DA_PLANTA, origemDaPlanta } from '../utils/linhaDaPlanta';
 
 /** Posição das colunas fixas à esquerda (BudgetEditor calcula pelas larguras atuais). */
 export interface EsquerdaFixa { drag: number; item: number; base: number; codigo: number; descricao: number }
@@ -122,6 +123,7 @@ export const BudgetRow: React.FC<BudgetRowProps> = ({
     unidadesPossiveis,
     onUpdateUnidade,
 }) => {
+    const origemPlanta = origemDaPlanta(item.id);
     const {
         attributes,
         listeners,
@@ -255,6 +257,12 @@ export const BudgetRow: React.FC<BudgetRowProps> = ({
                 {/* Origem — texto colorido simples (§8) */}
                 <td style={fixa(esquerdaFixa?.base)} className={`${TD} text-center text-sm font-normal ${item.sinapiItem?.source === 'Própria' || item.sinapiItem?.isOverride ? 'text-emerald-700' : 'text-blue-700'} ${esquerdaFixa ? FUNDO_FIXO : ''}`}>
                     {item.sinapiItem?.source === 'Própria' || item.sinapiItem?.isOverride ? 'Própria' : 'SINAPI'}
+                    {/* F4: a linha veio da Planta Inteligente — segunda linha, mesmo padrão de texto colorido (§8). */}
+                    {origemPlanta && (
+                        <span className="block text-sm font-normal leading-tight text-violet-700" title={AJUDA_DA_ORIGEM_DA_PLANTA[origemPlanta]}>
+                            {ROTULO_DA_ORIGEM_DA_PLANTA[origemPlanta]}
+                        </span>
+                    )}
                 </td>
 
                 {/* Código — texto atenuado (§7) */}

@@ -48,7 +48,8 @@ Resposta: **Gerenciar** (Manage) para a aba; **Editar tipo** para o atalho — a
 
 ## Andamento
 
-- [x] 1 · [x] 2 · [x] 3 · [x] 4 · [x] 5 · [x] 6 · [ ] 7
+- [x] 1 · [x] 2 · [x] 3 · [x] 4 · [x] 5 · [x] 6 · [x] 7
+- 14/12: PR #1090, CI com os 4 jobs verdes, squash 65f5b60; `conferir-producao.sh`: o domínio serve 65f5b60.
 - 14/12: testes novos vermelhos antes, verdes depois (tela Modelos 4, SeletorDeTipo 4, painel da parede 4, editor 3 +
   extensão do teste da parede). Suíte completa: 20.620 ok + 36 pendentes + 4 falhas = 20.660 — as 4 fora da frente
   (`sindicoPortalDocumentosEdital` = CRLF local conhecido; `PainelVersoes` ×2 e `TelaWebhooks` passam isolados). tsc 0.

@@ -119,13 +119,29 @@ Não há função nova, então não há REVOKE. Rodar `verificar-views-anon.sh` 
 
 ### F2: a ponta do Market
 - Em Market › Painel do mercado, cada card ganha "Enviar ao estudo de viabilidade" (ícone no
-  cabeçalho do `ChartCard`, com title). O topo ganha "Enviar várias…", com a mesma lista do
+  cabeçalho do `ChartCard`, com title). O topo ganha "Enviar ao estudo…", com a mesma lista do
   catálogo.
-- O Sheet de destino lista os estudos da organização selecionada no topo (REGRA #5, sem
-  `if (!organizationId) return`). Com "Todas", o botão fica desligado e diz o motivo. Estudo sem
-  permissão de edição também fica desligado e diz por quê (`useImovibEdicao`).
+- O Sheet de destino lista os estudos da organização selecionada no topo. Estudo sem
+  permissão de edição fica desligado e diz por quê (`useImovibPermissaoPorOrg`).
 - Grava com o recorte atual do Painel (filtros do topo e o cruzamento como está na tela), pelo
   mesmo `salvarLeituras`.
+
+**Como ficou (14/12, implementação):**
+- **"Todas as organizações" NÃO desliga o envio** (o rascunho acima dizia o contrário). A REGRA #5
+  manda que ler nunca bloqueie: com "Todas", o Sheet lista os estudos de todas as organizações do
+  usuário, com o nome da organização ao lado. O destino é o estudo, que já tem dona; não há
+  organização a perguntar.
+- Um Sheet só (`components/market/MarketEnviarAoEstudoSheet.tsx`): o botão do topo abre sem
+  nada marcado; o ícone do card abre com aquela leitura marcada. Com um estudo editável só, ele
+  já vem escolhido.
+- A lista do catálogo (marcar, prévia, motivo de indisponível) é uma peça só para as duas pontas:
+  `components/market/ListaDeLeituras.tsx`, usada também pelo "Importar do Painel do mercado".
+  A conversão leitura → linha do banco é `linhaDaLeitura` (`utils/opuraMarketLeituras.ts`).
+- O estado do cruzamento (linha × coluna × medida) subiu para o Painel
+  (`useEscolhaDoCruzamento`), para o envio levar o que está na tela.
+- Recorte "Sem bairro" do Painel vai como bairro "Sem bairro" (mesma conta do Painel).
+- O indicador "R$/m² mediano" do Painel passou a dizer "N com R$/m²" (como o card do estudo): a
+  mediana conta só os anúncios com área, e "Anúncios ativos" ao lado conta todos.
 
 ### F3: anúncios viram comparáveis, nas duas pontas
 - **Viabilidade:** `ImovibImportarDoMarketSheet` ganha a origem "Anúncios do bairro", do mesmo

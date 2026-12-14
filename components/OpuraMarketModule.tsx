@@ -573,6 +573,8 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
               listings={daFonte}
               neighborhoods={neighborhoods}
               cityId={selectedCityId}
+              nomeDaPraca={cidadeAtual?.name ?? ''}
+              fonte={filterSource === 'Todos' ? null : filterSource}
               uf={cidadeAtual?.state ?? null}
               cityConfig={cityConfig}
               filtroFonte={seletorFonte('h-9 px-3 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none')}

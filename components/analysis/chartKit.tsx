@@ -89,11 +89,16 @@ export const ChartCard: React.FC<{
     subtitle?: string;
     children: React.ReactNode;
     className?: string;
-}> = ({ title, subtitle, children, className = '' }) => (
+    /** Ação do card (ícone) à direita do título — ex.: "Enviar ao estudo de viabilidade" no Painel do mercado. */
+    acao?: React.ReactNode;
+}> = ({ title, subtitle, children, className = '', acao }) => (
     <div className={`bg-white rounded-[10px] border border-gray-100 shadow-sm p-4 flex flex-col ${className}`}>
-        <div>
-            <h3 className="text-sm font-semibold text-gray-700">{title}</h3>
-            {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
+        <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-gray-700">{title}</h3>
+                {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
+            </div>
+            {acao && <div className="shrink-0">{acao}</div>}
         </div>
         <div className="mt-3 flex-1 min-h-0">{children}</div>
     </div>

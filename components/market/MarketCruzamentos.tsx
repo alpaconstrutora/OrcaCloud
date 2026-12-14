@@ -22,6 +22,10 @@ interface Props {
   todosOsTipos: boolean;
   /** "apartamento", "todos os tipos"… para os textos. */
   doTipo: string;
+  /** Linha × coluna × medida: mora no Painel, que envia o cruzamento como está na tela. */
+  escolha: EscolhaDoCruzamento;
+  /** Ação do card (ex.: "Enviar ao estudo de viabilidade"). */
+  acao?: React.ReactNode;
 }
 
 const CAMPO = 'h-9 px-3 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none';
@@ -33,11 +37,18 @@ function formatar(m: Medida, v: number): string {
   return decimalBR(v, 0);
 }
 
-const MarketCruzamentos: React.FC<Props> = ({ anuncios, reguas, nomes, agora, todosOsTipos, doTipo }) => {
+/** A escolha do cruzamento do Painel, guardada por usuário neste navegador. `col` = a coluna efetiva (null = só o total). */
+export function useEscolhaDoCruzamento() {
   const [linha, setLinha] = usePersistedState<Dimensao>('opuraMarket:painel:cruzamento:linha', 'bairro');
   const [coluna, setColuna] = usePersistedState<Dimensao | typeof SEM_COLUNA>('opuraMarket:painel:cruzamento:coluna', 'padrao');
   const [medida, setMedida] = usePersistedState<Medida>('opuraMarket:painel:cruzamento:medida', 'm2');
-  const col = coluna === SEM_COLUNA || coluna === linha ? null : coluna;
+  const col: Dimensao | null = coluna === SEM_COLUNA || coluna === linha ? null : coluna;
+  return { linha, setLinha, coluna, setColuna, medida, setMedida, col };
+}
+export type EscolhaDoCruzamento = ReturnType<typeof useEscolhaDoCruzamento>;
+
+const MarketCruzamentos: React.FC<Props> = ({ anuncios, reguas, nomes, agora, todosOsTipos, doTipo, escolha, acao }) => {
+  const { linha, setLinha, coluna, setColuna, medida, setMedida, col } = escolha;
 
   // "Todos os tipos" com R$/m² ou área: só se o tipo for linha ou coluna (senão a mediana mistura terreno e apartamento).
   const misturaTipos = todosOsTipos && MEDIDAS_POR_TIPO.includes(medida) && linha !== 'tipo' && col !== 'tipo';
@@ -61,7 +72,7 @@ const MarketCruzamentos: React.FC<Props> = ({ anuncios, reguas, nomes, agora, to
   );
 
   return (
-    <ChartCard className="lg:col-span-2" title="Cruzamentos"
+    <ChartCard className="lg:col-span-2" title="Cruzamentos" acao={acao}
       subtitle={`Escolha a linha, a coluna e a medida. Agora: ${nomeDaMedida} de ${doTipo} por ${rotuloDe(linha).toLowerCase()}${col ? ` e ${rotuloDe(col).toLowerCase()}` : ''}. Segue os filtros do topo. Embaixo de cada número, quantos anúncios; célula com menos de ${AMOSTRA_MINIMA} com o dado mostra só a contagem. Padrão de casa e apartamento = faixa da régua da praça.`}>
       <div className="flex flex-wrap items-center gap-3 mb-3">
         <label className="flex items-center gap-2 text-xs text-gray-600">Linhas

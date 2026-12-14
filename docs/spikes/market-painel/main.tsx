@@ -14,11 +14,15 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../../index.css';
 import MarketPainelMercado from '../../../components/market/MarketPainelMercado';
+import { ToastProvider } from '../../../components/ui/toast';
+import { ConfirmProvider } from '../../../components/ui/confirm';
+import { imovibService } from '../../../services/imovibService';
+import { useStore } from '../../../store/useStore';
 import type { OpuraMarketListing, OpuraMarketNeighborhood } from '../../../types';
 import { REGRAS_PADRAO, reguaComLimites, type LimitesDaRegua } from '../../../utils/opuraMarketVocacao';
 
 interface Fixture {
-    cidade: { id: string; uf: string };
+    cidade: { id: string; uf: string; nome?: string };
     bairros: OpuraMarketNeighborhood[];
     anuncios: OpuraMarketListing[];
     /** Regras da Praça simuladas (limites de apartamento e de casa); ausente = nenhuma salva. */
@@ -28,6 +32,24 @@ const fx = (window as unknown as { __FIXTURE__: Fixture }).__FIXTURE__;
 const regras = fx.limites
     ? { organizationId: 'harness', cityId: fx.cidade.id, rules: reguaComLimites(fx.limites.apartamento, REGRAS_PADRAO), rulesCasa: fx.limites.casa ? reguaComLimites(fx.limites.casa, []) : null }
     : null;
+
+// "Enviar ao estudo de viabilidade" (plano 2026-12-14, F2): estudos de mentira e gravação em
+// memória (window.__ENVIADAS__), sem banco. Usuário admin da org do harness.
+useStore.setState({
+    organizations: [{ id: 'harness', name: 'Org do harness', members: [{ email: 'harness@exemplo.test', role: 'admin' }] }],
+    activeOrganizationId: 'harness', activeEmpresaId: null, session: { user: { email: 'harness@exemplo.test' } },
+} as never);
+const svc = imovibService as unknown as Record<string, unknown>;
+svc.getStudies = async () => [
+    { id: 'estudo-1', name: 'Estudo do harness', organization_id: 'harness' },
+    { id: 'estudo-2', name: 'Outro estudo', organization_id: 'harness' },
+];
+svc.salvarLeituras = async (studyId: string, ls: Record<string, unknown>[]) => {
+    const w = window as unknown as { __ENVIADAS__?: unknown[] };
+    const linhas = ls.map((l, i) => ({ ...l, id: `l${i}`, study_id: studyId }));
+    w.__ENVIADAS__ = [...(w.__ENVIADAS__ ?? []), ...linhas];
+    return linhas;
+};
 
 function Casca() {
     const [evento, setEvento] = React.useState('');
@@ -40,6 +62,8 @@ function Casca() {
                     listings={fx.anuncios.map(a => ({ ...a, price: Number(a.price), pricePerM2: a.pricePerM2 == null ? null : Number(a.pricePerM2) }))}
                     neighborhoods={fx.bairros}
                     cityId={fx.cidade.id}
+                    nomeDaPraca={fx.cidade.nome ?? 'Praça'}
+                    fonte={null}
                     uf={fx.cidade.uf}
                     cityConfig={regras}
                     filtroFonte={<select aria-label="Fonte" className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-xs font-semibold text-slate-600"><option>Todas as fontes</option></select>}
@@ -52,4 +76,4 @@ function Casca() {
     );
 }
 
-createRoot(document.getElementById('raiz')!).render(<Casca />);
+createRoot(document.getElementById('raiz')!).render(<ToastProvider><ConfirmProvider><Casca /></ConfirmProvider></ToastProvider>);

@@ -191,6 +191,14 @@ Garden têm parede — registrar, não inventar andares).
   Testes: `linhaDaPlanta.test.ts` (5), `plantaDoOrcamento.test.ts` (5), `PlantaNoOrcamento.test.tsx` (9: hook, ribbon,
   linha), `PainelOrcamento.test.tsx` (+2: aplica no editor, destino é outro). Nenhum arquivo da frente da outra sessão
   (`blueprintBudget.ts`, `blueprintBudgetService.ts`, `TelaQuantitativos.tsx`) foi editado.
+  Roteiro de tela `c:/tmp/pwtest/conferencia-planta-orcamento-f4.cjs` (avulso, porta 3189, conta do usuário com OK dele;
+  orçamento e planta descartáveis): 10/10 portões, 0 erro no console — desligado com motivo → vincula → liga → Aplicar no
+  editor → "Planta" na coluna Base e auto-save no banco (2 = 2) → publica a v2 → aviso + "Atualizar" abre o drawer;
+  de-para criado apagado, orçamento excluído, planta arquivada. **Achou um defeito** antes do merge: no primeiro envio a
+  linha nova passa a citar a planta, o hook a procurava de novo voltando a "procurando" e o drawer remontava zerado (sem a
+  prévia nem o aviso). Agora só a troca de orçamento volta a "procurando"; teste de regressão no `PlantaNoOrcamento.test.tsx`.
+  Para a F5: um de-para ANTIGO da organização (gravado antes da F3, etapa vazia) põe a linha em "Planta Inteligente › Geral";
+  e o aviso no topo, somado aos KPIs, quebra a faixa em duas linhas a 1600 px (como os outros chips dali).
 - [ ] F5
 
 ## Verificação

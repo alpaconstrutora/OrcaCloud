@@ -38,6 +38,7 @@ vi.mock('../../components/blueprint/PainelOrcamento', () => ({
           onClick={() => {
             try {
               noEditor?.aplicar([NOVA], 'std-1');
+              setErro('aplicou');
             } catch (e) {
               setErro((e as Error).message);
             }
@@ -127,6 +128,20 @@ describe('usePlantaNoOrcamento — o botão "Planta" do orçamento', () => {
     expect(screen.getByTestId('eap').textContent).toContain('["Planta Inteligente",["5 Alvenaria"]]');
     // As linhas agora são da versão publicada: o aviso some.
     expect(screen.queryByText(/versão nova/)).toBeNull();
+  });
+
+  it('primeiro envio: a planta é procurada de novo SEM desmontar o drawer (a prévia e o aviso ficam)', async () => {
+    // Achado do roteiro de tela (13/12): a primeira linha da planta passa a citá-la, o hook procura a planta de novo
+    // e, ao voltar a "procurando", o drawer sumia e voltava zerado — sem a prévia e sem o aviso do que foi aplicado.
+    render(<Editor budgetInicial={[linha('manual')]} settingsIniciais={SETTINGS} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Planta' }));
+    const drawer = await screen.findByRole('dialog', { name: /Planta → Orçamento/ });
+    await userEvent.click(within(drawer).getByRole('button', { name: 'aplicar-dublê' }));
+
+    await waitFor(() => expect(carregarPlantaDoOrcamento).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
+    expect(within(screen.getByRole('dialog', { name: /Planta → Orçamento/ })).getByText('aplicou')).toBeInTheDocument();
   });
 
   it('orçamento fechado: aplicar recusa com o motivo, nada muda', async () => {

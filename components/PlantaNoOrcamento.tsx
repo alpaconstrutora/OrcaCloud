@@ -50,6 +50,8 @@ export function usePlantaNoOrcamento({
   atual.current = { budget, settings };
   const estudosCitados = useMemo(() => estudosNoOrcamento(budget).join(','), [budget]);
   const linkedProjectId = settings.linkedProjectId ?? null;
+  /** De qual orçamento é a planta em tela: só a TROCA de orçamento volta a "procurando". */
+  const orcamentoDaPlanta = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (!projectId) {
@@ -57,13 +59,20 @@ export function usePlantaNoOrcamento({
       return;
     }
     let vivo = true;
-    setPlanta(undefined);
+    // Procurar de novo no MESMO orçamento (a 1ª linha da planta passou a citá-la, ou o drawer fechou) mantém a planta
+    // em tela: voltar a "procurando" desmontava o drawer aberto, que perdia a prévia e o aviso do que acabou de
+    // aplicar (achado do roteiro de tela, 13/12).
+    if (orcamentoDaPlanta.current !== projectId) {
+      orcamentoDaPlanta.current = projectId;
+      setPlanta(undefined);
+    }
     setErro(null);
     carregarPlantaDoOrcamento({ id: projectId, linkedProjectId, budget: atual.current.budget })
       .then((p) => vivo && setPlanta(p))
       .catch((e) => {
         if (!vivo) return;
-        setPlanta(null);
+        // Caiu ao procurar DE NOVO: fica a planta que já estava em tela (o drawer aberto não some).
+        setPlanta((antes) => antes ?? null);
         setErro(e instanceof Error ? e.message : 'falha ao procurar a planta');
       });
     return () => {
@@ -95,7 +104,7 @@ export function usePlantaNoOrcamento({
     ajuda:
       planta === undefined
         ? 'Procurando a planta deste orçamento…'
-        : erro
+        : erro && !planta
           ? `Não deu para procurar a planta deste orçamento (${erro})`
           : !planta
             ? 'Nenhuma planta da Planta Inteligente manda linhas a este orçamento. Vincule pela planta: Analisar › Quantidades › Orçamento.'

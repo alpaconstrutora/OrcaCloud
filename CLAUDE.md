@@ -606,6 +606,39 @@ Minha organização › Usuários (28/11). "Desenvolvedor" significava duas cois
 
 ---
 
+## REGRA OBRIGATÓRIA #10 — O tempo dos testes tem dono: partes no CI, só os afetados na máquina
+
+**No CI, os testes leves rodam em partes paralelas** (`testes (leves N/4)` em `.github/workflows/ci.yml`, `--shard`).
+Nunca junte as partes de volta. Se uma parte passar de **8 min**, o próprio CI reprova
+(`scripts/check-tempo-dos-testes.mjs`) e a saída é **aumentar o número de partes**: a lista `matrix.parte` e o
+`--shard=…/N`, os dois. Arquivo de teste acima de **60 s**, ou que gera casa ou prédio inteiro, vai para
+`TESTES_PESADOS` (`vite.config.ts`), que no PR só roda quando o PR mexe no que ele importa.
+
+**Na máquina, rode só os testes afetados pela mudança; a suíte inteira é do CI.** Rodar as 2 mil e tantas suítes
+aqui leva o mesmo tempo com ou sem partes (é uma máquina só) e trava a frente por muitos minutos:
+
+```bash
+node --max-old-space-size=8192 node_modules/vitest/vitest.mjs run --changed origin/main   # depois de git fetch
+```
+
+O `--changed` segue o grafo de imports: pega o teste do arquivo mudado e o de quem o importa, inclusive os pesados
+afetados (foram 18 s numa mudança de script, em 14/12/2026). Mudança no canvas ou no editor da Planta puxa os testes
+de componente dela; não pule essa parte, porque foi justamente a que reprovou o #1098 no CI.
+
+**Verificação:** `npx vitest run __tests__/ciTempoDosTestes.test.ts`. Ele testa os dois tetos (arquivo e parte) e
+reprova se o job dos leves perder a matriz, o `--shard` com o mesmo número de partes ou a conferência dos tetos.
+Roda nos leves de todo PR.
+
+### Por que isso existe
+
+O job único dos testes leves chegou a 13–17 min sem nenhum arquivo passar de 60 s: o total cresceu arquivo a arquivo,
+e ninguém olhava o total. Era o gargalo de todo PR e de toda publicação (o `publicar` espera os leves). Em 14/12/2026
+(#1100) os leves viraram 4 partes de 4–5 min. Do merge ao site no ar o tempo caiu de 18–20 min para 6. Antes disso,
+em 20/11 (#603), a CI tinha chegado a 40–45 min em qualquer PR, pelo mesmo motivo: os pesados entrando um por fase na
+suíte que roda sempre.
+
+---
+
 ## Outros documentos de referência do projeto
 
 - `docs/planos/` — planos de implementação (REGRA #6); `README.md` traz o formato

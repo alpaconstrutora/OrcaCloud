@@ -136,6 +136,18 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'unidade', label: 'Unidade', width: 140 },
   { key: 'area', label: 'Área (m²)', width: 90, align: 'right' },
 ];
+/**
+ * Com torres (F0.4, 14/12/2026 — *"a tela ambientes ainda nao mostra torre"*): a coluna Torre, à vista sem agrupar. As
+ * outras encolhem para caber nos ~640 px. Chave de preferência própria (`:torres`): coluna que aparece depois da 1ª
+ * montagem não entra nas visíveis gravadas (`useTableColumns`) — com a chave nova ela nasce visível.
+ */
+const COLUNAS_COM_TORRE: StandardTableColumn[] = [
+  { key: 'nome', label: 'Nome', width: 160 },
+  { key: 'uso', label: 'Uso', width: 150 },
+  { key: 'unidade', label: 'Unidade', width: 140 },
+  { key: 'torre', label: 'Torre', width: 110 },
+  { key: 'area', label: 'Área (m²)', width: 80, align: 'right' },
+];
 /** Planta e lista com a mesma altura: o que sobra da janela abaixo do cabeçalho da tela. */
 const ALTURA_DO_CORPO = { height: 'calc(100vh - 240px)', minHeight: 480 } as const;
 const nada = () => {};
@@ -331,10 +343,21 @@ export default function TelaAmbientes({
   /** F0.4: a torre de cada ambiente; null = estudo sem Empreendimento de 2+ torres. */
   const torresNaTela = useTorresNaTelaAmbientes(model, levelId, empreendimento?.torres ?? null, torres);
   /** A linha da unidade no agrupamento: com a torre dela, quando há torres ("Un. 101 · Tipo 3 · Torre A"). */
-  const rotuloDoGrupoDaUnidade = (unidadeId: string) => {
-    const base = rotuloDaUnidadeId.get(unidadeId) ?? unidadeId;
-    if (!torresNaTela) return base;
-    return `${base} · ${torresNaTela.torreDaUnidade(unidadeId) ?? 'sem torre'}`;
+  const rotuloDoGrupoDaUnidade = (unidadeId: string) => comTorre(unidadeId, rotuloDaUnidadeId.get(unidadeId) ?? unidadeId);
+  /** O rótulo da unidade com a torre dela (botões, seletores, grupo), quando há torres. */
+  const comTorre = (unidadeId: string, rotulo: string) => (torresNaTela ? `${rotulo} · ${torresNaTela.torreDaUnidade(unidadeId) ?? 'sem torre'}` : rotulo);
+  /** A célula da coluna Torre: o nome; o motivo (vizinhas, escolhida, dividido) no título. */
+  const celulaDaTorre = (l: LinhaDoAmbiente) => {
+    if (!torresNaTela) return null;
+    const t = torresNaTela.torreDe(l.id);
+    const texto = torresNaTela.textoDe(l.id);
+    const curto = t.partes.length === 0 ? 'Sem torre' : t.motivo === 'DIVIDIDO' ? 'Dividido' : (torresNaTela.lista.find((x) => x.id === t.partes[0].torreId)?.nome ?? texto);
+    const cor = t.partes.length === 0 ? 'text-amber-800' : t.motivo === 'DIVIDIDO' ? 'text-violet-700' : 'text-gray-700';
+    return (
+      <span data-testid={`torre-${l.id}`} title={texto} className={`text-sm font-normal ${cor}`}>
+        {curto}
+      </span>
+    );
   };
 
   // DUPLO CLIQUE NO CÔMODO: a tela abre com ele marcado. Busca e filtro guardados podiam escondê-lo.
@@ -358,13 +381,13 @@ export default function TelaAmbientes({
   // StandardTable mantém a ordem recebida e os grupos pela 1ª aparição) — o próximo é o de baixo na tela.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `classificado` muda só com o catálogo
   const linhasDaTabela = useMemo(() => ordemParaClassificar(filtrarAmbientes(linhas, filtro, classificado), rotuloDaUnidadeId), [linhas, filtro, rotuloDaUnidadeId, catalogo]);
-  const textoDeBusca = (l: LinhaDoAmbiente) => `${l.rotulo} ${rotuloDoUso(l) ?? ''} ${l.unidadeId ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '') : ''}`;
+  const textoDeBusca = (l: LinhaDoAmbiente) => `${l.rotulo} ${rotuloDoUso(l) ?? ''} ${l.unidadeId ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '') : ''} ${torresNaTela?.textoDe(l.id) ?? ''}`;
   /** O que está à vista: filtro e busca valem — a busca com a MESMA regra do StandardTable (minúsculas, contém). */
   const ordem = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     return termo ? linhasDaTabela.filter((l) => textoDeBusca(l).toLowerCase().includes(termo)) : linhasDaTabela;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linhasDaTabela, busca, rotuloDaUnidadeId, catalogo]);
+  }, [linhasDaTabela, busca, rotuloDaUnidadeId, catalogo, torresNaTela]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const classificados = useMemo(() => linhas.filter(classificado).length, [linhas, catalogo]);
   const pequenos = useMemo(() => linhas.filter((l) => l.areaM2 < AREA_PEQUENA_M2).length, [linhas]);
@@ -455,7 +478,7 @@ export default function TelaAmbientes({
         <option value="">{SEM_UNIDADE}</option>
         {unidades.map((u) => (
           <option key={u.id} value={u.id}>
-            {u.rotulo}
+            {comTorre(u.id, u.rotulo)}
           </option>
         ))}
       </select>
@@ -1117,7 +1140,7 @@ export default function TelaAmbientes({
               <option value="">Escolha a unidade…</option>
               {unidadesDaFileira.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.rotulo}
+                  {comTorre(u.id, u.rotulo)}
                 </option>
               ))}
               <option value={AREA_COMUM}>Área comum</option>
@@ -1134,7 +1157,7 @@ export default function TelaAmbientes({
                 aria-label={`Atribuir à unidade ${u.rotulo}`}
                 className={BOTAO_DE_UNIDADE}
               >
-                {u.rotulo}
+                {comTorre(u.id, u.rotulo)}
               </button>
             ))}
             <button type="button" disabled={motivoDaFileira != null} onClick={() => atribuirUnidade(null)} aria-label="Atribuir à área comum" className={BOTAO_DE_UNIDADE}>
@@ -1341,8 +1364,8 @@ export default function TelaAmbientes({
           )}
         <div data-testid="lista-dos-ambientes" className={`min-h-0 flex-1 overflow-y-auto ${divisao?.etapa === 'RESUMO' ? 'hidden' : ''}`} onMouseOver={aoPassarNaLista} onMouseLeave={() => setSobOMouse(null)}>
           <StandardTable<LinhaDoAmbiente>
-            columns={COLUNAS}
-            storageKey="blueprint:tela-ambientes"
+            columns={torresNaTela ? COLUNAS_COM_TORRE : COLUNAS}
+            storageKey={torresNaTela ? 'blueprint:tela-ambientes:torres' : 'blueprint:tela-ambientes'}
             rows={linhasDaTabela}
             rowKey={(l) => l.id}
             search={busca}
@@ -1406,7 +1429,9 @@ export default function TelaAmbientes({
                     ? l.unidadeId
                       ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '')
                       : ''
-                    : l.rotulo
+                    : key === 'torre'
+                      ? (torresNaTela?.textoDe(l.id) ?? '')
+                      : l.rotulo
             }
             renderCell={(key, l) => {
               switch (key) {
@@ -1416,6 +1441,8 @@ export default function TelaAmbientes({
                   return seletorDeUso(l);
                 case 'unidade':
                   return seletorDeUnidade(l);
+                case 'torre':
+                  return celulaDaTorre(l);
                 case 'area':
                   return <span className={`text-sm font-normal ${l.areaM2 < AREA_PEQUENA_M2 ? 'text-amber-800' : 'text-gray-700'}`}>{m2(l.areaM2)}</span>;
                 default:
@@ -1449,7 +1476,7 @@ export default function TelaAmbientes({
       <EdicaoEmLote
         aberto={loteAberto}
         quantos={selecionados.size}
-        unidades={unidades}
+        unidades={torresNaTela ? unidades.map((u) => ({ id: u.id, rotulo: comTorre(u.id, u.rotulo) })) : unidades}
         usos={catalogo.visiveis}
         torre={torresNaTela ? { opcoes: torresNaTela.opcoes, motivo: torresNaTela.motivoSemEscolher(linhas.filter((l) => selecionados.has(l.id))) } : null}
         onFechar={() => setLoteAberto(false)}

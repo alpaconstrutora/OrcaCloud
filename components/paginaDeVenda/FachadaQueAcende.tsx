@@ -206,9 +206,10 @@ const FachadaQueAcende: React.FC<{
         medir();
         lerRolagem();
         const aoMudar = () => { medir(); lerRolagem(); };
+        // Captura: a cena também roda dentro de um contêiner que rola (a prévia em tela cheia), não só na janela.
         window.addEventListener('resize', aoMudar);
-        window.addEventListener('scroll', lerRolagem, { passive: true });
-        return () => { window.removeEventListener('resize', aoMudar); window.removeEventListener('scroll', lerRolagem); };
+        window.addEventListener('scroll', lerRolagem, { passive: true, capture: true });
+        return () => { window.removeEventListener('resize', aoMudar); window.removeEventListener('scroll', lerRolagem, { capture: true }); };
     }, [r]);
 
     // O cartão tocado no fecho fecha quando a rolagem sai do fecho.

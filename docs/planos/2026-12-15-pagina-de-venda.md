@@ -67,13 +67,13 @@ repositório (render e dados de cliente) e tinha tudo como constante: pixels das
 
 ### F1 — gravação e editor no Empreendimento
 
-- [ ] Migration `aplicar_<prefixo>_pagina_de_venda.sql`: `empreendimentos.pagina_de_venda jsonb`.
+- [ ] Migration `aplicar_20271215700000_pagina_de_venda.sql`: `empreendimentos.pagina_de_venda jsonb`.
   - Ensaiada com ROLLBACK e aplicada por `db query -f`, com autorização.
   - **Pronto quando** a coluna existe no banco e o teste da migration passa.
-- [ ] `utils/imagemParaWebp.ts` e `services/paginaDeVendaService.ts`: enviar, gravar, reler, e apagar o arquivo que
+- [x] `utils/imagemParaWebp.ts` e `services/paginaDeVendaService.ts`: enviar, gravar, reler, e apagar o arquivo que
   não ficou gravado.
   - **Pronto quando** os testes do serviço passam.
-- [ ] Aba "Página de venda" em `EmpreendimentoDetail`:
+- [x] Aba "Página de venda" em `EmpreendimentoDetail`:
   - a lista de formatos;
   - o editor: imagens, a fachada por `MarcarFachada`, as paradas, a prévia e o "Publicar".
   - **Pronto quando** o teste do editor cobre os motivos do "Publicar", as imagens de tamanhos diferentes e as paradas
@@ -100,7 +100,11 @@ repositório (render e dados de cliente) e tinha tudo como constante: pixels das
   - 23 testes passam (`paginaDeVendaFachada`, `components/FachadaQueAcende`) e o `tsc` completo também.
   - O harness rodou com o primeiro caso real, no computador e no celular emulado: 6 paradas, o fecho e o toque numa
     unidade. Deu 0 erro e 0 falha de rede, e os vídeos foram enviados ao usuário.
-- F1: 0 de 3.
+- F1: 2 de 3 (15/12).
+  - Serviço, redução de imagem e aba escritos; 15 testes novos passam (`paginaDeVendaService`, `imagemParaWebp`,
+    `components/PaginaDeVendaTab`, `paginaDeVendaMigration`) e a aba entrou em `EmpreendimentoDetailAbasObjetivo`.
+  - `check-ui-standard.sh` limpo na aba, no `EmpreendimentoDetail` e na cena.
+  - Falta: ensaiar e aplicar a migration da coluna (com autorização do usuário).
 
 ## Verificação
 

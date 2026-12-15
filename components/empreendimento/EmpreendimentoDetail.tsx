@@ -2,7 +2,7 @@
 import { useApagarAviso } from '../../hooks/useApagarAviso';
 import { moverEntreAbas } from '../ui/abasPeloTeclado';
 import React from 'react';
-import { ArrowLeft, FileText, Layers, BarChart3, ShoppingBag, KeyRound, Map, ArrowLeftRight, ScrollText, Inbox, AlertCircle, Link2, History, ListChecks, Scale, FolderOpen } from 'lucide-react';
+import { ArrowLeft, FileText, Layers, BarChart3, ShoppingBag, KeyRound, Map, ArrowLeftRight, ScrollText, Inbox, AlertCircle, Link2, History, ListChecks, Scale, FolderOpen, Clapperboard } from 'lucide-react';
 import { Empreendimento, EmpreendimentoStatus, EmpreendimentoUnitCharacteristic } from '../../types';
 import TowerEditor from './TowerEditor';
 import UnidadeUnicaEditor from './UnidadeUnicaEditor';
@@ -10,6 +10,7 @@ import { estruturaDoTipo, type EstruturaDoTipo } from '../../utils/empreendiment
 import { ehUnidadeUnica } from '../../utils/empreendimentoUnidadeUnica';
 import { EspelhoVendasTab } from './EspelhoVendasTab';
 import { EspelhoLocacoesTab } from './EspelhoLocacoesTab';
+import PaginaDeVendaTab from './PaginaDeVendaTab';
 import { SyncCenterTab } from './SyncCenterTab';
 import CuradoriaTab from './CuradoriaTab';
 import SecaoTitulo from '../ui/SecaoTitulo';
@@ -72,7 +73,7 @@ const STATUS_TEXT_COLOR: Record<EmpreendimentoStatus, string> = {
   ENCERRADO: 'text-slate-500',
 };
 
-type Tab = 'visao' | 'sync' | 'torres' | 'caracteristicas' | 'regulatorio' | 'comercial' | 'locacoes' | 'documentos' | 'vinculos' | 'historico';
+type Tab = 'visao' | 'sync' | 'torres' | 'caracteristicas' | 'regulatorio' | 'comercial' | 'pagina' | 'locacoes' | 'documentos' | 'vinculos' | 'historico';
 
 export const EmpreendimentoDetail: React.FC<Props> = ({ empreendimento: e, organizationId, onBack, onSaved, onGoToStudy, onSynced, onOpenProject, onChangeView }) => {
   const [tab, setTabBruto] = React.useState<Tab>('visao');
@@ -195,7 +196,7 @@ export const EmpreendimentoDetail: React.FC<Props> = ({ empreendimento: e, organ
 
   const espelhos = espelhosDoObjetivo(e.objetivo);
   // Aba do espelho que o Objetivo escondeu (trocado agora na Visão Geral): volta para a Visão Geral.
-  const tabAtiva: Tab = (tab === 'comercial' && !espelhos.vendas) || (tab === 'locacoes' && !espelhos.locacoes) ? 'visao' : tab;
+  const tabAtiva: Tab = ((tab === 'comercial' || tab === 'pagina') && !espelhos.vendas) || (tab === 'locacoes' && !espelhos.locacoes) ? 'visao' : tab;
   // Trocar de aba ou voltar com a Visão Geral alterada e não salva pergunta antes (o formulário
   // desmonta ao sair dela). A pendência vem do registro global de `useUnsavedChanges`.
   const podeSair = async () => !haPendenciaDeSaida() || confirmar(CONFIRMAR_SAIDA);
@@ -215,6 +216,8 @@ export const EmpreendimentoDetail: React.FC<Props> = ({ empreendimento: e, organ
     { id: 'regulatorio', label: 'Mapa Regulatório', icon: Map },
     // O Objetivo decide os espelhos (21/11/2026): Vendas esconde Locações, Locação esconde Vendas.
     ...(espelhos.vendas ? [{ id: 'comercial' as Tab, label: 'Espelho de Vendas', icon: ShoppingBag }] : []),
+    // A peça pública de venda (15/12/2026): só onde há venda — o link do comprador e a apresentação ao investidor a mostram.
+    ...(espelhos.vendas ? [{ id: 'pagina' as Tab, label: 'Página de venda', icon: Clapperboard }] : []),
     ...(espelhos.locacoes ? [{ id: 'locacoes' as Tab, label: 'Espelho de Locações', icon: KeyRound }] : []),
     // Documentos legais (checklist) + arquivos do empreendimento. O arquivo mora
     // no GED (opura_documents.empreendimento_id); esta aba é uma vista dele.
@@ -386,6 +389,9 @@ export const EmpreendimentoDetail: React.FC<Props> = ({ empreendimento: e, organ
       )}
       {tabAtiva === 'comercial' && (
         <EspelhoVendasTab empreendimento={e} estrutura={estrutura} acoesNoTopo={acoesDaAba} />
+      )}
+      {tabAtiva === 'pagina' && (
+        <PaginaDeVendaTab empreendimento={e} />
       )}
       {tabAtiva === 'locacoes' && (
         <EspelhoLocacoesTab empreendimento={e} estrutura={estrutura} />

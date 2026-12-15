@@ -263,7 +263,7 @@ Restrições de convivência com a outra sessão que trabalha na Planta:
   - Exportar Excel (o que está na tela, no nível escolhido); botão desligado sempre com o motivo. Data da versão = `published_at` (`PlantaDoOrcamento.ultimaPublicacaoEm`).
   - Seleção de linhas fica para a F3 (é lá que nasce a ação em lote "Adicionar ao orçamento").
   - Verificação: 21 testes da regra + 9 da tela + 11 do `PlantaNoOrcamento` (dublê da tela); `--changed origin/main` 524/0 (25 pulados), reporter JSON; `tsc` 0; `check-ui-standard` 0 em TelaLevantamentoDaPlanta, PlantaNoOrcamento e BudgetRibbon (BudgetEditor dá 1 por §3 nas linhas 241–250, igual no main — não é desta mudança); `check-project-classification`, `check-system-projects`, `check-org-selector-guard` 0.
-  - Tela de verdade: o perfil de conferência só tinha a sessão da conta do usuário (não a `agente-leitura`); sem permissão para a rodada, o roteiro `c:/tmp/pwtest/conferencia-levantamento-f2.cjs` parou antes de abrir o orçamento — conferência visual pendente.
+  - F2 no ar: #1119 (15/12). Tela de verdade conferida em 15/12 com a conta do usuário (OK dele para a rodada), só leitura, no orçamento "Garden — cópia F5 (descartável)" (roteiro avulso `c:/tmp/pwtest/conferencia-levantamento-f2.cjs`): os 5 níveis, memória, pendências, de-para por cima da tela, Voltar e 1024 px; 0 erro de console. Global = Torre = Pavimento (35 linhas) porque a versão 2 do Garden tem as 179 paredes num pavimento só ("Torre A · Pavimento 1", conferido no payload); 0 etiquetas → "Ambiente sem nome" e Unidade = nível indisponível — fiel aos dados. Achado: a fórmula longa da memória era cortada sem o texto inteiro no título → corrigido (título = fórmula + variáveis).
 - [ ] F3
 - [ ] F4
 - [ ] F5

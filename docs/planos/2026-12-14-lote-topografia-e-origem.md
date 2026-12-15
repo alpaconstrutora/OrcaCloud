@@ -212,3 +212,9 @@ Em `utils/blueprintKernel/` (`model.ts`, `commands.ts`, `canonical.ts`, `units.t
   armado do canvas passa a devolver também o ponto encaixado), ou os dois digitados em m; o Importar espera os dois e
   diz qual falta. Qualquer posição que jogue o desenho a mais de 900 m do zero é recusada na tela (antes só "Manter as
   coordenadas"). IFC e SketchUp ficam só com a origem do projeto (não têm prévia para apontar).
+- [ ] Conferência na tela (14/12, planta descartável, levantamento e DXF sintéticos): achou que o PRIMEIRO levantamento
+  (sem lote nem origem) ficava em "Direto" — com a origem típica do topógrafo, (1.000; 1.000) m, o lote caía a 1 km do
+  zero, o desenho o recusava e a origem gravada era (0; 0). Corrigido: o Automático encosta o canto do lote no zero
+  (`CANTO_NA_ORIGEM`, como "Encostar na origem" do DXF) quando os pontos passam de 900 m. Depois disso, as 19
+  verificações da tela passaram (lote M1…M4 com cota, origem (1.000; 1.000) m, DXF caindo 10 m × 5,075 m de M1 como no
+  arquivo, pergunta "Substituir o lote atual?"). Roteiro avulso: `c:/tmp/pwtest/conferencia-lote-origem.cjs`.

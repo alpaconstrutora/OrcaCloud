@@ -56,7 +56,13 @@ export type FormatoDeImportacao = 'TEXTO' | 'GEOJSON' | 'KML' | 'DXF' | 'SVG' | 
 
 export type OrdemDasColunas = 'AUTO' | 'NEZ' | 'ENZ';
 export type UnidadeDoArquivo = 'AUTO' | 'M' | 'MM' | 'UTM';
-export type AncoragemDaImportacao = 'AUTO' | 'DIRETO' | 'CENTRO_DO_LOTE' | 'GEORREFERENCIA' | 'PONTO_DE_ORIGEM';
+/**
+ * Até onde o Automático deixa as coordenadas como estão ("Direto"): o desenho aceita ±1.000.000 mm, e a mesma folga de
+ * 100 m do "longe" do DXF.
+ */
+export const LIMITE_DO_DIRETO_MM = 900_000;
+
+export type AncoragemDaImportacao = 'AUTO' | 'DIRETO' | 'CENTRO_DO_LOTE' | 'GEORREFERENCIA' | 'PONTO_DE_ORIGEM' | 'CANTO_NA_ORIGEM';
 
 export interface OpcoesDeImportacao {
   ordem?: OrdemDasColunas;
@@ -132,7 +138,7 @@ export interface ResultadoDaImportacao {
     cabecalho?: boolean;
     ordem: 'NEZ' | 'ENZ' | 'GEO';
     unidade: 'M' | 'MM' | 'UTM' | 'GEO' | 'SVG';
-    ancoragem: 'DIRETO' | 'CENTRO_DO_LOTE' | 'GEORREFERENCIA' | 'PONTO_DE_ORIGEM';
+    ancoragem: 'DIRETO' | 'CENTRO_DO_LOTE' | 'GEORREFERENCIA' | 'PONTO_DE_ORIGEM' | 'CANTO_NA_ORIGEM';
     /**
      * L3 (14/12/2026): quanto os pontos andaram (mm) do sistema do arquivo para o desenho — coordenada local em m/mm.
      * O ponto do arquivo que foi para (0, 0) é `(−dx, −dy)`: o que a primeira importação grava como origem do projeto.
@@ -1572,9 +1578,10 @@ export function importarPontos(
     const pedida = opcoes.ancoragem ?? 'AUTO';
     // L3 (14/12/2026): a origem do projeto vale para coordenada LOCAL em m/mm — a do mesmo sistema do CAD/topógrafo.
     const origem = unidade === 'M' || unidade === 'MM' ? (ctx.origemDoProjeto ?? null) : null;
-    let escolha: 'DIRETO' | 'CENTRO_DO_LOTE' | 'PONTO_DE_ORIGEM' = 'DIRETO';
+    let escolha: 'DIRETO' | 'CENTRO_DO_LOTE' | 'PONTO_DE_ORIGEM' | 'CANTO_NA_ORIGEM' = 'DIRETO';
     if (pedida === 'PONTO_DE_ORIGEM' && origem) escolha = 'PONTO_DE_ORIGEM';
     else if (pedida === 'CENTRO_DO_LOTE') escolha = 'CENTRO_DO_LOTE';
+    else if (pedida === 'CANTO_NA_ORIGEM') escolha = 'CANTO_NA_ORIGEM';
     else if (pedida === 'DIRETO' || pedida === 'GEORREFERENCIA' || pedida === 'PONTO_DE_ORIGEM') escolha = 'DIRETO';
     // Automático com origem gravada: ela manda — é o que faz este arquivo cair sobre o anterior.
     else if (origem) escolha = 'PONTO_DE_ORIGEM';
@@ -1584,10 +1591,21 @@ export function importarPontos(
         escolha = 'CENTRO_DO_LOTE';
         avisos.push('Os pontos não caem sobre o lote como estão: o centro do conjunto foi levado ao centro do lote. Se as coordenadas já são as do desenho, escolha "Direto".');
       }
+    } else if (pontos.some((p) => Math.abs(p.x) > LIMITE_DO_DIRETO_MM || Math.abs(p.y) > LIMITE_DO_DIRETO_MM)) {
+      // O PRIMEIRO arquivo (sem lote nem origem), longe do zero: a origem típica do topógrafo, (1.000; 1.000) m, fica a
+      // 1 km — além do que o desenho aceita (±1.000.000 mm), e o lote seria recusado. Como "Encostar na origem" do DXF.
+      escolha = 'CANTO_NA_ORIGEM';
+      avisos.push('As coordenadas passam de 900 m do zero, além do que o desenho aceita: o canto do lote foi levado ao zero do desenho. Se este arquivo define a origem do projeto, os próximos do mesmo sistema caem no mesmo lugar.');
     }
     let dx = 0;
     let dy = 0;
-    if (escolha === 'PONTO_DE_ORIGEM' && origem) {
+    if (escolha === 'CANTO_NA_ORIGEM') {
+      // O canto do LOTE (vértices do contorno) quando o arquivo o traz; senão, o dos pontos.
+      const doLote = pontos.filter((p) => p.contorno !== undefined);
+      const base = doLote.length >= 3 ? doLote : pontos;
+      dx = -Math.min(...base.map((p) => p.x));
+      dy = -Math.min(...base.map((p) => p.y));
+    } else if (escolha === 'PONTO_DE_ORIGEM' && origem) {
       dx = -origem.xM * 1000;
       dy = -origem.yM * 1000;
     } else if (escolha === 'CENTRO_DO_LOTE' && ctx.anel && ctx.anel.length >= 3) {

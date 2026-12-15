@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, ClipboardList, FileSpreadsheet, Inbox, Link2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ClipboardList, FileSpreadsheet, Inbox, Link2, X } from 'lucide-react';
 import type { BudgetEntry } from '../types';
 import StandardTable, { type StandardTableColumn } from './ui/StandardTable';
 import { usePersistedState } from './ui/TableUtils';
@@ -9,17 +9,29 @@ import { ResumoDoEscopo } from './ui/ResumoDoEscopo';
 import { SecaoRecolhivel } from './reconciliation/SecaoRecolhivel';
 import type { PlantaDoOrcamento } from '../services/plantaDoOrcamento';
 import { blueprintSnapshotLevantamentoService } from '../services/blueprintSnapshotLevantamentoService';
-import { preverLancamentos, referenciaDoOrcamento, type PreviaOrcamento } from '../services/blueprintBudgetService';
+import { preverLancamentos, referenciaDoOrcamento, vinculosDasLinhas, type LinhaQueSaiComVinculo, type PreviaOrcamento } from '../services/blueprintBudgetService';
+import { recordAudit } from '../services/blueprintService';
+import { useConfirm } from './ui/confirm';
+import { useToast } from '../hooks/useToast';
+import {
+  ROTULO_DO_NIVEL_NO_ORCAMENTO,
+  indiceDoOrcamento,
+  planoDoEnvio,
+  situacaoDaLinha,
+  type AcaoDoEnvio,
+  type ContextoDoEnvio,
+  type PlanoDoEnvio,
+} from '../utils/blueprintEnvioPorNivel';
 import { NIVEIS_DO_LEVANTAMENTO, type Levantamento, type NivelDoLevantamento } from '../utils/blueprintLevantamento';
 import {
   ROTULO_DA_SITUACAO,
   ROTULO_DO_NIVEL,
   SITUACOES,
   formatarQuantidade,
+  deParaDasMedidas,
   linhasDaTela,
   pendenciasDoLevantamento,
   planilhaDoLevantamento,
-  situacoesDasMedidas,
   type LinhaDaTela,
   type SituacaoNoOrcamento,
 } from '../utils/blueprintLevantamentoNaTela';
@@ -31,9 +43,13 @@ import {
  * funcionalidade padrão do app (filtro agrupamento, classificador, ajuste automatico de largura de colunas, colunas
  * visiveis. barra de pesquisa…)"*.
  *
- * CONSULTA: lê o levantamento congelado na última versão publicada (`garantir` calcula e grava a versão antiga na 1ª
- * abertura) e a prévia do envio da MESMA versão, para dizer a situação de cada medida no orçamento aberto. Adicionar,
- * retirar e atualizar por nível é a F3; até lá o envio continua no drawer "De-para e envio" (o mesmo da Planta).
+ * Lê o levantamento congelado na última versão publicada (`garantir` calcula e grava a versão antiga na 1ª abertura) e
+ * a prévia do envio da MESMA versão, para dizer a situação de cada linha no orçamento aberto.
+ *
+ * F3 (15/12/2026): a pessoa marca linhas e Adiciona, Atualiza ou Retira — o que marcou, no nível em que está
+ * (`utils/blueprintEnvioPorNivel.ts`). Grava no ESTADO do editor (`aplicar`), e o salvamento automático dele leva ao
+ * banco, como o drawer fazia. O drawer "De-para e envio" fica com o de-para e com o envio do que o desenho já diz o item
+ * (camadas, esquadrias, peças), que não passa pelo levantamento.
  *
  * Tela cheia por cima do editor (`fixed inset-0`, a mesma mecânica da tela cheia do orçamento): o editor continua
  * montado e não perde expansão, rolagem nem edição. Sem animação de entrada — um `transform` na raiz prenderia o
@@ -44,6 +60,7 @@ const COR_DA_SITUACAO: Record<SituacaoNoOrcamento, string> = {
   SEM_ITEM: 'text-red-600',
   UNIDADE_INCOMPATIVEL: 'text-red-600',
   QUANTIDADE_MUDOU: 'text-violet-800',
+  VERSAO_ANTERIOR: 'text-violet-800',
   FORA: 'text-amber-800',
   NIVEL_INDISPONIVEL: 'text-gray-600',
   NO_ORCAMENTO: 'text-green-800',
@@ -80,9 +97,36 @@ export interface TelaLevantamentoDaPlantaProps {
   onAbrirDePara: () => void;
   /** Muda quando o drawer do de-para fecha: o de-para pode ter mudado, a prévia é refeita. */
   recarga: number;
+  /** O orçamento está Fechado: nada daqui o altera (os botões dizem por quê). */
+  fechado: boolean;
+  /** Aplica o plano no orçamento aberto (estado do editor; o auto-save grava). */
+  aplicar: (plano: Pick<PlanoDoEnvio, 'por' | 'tirar'>, studyId: string) => { adicionadas: number; atualizadas: number; removidas: number };
 }
 
-export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar, onAbrirDePara, recarga }: TelaLevantamentoDaPlantaProps) {
+const NO_ORCAMENTO: ReadonlySet<SituacaoNoOrcamento> = new Set(['NO_ORCAMENTO', 'VERSAO_ANTERIOR', 'QUANTIDADE_MUDOU']);
+
+const MOTIVO_FECHADO = 'O orçamento está fechado: reabra-o ("Em Andamento") para mudar as linhas';
+
+const ROTULO_DA_ACAO: Record<AcaoDoEnvio, string> = {
+  ADICIONAR: 'Adicionar ao orçamento',
+  ATUALIZAR: 'Atualizar para esta versão',
+  RETIRAR: 'Retirar do orçamento',
+};
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** "2 linha(s) com vínculo: 1 contrato, 1 cronograma." */
+function textoDosVinculos(v: LinhaQueSaiComVinculo[]): string {
+  const n = (k: LinhaQueSaiComVinculo['vinculos'][number]) => v.filter((l) => l.vinculos.includes(k)).length;
+  const partes = [
+    n('contrato') ? `${n('contrato')} em contrato` : '',
+    n('compras') ? `${n('compras')} no plano de compras` : '',
+    n('cronograma') ? `${n('cronograma')} no cronograma` : '',
+  ].filter(Boolean);
+  return `${plural(v.length, 'linha que sai tem', 'linhas que saem têm')} vínculo (${partes.join(', ')}): a linha sai e o vínculo fica apontando para ela.`;
+}
+
+export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar, onAbrirDePara, recarga, fechado, aplicar }: TelaLevantamentoDaPlantaProps) {
   const snapshotId = planta.ultimoSnapshotId;
   const [carga, setCarga] = useState<Carga>({ estado: 'carregando' });
   const [tentativa, setTentativa] = useState(0);
@@ -90,7 +134,11 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
   const [filtroSituacao, setFiltroSituacao] = usePersistedState<SituacaoNoOrcamento | ''>('orcamento:levantamento:situacao', '');
   const [abertas, setAbertas] = useState<Set<string>>(() => new Set());
   const [exportando, setExportando] = useState(false);
+  const [selecionadas, setSelecionadas] = useState<Set<string>>(() => new Set());
+  const [ocupado, setOcupado] = useState(false);
   const titulo = useRef<HTMLHeadingElement>(null);
+  const confirmar = useConfirm();
+  const { showToast } = useToast();
 
   // A tela cobre o editor: o foco vai para o título, senão ficaria num botão escondido atrás dela.
   useEffect(() => titulo.current?.focus(), []);
@@ -111,33 +159,129 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
   }, [snapshotId, orcamentoId, recarga, tentativa]);
 
   const pronto = carga.estado === 'pronto' ? carga : null;
-  const situacoes = useMemo(
+  const ctx = useMemo<ContextoDoEnvio | null>(
     () =>
       pronto
-        ? situacoesDasMedidas({
+        ? {
             studyId: planta.study.id,
-            levantamento: pronto.levantamento,
-            cobertura: pronto.previa.cobertura,
+            snapshotId: pronto.previa.contexto.snapshotId,
+            procedencia: pronto.previa.procedencia,
+            envio: pronto.previa.envio,
             mapeamentos: pronto.previa.mapeamentos,
-            entradas: pronto.previa.entries,
-            orcamento: budget,
-          })
-        : new Map(),
-    [pronto, planta.study.id, budget],
+            alcance: new Map(pronto.levantamento.medidas.map((m) => [m.medida, m.nivel])),
+          }
+        : null,
+    [pronto, planta.study.id],
   );
-  const todas = useMemo(() => (pronto ? linhasDaTela(pronto.levantamento, nivel, situacoes) : []), [pronto, nivel, situacoes]);
+  const dePara = useMemo(
+    () => (pronto ? deParaDasMedidas({ levantamento: pronto.levantamento, cobertura: pronto.previa.cobertura, envio: pronto.previa.envio }) : new Map()),
+    [pronto],
+  );
+  const indice = useMemo(() => (ctx ? indiceDoOrcamento(budget, ctx) : null), [ctx, budget]);
+  const todas = useMemo(
+    () => (pronto && ctx && indice ? linhasDaTela(pronto.levantamento, nivel, dePara, (l) => situacaoDaLinha(l, indice, ctx)) : []),
+    [pronto, ctx, indice, nivel, dePara],
+  );
   // Array estável: a paginação volta à página 1 pela identidade de `rows` (§6.7).
   const linhas = useMemo(() => (filtroSituacao ? todas.filter((l) => l.situacao === filtroSituacao) : todas), [todas, filtroSituacao]);
-  const pendencias = useMemo(() => (pronto ? pendenciasDoLevantamento(pronto.levantamento, situacoes) : []), [pronto, situacoes]);
+  const pendencias = useMemo(
+    () => (pronto ? pendenciasDoLevantamento(pronto.levantamento, dePara, todas, indice?.orfas.length ?? 0) : []),
+    [pronto, dePara, todas, indice],
+  );
 
-  /** Quantas MEDIDAS em cada situação (no nível escolhido: "Nível indisponível" conta a medida que não chega). */
+  /** Quantas LINHAS da tela em cada situação, no nível escolhido. */
   const porSituacao = useMemo(() => {
-    const vistas = new Map<string, SituacaoNoOrcamento>();
-    for (const l of todas) if (!vistas.has(l.medida)) vistas.set(l.medida, l.situacao);
     const n = new Map<SituacaoNoOrcamento, number>();
-    for (const s of vistas.values()) n.set(s, (n.get(s) ?? 0) + 1);
-    return { medidas: vistas.size, n };
+    for (const l of todas) n.set(l.situacao, (n.get(l.situacao) ?? 0) + 1);
+    return { linhas: todas.length, n };
   }, [todas]);
+
+  // Trocar de nível troca as linhas: a marcação do nível anterior não vale neste.
+  useEffect(() => setSelecionadas(new Set()), [nivel]);
+  const marcadas = useMemo(() => todas.filter((l) => selecionadas.has(l.id)), [todas, selecionadas]);
+
+  /** Por que cada ação está desligada para as marcadas; `null` = ligada. */
+  const motivoDesligado = (acao: AcaoDoEnvio): string | null => {
+    if (fechado) return MOTIVO_FECHADO;
+    if (ocupado) return 'Aguarde: aplicando';
+    const noOrcamento = marcadas.filter((l) => NO_ORCAMENTO.has(l.situacao));
+    if (acao === 'ADICIONAR')
+      return marcadas.every((l) => l.situacao === 'NO_ORCAMENTO') ? 'As marcadas já estão no orçamento, iguais a esta versão' : null;
+    if (noOrcamento.length === 0) return 'Nenhuma das marcadas está no orçamento';
+    if (acao === 'ATUALIZAR' && noOrcamento.every((l) => l.situacao === 'NO_ORCAMENTO')) return 'As marcadas já estão iguais a esta versão';
+    return null;
+  };
+
+  /** Monta o plano, mostra o que sai (com os vínculos) e aplica no orçamento aberto. */
+  const executar = async (acao: AcaoDoEnvio | 'ORFAS') => {
+    if (!ctx || !indice || !pronto) return;
+    const plano: PlanoDoEnvio =
+      acao === 'ORFAS'
+        ? { por: [], tirar: indice.orfas.map((e) => String(e.id)), trocas: [], ignoradas: 0 }
+        : planoDoEnvio(acao, marcadas, budget, ctx);
+    if (plano.por.length === 0 && plano.tirar.length === 0) {
+      showToast('Nada a mudar no orçamento com as linhas marcadas.', 'error');
+      return;
+    }
+    setOcupado(true);
+    try {
+      if (plano.tirar.length > 0 || plano.trocas.length > 0) {
+        let vinculos: LinhaQueSaiComVinculo[] | null = null;
+        try {
+          vinculos = await vinculosDasLinhas(orcamentoId, plano.tirar.map((id) => indice.porId.get(id)).filter((e): e is BudgetEntry => !!e));
+        } catch (e) {
+          console.warn('vínculos das linhas que saem:', e);
+        }
+        const trocas = plano.trocas.map(
+          (t) => `${t.rotulo}: de ${t.de.map((n) => ROTULO_DO_NIVEL_NO_ORCAMENTO[n].toLowerCase()).join(' e ')} para ${ROTULO_DO_NIVEL[t.para].toLowerCase()} (${plural(t.saem, 'linha sai', 'linhas saem')}).`,
+        );
+        const mensagem = [
+          plano.trocas.length > 0 ? `Uma medida fica num nível só em cada orçamento. Troca de nível — ${trocas.join(' ')}` : '',
+          plano.tirar.length > 0 ? `${plural(plano.tirar.length, 'linha sai', 'linhas saem')} do orçamento.` : '',
+          vinculos === null ? 'Não deu para conferir se elas têm contrato, compra ou cronograma.' : vinculos.length > 0 ? textoDosVinculos(vinculos) : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const ok = await confirmar({
+          title: acao === 'ORFAS' ? 'Retirar as linhas do de-para apagado?' : `${ROTULO_DA_ACAO[acao]}?`,
+          message: mensagem,
+          variant: acao === 'RETIRAR' || acao === 'ORFAS' || (vinculos?.length ?? 0) > 0 || vinculos === null ? 'warning' : 'default',
+          confirmLabel: acao === 'ORFAS' ? 'Retirar as linhas' : ROTULO_DA_ACAO[acao],
+        });
+        if (!ok) return;
+      }
+      const r = aplicar(plano, planta.study.id);
+      setSelecionadas(new Set());
+      const feito = [
+        r.adicionadas > 0 && plural(r.adicionadas, 'linha adicionada', 'linhas adicionadas'),
+        r.atualizadas > 0 && plural(r.atualizadas, 'linha atualizada', 'linhas atualizadas'),
+        r.removidas > 0 && plural(r.removidas, 'linha retirada', 'linhas retiradas'),
+      ].filter(Boolean);
+      showToast(`${feito.join(', ')} no orçamento aberto. O salvamento automático grava.`);
+      // Mesma trilha do envio pelo drawer. Já aplicou na tela: a auditoria que falhar não desfaz nada.
+      void recordAudit({
+        organizationId: planta.study.organization_id,
+        studyId: planta.study.id,
+        action: 'ORCAMENTO_ATUALIZADO',
+        targetType: 'PROJECT',
+        targetId: orcamentoId,
+        metadata: {
+          snapshot_id: pronto.previa.contexto.snapshotId,
+          revision: pronto.previa.contexto.revision,
+          acao: acao === 'ORFAS' ? 'RETIRAR_ORFAS' : acao,
+          nivel,
+          adicionadas: r.adicionadas,
+          atualizadas: r.atualizadas,
+          removidas: r.removidas,
+          no_editor: true,
+        },
+      }).catch((e) => console.warn('auditoria do envio por nível:', e));
+    } catch (e) {
+      showToast(`Não deu para mudar o orçamento: ${e instanceof Error ? e.message : String(e)}`, 'error');
+    } finally {
+      setOcupado(false);
+    }
+  };
 
   const alternar = (id: string) =>
     setAbertas((antes) => {
@@ -202,7 +346,7 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
             <button
               type="button"
               onClick={onAbrirDePara}
-              title="O de-para dos itens, a prévia do que a versão publicada gera e o envio a este orçamento"
+              title="O de-para dos itens (medida → item do catálogo) e o envio do que o desenho já diz o item: camadas, esquadrias, peças e instalações"
               className={BOTAO}
             >
               <Link2 className="w-[15px] h-[15px]" />
@@ -244,10 +388,10 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
                   partes={SITUACOES.filter((s) => porSituacao.n.get(s)).map((s) => ({
                     valor: String(porSituacao.n.get(s)),
                     rotulo: ROTULO_DA_SITUACAO[s].toLowerCase(),
-                    titulo: `Medidas na situação "${ROTULO_DA_SITUACAO[s]}" neste nível`,
+                    titulo: `Linhas na situação "${ROTULO_DA_SITUACAO[s]}" neste nível`,
                   }))}
                   // A soma escrita como soma (§19.1.1); com uma situação só, não há "=".
-                  total={porSituacao.n.size > 1 ? { valor: String(porSituacao.medidas), rotulo: porSituacao.medidas === 1 ? 'medida' : 'medidas' } : undefined}
+                  total={porSituacao.n.size > 1 ? { valor: String(porSituacao.linhas), rotulo: porSituacao.linhas === 1 ? 'linha' : 'linhas' } : undefined}
                 />
               )}
             </div>
@@ -261,10 +405,26 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
                   titulo="Pendências do levantamento"
                   resumo={`${pendencias.length} ${pendencias.length === 1 ? 'pendência' : 'pendências'}`}
                   acoes={
-                    pendencias.some((p) => p.noDePara) ? (
-                      <button type="button" onClick={onAbrirDePara} className="h-8 px-2 rounded-[6px] text-sm font-medium text-blue-600 hover:bg-blue-50 shrink-0">
-                        Abrir o de-para
-                      </button>
+                    pendencias.some((p) => p.noDePara || p.retirarOrfas) ? (
+                      <span className="flex items-center gap-1 shrink-0">
+                        {pendencias.some((p) => p.retirarOrfas) && (
+                          <span className="inline-flex" title={fechado ? MOTIVO_FECHADO : 'Tira do orçamento as linhas do de-para apagado'}>
+                            <button
+                              type="button"
+                              onClick={() => void executar('ORFAS')}
+                              disabled={fechado || ocupado}
+                              className="h-8 px-2 rounded-[6px] text-sm font-medium text-blue-600 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              Retirar as linhas do de-para apagado
+                            </button>
+                          </span>
+                        )}
+                        {pendencias.some((p) => p.noDePara) && (
+                          <button type="button" onClick={onAbrirDePara} className="h-8 px-2 rounded-[6px] text-sm font-medium text-blue-600 hover:bg-blue-50">
+                            Abrir o de-para
+                          </button>
+                        )}
+                      </span>
                     ) : undefined
                   }
                 >
@@ -296,6 +456,12 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
                 />
               }
               pagination={{ defaultPageSize: 100 }}
+              selection={{
+                selected: selecionadas,
+                onChange: setSelecionadas,
+                canSelect: (l) => l.comItem,
+                label: (l) => `Selecionar ${l.rotuloDaMedida} · ${l.local}`,
+              }}
               sortValue={(key, l) => {
                 if (key === 'medida') return l.rotuloDaMedida;
                 if (key === 'local') return l.ordemDoLocal;
@@ -479,6 +645,40 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
                     }
               }
             />
+
+            {/* §10: barra de lote fixa no rodapé, azul. Os botões desligados dizem por quê. */}
+            {marcadas.length > 0 && (
+              <div
+                role="region"
+                aria-label="Ações nas linhas marcadas"
+                className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex flex-wrap items-center gap-3 p-4 bg-blue-600 text-white rounded-2xl shadow-lg shadow-blue-900/20 max-w-[calc(100vw-2rem)]"
+              >
+                <span className="flex-1 text-sm font-bold whitespace-nowrap">{plural(marcadas.length, 'linha marcada', 'linhas marcadas')}</span>
+                {(['ADICIONAR', 'ATUALIZAR', 'RETIRAR'] as const).map((acao) => {
+                  const motivo = motivoDesligado(acao);
+                  return (
+                    <span key={acao} className="inline-flex" title={motivo ?? undefined}>
+                      <button
+                        type="button"
+                        onClick={() => void executar(acao)}
+                        disabled={!!motivo}
+                        className="h-9 px-3.5 rounded-[6px] bg-white text-blue-700 text-sm font-medium hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {ROTULO_DA_ACAO[acao]}
+                      </button>
+                    </span>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setSelecionadas(new Set())}
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[6px] bg-blue-500 text-sm font-medium hover:bg-blue-400"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  Desmarcar
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

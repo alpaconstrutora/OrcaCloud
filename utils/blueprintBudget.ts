@@ -767,7 +767,7 @@ export function resolverUnidadeDaMedida(
 }
 
 /** Os campos que a conversão acrescenta à linha (só a quantidade, sem conversão). */
-const comFator = (res: UnidadeResolvida | null | undefined, valor: number) =>
+export const comFator = (res: UnidadeResolvida | null | undefined, valor: number) =>
   res && res.unidadeInformada
     ? { quantity: valor * res.fator, unidadeInformada: res.unidadeInformada }
     : { quantity: valor };
@@ -1469,6 +1469,15 @@ export interface ContextoGeracao {
   revision: number;
 }
 
+/** O texto de procedência de toda linha gerada da planta (vai em `notes` e na justificativa da memória). */
+export function procedenciaDaGeracao(quant: Pick<Quantitativos, 'policy' | 'kernelVersion'>, ctx: ContextoGeracao): string {
+  return (
+    `Gerado da planta "${ctx.studyName}", versão ${ctx.revision} ` +
+    `(hash ${ctx.snapshotHash.slice(0, 12)}). Política ${quant.policy.version}, ` +
+    `kernel ${quant.kernelVersion || '—'}.`
+  );
+}
+
 /**
  * Gera as linhas de orçamento a partir de um quantitativo e do de-para.
  *
@@ -1486,10 +1495,7 @@ export function gerarLancamentos(
   const entries: BudgetEntry[] = [];
   const divergencias: Divergencia[] = [];
 
-  const procedencia =
-    `Gerado da planta "${ctx.studyName}", versão ${ctx.revision} ` +
-    `(hash ${ctx.snapshotHash.slice(0, 12)}). Política ${quant.policy.version}, ` +
-    `kernel ${quant.kernelVersion || '—'}.`;
+  const procedencia = procedenciaDaGeracao(quant, ctx);
 
   for (const { mapeamento: m, item } of resolvidos) {
     if (!m.active) continue;
@@ -1609,11 +1615,14 @@ export function prefixoDoEstudo(studyId: string): string {
  * inteiro, uma camada é de um material espalhado por várias paredes, e uma
  * esquadria é do TIPO, não da porta específica. Atribuir qualquer um deles a uma
  * peça daria um custo plausível e errado.
+ *
+ * Os ids POR NÍVEL do levantamento (`utils/blueprintEnvioPorNivel.ts`, 15/12/2026) também não são de um elemento:
+ * `torre~…`, `pav~…`, `un~…` e `amb~fora` somam várias peças. O `~` não aparece em uid nenhum.
  */
 export function refDoElemento(id: string): string | null {
   const partes = id.split(':');
   if (partes.length !== 4 || partes[0] !== 'bp') return null;
-  if (partes[2] === 'esquadria' || partes[3] === 'total') return null;
+  if (partes[2] === 'esquadria' || partes[3] === 'total' || partes[3].includes('~')) return null;
   return partes[3] || null;
 }
 
@@ -2774,8 +2783,33 @@ export function gerarLancamentosDeComponentes(
  *
  * Cada envio substitui só a sua família. Até 13/12/2026 o corte era pelo prefixo
  * inteiro do estudo, e um envio apagava as linhas do outro.
+ *
+ * Desde a F3 dos 5 níveis (15/12/2026) o DERIVADO tem duas famílias, com dono diferente:
+ * - `DE_PARA`: `bp:{estudo}:{mapeamento}:{…}` — as medidas do de-para. Vão ao orçamento pela tela "Levantamento da
+ *   Planta", POR LINHA e por nível (`aplicarPorId`); um envio do escopo inteiro apagaria o nível escolhido.
+ * - `DIRETO`: o que o desenho já diz o item (camada, acabamento, esquadria, peça, componente, instalação…). Continua
+ *   indo pelo envio do escopo inteiro (`aplicarNoOrcamento(…, 'DIRETO')`), que não toca o de-para.
+ * `DERIVADO` (as duas) fica para quem só LÊ: a versão de onde as linhas vieram, o custo por elemento.
  */
-export type EscopoDaPlanta = 'DERIVADO' | 'MEDIDO';
+export type EscopoDaPlanta = 'DERIVADO' | 'MEDIDO' | 'DIRETO';
+
+/**
+ * As famílias de linha que o desenho gera sem de-para — o 3º trecho do id. Mora aqui, junto de quem monta os ids
+ * (cada `gerarLancamentosDe…` acima); família nova = entrada nova aqui, senão ela seria lida como de-para.
+ */
+const FAMILIAS_DIRETAS: ReadonlySet<string> = new Set([
+  'camada', 'acabamento', 'guarda-corpo', 'guarda-corpo-peca', 'estrutura', 'instalacao',
+  'esquadria', 'esquadria-parte', 'escada-parte', 'componente',
+]);
+
+/** De qual família é a linha desta planta; `null` = não é desta planta. */
+export function familiaDaLinha(id: string, studyId: string): 'MEDIDO' | 'DIRETO' | 'DE_PARA' | null {
+  const prefixo = prefixoDoEstudo(studyId);
+  if (!id.startsWith(prefixo)) return null;
+  const familia = id.slice(prefixo.length).split(':')[0];
+  if (familia === 'med') return 'MEDIDO';
+  return FAMILIAS_DIRETAS.has(familia) ? 'DIRETO' : 'DE_PARA';
+}
 
 /** Prefixo das linhas medidas à mão desta planta. */
 export function prefixoDasMedicoes(studyId: string): string {
@@ -2784,9 +2818,11 @@ export function prefixoDasMedicoes(studyId: string): string {
 
 /** A linha pertence a esta planta e a este escopo? */
 export function linhaDoEscopo(id: string, studyId: string, escopo: EscopoDaPlanta): boolean {
-  if (!id.startsWith(prefixoDoEstudo(studyId))) return false;
-  const medida = id.startsWith(prefixoDasMedicoes(studyId));
-  return escopo === 'MEDIDO' ? medida : !medida;
+  const familia = familiaDaLinha(id, studyId);
+  if (!familia) return false;
+  if (escopo === 'MEDIDO') return familia === 'MEDIDO';
+  if (escopo === 'DIRETO') return familia === 'DIRETO';
+  return familia !== 'MEDIDO';
 }
 
 /**

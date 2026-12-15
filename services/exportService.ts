@@ -36,8 +36,10 @@ function formatBudgetLocation(item: BudgetEntry): string {
     if (!location) return '';
     return [
         location.block ? `Bloco ${location.block}` : '',
-        location.tower ? `Torre ${location.tower}` : '',
+        // A Planta grava o nome da torre do Empreendimento ("Torre A"): sem o prefixo em dobro.
+        location.tower ? (/^torre\b/i.test(location.tower) ? location.tower : `Torre ${location.tower}`) : '',
         location.floor ? `Pav. ${location.floor}` : '',
+        location.unit ? `Un. ${location.unit}` : '',
         location.room ? `Amb. ${location.room}` : '',
     ].filter(Boolean).join(' / ');
 }

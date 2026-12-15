@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { BlueprintStudy } from '../../types/blueprint';
-import { GRUPO_DAS_PARTES_DA_ESCADA, GRUPO_DAS_PARTES_DA_ESQUADRIA, GRUPO_DAS_PECAS_DO_GUARDA_CORPO, MEDIDAS, MEDIDA_POR_ID, type MapeamentoOrcamento } from '../../utils/blueprintBudget';
+import { GRUPO_DAS_PARTES_DA_ESCADA, GRUPO_DAS_PARTES_DA_ESQUADRIA, GRUPO_DAS_PECAS_DO_GUARDA_CORPO, MEDIDAS, MEDIDA_POR_ID, familiaDaLinha, type MapeamentoOrcamento } from '../../utils/blueprintBudget';
 import { ROTULO_DO_ESTADO, termoDeBuscaDaMedida } from '../../utils/blueprintCoberturaOrcamento';
 import DatabasePickerModal from '../DatabasePickerModal';
 import PainelComposicoesDePeca from './PainelComposicoesDePeca';
@@ -77,6 +77,14 @@ export default function PainelOrcamento({
 }) {
   const [mapeamentos, setMapeamentos] = useState<MapeamentoOrcamento[]>([]);
   const [previa, setPrevia] = useState<PreviaOrcamento | null>(null);
+  /**
+   * F3 dos 5 níveis (15/12/2026): daqui só vai a família DIRETA — o que o desenho já diz o item (camadas, esquadrias,
+   * peças, componentes, instalações). As medidas do DE-PARA vão pela tela "Levantamento da Planta" do orçamento, linha a
+   * linha e por nível; enviá-las daqui, inteiras, apagaria o nível escolhido lá.
+   */
+  const diretas = useMemo(() => previa?.entries.filter((e) => familiaDaLinha(String(e.id), study.id) === 'DIRETO') ?? [], [previa, study.id]);
+  const doDePara = (previa?.entries.length ?? 0) - diretas.length;
+  const totalDasDiretas = diretas.reduce((s, e) => s + e.quantity * (e.sinapiItem?.price ?? 0), 0);
   // Recusa = nenhuma linha gerada; parcial = a linha saiu com parte da medida fora (a rampa). Contadas à parte.
   const recusadas = previa?.divergencias.filter((d) => !d.parcial) ?? [];
   const parciais = previa?.divergencias.filter((d) => d.parcial) ?? [];
@@ -370,8 +378,8 @@ export default function PainelOrcamento({
     setErro(null);
     try {
       const r = noEditor
-        ? noEditor.aplicar(previa.entries, previa.contexto.studyId)
-        : await aplicarNoProjeto(orcamentoId, previa.entries, previa.contexto, 'DERIVADO');
+        ? noEditor.aplicar(diretas, previa.contexto.studyId)
+        : await aplicarNoProjeto(orcamentoId, diretas, previa.contexto, 'DIRETO');
       if (noEditor) {
         // Mesma trilha do envio pelo banco. Já aplicou na tela: a auditoria que falhar não desfaz nada.
         await recordAudit({
@@ -385,7 +393,7 @@ export default function PainelOrcamento({
             revision: previa.contexto.revision,
             removidas: r.removidas,
             adicionadas: r.adicionadas,
-            escopo: 'DERIVADO',
+            escopo: 'DIRETO',
             no_editor: true,
           },
         }).catch((e) => console.warn('auditoria do envio da planta:', e));
@@ -431,13 +439,13 @@ export default function PainelOrcamento({
     setErroVinculos(null);
     if (!previa || !orcamentoId) return;
     let vivo = true;
-    linhasQueSaemComVinculo(orcamentoId, previa.entries, study.id, 'DERIVADO')
+    linhasQueSaemComVinculo(orcamentoId, diretas, study.id, 'DIRETO')
       .then((l) => vivo && setSaemComVinculo(l))
       .catch((e) => vivo && setErroVinculos(e instanceof Error ? e.message : 'falha ao conferir os vínculos'));
     return () => {
       vivo = false;
     };
-  }, [previa, orcamentoId, study.id]);
+  }, [previa, diretas, orcamentoId, study.id]);
   const conferindoVinculos = !!previa && !!orcamentoId && saemComVinculo === null && !erroVinculos;
 
   const definicao = MEDIDA_POR_ID.get(novaMedida);
@@ -709,8 +717,13 @@ export default function PainelOrcamento({
               )}
             </div>
 
-            {previa.entries.length === 0 ? (
-              <p className="mt-3 text-xs text-slate-500">Nenhuma linha gerada.</p>
+            {doDePara > 0 && (
+              <p className="mt-3 text-xs text-slate-600" data-testid="de-para-pela-tela">
+                {`${doDePara} linha(s) das medidas do de-para vão ao orçamento pela tela "Levantamento da Planta" (botão Planta do orçamento): lá se escolhe o nível — global, torre, pavimento, unidade ou ambiente — e o que entra.`}
+              </p>
+            )}
+            {diretas.length === 0 ? (
+              <p className="mt-3 text-xs text-slate-500">Nenhuma linha do que o desenho já diz o item (camadas, esquadrias, peças, instalações).</p>
             ) : (
               <>
                 <table className="mt-3 w-full text-[11px]">
@@ -730,8 +743,8 @@ export default function PainelOrcamento({
                   <tbody className="divide-y divide-slate-100">
                     {/* Partes da esquadria (3a), peças do guarda-corpo e partes da escada (3c) — ver GRUPOS_EM_BLOCO_PROPRIO. */}
                     {[
-                      ...previa.entries.filter((e) => !GRUPOS_EM_BLOCO_PROPRIO.includes(e.group)),
-                      ...GRUPOS_EM_BLOCO_PROPRIO.flatMap((g) => previa.entries.filter((e) => e.group === g)),
+                      ...diretas.filter((e) => !GRUPOS_EM_BLOCO_PROPRIO.includes(e.group)),
+                      ...GRUPOS_EM_BLOCO_PROPRIO.flatMap((g) => diretas.filter((e) => e.group === g)),
                     ].map((e, i, todas) => (
                       <React.Fragment key={e.id}>
                         {GRUPOS_EM_BLOCO_PROPRIO.includes(e.group) && todas[i - 1]?.group !== e.group && (
@@ -758,7 +771,7 @@ export default function PainelOrcamento({
                 <p className="mt-2 text-xs text-slate-600">
                   Total estimado{' '}
                   <span className="font-semibold text-slate-800">
-                    {previa.totalEstimado.toLocaleString('pt-BR', {
+                    {totalDasDiretas.toLocaleString('pt-BR', {
                       style: 'currency',
                       currency: 'BRL',
                     })}
@@ -811,7 +824,7 @@ export default function PainelOrcamento({
                         ? 'A planta precisa estar vinculada a um orçamento'
                         : conferindoVinculos
                           ? 'Aguarde: conferindo o que sai do orçamento'
-                          : 'Substitui as linhas que esta planta já havia gerado'
+                          : 'Substitui as linhas de camadas, esquadrias, peças e instalações que esta planta já havia gerado'
                   }
                 >
                   <button
@@ -824,8 +837,8 @@ export default function PainelOrcamento({
                   </button>
                 </span>
                 <p className="mt-1 text-[11px] text-slate-500">
-                  Substitui o que esta planta já havia gerado. Linha digitada à mão não é
-                  tocada.
+                  Substitui as linhas destas famílias que esta planta já havia gerado. Linha digitada à mão e as
+                  das medidas do de-para (tela do levantamento) não são tocadas.
                 </p>
               </>
             )}

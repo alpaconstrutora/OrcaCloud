@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
  * F2 (14/12/2026) — a tela "Levantamento da Planta" no orçamento: lê o levantamento congelado na versão (por
- * `garantir`) e a prévia da MESMA versão, detalha por nível, mostra a situação de cada medida no orçamento aberto, as
- * pendências acima da tabela e a memória de cálculo. Dados sintéticos — o repositório é público.
+ * `garantir`) e a prévia da MESMA versão, detalha por nível, mostra a situação de cada linha no orçamento aberto, as
+ * pendências acima da tabela e a memória de cálculo. F3 (15/12): marcar linhas e Adicionar / Atualizar / Retirar, com
+ * a troca de nível e os vínculos mostrados antes. Dados sintéticos — o repositório é público.
  */
 import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -17,10 +18,14 @@ vi.mock('../../services/blueprintSnapshotLevantamentoService', () => ({
 }));
 const preverLancamentos = vi.fn();
 const referenciaDoOrcamento = vi.fn();
+const vinculosDasLinhas = vi.fn();
 vi.mock('../../services/blueprintBudgetService', () => ({
   preverLancamentos: (...a: unknown[]) => preverLancamentos(...a),
   referenciaDoOrcamento: (...a: unknown[]) => referenciaDoOrcamento(...a),
+  vinculosDasLinhas: (...a: unknown[]) => vinculosDasLinhas(...a),
 }));
+const recordAudit = vi.fn();
+vi.mock('../../services/blueprintService', () => ({ recordAudit: (...a: unknown[]) => recordAudit(...a) }));
 const writeFile = vi.fn();
 vi.mock('xlsx', () => ({
   utils: { book_new: () => ({ folhas: [] as unknown[] }), aoa_to_sheet: (aoa: unknown) => ({ aoa }), book_append_sheet: (l: { folhas: unknown[] }, f: unknown) => l.folhas.push(f) },
@@ -28,6 +33,7 @@ vi.mock('xlsx', () => ({
 }));
 
 import { TelaLevantamentoDaPlanta } from '../../components/TelaLevantamentoDaPlanta';
+import { ConfirmProvider } from '../../components/ui/confirm';
 
 const LEV: Levantamento = {
   versao: 'levantamento-1',
@@ -49,10 +55,14 @@ const LEV: Levantamento = {
   ],
 } as unknown as Levantamento;
 
+const PISO_CERAMICO = { code: '87251', description: 'Piso cerâmico', unit: 'M2', price: 1 };
 const PREVIA = {
-  entries: [{ id: 'bp:std-1:m1:total', quantity: 50, sinapiItem: { code: '87251', description: 'Piso cerâmico', unit: 'M2', price: 1 } }],
+  entries: [{ id: 'bp:std-1:m1:total', quantity: 50, sinapiItem: PISO_CERAMICO }],
   divergencias: [],
+  contexto: { studyId: 'std-1', snapshotId: 'snap-3', revision: 3 },
+  procedencia: 'Gerado da planta "Planta Teste", versão 3.',
   mapeamentos: [{ id: 'm1', medida: 'PISO', active: true, item_code: '87251' }],
+  envio: [{ mapeamento: { id: 'm1', medida: 'PISO', phase: 'Pisos', budget_group: 'Acabamentos' }, item: PISO_CERAMICO, conversao: { dimensao: 'M2', fator: 1 }, refs: null }],
   cobertura: {
     linhas: [
       { medidaId: 'PISO', rotulo: 'Área de piso', dimensao: 'M2', quantidade: 50, estado: 'COM_PRECO', itemCode: '87251', precoUnitario: 1, valor: 50 },
@@ -68,13 +78,19 @@ const PLANTA = {
   ultimaPublicacaoEm: '2026-12-14T15:25:00Z',
 } as never;
 
-const NO_ORCAMENTO = [{ id: 'bp:std-1:m1:total', quantity: 50 } as unknown as BudgetEntry];
+const NO_ORCAMENTO = [{ id: 'bp:std-1:m1:total', quantity: 50, sinapiItem: PISO_CERAMICO, calculationMemory: { variables: { snapshot: 'snap-3' } } } as unknown as BudgetEntry];
 
 function montar(props: Partial<React.ComponentProps<typeof TelaLevantamentoDaPlanta>> = {}) {
   const onVoltar = vi.fn();
   const onAbrirDePara = vi.fn();
-  const r = render(<TelaLevantamentoDaPlanta planta={PLANTA} orcamentoId="orc-1" budget={NO_ORCAMENTO} onVoltar={onVoltar} onAbrirDePara={onAbrirDePara} recarga={0} {...props} />);
-  return { ...r, onVoltar, onAbrirDePara };
+  const aplicar = vi.fn(() => ({ adicionadas: 2, atualizadas: 0, removidas: 1 }));
+  const tela = (p: Partial<React.ComponentProps<typeof TelaLevantamentoDaPlanta>>) => (
+    <ConfirmProvider>
+      <TelaLevantamentoDaPlanta planta={PLANTA} orcamentoId="orc-1" budget={NO_ORCAMENTO} onVoltar={onVoltar} onAbrirDePara={onAbrirDePara} recarga={0} fechado={false} aplicar={aplicar} {...p} />
+    </ConfirmProvider>
+  );
+  const r = render(tela(props));
+  return { ...r, onVoltar, onAbrirDePara, aplicar, rerenderCom: (p: Partial<React.ComponentProps<typeof TelaLevantamentoDaPlanta>>) => r.rerender(tela({ ...props, ...p })) };
 }
 
 /** As linhas de DADO da tabela (sem cabeçalho, grupo e totais): o texto de cada célula. */
@@ -90,6 +106,8 @@ beforeEach(() => {
   garantir.mockResolvedValue(LEV);
   referenciaDoOrcamento.mockResolvedValue({ uf: 'SP' });
   preverLancamentos.mockResolvedValue(PREVIA);
+  vinculosDasLinhas.mockResolvedValue([]);
+  recordAudit.mockResolvedValue(undefined);
 });
 
 describe('TelaLevantamentoDaPlanta', () => {
@@ -105,28 +123,28 @@ describe('TelaLevantamentoDaPlanta', () => {
       ['Área de piso', 'Toda a obra', '50,00 m²', '2', 'No orçamento', '87251'],
       ['Escavação', 'Toda a obra', '100,00 m³', '1', 'Sem item', '—'],
     ]);
-    expect(screen.getByTestId('resumo-do-levantamento')).toHaveTextContent('1 sem item+1 no orçamento=2 medidas');
+    expect(screen.getByTestId('resumo-do-levantamento')).toHaveTextContent('1 sem item+1 no orçamento=2 linhas');
   });
 
-  it('Detalhar por Torre: a peça dividida entra pela fração; a medida do terreno diz que o nível não existe para ela', async () => {
+  it('Detalhar por Torre: a peça dividida entra pela fração; a medida no orçamento por Global fica Fora, dizendo por quê', async () => {
     montar();
     await waitFor(() => expect(linhasDeDado()).toHaveLength(2));
     await userEvent.click(within(screen.getByTestId('detalhar-por')).getByRole('button', { name: 'Torre' }));
     expect(within(screen.getByTestId('detalhar-por')).getByRole('button', { name: 'Torre' })).toHaveAttribute('aria-pressed', 'true');
     expect(linhasDeDado()).toEqual([
-      ['Área de piso', 'Torre A', '44,00 m²', '2', 'No orçamento', '87251'],
-      ['Área de piso', 'Torre B', '6,00 m²', '1', 'No orçamento', '87251'],
-      ['Escavação', 'Toda a obra', '100,00 m³', '1', 'Nível indisponível', '—'],
+      ['Área de piso', 'Torre A', '44,00 m²', '2', 'Fora', '87251'],
+      ['Área de piso', 'Torre B', '6,00 m²', '1', 'Fora', '87251'],
+      ['Escavação', 'Toda a obra', '100,00 m³', '1', 'Sem item', '—'],
     ]);
-    expect(screen.getByText('Nível indisponível')).toHaveAttribute('title', expect.stringMatching(/^Chega até global\. É do terreno/));
+    expect(screen.getAllByText('Fora')[0]).toHaveAttribute('title', expect.stringMatching(/por global: adicionar esta linha troca o nível/));
     // A escolha fica para a próxima abertura.
     expect(localStorage.getItem('orcamento:levantamento:nivel')).toContain('TORRE');
   });
 
   it('a situação acompanha o orçamento aberto, sem ir ao banco de novo', async () => {
-    const { rerender, onVoltar, onAbrirDePara } = montar();
+    const { rerenderCom } = montar();
     await waitFor(() => expect(linhasDeDado()[0]).toContain('No orçamento'));
-    rerender(<TelaLevantamentoDaPlanta planta={PLANTA} orcamentoId="orc-1" budget={[]} onVoltar={onVoltar} onAbrirDePara={onAbrirDePara} recarga={0} />);
+    rerenderCom({ budget: [] });
     expect(linhasDeDado()[0]).toContain('Fora');
     expect(preverLancamentos).toHaveBeenCalledTimes(1);
   });
@@ -196,6 +214,70 @@ describe('TelaLevantamentoDaPlanta', () => {
     expect(screen.getByRole('button', { name: 'Exportar Excel' }).parentElement).toHaveAttribute('title', 'A planta ainda não publicou uma versão');
     expect(garantir).not.toHaveBeenCalled();
     expect(preverLancamentos).not.toHaveBeenCalled();
+  });
+
+  it('só a linha com item tem caixa; marcar mostra a barra de lote azul, com o motivo do que está desligado', async () => {
+    montar();
+    await waitFor(() => expect(linhasDeDado()).toHaveLength(2));
+    expect(screen.getByRole('checkbox', { name: 'Selecionar Área de piso · Toda a obra' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Escavação/ })).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Área de piso · Toda a obra' }));
+    const barra = screen.getByRole('region', { name: 'Ações nas linhas marcadas' });
+    expect(barra).toHaveTextContent('1 linha marcada');
+    // Já está no orçamento, igual a esta versão: Adicionar e Atualizar não têm o que fazer.
+    expect(within(barra).getByRole('button', { name: 'Adicionar ao orçamento' })).toBeDisabled();
+    expect(within(barra).getByRole('button', { name: 'Adicionar ao orçamento' }).parentElement).toHaveAttribute('title', 'As marcadas já estão no orçamento, iguais a esta versão');
+    expect(within(barra).getByRole('button', { name: 'Atualizar para esta versão' }).parentElement).toHaveAttribute('title', 'As marcadas já estão iguais a esta versão');
+    expect(within(barra).getByRole('button', { name: 'Retirar do orçamento' })).toBeEnabled();
+    // Trocar de nível desmarca.
+    await userEvent.click(within(screen.getByTestId('detalhar-por')).getByRole('button', { name: 'Torre' }));
+    expect(screen.queryByRole('region', { name: 'Ações nas linhas marcadas' })).toBeNull();
+  });
+
+  it('Adicionar por Torre com a medida no Global: confirma a troca de nível (e os vínculos) e aplica o plano', async () => {
+    vinculosDasLinhas.mockResolvedValue([{ id: 'bp:std-1:m1:total', descricao: 'Piso cerâmico', vinculos: ['contrato'] }]);
+    const { aplicar } = montar();
+    await waitFor(() => expect(linhasDeDado()).toHaveLength(2));
+    await userEvent.click(within(screen.getByTestId('detalhar-por')).getByRole('button', { name: 'Torre' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selecionar todas as linhas visíveis' }));
+    await userEvent.click(within(screen.getByRole('region', { name: 'Ações nas linhas marcadas' })).getByRole('button', { name: 'Adicionar ao orçamento' }));
+    const dialogo = await screen.findByRole('dialog');
+    expect(dialogo).toHaveTextContent(/Área de piso: de global para torre \(1 linha sai\)/);
+    expect(dialogo).toHaveTextContent(/1 em contrato/);
+    expect(vinculosDasLinhas).toHaveBeenCalledWith('orc-1', [expect.objectContaining({ id: 'bp:std-1:m1:total' })]);
+    expect(aplicar).not.toHaveBeenCalled();
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Adicionar ao orçamento' }));
+    await waitFor(() => expect(aplicar).toHaveBeenCalledTimes(1));
+    const [plano, studyId] = aplicar.mock.calls[0] as unknown as [{ por: BudgetEntry[]; tirar: string[] }, string];
+    expect(studyId).toBe('std-1');
+    expect(plano.por.map((e) => [e.id, e.quantity, e.location])).toEqual([
+      ['bp:std-1:m1:torre~tA', 44, { tower: 'Torre A' }],
+      ['bp:std-1:m1:torre~tB', 6, { tower: 'Torre B' }],
+    ]);
+    expect(plano.tirar).toEqual(['bp:std-1:m1:total']);
+    expect(recordAudit).toHaveBeenCalledWith(expect.objectContaining({ action: 'ORCAMENTO_ATUALIZADO', targetId: 'orc-1', metadata: expect.objectContaining({ acao: 'ADICIONAR', nivel: 'TORRE' }) }));
+  });
+
+  it('Adicionar sem nada a sair não pergunta nada', async () => {
+    const { aplicar } = montar({ budget: [] });
+    await waitFor(() => expect(linhasDeDado()).toHaveLength(2));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Área de piso · Toda a obra' }));
+    await userEvent.click(within(screen.getByRole('region', { name: 'Ações nas linhas marcadas' })).getByRole('button', { name: 'Adicionar ao orçamento' }));
+    await waitFor(() => expect(aplicar).toHaveBeenCalledTimes(1));
+    expect(vinculosDasLinhas).not.toHaveBeenCalled();
+    expect((aplicar.mock.calls[0] as unknown as [{ por: BudgetEntry[] }])[0].por.map((e) => e.id)).toEqual(['bp:std-1:m1:total']);
+  });
+
+  it('orçamento Fechado: as ações ficam desligadas e dizem por quê', async () => {
+    const { aplicar } = montar({ fechado: true });
+    await waitFor(() => expect(linhasDeDado()).toHaveLength(2));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Área de piso · Toda a obra' }));
+    const barra = screen.getByRole('region', { name: 'Ações nas linhas marcadas' });
+    for (const nome of ['Adicionar ao orçamento', 'Atualizar para esta versão', 'Retirar do orçamento']) {
+      expect(within(barra).getByRole('button', { name: nome })).toBeDisabled();
+      expect(within(barra).getByRole('button', { name: nome }).parentElement).toHaveAttribute('title', expect.stringMatching(/^O orçamento está fechado/));
+    }
+    expect(aplicar).not.toHaveBeenCalled();
   });
 
   it('voltar e De-para e envio chamam quem abriu a tela', async () => {

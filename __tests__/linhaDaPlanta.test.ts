@@ -54,4 +54,10 @@ describe('versão nova da planta', () => {
     expect(plantaComVersaoNova([linha('bp:s:med:1', 'snap-1')], 's', 'snap-2')).toBe(false);
     expect(plantaComVersaoNova([linha('bp:s:1')], 's', 'snap-2')).toBe(false);
   });
+
+  it('F3 dos 5 níveis: atualizada linha a linha, UMA de versão anterior basta para avisar', () => {
+    const b = [linha('bp:s:m1:pav~p0', 'snap-2'), linha('bp:s:m1:pav~p1', 'snap-2'), linha('bp:s:m2:total', 'snap-1')];
+    expect(plantaComVersaoNova(b, 's', 'snap-2')).toBe(true);
+    expect(plantaComVersaoNova(b.slice(0, 2), 's', 'snap-2')).toBe(false);
+  });
 });

@@ -19,9 +19,9 @@ vi.mock('../../services/plantaDoOrcamento', () => ({
 }));
 
 // O painel tem a sua suíte (PainelOrcamento.test.tsx, "aberto no orçamento"); aqui basta um dublê que
-// aplica como ele aplicaria: as linhas da prévia, do estudo da planta.
+// aplica como ele aplicaria: as linhas DIRETAS da prévia (o de-para vai pela tela, por nível — F3).
 const NOVA = {
-  id: 'bp:std-1:map-1:total',
+  id: 'bp:std-1:camada:p1:c1',
   group: 'Planta Inteligente',
   phase: '5 Alvenaria',
   subPhase: '',
@@ -52,18 +52,55 @@ vi.mock('../../components/blueprint/PainelOrcamento', () => ({
   },
 }));
 
-// A tela do levantamento tem a suíte dela (TelaLevantamentoDaPlanta.test.tsx); aqui, um dublê com as duas saídas.
+// A tela do levantamento tem a suíte dela (TelaLevantamentoDaPlanta.test.tsx); aqui, um dublê com as saídas e o
+// envio por nível: grava a linha da torre e tira a global, como o plano de uma troca de nível faria.
+const POR_TORRE = {
+  id: 'bp:std-1:map-1:torre~comum',
+  group: 'Planta Inteligente',
+  phase: '6 Revestimento',
+  subPhase: '',
+  quantity: 7,
+  calculationMemory: { variables: { snapshot: 'snap-2' } },
+} as unknown as BudgetEntry;
 vi.mock('../../components/TelaLevantamentoDaPlanta', () => ({
-  TelaLevantamentoDaPlanta: ({ onVoltar, onAbrirDePara }: { onVoltar: () => void; onAbrirDePara: () => void }) => (
-    <section aria-label="Levantamento da Planta">
-      <button type="button" onClick={onAbrirDePara}>
-        De-para e envio
-      </button>
-      <button type="button" onClick={onVoltar}>
-        Voltar ao orçamento
-      </button>
-    </section>
-  ),
+  TelaLevantamentoDaPlanta: ({
+    onVoltar,
+    onAbrirDePara,
+    aplicar,
+    fechado,
+  }: {
+    onVoltar: () => void;
+    onAbrirDePara: () => void;
+    aplicar: (p: { por: BudgetEntry[]; tirar: string[] }, s: string) => { adicionadas: number; atualizadas: number; removidas: number };
+    fechado: boolean;
+  }) => {
+    const [saida, setSaida] = React.useState('');
+    return (
+      <section aria-label="Levantamento da Planta">
+        <p>{fechado ? 'tela-fechada' : 'tela-aberta'}</p>
+        <button
+          type="button"
+          onClick={() => {
+            try {
+              const r = aplicar({ por: [POR_TORRE], tirar: ['bp:std-1:map-1:total'] }, 'std-1');
+              setSaida(`+${r.adicionadas} ~${r.atualizadas} -${r.removidas}`);
+            } catch (e) {
+              setSaida((e as Error).message);
+            }
+          }}
+        >
+          enviar-por-nível-dublê
+        </button>
+        {saida && <p>{saida}</p>}
+        <button type="button" onClick={onAbrirDePara}>
+          De-para e envio
+        </button>
+        <button type="button" onClick={onVoltar}>
+          Voltar ao orçamento
+        </button>
+      </section>
+    );
+  },
 }));
 
 import { usePlantaNoOrcamento } from '../../components/PlantaNoOrcamento';
@@ -127,10 +164,11 @@ describe('usePlantaNoOrcamento — o botão "Planta" do orçamento', () => {
     expect(screen.getByRole('button', { name: 'Planta' })).toBeDisabled();
   });
 
-  it('aplicar substitui as linhas DERIVADAS da planta no editor, preserva as outras e põe o caminho na EAP', async () => {
+  it('o drawer substitui só as linhas DIRETAS da planta: o de-para (por nível) e as medidas à mão ficam; caminho na EAP', async () => {
     const budget = [
       linha('manual'),
-      linha('bp:std-1:velha', { calculationMemory: { variables: { snapshot: 'snap-1' } } }),
+      linha('bp:std-1:camada:velha', { calculationMemory: { variables: { snapshot: 'snap-1' } } }),
+      linha('bp:std-1:map-1:torre~comum', { calculationMemory: { variables: { snapshot: 'snap-2' } } }),
       linha('bp:std-1:med:forma-1'),
     ];
     render(<Editor budgetInicial={budget} settingsIniciais={SETTINGS} />);
@@ -143,7 +181,7 @@ describe('usePlantaNoOrcamento — o botão "Planta" do orçamento', () => {
     await userEvent.click(within(drawer).getByRole('button', { name: 'aplicar-dublê' }));
 
     const ids = within(screen.getByTestId('linhas')).getAllByRole('listitem').map((li) => li.textContent);
-    expect(ids).toEqual(['manual', 'bp:std-1:med:forma-1', 'bp:std-1:map-1:total']);
+    expect(ids).toEqual(['manual', 'bp:std-1:map-1:torre~comum', 'bp:std-1:med:forma-1', 'bp:std-1:camada:p1:c1']);
     expect(screen.getByTestId('eap').textContent).toContain('["Planta Inteligente",["5 Alvenaria"]]');
     // As linhas agora são da versão publicada: o aviso some.
     expect(screen.queryByText(/versão nova/)).toBeNull();
@@ -164,7 +202,7 @@ describe('usePlantaNoOrcamento — o botão "Planta" do orçamento', () => {
     expect(within(screen.getByRole('dialog', { name: /Planta → Orçamento/ })).getByText('aplicou')).toBeInTheDocument();
   });
 
-  it('F2: "Planta" abre a tela do levantamento (sem o drawer); "Voltar" fecha; "Atualizar" da versão nova vai direto ao drawer', async () => {
+  it('F2/F3: "Planta" abre a tela do levantamento (sem o drawer); "Voltar" fecha; "Atualizar" da versão nova também abre a tela', async () => {
     render(<Editor budgetInicial={[linha('bp:std-1:velha', { calculationMemory: { variables: { snapshot: 'snap-1' } } })]} settingsIniciais={SETTINGS} />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
     expect(screen.getByRole('button', { name: 'Planta' })).toHaveAttribute('title', expect.stringMatching(/levantamento por nível/));
@@ -175,8 +213,47 @@ describe('usePlantaNoOrcamento — o botão "Planta" do orçamento', () => {
     expect(screen.queryByRole('region', { name: 'Levantamento da Planta' })).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'versão nova 2' }));
-    expect(await screen.findByRole('dialog', { name: /Planta → Orçamento/ })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Levantamento da Planta' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Levantamento da Planta' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('F3: o envio da tela grava por id — tira a global, põe a da torre — e não toca no resto (manual, medido, direto, outro nível)', async () => {
+    const budget = [
+      linha('manual'),
+      linha('bp:std-1:map-1:total', { calculationMemory: { variables: { snapshot: 'snap-1' } } }),
+      linha('bp:std-1:map-1:pav~L1'),
+      linha('bp:std-1:med:forma-1'),
+      linha('bp:std-1:camada:p1:c1'),
+      linha('bp:std-9:map-1:total'),
+    ];
+    render(<Editor budgetInicial={budget} settingsIniciais={SETTINGS} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Planta' }));
+    expect(screen.getByText('tela-aberta')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'enviar-por-nível-dublê' }));
+
+    expect(await screen.findByText('+1 ~0 -1')).toBeInTheDocument();
+    const ids = within(screen.getByTestId('linhas')).getAllByRole('listitem').map((li) => li.textContent);
+    expect(ids).toEqual([
+      'manual',
+      'bp:std-1:map-1:pav~L1',
+      'bp:std-1:med:forma-1',
+      'bp:std-1:camada:p1:c1',
+      'bp:std-9:map-1:total',
+      'bp:std-1:map-1:torre~comum',
+    ]);
+    expect(screen.getByTestId('eap').textContent).toContain('["Planta Inteligente",["6 Revestimento"]]');
+  });
+
+  it('F3: orçamento fechado — a tela recebe "fechado" e o envio dela recusa, nada muda', async () => {
+    const budget = [linha('bp:std-1:map-1:total')];
+    render(<Editor budgetInicial={budget} settingsIniciais={{ ...SETTINGS, budgetStatus: 'Fechado' } as ProjectSettings} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Planta' }));
+    expect(screen.getByText('tela-fechada')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'enviar-por-nível-dublê' }));
+    expect(await screen.findByText(/fechado: reabra-o/)).toBeInTheDocument();
+    expect(within(screen.getByTestId('linhas')).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['bp:std-1:map-1:total']);
   });
 
   it('orçamento fechado: aplicar recusa com o motivo, nada muda', async () => {

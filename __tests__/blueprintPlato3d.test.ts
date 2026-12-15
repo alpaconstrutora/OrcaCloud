@@ -3,7 +3,7 @@
  * 90°), validar o contorno e a cota da seta (passo de 5 cm).
  */
 import { describe, expect, it } from 'vitest';
-import { anelValido, cotaDaSeta, inserirCanto, moverCanto, moverLado, removerCanto } from '../utils/blueprintPlato3d';
+import { anelValido, limparAnel, cotaDaSeta, inserirCanto, moverCanto, moverLado, removerCanto } from '../utils/blueprintPlato3d';
 
 const RET = [
   { x: 0, y: 0 },
@@ -109,5 +109,23 @@ describe('moverLado (25/11: a alça do meio do lado arrasta o lado inteiro, como
     expect(r[0]).toEqual({ x: 500, y: -500 });
     expect(r[1]).toEqual({ x: 10500, y: 9500 });
     expect(r[2]).toEqual({ x: 0, y: 10000 });
+  });
+});
+
+describe('limparAnel (15/12/2026, Contorno da tela Ambientes)', () => {
+  const q = [{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: 3000 }, { x: 0, y: 3000 }];
+  it('tira o espinho de ida e volta na mesma reta (o canto a mais do duplo clique)', () => {
+    expect(limparAnel([...q, { x: 0, y: 3200 }])).toEqual(q);
+    expect(limparAnel([...q, { x: 0, y: -200 }])).toEqual(q);
+  });
+  it('tira o repetido em sequência, inclusive o último igual ao 1º', () => {
+    expect(limparAnel([q[0], q[1], q[1], q[2], q[3], q[0]])).toEqual(q);
+  });
+  it('mantém canto colinear que segue em frente e o anel que se cruza (quem recusa é anelValido)', () => {
+    const comMeio = [q[0], { x: 2000, y: 0 }, q[1], q[2], q[3]];
+    expect(limparAnel(comMeio)).toEqual(comMeio);
+    const gravata = [q[0], q[2], q[1], q[3]];
+    expect(limparAnel(gravata)).toEqual(gravata);
+    expect(anelValido(limparAnel(gravata))).toBe(false);
   });
 });

@@ -52,6 +52,7 @@ import {
   type MapeamentoOrcamento,
   type MapeamentoResolvido,
   type ResultadoGeracao,
+  type ExtrasDaGeracao,
   resumoDasMedidas,
 } from '../utils/blueprintBudget';
 import {
@@ -60,6 +61,7 @@ import {
   modelFromCanonicalPayload,
   parseCanonicalPayload,
   type QuantityPolicy,
+  type Quantitativos,
 } from '../utils/blueprintKernel';
 import { garantirCaminhosNaWbs } from '../utils/wbsFromBudget';
 import { SinapiType, type BudgetEntry, type SinapiItem } from '../types/budget';
@@ -287,6 +289,29 @@ async function terraplenagemDoSnapshot(snapshotId: string, studyId: string, mode
   }
 }
 
+/**
+ * O que acompanha o quantitativo da versão sem estar nele — a armadura (hipóteses do estudo), as sub-regiões do
+ * terreno, a terraplenagem e as lajes descobertas. Um lugar só: o envio ao orçamento e o levantamento por nível
+ * (`blueprintSnapshotLevantamentoService`) medem com os mesmos extras.
+ */
+export async function extrasDaVersao(snapshotId: string, studyId: string, model: BlueprintModel, quant: Quantitativos): Promise<ExtrasDaGeracao> {
+  // A ARMADURA vem das hipóteses do ESTUDO (fck, bitolas, taxas): não está no
+  // snapshot nem no cache do quantitativo. Sem a tabela (migration ausente)
+  // vale o padrão — dito no console, e o kg continua saindo.
+  let hipotesesDeArmadura = HIPOTESES_ARMADURA_PADRAO;
+  try {
+    const row = await blueprintArmaduraService.get(studyId);
+    if (row) hipotesesDeArmadura = hipotesesDeArmaduraDaColuna(row.hipoteses);
+  } catch (e) {
+    console.warn('[armadura] orçamento com as hipóteses padrão (persistência indisponível):', e);
+  }
+  const armadura = armaduraDoModelo(model, quant, hipotesesDeArmadura);
+  // F25: a terraplenagem do estudo contra a topografia PUBLICADA no snapshot (o vínculo do snapshot); sem a premissa,
+  // a topografia ou o anel, o orçamento segue sem ela — dito no console.
+  const terraplenagem = await terraplenagemDoSnapshot(snapshotId, studyId, model);
+  return { armadura, subRegioes: medirSubRegioes(model), terraplenagem, lajesDescobertas: lajesDescobertas(model) };
+}
+
 export async function preverLancamentos(
   snapshotId: string,
   policy: QuantityPolicy = POLITICA_PADRAO,
@@ -352,22 +377,9 @@ export async function preverLancamentos(
     revision: snapshot.revision,
   };
 
-  // A ARMADURA vem das hipóteses do ESTUDO (fck, bitolas, taxas): não está no
-  // snapshot nem no cache do quantitativo. Sem a tabela (migration ausente)
-  // vale o padrão — dito no console, e o kg continua saindo.
-  let hipotesesDeArmadura = HIPOTESES_ARMADURA_PADRAO;
-  try {
-    const row = await blueprintArmaduraService.get(study.id);
-    if (row) hipotesesDeArmadura = hipotesesDeArmaduraDaColuna(row.hipoteses);
-  } catch (e) {
-    console.warn('[armadura] orçamento com as hipóteses padrão (persistência indisponível):', e);
-  }
-  const armadura = armaduraDoModelo(model, quant, hipotesesDeArmadura);
-  // F25: a terraplenagem do estudo contra a topografia PUBLICADA no snapshot (o vínculo do snapshot); sem a premissa,
-  // a topografia ou o anel, o orçamento segue sem ela — dito no console.
-  const terraplenagem = await terraplenagemDoSnapshot(snapshotId, snapshot.study_id, model);
+  const extras = await extrasDaVersao(snapshotId, study.id, model, quant);
 
-  const doDePara = gerarLancamentos(quant, resolvidos, contexto, { armadura, subRegioes: medirSubRegioes(model), terraplenagem, lajesDescobertas: lajesDescobertas(model), equivalencias });
+  const doDePara = gerarLancamentos(quant, resolvidos, contexto, { ...extras, equivalencias });
   const dasCamadas = gerarLancamentosDeCamadas(quant, itens, contexto, equivalencias);
   const dosAcabamentos = gerarLancamentosDeAcabamentos(quant, itens, contexto, equivalencias);
   const dosGuardaCorpos = gerarLancamentosDeGuardaCorpos(quant, itens, contexto, equivalencias);
@@ -417,7 +429,7 @@ export async function preverLancamentos(
 
   // COBERTURA (P2.55): o que a planta mede, cruzado com o de-para e o catálogo.
   const cobertura = coberturaDoOrcamento(
-    resumoDasMedidas(quant, { armadura, subRegioes: medirSubRegioes(model), terraplenagem, lajesDescobertas: lajesDescobertas(model) }),
+    resumoDasMedidas(quant, extras),
     mapeamentos,
     itens,
     equivalencias,

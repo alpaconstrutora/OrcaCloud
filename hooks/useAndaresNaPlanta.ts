@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { andaresNaPlantaService } from '../services/andaresNaPlantaService';
 import type { EstruturaDaTorre } from '../utils/blueprintEstruturaDaTorre';
 import {
-  lerAmbientesNaPlanta,
-  lerAndaresNaPlanta,
   montarAndaresNaPlanta,
   situacoesDosPavimentos,
+  torresDosVinculos,
   type SituacaoDoPavimento,
   type TorreDosVinculos,
 } from '../utils/blueprintAndaresNaPlanta';
@@ -56,13 +55,7 @@ export function useAndaresNaPlanta(estudoId: string, estruturas: readonly Estrut
 
   const torres = useMemo((): TorreDosVinculos[] | null => {
     if (!estruturas || !gravados || gravados.chave !== chave) return null;
-    return estruturas.map((t) => ({
-      torreId: t.torreId,
-      nome: t.nome,
-      andaresDoCadastro: [...t.garagens, ...t.acima].sort((a, b) => a.numero - b.numero).map((p) => ({ numero: p.numero, nome: p.nome })),
-      vinculos: lerAndaresNaPlanta(gravados.porTorre.get(t.torreId), estudoId),
-      ambientes: lerAmbientesNaPlanta(gravados.porTorre.get(t.torreId), estudoId),
-    }));
+    return torresDosVinculos(estruturas, gravados.porTorre, estudoId);
   }, [estruturas, gravados, chave, estudoId]);
 
   const situacoes = useMemo(() => situacoesDosPavimentos(torres ?? []), [torres]);

@@ -176,3 +176,78 @@ describe('BlueprintCanvas · o gesto em curso não passa de uma ferramenta para 
     expect(onAddLimite).not.toHaveBeenCalled();
   });
 });
+
+// 15/12/2026, caso real (Garden, tela Ambientes): *"A criação de ambientes com polígono não está gerando ambiente e os
+// snaps falham"* — "O contorno não pode se cruzar". O duplo clique de verdade são DOIS apertões + dblclick; com a trava
+// 90° o 2º apertão era travado a partir do canto que o 1º acabara de criar e virava um canto a mais, na mesma reta
+// (ida e volta = "cruza"). E clicar perto do 1º canto (fora dos 8 px do fecho, dentro dos 12 do ímã) não fechava.
+describe('BlueprintCanvas · Contorno: duplo clique real, fecho e ímã (15/12/2026)', () => {
+  beforeEach(() => {
+    (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  });
+  afterEach(cleanup);
+
+  const duploReal = (c: HTMLCanvasElement, p: { x: number; y: number }) => {
+    clicar(c, p);
+    clicar(c, p);
+    duplo(c, p);
+  };
+
+  it('duplo clique REAL no último canto, fora do alinhamento, com a trava: o 2º apertão não vira canto', () => {
+    const fn = vi.fn();
+    const recusa = vi.fn();
+    const c = montar(fn, recusa);
+    clicar(c, { x: 0, y: 0 });
+    clicar(c, { x: 8000, y: 0 });
+    clicar(c, { x: 8000, y: -6000 });
+    duploReal(c, { x: 0, y: -6200 });
+    expect(recusa).not.toHaveBeenCalled();
+    expect(fn).toHaveBeenCalledWith([{ x: 0, y: 0 }, { x: 8000, y: 0 }, { x: 8000, y: -6000 }, { x: 0, y: -6000 }]);
+  });
+
+  it('clicar a 10 px do 1º canto (dentro do ímã) FECHA o contorno', () => {
+    const fn = vi.fn();
+    const c = montar(fn);
+    const cantos = [{ x: 0, y: 0 }, { x: 8000, y: 0 }, { x: 8000, y: -6000 }, { x: 0, y: -6000 }];
+    cantos.forEach((p) => clicar(c, p));
+    clicar(c, { x: 0, y: 200 });
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(fn.mock.calls[0][0]).toEqual(cantos);
+  });
+
+  it('o encaixe num PONTO vence a trava: o canto fica onde o ímã prendeu', () => {
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    m = applyCommand(m, { type: 'AddWall', levelId: m.levels[0].id, a: { x: 3000, y: -6100 }, b: { x: 3000, y: -9000 }, thicknessMm: 100, heightMm: 2800 } as never).model;
+    const fn = vi.fn();
+    const r = render(
+      <BlueprintCanvas model={m} tool="contorno" levelId={m.levels[0].id} selectedIds={[]} onSelecionar={() => {}} onAddWall={() => {}}
+        onAddOpening={() => {}} onDelete={() => {}} larguraAberturaMm={900} espessuraMm={0} passoGradeMm={100} escala={ESCALA} dx={0} dy={0}
+        ortogonal onContornoDesenhado={fn} />,
+    );
+    const c = r.container.querySelector('canvas')!;
+    (c as unknown as { setPointerCapture: () => void }).setPointerCapture = () => {};
+    clicar(c, { x: 0, y: 0 });
+    clicar(c, { x: 8000, y: 0 });
+    clicar(c, { x: 8000, y: -6000 });
+    duploReal(c, { x: 3000, y: -6100 });
+    expect(fn).toHaveBeenCalledTimes(1);
+    const quarto = fn.mock.calls[0][0][3];
+    expect(quarto.y).toBe(-6100);
+    expect(Math.abs(quarto.x - 3000)).toBeLessThanOrEqual(50);
+  });
+
+  it('menos de 3 cantos: não grava e diz por quê (antes limpava calado)', () => {
+    const fn = vi.fn();
+    const recusa = vi.fn();
+    const c = montar(fn, recusa);
+    clicar(c, { x: 0, y: 0 });
+    clicar(c, { x: 8000, y: 0 });
+    duploReal(c, { x: 8000, y: 0 });
+    expect(fn).not.toHaveBeenCalled();
+    expect(recusa).toHaveBeenCalledWith(expect.stringContaining('pelo menos 3 cantos'));
+  });
+});

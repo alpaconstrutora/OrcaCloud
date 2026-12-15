@@ -31,6 +31,35 @@ export function anelValido(anel: readonly Point[]): boolean {
 }
 
 /**
+ * O ANEL DESENHADO, LIMPO (15/12/2026, tela Ambientes no Garden): tira o canto repetido em SEQUÊNCIA (inclusive o
+ * último igual ao 1º) e o "espinho" — o canto em que o traço vai e volta na mesma reta, que nunca é canto de
+ * verdade e fazia o contorno ser recusado como "cruzado". Canto repetido FORA de sequência fica: é desenho que se
+ * toca, e quem decide é `anelValido`.
+ */
+export function limparAnel(pontos: readonly Point[]): Point[] {
+  let anel = pontos.filter((p, i) => i === 0 || p.x !== pontos[i - 1].x || p.y !== pontos[i - 1].y);
+  while (anel.length > 1 && anel[anel.length - 1].x === anel[0].x && anel[anel.length - 1].y === anel[0].y) anel = anel.slice(0, -1);
+  for (let mudou = true; mudou && anel.length >= 3; ) {
+    mudou = false;
+    const n = anel.length;
+    for (let i = 0; i < n; i++) {
+      const a = anel[(i - 1 + n) % n];
+      const v = anel[i];
+      const b = anel[(i + 1) % n];
+      const igualAoAnterior = v.x === a.x && v.y === a.y;
+      const cruz = (v.x - a.x) * (b.y - v.y) - (v.y - a.y) * (b.x - v.x);
+      const volta = (v.x - a.x) * (b.x - v.x) + (v.y - a.y) * (b.y - v.y) < 0;
+      if (igualAoAnterior || (cruz === 0 && volta)) {
+        anel = anel.filter((_, k) => k !== i);
+        mudou = true;
+        break;
+      }
+    }
+  }
+  return anel;
+}
+
+/**
  * Quanto da subida do mouse vira cota (25/11/2026, prova em produção): 1 : 1 deixava a seta sensível demais em
  * terreno grande — no lote de 344 m, 50 px de arraste davam +56 m. Normal = 0,2; com Shift (ajuste fino) = 0,02.
  */

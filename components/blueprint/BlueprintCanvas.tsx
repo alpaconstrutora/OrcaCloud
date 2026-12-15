@@ -119,7 +119,7 @@ const SEM_BLOCOS_COM_PROBLEMA: ReadonlySet<string> = new Set();
 import { COR_DA_FASE } from '../../utils/blueprintFases';
 import { linhasDoMobiliario, PENA_PX, PX_MINIMO_DO_DETALHE, textoDaPecaNaPlanta } from '../../utils/blueprintSimbolosMobiliario';
 import { COR_DA_FAMILIA, COR_PAREDE_HUMANIZADA, COR_SOMBRA, COR_VEGETACAO, sombraDaParede, tramaDoPiso, type EstiloDoPiso, type Planta } from '../../utils/blueprintHumanizada';
-import { anelValido } from '../../utils/blueprintPlato3d';
+import { anelValido, limparAnel } from '../../utils/blueprintPlato3d';
 import { formatarCotaM, type CurvaDeNivel, type GradeDeElevacao, type PontoCotado } from '../../utils/blueprintTopografia';
 import {
   comprimentoDaCurvaM,
@@ -2064,6 +2064,10 @@ export default function BlueprintCanvas({
    * folga de meia espessura — e é justamente ele que fecha o ambiente.
    */
   const [cadeia, setCadeia] = useState<Point[]>([]);
+  /** Contorno/Platô: onde caiu o último clique ANTES da trava — o 2º apertão do duplo clique é comparado com ele. */
+  const cruDoContorno = useRef<Point | null>(null);
+  /** Contorno/Platô: onde estava o MOUSE (sem ímã) no 1º clique — fechar perto dele fecha. */
+  const mouseDoPrimeiroCanto = useRef<{ x: number; y: number } | null>(null);
   /**
    * Trechos já criados nesta cadeia, na ordem: a parede e o LADO com que ela foi
    * traçada. É por eles que o canto é corrigido.
@@ -10720,18 +10724,44 @@ export default function BlueprintCanvas({
    * libera o traço livre; com orto desligado ele trava. Ter um botão que só liga
    * e uma tecla que só liga seria duas formas de fazer a mesma coisa.
    */
-  /** Entrega o contorno do platô se tiver ≥ 3 cantos DISTINTOS; em qualquer caso, encerra o gesto. */
+  /**
+   * Entrega o contorno do platô (ou do Contorno) com o anel LIMPO (`limparAnel`); em qualquer caso, encerra o gesto.
+   * 15/12/2026: menos de 3 cantos diz por quê — antes o gesto sumia calado e parecia que o clique não pegou.
+   */
   function fecharPlato(pontos: Point[]) {
-    const distintos = pontos.filter((p, i) => pontos.findIndex((q) => q.x === p.x && q.y === p.y) === i);
-    if (distintos.length >= 3) {
-      // Um contorno que se cruza dá volumes sem sentido — e no 3D nenhum arraste o salvaria (revisão do branch).
-      // Platô e Contorno são o MESMO gesto; só muda quem recebe.
-      const [desenhado, recusado] = tool === 'contorno' ? [onContornoDesenhado, onContornoRecusado] : [onPlatoDesenhado, onPlatoRecusado];
-      if (anelValido(distintos)) desenhado?.(distintos);
-      else recusado?.('O contorno não pode se cruzar — desenhe de novo, sem cruzar os lados.');
-    }
+    // Platô e Contorno são o MESMO gesto; só muda quem recebe.
+    const [desenhado, recusado] = tool === 'contorno' ? [onContornoDesenhado, onContornoRecusado] : [onPlatoDesenhado, onPlatoRecusado];
+    const anel = limparAnel(pontos);
+    if (pontos.length > 0 && anel.length < 3) recusado?.('O contorno precisa de pelo menos 3 cantos — clique os cantos e feche no 1º ou com duplo clique.');
+    // Um contorno que se cruza dá volumes sem sentido — e no 3D nenhum arraste o salvaria (revisão do branch).
+    else if (anel.length >= 3 && anelValido(anel)) desenhado?.(anel);
+    else if (anel.length >= 3) recusado?.('O contorno não pode se cruzar — desenhe de novo, sem cruzar os lados.');
     setCadeia([]);
     setTrechos([]);
+    cruDoContorno.current = null;
+    mouseDoPrimeiroCanto.current = null;
+  }
+
+  /**
+   * O ponto do Contorno/Platô sob o mouse — o MESMO no clique e na prévia (15/12/2026, Garden):
+   *  - perto do 1º canto (dentro do ímã, 12 px), com ≥ 3 cantos, É o 1º canto: fecha (`fecha`);
+   *  - o ENCAIXE num ponto (ponta, canto…) VENCE A TRAVA, como na parede e no terreno — a trava depois do ímã tirava
+   *    o canto de cima do canto apontado e a marca do ímã sumia;
+   *  - no Contorno o ímã prefere o canto da FACE (o que a tela mostra) à ponta do eixo.
+   */
+  function pontoDoContorno(mundo: { x: number; y: number }, e: { shiftKey: boolean }): { ponto: Point; cru: Point; fecha: boolean } {
+    const cru = capturar(mundo, tool === 'contorno');
+    const zero = cadeia[0];
+    const raio = SNAP_PX / vista.escala;
+    // O 1º canto pode ter preso num alvo do ímã e o clique de fechar noutro a centímetros (face × ponta do eixo): vale
+    // também o MOUSE de agora perto do mouse do 1º clique — é o mesmo canto que a pessoa está vendo.
+    const mouseDoPrimeiro = mouseDoPrimeiroCanto.current;
+    const perto = (q: { x: number; y: number }, r: { x: number; y: number }) => Math.hypot(q.x - r.x, q.y - r.y) < raio;
+    if (zero && cadeia.length >= 3 && (perto(cru, zero) || perto(mundo, zero) || (mouseDoPrimeiro !== null && perto(mundo, mouseDoPrimeiro)))) {
+      return { ponto: zero, cru, fecha: true };
+    }
+    const ponto = inicio && ortoAtivo(e) && !encaixouNumPonto() ? travarOrtogonal(inicio, cru) : cru;
+    return { ponto, cru, fecha: false };
   }
 
   function ortoAtivo(e: { shiftKey: boolean }): boolean {
@@ -11274,7 +11304,12 @@ export default function BlueprintCanvas({
       return;
     }
 
-    if (tool === 'perfil' || tool === 'drenagem' || tool === 'eixo-via' || tool === 'plato' || tool === 'contorno') {
+    if (tool === 'plato' || tool === 'contorno') {
+      setCursor(pontoDoContorno(paraMundo(px, py), e).ponto);
+      return;
+    }
+
+    if (tool === 'perfil' || tool === 'drenagem' || tool === 'eixo-via') {
       // Encaixa na grade e nas pontas como o resto; a trava ortogonal vale
       // porque perfil reto é o caso comum (uma seção da rua ao fundo).
       let alvo = capturar(paraMundo(px, py));
@@ -12106,19 +12141,25 @@ export default function BlueprintCanvas({
     // clicar de novo no último canto não acrescenta nada (o duplo clique cai aqui
     // antes de terminar no `aoDuploClique`).
     if (tool === 'plato' || tool === 'contorno') {
-      const bruto = capturar(mundo);
+      const { ponto, cru, fecha } = pontoDoContorno(mundo, e);
       if (!inicio) {
-        setCadeia([bruto]);
+        setCadeia([cru]);
         setTrechos([]);
+        cruDoContorno.current = cru;
+        mouseDoPrimeiroCanto.current = { x: mundo.x, y: mundo.y };
         return;
       }
-      const tol = HIT_PX / vista.escala;
-      if (cadeia.length >= 3 && Math.hypot(bruto.x - cadeia[0].x, bruto.y - cadeia[0].y) < tol) {
+      if (fecha) {
         fecharPlato(cadeia);
         return;
       }
-      const ponto = ortoAtivo(e) ? travarOrtogonal(inicio, bruto) : bruto;
+      const tol = HIT_PX / vista.escala;
+      // O 2º apertão do DUPLO CLIQUE cai onde o 1º caiu: compara o ponto CRU (antes da trava). Travado a partir do
+      // canto que o 1º acabou de criar, ele saía noutro lugar e virava um canto a mais na mesma reta (15/12/2026).
+      const anterior = cruDoContorno.current;
+      if (anterior && Math.hypot(cru.x - anterior.x, cru.y - anterior.y) < tol) return;
       if (Math.hypot(ponto.x - inicio.x, ponto.y - inicio.y) < tol) return;
+      cruDoContorno.current = cru;
       setCadeia((c) => [...c, ponto]);
       return;
     }

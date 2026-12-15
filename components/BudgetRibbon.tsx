@@ -240,8 +240,8 @@ export default function BudgetRibbon(p: BudgetRibbonProps) {
                 <span className="text-sm font-medium text-violet-800 whitespace-nowrap">Planta: versão nova</span>
                 <button
                   type="button"
-                  onClick={p.planta.onAbrir}
-                  title={p.isLocked ? 'Orçamento fechado: reabra-o para atualizar as linhas da Planta' : 'Abrir a planta para refazer a prévia e aplicar a versão nova'}
+                  onClick={p.planta.onAtualizar}
+                  title={p.isLocked ? 'Orçamento fechado: reabra-o para atualizar as linhas da Planta' : 'Abrir o de-para e envio para refazer a prévia e aplicar a versão nova'}
                   className="h-7 px-2 rounded-[6px] text-sm font-medium text-violet-700 hover:bg-violet-100"
                 >
                   Atualizar

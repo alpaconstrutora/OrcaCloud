@@ -245,6 +245,8 @@ export interface PreviaOrcamento extends ResultadoGeracao {
    * a mesma quantidade, um ao lado do outro na tela.
    */
   cobertura: Cobertura;
+  /** Os mapeamentos do de-para que a prévia usou — a tela do levantamento casa por eles as linhas `bp:` com a medida. */
+  mapeamentos: MapeamentoOrcamento[];
 }
 
 /**
@@ -435,7 +437,7 @@ export async function preverLancamentos(
     equivalencias,
   );
 
-  return { ...resultado, contexto, totalEstimado, cobertura };
+  return { ...resultado, contexto, totalEstimado, cobertura, mapeamentos };
 }
 
 /**

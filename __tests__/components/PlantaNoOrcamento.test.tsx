@@ -52,6 +52,20 @@ vi.mock('../../components/blueprint/PainelOrcamento', () => ({
   },
 }));
 
+// A tela do levantamento tem a suíte dela (TelaLevantamentoDaPlanta.test.tsx); aqui, um dublê com as duas saídas.
+vi.mock('../../components/TelaLevantamentoDaPlanta', () => ({
+  TelaLevantamentoDaPlanta: ({ onVoltar, onAbrirDePara }: { onVoltar: () => void; onAbrirDePara: () => void }) => (
+    <section aria-label="Levantamento da Planta">
+      <button type="button" onClick={onAbrirDePara}>
+        De-para e envio
+      </button>
+      <button type="button" onClick={onVoltar}>
+        Voltar ao orçamento
+      </button>
+    </section>
+  ),
+}));
+
 import { usePlantaNoOrcamento } from '../../components/PlantaNoOrcamento';
 import BudgetRibbon, { type BudgetRibbonProps } from '../../components/BudgetRibbon';
 import { BudgetRow } from '../../components/BudgetRow';
@@ -81,10 +95,14 @@ function Editor({ budgetInicial, settingsIniciais }: { budgetInicial: BudgetEntr
       <button type="button" disabled={!planta.ribbon?.disponivel} title={planta.ribbon?.ajuda} onClick={planta.ribbon?.onAbrir}>
         Planta
       </button>
-      {planta.ribbon?.versaoNova != null && <span>versão nova {planta.ribbon.versaoNova}</span>}
+      {planta.ribbon?.versaoNova != null && (
+        <button type="button" onClick={planta.ribbon.onAtualizar}>
+          versão nova {planta.ribbon.versaoNova}
+        </button>
+      )}
       <ul data-testid="linhas">{budget.map((e) => <li key={String(e.id)}>{String(e.id)}</li>)}</ul>
       <pre data-testid="eap">{JSON.stringify((settings.wbs as WBSGroup[]).map((g) => [g.name, g.phases.map((f) => f.name)]))}</pre>
-      {planta.drawer}
+      {planta.paineis}
     </ConfirmProvider>
   );
 }
@@ -120,6 +138,7 @@ describe('usePlantaNoOrcamento — o botão "Planta" do orçamento', () => {
     expect(await screen.findByText('versão nova 2')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Planta' }));
+    await userEvent.click(within(screen.getByRole('region', { name: 'Levantamento da Planta' })).getByRole('button', { name: 'De-para e envio' }));
     const drawer = await screen.findByRole('dialog', { name: /Planta → Orçamento/ });
     await userEvent.click(within(drawer).getByRole('button', { name: 'aplicar-dublê' }));
 
@@ -136,6 +155,7 @@ describe('usePlantaNoOrcamento — o botão "Planta" do orçamento', () => {
     render(<Editor budgetInicial={[linha('manual')]} settingsIniciais={SETTINGS} />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Planta' }));
+    await userEvent.click(screen.getByRole('button', { name: 'De-para e envio' }));
     const drawer = await screen.findByRole('dialog', { name: /Planta → Orçamento/ });
     await userEvent.click(within(drawer).getByRole('button', { name: 'aplicar-dublê' }));
 
@@ -144,11 +164,27 @@ describe('usePlantaNoOrcamento — o botão "Planta" do orçamento', () => {
     expect(within(screen.getByRole('dialog', { name: /Planta → Orçamento/ })).getByText('aplicou')).toBeInTheDocument();
   });
 
+  it('F2: "Planta" abre a tela do levantamento (sem o drawer); "Voltar" fecha; "Atualizar" da versão nova vai direto ao drawer', async () => {
+    render(<Editor budgetInicial={[linha('bp:std-1:velha', { calculationMemory: { variables: { snapshot: 'snap-1' } } })]} settingsIniciais={SETTINGS} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'Planta' })).toHaveAttribute('title', expect.stringMatching(/levantamento por nível/));
+    await userEvent.click(screen.getByRole('button', { name: 'Planta' }));
+    expect(screen.getByRole('region', { name: 'Levantamento da Planta' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar ao orçamento' }));
+    expect(screen.queryByRole('region', { name: 'Levantamento da Planta' })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'versão nova 2' }));
+    expect(await screen.findByRole('dialog', { name: /Planta → Orçamento/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Levantamento da Planta' })).toBeNull();
+  });
+
   it('orçamento fechado: aplicar recusa com o motivo, nada muda', async () => {
     const budget = [linha('bp:std-1:velha')];
     render(<Editor budgetInicial={budget} settingsIniciais={{ ...SETTINGS, budgetStatus: 'Fechado' } as ProjectSettings} />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Planta' }));
+    await userEvent.click(screen.getByRole('button', { name: 'De-para e envio' }));
     await userEvent.click(await screen.findByRole('button', { name: 'aplicar-dublê' }));
     expect(await screen.findByText(/fechado: reabra-o/)).toBeInTheDocument();
     expect(within(screen.getByTestId('linhas')).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['bp:std-1:velha']);
@@ -177,7 +213,7 @@ describe('BudgetRibbon — grupo Planta Inteligente e o aviso de versão nova', 
     }) as BudgetRibbonProps;
 
   it('aba Orçamento: botão "Planta" desligado com o motivo', async () => {
-    render(<BudgetRibbon {...props({ disponivel: false, ajuda: 'Nenhuma planta aqui', onAbrir: vi.fn(), versaoNova: null })} />);
+    render(<BudgetRibbon {...props({ disponivel: false, ajuda: 'Nenhuma planta aqui', onAbrir: vi.fn(), onAtualizar: vi.fn(), versaoNova: null })} />);
     await userEvent.click(screen.getByRole('tab', { name: 'Orçamento' }));
     const botao = screen.getByRole('button', { name: 'Planta' });
     expect(botao).toBeDisabled();
@@ -185,12 +221,14 @@ describe('BudgetRibbon — grupo Planta Inteligente e o aviso de versão nova', 
     expect(screen.queryByText('Planta: versão nova')).toBeNull();
   });
 
-  it('versão nova: aviso no topo com "Atualizar", que abre o drawer', async () => {
+  it('versão nova: aviso no topo com "Atualizar", que vai direto ao de-para e envio (não à tela do levantamento)', async () => {
     const onAbrir = vi.fn();
-    render(<BudgetRibbon {...props({ disponivel: true, ajuda: 'ok', onAbrir, versaoNova: 4 })} />);
+    const onAtualizar = vi.fn();
+    render(<BudgetRibbon {...props({ disponivel: true, ajuda: 'ok', onAbrir, onAtualizar, versaoNova: 4 })} />);
     expect(screen.getByText('Planta: versão nova').parentElement).toHaveAttribute('title', expect.stringMatching(/versão 4 depois do último envio/));
     await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
-    expect(onAbrir).toHaveBeenCalledTimes(1);
+    expect(onAtualizar).toHaveBeenCalledTimes(1);
+    expect(onAbrir).not.toHaveBeenCalled();
   });
 });
 

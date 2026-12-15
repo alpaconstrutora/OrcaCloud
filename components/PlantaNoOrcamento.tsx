@@ -6,13 +6,17 @@ import { carregarPlantaDoOrcamento, type PlantaDoOrcamento } from '../services/p
 import { aplicarNoOrcamento } from '../utils/blueprintBudget';
 import { garantirCaminhosNaWbs } from '../utils/wbsFromBudget';
 import { estudosNoOrcamento, plantaComVersaoNova } from '../utils/linhaDaPlanta';
+import { TelaLevantamentoDaPlanta } from './TelaLevantamentoDaPlanta';
 
 /** O que o ribbon do orçamento mostra da planta (botão "Planta" e o aviso de versão nova). */
 export interface PlantaDoRibbon {
   disponivel: boolean;
   /** O `title` do botão: o que ele abre, ou por que está desligado. */
   ajuda: string;
+  /** Abre a tela "Levantamento da Planta" (F2). */
   onAbrir: () => void;
+  /** O "Atualizar" do aviso de versão nova: direto ao drawer de de-para e envio, onde se aplica. */
+  onAtualizar: () => void;
   /** A planta publicou versão depois do último envio: o número dela; senão `null`. */
   versaoNova: number | null;
 }
@@ -23,6 +27,10 @@ export interface PlantaDoRibbon {
  * O drawer é o MESMO da Planta (`PainelOrcamento`, guia §18.1: uma operação, um lugar); daqui ele só muda
  * onde grava: no estado do editor aberto, e o auto-save dele leva ao banco. Gravar direto no banco com o
  * orçamento aberto perderia para esse auto-save, que regrava o que está na tela.
+ *
+ * Desde a F2 dos 5 níveis (14/12/2026) o botão "Planta" abre a tela "Levantamento da Planta"; o drawer vira o
+ * "De-para e envio" dela (e o "Atualizar" do aviso de versão nova vai direto a ele) até a F3 trazer o envio por nível
+ * para a tela.
  */
 export function usePlantaNoOrcamento({
   projectId,
@@ -36,11 +44,12 @@ export function usePlantaNoOrcamento({
   settings: ProjectSettings;
   onUpdateBudget: (b: BudgetEntry[]) => void;
   onUpdateSettings: (s: ProjectSettings) => void;
-}): { ribbon: PlantaDoRibbon | undefined; drawer: React.ReactNode } {
+}): { ribbon: PlantaDoRibbon | undefined; paineis: React.ReactNode } {
   /** `undefined` = procurando; `null` = nenhuma planta manda linha a este orçamento. */
   const [planta, setPlanta] = useState<PlantaDoOrcamento | null | undefined>(undefined);
   const [erro, setErro] = useState<string | null>(null);
   const [aberto, setAberto] = useState(false);
+  const [telaAberta, setTelaAberta] = useState(false);
   /** Ao fechar o drawer, procura de novo: lá dentro a pessoa pode ter vinculado a planta ou publicado. */
   const [recarga, setRecarga] = useState(0);
 
@@ -80,7 +89,7 @@ export function usePlantaNoOrcamento({
     };
   }, [projectId, linkedProjectId, estudosCitados, recarga]);
 
-  if (!projectId) return { ribbon: undefined, drawer: null };
+  if (!projectId) return { ribbon: undefined, paineis: null };
 
   const aplicar = (novas: BudgetEntry[], studyId: string) => {
     const { budget: b, settings: s } = atual.current;
@@ -108,8 +117,9 @@ export function usePlantaNoOrcamento({
           ? `Não deu para procurar a planta deste orçamento (${erro})`
           : !planta
             ? 'Nenhuma planta da Planta Inteligente manda linhas a este orçamento. Vincule pela planta: Analisar › Quantidades › Orçamento.'
-            : `Planta "${planta.study.name}": de-para, prévia e envio das linhas a este orçamento`,
-    onAbrir: () => setAberto(true),
+            : `Planta "${planta.study.name}": o levantamento por nível (global, torre, pavimento, unidade e ambiente), o de-para e o envio a este orçamento`,
+    onAbrir: () => setTelaAberta(true),
+    onAtualizar: () => setAberto(true),
     versaoNova: planta && plantaComVersaoNova(budget, planta.study.id, planta.ultimoSnapshotId) ? planta.ultimaRevisao : null,
   };
 
@@ -141,5 +151,24 @@ export function usePlantaNoOrcamento({
     </Sheet>
   );
 
-  return { ribbon, drawer };
+  const tela = planta && telaAberta && (
+    <TelaLevantamentoDaPlanta
+      planta={planta}
+      orcamentoId={projectId}
+      budget={budget}
+      onVoltar={() => setTelaAberta(false)}
+      onAbrirDePara={() => setAberto(true)}
+      recarga={recarga}
+    />
+  );
+
+  return {
+    ribbon,
+    paineis: (
+      <>
+        {tela}
+        {drawer}
+      </>
+    ),
+  };
 }

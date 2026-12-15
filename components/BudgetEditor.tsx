@@ -2289,7 +2289,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
         telaCheia={telaCheia}
         onAlternarTelaCheia={alternarTelaCheia}
       />
-      {plantaNoOrcamento.drawer}
+      {plantaNoOrcamento.paineis}
       {orphanedItems.length > 0 && (
         <div className="mx-0 p-4 bg-amber-50 border border-amber-200 rounded-[10px] animate-in slide-in-from-top-2">
           <div className="flex items-center justify-between">

@@ -3,12 +3,13 @@ import { useApagarAviso } from '../hooks/useApagarAviso';
 import MoneyCentsInput from './ui/MoneyCentsInput';
 import { BudgetEntry, ProjectSettings, SinapiItem, WBSPhase, SinapiType, BudgetVersion, WBSGroup, CustomDatabase, CompositionComponent } from '../types';
 import { sinapiService, SinapiReference, resolveReferenceDate } from '../services/sinapiService'; // Importação do Serviço
-import { Search, Plus, Trash2, ChevronDown, ChevronRight, Folder, FolderOpen, MoreVertical, X, ArrowUp, ArrowDown, Loader2, Layers, Box, History, Save, Calendar, CheckCircle, Database, Maximize2, Pencil, Copy, AlertTriangle, Star, StarOff, ClipboardList, AlertCircle, MoveHorizontal, ArrowUpDown } from 'lucide-react';
+import { Search, Plus, Trash2, ChevronDown, ChevronRight, Folder, FolderOpen, MoreVertical, X, ArrowUp, ArrowDown, Loader2, Layers, Box, History, Save, Calendar, CheckCircle, Database, Maximize2, Pencil, Copy, AlertTriangle, Star, StarOff, ClipboardList, AlertCircle, MoveHorizontal, ArrowUpDown, MapPin, Rows3 } from 'lucide-react';
 import ActionIconButton from './ui/ActionIconButton';
 import { InlineDisclosureMenu } from './ui/inline-disclosure-menu';
 import { customDatabaseService } from '../services/customDatabaseService';
 import { parametricService } from '../services/parametricService';
 import { BudgetRow } from './BudgetRow';
+import { OPCOES_DE_AGRUPAR, SEM_LOCAL, TODOS_OS_LOCAIS, blocosPorLocal, opcoesDoFiltroDeLocal, passaNoFiltroDeLocal, temLocal, type AgruparPorLocal } from '../utils/localDaLinha';
 import { useEquivalencias } from '../hooks/useEquivalencias';
 import { fatorEntre, unidadesDoItem } from '../utils/equivalenciaUnidades';
 import { identidadeDaUnidade } from '../lib/unidadeDeMedida';
@@ -167,6 +168,8 @@ const DEFAULT_COL_WIDTHS: Record<string, number> = {
   'custo-total': 120,
   bdi: 72,
   'preco-unit': 116,
+  // Local (F4 dos 5 níveis): só aparece quando alguma linha tem torre/pavimento/unidade.
+  local: 180,
   'preco-total': 200,
   mo: 112,
   mat: 112,
@@ -288,6 +291,11 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
   // reordena `settings.wbs`, que é a numeração real da EAP (setas ↑↓ do grupo).
   const [groupFilter, setGroupFilter] = React.useState<string>(ALL_GROUPS);
   const [groupOrder, setGroupOrder] = usePersistedState<GroupOrder>('budgetEditor:groupOrder', 'eap');
+  // LOCAL da linha (F4 dos 5 níveis, 15/12/2026): torre/pavimento/unidade que a Planta grava em
+  // `location`. O filtro não é persistido (as torres mudam de orçamento para orçamento — mesma razão
+  // do filtro de grupo); agrupar é preferência de leitura e sobrevive.
+  const [localFilter, setLocalFilter] = React.useState<string>(TODOS_OS_LOCAIS);
+  const [agruparLocal, setAgruparLocal] = usePersistedState<AgruparPorLocal>('budgetEditor:agruparLocal', 'NENHUM');
 
   /** Item bate com a busca (código ou descrição). Sem busca, tudo passa. */
   const matchesWbsSearch = React.useCallback((item: BudgetEntry) => {
@@ -297,16 +305,32 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
       || (it?.code || '').toLowerCase().includes(wbsQuery);
   }, [wbsQuery]);
 
+  // Coluna, filtro e agrupar por Local só existem quando alguma linha tem local; filtro que aponta
+  // para um local que já não existe vale como "Todos" (como o de grupo).
+  const mostrarLocal = React.useMemo(() => budget.some(temLocal), [budget]);
+  const opcoesDeLocal = React.useMemo(() => opcoesDoFiltroDeLocal(budget), [budget]);
+  const filtroDeLocal = mostrarLocal && (localFilter === SEM_LOCAL
+    || [...opcoesDeLocal.torres, ...opcoesDeLocal.pavimentos].some(o => o.valor === localFilter)) ? localFilter : TODOS_OS_LOCAIS;
+  const agrupar: AgruparPorLocal = mostrarLocal ? agruparLocal : 'NENHUM';
+  /** Busca OU filtro de local ligado: a árvore abre e mostra só o que passa. */
+  const isRecortando = isSearching_wbs || filtroDeLocal !== TODOS_OS_LOCAIS;
+  const passaNoRecorte = React.useCallback((item: BudgetEntry) => matchesWbsSearch(item) && passaNoFiltroDeLocal(item, filtroDeLocal), [matchesWbsSearch, filtroDeLocal]);
+  // drag + 10 redimensionáveis + espaçador + preço total (+3 de natureza, +Local). As faixas de
+  // grupo/etapa/subetapa deixam em branco as colunas entre a Descrição e o Preço total.
+  const totalDeColunas = (showNatureBreakdown ? 16 : 13) + (mostrarLocal ? 1 : 0);
+  const colunasDoMeio = mostrarLocal ? 8 : 7;
+
   // Largura da tabela = soma EXATA das colunas visíveis (§6.1). O espaçador não
   // entra na conta: é ele que absorve a folga quando sobra espaço no container.
   const tableTotalWidth = React.useMemo(() => {
     const base = DRAG_COL_WIDTH
       + WBS_COLUMN_KEYS.reduce((sum, key) => sum + cols.getWidth(key), 0)
+      + (mostrarLocal ? cols.getWidth('local') : 0)
       + cols.getWidth('preco-total');
     return showNatureBreakdown
       ? base + NATURE_COLUMN_KEYS.reduce((sum, key) => sum + cols.getWidth(key), 0)
       : base;
-  }, [cols, showNatureBreakdown]);
+  }, [cols, showNatureBreakdown, mostrarLocal]);
   // Colunas FIXAS à esquerda (crítica 2026-11-14, passo 4): arraste + Item + Base + Código +
   // Descrição. A tabela é mais larga que a tela; sem isso, rolar até Preço total/ações perdia
   // o item. Mesmo recurso da lista de Orçamentos (guia §6.13.1): tabela em border-separate
@@ -2425,6 +2449,52 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
             </select>
           </div>
 
+          {/* Local da linha (F4 dos 5 níveis): filtro por torre/pavimento e agrupar dentro da
+              subetapa. Só aparecem quando alguma linha tem local (a Planta grava). */}
+          {mostrarLocal && (
+            <>
+              <div className="relative shrink-0">
+                <MapPin className={`absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${filtroDeLocal !== TODOS_OS_LOCAIS ? 'text-white' : 'text-gray-500'}`} />
+                <select
+                  value={filtroDeLocal}
+                  onChange={(e) => setLocalFilter(e.target.value)}
+                  title="Filtrar por local (torre ou pavimento)"
+                  aria-label="Filtrar por local"
+                  className={`h-9 pl-8 pr-3 max-w-[16rem] rounded-[6px] text-[13px] font-medium border appearance-none cursor-pointer transition-all ${
+                    filtroDeLocal !== TODOS_OS_LOCAIS
+                      ? 'bg-blue-600 text-white border-blue-600 [&_option]:bg-white [&_option]:text-gray-900'
+                      : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50'
+                  }`}
+                >
+                  <option value={TODOS_OS_LOCAIS}>Todos os locais</option>
+                  {opcoesDeLocal.torres.length > 0 && (
+                    <optgroup label="Torre">
+                      {opcoesDeLocal.torres.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+                    </optgroup>
+                  )}
+                  {opcoesDeLocal.pavimentos.length > 0 && (
+                    <optgroup label="Pavimento">
+                      {opcoesDeLocal.pavimentos.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+                    </optgroup>
+                  )}
+                  {opcoesDeLocal.algumaSemLocal && <option value={SEM_LOCAL}>Sem local</option>}
+                </select>
+              </div>
+              <div className="relative shrink-0">
+                <Rows3 className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-gray-500" />
+                <select
+                  value={agrupar}
+                  onChange={(e) => setAgruparLocal(e.target.value as AgruparPorLocal)}
+                  title="Agrupar os itens de cada subetapa por torre ou pavimento"
+                  aria-label="Agrupar por local"
+                  className="h-9 pl-8 pr-3 rounded-[6px] text-[13px] font-medium border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 appearance-none cursor-pointer transition-all enabled:hover:border-gray-400"
+                >
+                  {OPCOES_DE_AGRUPAR.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+                </select>
+              </div>
+            </>
+          )}
+
           <div className="relative shrink-0">
             <ArrowUpDown className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none text-gray-500" />
             <select
@@ -2858,7 +2928,10 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
             <colgroup>
               <col style={{ width: `${DRAG_COL_WIDTH}px` }} />
               {WBS_COLUMN_KEYS.map(key => (
-                <col key={key} data-col-key={key} style={{ width: `${cols.getWidth(key)}px` }} />
+                <React.Fragment key={key}>
+                  <col data-col-key={key} style={{ width: `${cols.getWidth(key)}px` }} />
+                  {key === 'descricao' && mostrarLocal && <col data-col-key="local" style={{ width: `${cols.getWidth('local')}px` }} />}
+                </React.Fragment>
               ))}
               {/* Espaçador (§6.1.1): absorve a folga ANTES do bloco final, para a
                   borda de "Preço total" não andar a cada redimensionamento. */}
@@ -2875,6 +2948,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                 <th style={fixaEap(esquerdaFixa.base, { cabecalho: true })} className="px-3 py-2 border-r border-gray-100 text-center relative overflow-hidden">Base<cols.ResizeHandle colKey="base" /></th>
                 <th style={fixaEap(esquerdaFixa.codigo, { cabecalho: true })} className="px-3 py-2 border-r border-gray-100 text-center relative overflow-hidden">Código<cols.ResizeHandle colKey="codigo" /></th>
                 <th style={fixaEap(esquerdaFixa.descricao, { cabecalho: true, ultima: true })} className="px-3 py-2 border-r border-gray-100 relative overflow-hidden">Descrição<cols.ResizeHandle colKey="descricao" /></th>
+                {mostrarLocal && <th title="Torre / pavimento / unidade da linha (a Planta preenche; edita-se nos detalhes do item)" className="px-3 py-2 border-r border-gray-100 relative overflow-hidden">Local<cols.ResizeHandle colKey="local" /></th>}
                 <th className="px-3 py-2 border-r border-gray-100 text-center relative overflow-hidden">Qtd.<cols.ResizeHandle colKey="qtd" /></th>
                 <th className="px-3 py-2 border-r border-gray-100 text-center relative overflow-hidden">Unid.<cols.ResizeHandle colKey="unid" /></th>
                 <th className="px-3 py-2 border-r border-gray-100 text-center relative overflow-hidden">Custo unit.<cols.ResizeHandle colKey="custo-unit" /></th>
@@ -2894,10 +2968,10 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
             </thead>
           {visibleGroups.map(({ group, gIndex }) => {
             // Com busca ativa, grupo sem nenhum item correspondente sai inteiro.
-            if (isSearching_wbs && !budget.some(b => b.group === group.name && matchesWbsSearch(b))) return null;
+            if (isRecortando && !budget.some(b => b.group === group.name && passaNoRecorte(b))) return null;
             // A busca também abre a árvore: o resultado não pode ficar escondido
             // dentro de um grupo recolhido.
-            const isGroupExpanded = isSearching_wbs || expandedGroups.includes(group.id);
+            const isGroupExpanded = isRecortando || expandedGroups.includes(group.id);
             const groupTotal = calculateGroupTotal(group.name);
             const itensDoGrupo = contagemDeItens.grupo(group.name);
             // Grupo SEM item: linha clara e compacta; a faixa escura fica para quem tem orçamento.
@@ -2931,7 +3005,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                       </span>
                     </div>
                   </td>
-                  <td colSpan={7} className={`px-3 ${tomGrupo.py} border-r ${tomGrupo.borda}`}></td>
+                  <td colSpan={colunasDoMeio} className={`px-3 ${tomGrupo.py} border-r ${tomGrupo.borda}`}></td>
                   <td style={fixaDireita()} className={`px-3 ${tomGrupo.py} border-r ${tomGrupo.borda} last:border-r-0 relative ${precoTotalFixo ? tomGrupo.fixo : ''}`}>
                       {/* Valor + "Nova etapa" + ⋮ numa linha só (§9.2): eram 6 ícones empilhados
                           embaixo do valor, e a faixa do grupo tinha 72px de altura. */}
@@ -2964,15 +3038,15 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                 {/* PHASES LOOP */}
                 {isGroupExpanded && (group.phases || []).map((phase, pIndex) => {
                   if (!phase) return null;
-                  if (isSearching_wbs && !budget.some(b => b.group === group.name && b.phase === phase.name && matchesWbsSearch(b))) return null;
-                  const isPhaseExpanded = isSearching_wbs || expandedPhases.includes(phase.id);
+                  if (isRecortando && !budget.some(b => b.group === group.name && b.phase === phase.name && passaNoRecorte(b))) return null;
+                  const isPhaseExpanded = isRecortando || expandedPhases.includes(phase.id);
                   const phaseTotal = calculatePhaseTotal(group.name, phase.name);
                   const itensDaEtapa = contagemDeItens.etapa(group.name, phase.name);
                   const { id: phaseIdDisplay, name: phaseNameDisplay } = splitName(phase.name);
                   // Subetapas sem itens viram UMA linha "N subetapas sem itens · Mostrar" (salvo
                   // com busca, ou se o usuário pediu para ver).
                   const subetapasVazias = (phase.subPhases || []).filter(sp => sp && contagemDeItens.subetapa(group.name, phase.name, sp) === 0);
-                  const vaziasVisiveis = isSearching_wbs || etapasComVaziasVisiveis.includes(phase.id);
+                  const vaziasVisiveis = isRecortando || etapasComVaziasVisiveis.includes(phase.id);
 
                   return (
                     <React.Fragment key={phase.id}>
@@ -2991,7 +3065,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                             <span className="shrink-0 text-sm font-normal text-gray-600 whitespace-nowrap">· {rotuloItens(itensDaEtapa)}</span>
                           </div>
                         </td>
-                        <td colSpan={7} className="px-3 py-2.5 border-r border-gray-200"></td>
+                        <td colSpan={colunasDoMeio} className="px-3 py-2.5 border-r border-gray-200"></td>
                         <td style={fixaDireita()} className={`px-3 py-2.5 border-r border-gray-200 last:border-r-0 relative ${precoTotalFixo ? 'bg-gray-100 group-hover:bg-gray-200' : ''}`}>
                           <div className="flex items-center justify-end gap-1.5">
                             <span className="font-medium text-gray-800 text-sm whitespace-nowrap">{valorOuTraco(itensDaEtapa, phaseTotal)}</span>
@@ -3024,13 +3098,13 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                         if (!subPhaseName) return null;
                         const itensDaSubetapa = contagemDeItens.subetapa(group.name, phase.name, subPhaseName);
                         if (itensDaSubetapa === 0 && !vaziasVisiveis) return null;
-                        const isSubExpanded = isSearching_wbs || expandedSubPhases.includes(subPhaseName);
+                        const isSubExpanded = isRecortando || expandedSubPhases.includes(subPhaseName);
                         const subTotal = calculateSubPhaseTotal(group.name, phase.name, subPhaseName);
                         const allItems = budget.filter(b => b.group === group.name && b.phase === phase.name && b.subPhase === subPhaseName);
-                        const items = isSearching_wbs ? allItems.filter(matchesWbsSearch) : allItems;
+                        const items = isRecortando ? allItems.filter(passaNoRecorte) : allItems;
                         // Com busca ativa, subetapa sem nenhum item correspondente sai da
                         // árvore — mostrar a faixa vazia faria a busca parecer quebrada.
-                        if (isSearching_wbs && items.length === 0) return null;
+                        if (isRecortando && items.length === 0) return null;
                         const { id: subIdDisplay, name: subNameDisplay } = splitName(subPhaseName);
 
                         return (
@@ -3048,7 +3122,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                                   {subNameDisplay}
                                 </div>
                               </td>
-                              <td colSpan={7} className="px-3 py-2.5 border-r border-gray-100"></td>
+                              <td colSpan={colunasDoMeio} className="px-3 py-2.5 border-r border-gray-100"></td>
                               <td style={fixaDireita()} className={`px-3 py-2.5 border-r border-gray-100 last:border-r-0 relative ${precoTotalFixo ? 'bg-gray-50 group-hover:bg-gray-100' : ''}`}>
                                 <div className="flex items-center justify-end gap-1.5">
                                   <span className="font-medium text-gray-700 text-sm whitespace-nowrap">{valorOuTraco(itensDaSubetapa, subTotal)}</span>
@@ -3079,13 +3153,31 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                             {isSubExpanded && (
                               items.length === 0 ? (
                                 <tr className="border-b border-gray-100">
-                                  <td colSpan={showNatureBreakdown ? 16 : 13} className="px-3 py-2.5 pl-16 text-sm text-gray-500 italic">
+                                  <td colSpan={totalDeColunas} className="px-3 py-2.5 pl-16 text-sm text-gray-500 italic">
                                     <span className="sticky left-16">Nenhum item nesta subetapa. Use o botão + (Adicionar item) à direita.</span>
                                   </td>
                                 </tr>
                               ) : (
                                 <SortableContext items={items.map(i => i.id)} strategy={verticalListSortingStrategy}>
-                                  {items.map((item, itemIndex) => (
+                                  {(agrupar === 'NENHUM' ? [{ chave: '', rotulo: '', linhas: items }] : blocosPorLocal(items, agrupar)).map(bloco => (
+                                  <React.Fragment key={bloco.chave}>
+                                  {agrupar !== 'NENHUM' && (
+                                    <tr className="border-b border-gray-100 bg-white">
+                                      <td colSpan={totalDeColunas} className="px-3 py-1.5 pl-10">
+                                        <div className="sticky left-10 flex items-baseline gap-2 text-sm">
+                                          <span className="font-semibold text-gray-700">{bloco.rotulo}</span>
+                                          <span className="text-gray-500 whitespace-nowrap">
+                                            · {rotuloItens(bloco.linhas.length)} · {valorOuTraco(bloco.linhas.length, bloco.linhas.reduce((acc, l) => acc + l.quantity * (l.sinapiItem?.price || 0) * (1 + (l.bdi ?? settings.bdi) / 100), 0))}
+                                          </span>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  )}
+                                  {bloco.linhas.map((item) => {
+                                    // Número do item = posição na subetapa INTEIRA (o mesmo da exportação):
+                                    // busca, filtro e agrupamento não renumeram.
+                                    const itemIndex = allItems.indexOf(item);
+                                    return (
                                     <BudgetRow
                                       key={item.id}
                                       item={item}
@@ -3097,9 +3189,11 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                                       onSaveComposition={handleSalvarComposicao}
                                       onSaveToCustomDB={handleSaveToCustomDB}
                                       onDeleteItem={handleDeleteItem}
-                                      onMoveItem={!isLocked ? handleMoveItem : undefined}
+                                      onMoveItem={!isLocked && agrupar === 'NENHUM' ? handleMoveItem : undefined}
+                                      motivoSemArrastar={agrupar !== 'NENHUM' ? 'Para reordenar, deixe "Sem agrupar por local"' : undefined}
+                                      mostrarLocal={mostrarLocal}
                                       isFirst={itemIndex === 0}
-                                      isLast={itemIndex === items.length - 1}
+                                      isLast={itemIndex === allItems.length - 1}
                                       globalBDI={settings.bdi}
                                       viewMode={cpuViewMode}
                                       onOpenModal={handleOpenCPU}
@@ -3116,6 +3210,9 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                                       unidadesPossiveis={item.sinapiItem ? unidadesDoItem(item.sinapiItem.code, item.sinapiItem.unit, equivalencias) : null}
                                       onUpdateUnidade={handleUpdateUnidade}
                                     />
+                                    );
+                                  })}
+                                  </React.Fragment>
                                   ))}
                                 </SortableContext>
                               )
@@ -3123,9 +3220,9 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                           </React.Fragment>
                         );
                       })}
-                      {isPhaseExpanded && !isSearching_wbs && subetapasVazias.length > 0 && (
+                      {isPhaseExpanded && !isRecortando && subetapasVazias.length > 0 && (
                         <tr className="border-b border-gray-100">
-                          <td colSpan={showNatureBreakdown ? 16 : 13} className="px-3 py-1.5 pl-10">
+                          <td colSpan={totalDeColunas} className="px-3 py-1.5 pl-10">
                             <button
                               type="button"
                               onClick={() => setEtapasComVaziasVisiveis(prev => (prev.includes(phase.id) ? prev.filter(id => id !== phase.id) : [...prev, phase.id]))}
@@ -3149,7 +3246,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
           {(!settings.wbs || settings.wbs.length === 0) && (
             <tbody>
               <tr>
-                <td colSpan={showNatureBreakdown ? 16 : 13} className="p-8 text-center text-gray-400">
+                <td colSpan={totalDeColunas} className="p-8 text-center text-gray-400">
                   Nenhum grupo definido. Clique em "Novo Grupo" para começar.
                 </td>
               </tr>
@@ -3157,13 +3254,17 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
           )}
 
           {/* Empty state da busca (§12) — sem moldura própria: está dentro do card acoplado */}
-          {isSearching_wbs && !budget.some(matchesWbsSearch) && (
+          {isRecortando && !budget.some(passaNoRecorte) && (
             <tbody>
               <tr>
-                <td colSpan={showNatureBreakdown ? 16 : 13} className="text-center py-12">
+                <td colSpan={totalDeColunas} className="text-center py-12">
                   <Search className="w-12 h-12 text-gray-300 mx-auto mb-4" />
                   <h3 className="text-lg font-bold text-gray-900 mb-2">Nenhum item encontrado</h3>
-                  <p className="text-sm text-gray-500">Nenhum item do orçamento bate com "{wbsSearch}". Tente outro termo.</p>
+                  <p className="text-sm text-gray-500">
+                    {isSearching_wbs
+                      ? <>Nenhum item do orçamento bate com "{wbsSearch}"{filtroDeLocal !== TODOS_OS_LOCAIS ? ' neste local' : ''}. Tente outro termo.</>
+                      : 'Nenhum item do orçamento neste local. Escolha outro no filtro de local.'}
+                  </p>
                 </td>
               </tr>
             </tbody>
@@ -3746,11 +3847,13 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                   {[
                     ['block', 'Bloco'],
                     ['tower', 'Torre'],
                     ['floor', 'Pavimento'],
+                    // Unidade do prédio ("101"): a Planta grava no levantamento por unidade (F4 dos 5 níveis).
+                    ['unit', 'Unidade'],
                     ['room', 'Ambiente']
                   ].map(([key, label]) => (
                     <div key={key}>

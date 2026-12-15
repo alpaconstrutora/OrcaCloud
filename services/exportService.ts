@@ -1,5 +1,6 @@
 ﻿import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { textoDoLocal } from '../utils/localDaLinha';
 import * as XLSX from 'xlsx';
 // @ts-ignore
 import { saveAs } from 'file-saver';
@@ -31,18 +32,6 @@ function hasBudgetCalculationMemory(item: BudgetEntry): boolean {
     );
 }
 
-function formatBudgetLocation(item: BudgetEntry): string {
-    const location = item.location;
-    if (!location) return '';
-    return [
-        location.block ? `Bloco ${location.block}` : '',
-        // A Planta grava o nome da torre do Empreendimento ("Torre A"): sem o prefixo em dobro.
-        location.tower ? (/^torre\b/i.test(location.tower) ? location.tower : `Torre ${location.tower}`) : '',
-        location.floor ? `Pav. ${location.floor}` : '',
-        location.unit ? `Un. ${location.unit}` : '',
-        location.room ? `Amb. ${location.room}` : '',
-    ].filter(Boolean).join(' / ');
-}
 
 function formatBudgetAttachments(item: BudgetEntry): string {
     return (item.attachments || []).map(attachment => attachment.name).filter(Boolean).join('; ');
@@ -63,7 +52,7 @@ function buildBudgetTechnicalExcelFields(item: BudgetEntry): Record<string, stri
         'Status Técnico': item.status || '',
         'Disciplina': item.discipline || '',
         'Responsável': item.responsible || '',
-        'Localização': formatBudgetLocation(item),
+        'Localização': textoDoLocal(item.location),
         'Memória de Cálculo': hasBudgetCalculationMemory(item) ? 'Sim' : 'Não',
         'Fórmula': memory?.formula || '',
         'Resultado da Memória': memory?.result ?? '',

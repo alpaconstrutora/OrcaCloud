@@ -456,3 +456,70 @@ describe('Equivalência de unidades (21/11/2026): lançar o aço em M ou BR', ()
         expect(within(container).queryByLabelText('Unidade do item 01.01.01.01')).toBeNull();
     });
 });
+
+describe('Local da linha (F4 dos 5 níveis): coluna, filtro e agrupar por torre/pavimento', () => {
+    const comLocal = (id: string, location?: BudgetEntry['location']): BudgetEntry => ({ ...makeEntry(id), ...(location ? { location } : {}) });
+    const LINHAS = [
+        comLocal('1', { tower: 'Torre A', floor: 'Pavimento 1', unit: '101' }),
+        comLocal('2', { tower: 'Torre B', floor: 'Pavimento 1' }),
+        comLocal('3'),
+    ];
+    const tabelaFecha = (container: HTMLElement) => {
+        const table = getWbsTable(container);
+        const colCount = table.querySelectorAll('colgroup > col').length;
+        const widths = new Set((Array.from(table.querySelectorAll('tr')) as HTMLTableRowElement[]).map(countCells));
+        return { colCount, widths: Array.from(widths) };
+    };
+
+    beforeEach(() => { EQUIVALENCIAS.atual = new Map(); });
+
+    it('sem nenhuma linha com local, não há coluna, filtro nem agrupar', () => {
+        const { container } = renderEditor([makeEntry('1')]);
+        expect(within(getWbsTable(container)).queryByText('Local')).toBeNull();
+        expect(within(container).queryByLabelText('Filtrar por local')).toBeNull();
+        expect(within(container).queryByLabelText('Agrupar por local')).toBeNull();
+    });
+
+    it('com local, a coluna entra em TODAS as faixas e mostra torre / pavimento / unidade', () => {
+        const { container } = renderEditor(LINHAS);
+        const { colCount, widths } = tabelaFecha(container);
+        expect(colCount).toBe(14);
+        expect(widths).toEqual([14]);
+        const table = getWbsTable(container);
+        expect(within(table).getByText('Local')).toBeTruthy();
+        expect(within(table).getByText('Torre A / Pavimento 1 / Un. 101')).toBeTruthy();
+        expect(within(table).getByTitle('Linha sem local')).toBeTruthy();
+    });
+
+    it('filtrar por torre mostra só as linhas dela, sem renumerar o item', () => {
+        const { container } = renderEditor(LINHAS);
+        const filtro = within(container).getByLabelText('Filtrar por local') as HTMLSelectElement;
+        const opcoes = Array.from(filtro.options).map(o => o.text);
+        expect(opcoes).toEqual(['Todos os locais', 'Torre A', 'Torre B', 'Torre A / Pavimento 1', 'Torre B / Pavimento 1', 'Sem local']);
+        fireEvent.change(filtro, { target: { value: Array.from(filtro.options).find(o => o.text === 'Torre B')!.value } });
+        expect(within(container).queryByLabelText('Quantidade do item 01.01.01.01')).toBeNull();
+        expect(within(container).getByLabelText('Quantidade do item 01.01.01.02')).toBeTruthy();
+        expect(within(container).queryByLabelText('Quantidade do item 01.01.01.03')).toBeNull();
+
+        fireEvent.change(filtro, { target: { value: 'SEM' } });
+        expect(within(container).getByLabelText('Quantidade do item 01.01.01.03')).toBeTruthy();
+        expect(within(container).queryByLabelText('Quantidade do item 01.01.01.02')).toBeNull();
+    });
+
+    it('agrupar por torre: uma faixa por torre com contagem e total, "Sem torre" no fim; arraste desligado com o motivo', () => {
+        const { container } = renderEditor(LINHAS);
+        fireEvent.change(within(container).getByLabelText('Agrupar por local'), { target: { value: 'TORRE' } });
+        const table = getWbsTable(container);
+        const faixas = ['Torre A', 'Torre B', 'Sem torre'].map(t => within(table).getByText(t));
+        // Ordem no DOM = ordem das faixas.
+        for (let i = 1; i < faixas.length; i++) {
+            expect(faixas[i - 1].compareDocumentPosition(faixas[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        }
+        // 2 × R$ 100 × (1 + 25%) = R$ 250,00 por linha.
+        expect(faixas[0].parentElement!.textContent).toContain('1 item · R$ 250,00');
+        expect(tabelaFecha(container).widths).toEqual([14]);
+        const alcas = within(table).getAllByTitle('Para reordenar, deixe "Sem agrupar por local"');
+        expect(alcas).toHaveLength(3);
+        expect((alcas[0] as HTMLButtonElement).disabled).toBe(true);
+    });
+});

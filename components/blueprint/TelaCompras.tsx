@@ -46,6 +46,8 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'comprarAte', label: 'Comprar até', width: 120 },
   { key: 'origens', label: 'Linhas da planta', width: 130, align: 'right' },
 ];
+/** Local de entrega (F4b dos 5 níveis): só quando as linhas da planta no orçamento são por torre/pavimento. */
+const COLUNA_LOCAL: StandardTableColumn = { key: 'local', label: 'Local', width: 180 };
 
 const num = (v: number, casas = 2) => v.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas });
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -59,6 +61,7 @@ export default function TelaCompras({ obra, temVersaoPublicada, dataPadrao, onDa
   const [aviso, setAviso] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const linhas = useMemo(() => previa?.insumos ?? [], [previa]);
+  const colunas = useMemo(() => (linhas.some((i) => i.local) ? [COLUNAS[0], COLUNA_LOCAL, ...COLUNAS.slice(1)] : COLUNAS), [linhas]);
   const podePrever = Boolean(obra) && temVersaoPublicada && !ocupado;
 
   async function lancar() {
@@ -125,7 +128,7 @@ export default function TelaCompras({ obra, temVersaoPublicada, dataPadrao, onDa
           </p>
         )}
         <p className="mt-2 text-[11px] text-slate-500">
-          As linhas que a planta gera no orçamento (de-para, camadas, acabamentos, guarda-corpos, esquadrias) são abertas pela composição do catálogo em <strong>materiais e equipamentos</strong> — mão de obra não entra. A data de cada insumo é o início da tarefa da linha no cronograma da obra; sem tarefa datada vale a data acima. O prazo de entrega vem de Suprimentos › Prazos por fornecedor; o estoque, do Almoxarifado.
+          As linhas desta planta no orçamento (com o nível escolhido: por pavimento, cada local sai separado) são abertas pela composição do catálogo em <strong>materiais e equipamentos</strong> — mão de obra não entra. A data de cada insumo é o início da tarefa da linha no cronograma da obra; sem tarefa datada vale a data acima. O prazo de entrega vem de Suprimentos › Prazos por fornecedor; o estoque, do Almoxarifado.
         </p>
       </div>
 
@@ -149,8 +152,9 @@ export default function TelaCompras({ obra, temVersaoPublicada, dataPadrao, onDa
             ))}
           </div>
 
-          {(previa.explosao.semComposicao.length > 0 || previa.explosao.soMaoDeObra > 0 || previa.tarefasDatadas === 0) && (
+          {(previa.origem === 'VERSAO' || previa.explosao.semComposicao.length > 0 || previa.explosao.soMaoDeObra > 0 || previa.tarefasDatadas === 0) && (
             <div className="rounded-[6px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800" data-testid="avisos-de-compras">
+              {previa.origem === 'VERSAO' && <p data-testid="compras-da-versao">A planta ainda não está no orçamento: as compras saem das linhas que a versão publicada geraria. Adicione-a pelo "Abrir no orçamento" para as compras seguirem o que foi orçado (nível, item trocado, quantidade).</p>}
               {previa.tarefasDatadas === 0 && <p>A obra não tem tarefa datada no cronograma: todos os insumos ficaram em {dataBr(dataPadrao)}.</p>}
               {previa.explosao.soMaoDeObra > 0 && <p>{previa.explosao.soMaoDeObra} linha(s) só têm mão de obra na composição — nada a comprar.</p>}
               {previa.explosao.semComposicao.length > 0 && (
@@ -173,7 +177,7 @@ export default function TelaCompras({ obra, temVersaoPublicada, dataPadrao, onDa
           )}
 
           <StandardTable<InsumoDatado>
-            columns={COLUNAS}
+            columns={colunas}
             storageKey="blueprint:compras"
             rows={linhas}
             rowKey={(i) => i.chave}
@@ -198,6 +202,8 @@ export default function TelaCompras({ obra, temVersaoPublicada, dataPadrao, onDa
                       {i.direto && <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] text-slate-600">compra direta</span>}
                     </span>
                   );
+                case 'local':
+                  return <span className="text-sm text-gray-700">{i.local ?? 'Obra toda'}</span>;
                 case 'unidade':
                   return <span className="text-xs text-gray-600">{i.unidade}</span>;
                 case 'quantidade':

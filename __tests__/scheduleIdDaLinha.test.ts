@@ -80,3 +80,27 @@ describe('cronograma · o id da tarefa é o id da linha', () => {
     ]);
   });
 });
+
+describe('cronograma por pavimento (F4b dos 5 níveis): a tarefa herda o local da linha', () => {
+  const porPavimento = (over: Partial<BudgetEntry> = {}) =>
+    linhaDaPlanta({ id: 'bp:std_1:map_1:pav~lv1', location: { tower: 'Torre A', floor: 'Pavimento 1', unit: '101' }, ...over });
+
+  it('linha por pavimento: o id da tarefa é o da linha e o local vai para a EAP física', () => {
+    const [tarefa] = ensureFullScheduleList([], [porPavimento()]);
+    expect(tarefa.id).toBe('bp:std_1:map_1:pav~lv1');
+    expect(tarefa.location).toEqual({ bloco: 'Torre A', pavimento: 'Pavimento 1', ambiente: 'Un. 101' });
+  });
+
+  it('linha sem local não ganha local', () => {
+    const [tarefa] = ensureFullScheduleList([], [linhaDaPlanta()]);
+    expect(tarefa.location).toBeUndefined();
+  });
+
+  it('tarefa antiga sem local ganha o da linha; local posto à mão na tarefa fica', () => {
+    const antiga = { id: 'bp:std_1:map_1:pav~lv1', phase: 'Estrutura' } as ItemScheduleDetails;
+    expect(ensureFullScheduleList([antiga], [porPavimento()])[0].location).toEqual({ bloco: 'Torre A', pavimento: 'Pavimento 1', ambiente: 'Un. 101' });
+    const aMao = { ...antiga, location: { bloco: 'Bloco 9', pavimento: '3º Andar' } };
+    const [mantida] = ensureFullScheduleList([aMao], [porPavimento()]);
+    expect(mantida).toBe(aMao);
+  });
+});

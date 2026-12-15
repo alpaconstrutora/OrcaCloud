@@ -13,6 +13,8 @@
 import { supabase } from '../lib/supabase';
 import { getSnapshot, getStudy, recordAudit, tarefasDoCronograma } from './blueprintService';
 import { preverLancamentos, resolverItens, type PreviaOrcamento } from './blueprintBudgetService';
+import { prefixoDoEstudo } from '../utils/blueprintBudget';
+import type { BudgetEntry } from '../types/budget';
 import { inventoryService } from './inventoryService';
 import { procurementService } from './procurementService';
 import {
@@ -52,6 +54,20 @@ export interface PreviaDeCompras {
   noPlano: NoPlano;
   /** Quantas tarefas datadas o cronograma da obra tem — 0 explica por que nada veio "do cronograma". */
   tarefasDatadas: number;
+  /**
+   * De onde vieram as linhas (F4b dos 5 níveis): `ORCAMENTO` = as linhas desta planta no orçamento (o que de
+   * fato foi orçado: nível, item trocado, quantidade); `VERSAO` = a planta ainda não está no orçamento, então
+   * as linhas que a versão publicada geraria — e a tela diz.
+   */
+  origem: 'ORCAMENTO' | 'VERSAO';
+}
+
+/** As linhas desta planta no orçamento (`projects.budget`), na ordem dele. Falhar é erro, nunca "nenhuma linha". */
+async function linhasDaPlantaNoOrcamento(projectId: string, studyId: string): Promise<BudgetEntry[]> {
+  const { data, error } = await supabase.from('projects').select('budget').eq('id', projectId).single();
+  if (error) fail('linhasDoOrcamento', error);
+  const prefixo = prefixoDoEstudo(studyId);
+  return ((data?.budget ?? []) as BudgetEntry[]).filter((e) => String(e.id).startsWith(prefixo));
 }
 
 /** Quantos itens desta planta já estão no plano da obra, por situação. */
@@ -70,10 +86,10 @@ export async function contarNoPlano(projectId: string, studyId: string): Promise
 }
 
 /**
- * Prévia SEM gravar: as linhas do orçamento que a planta gera (o MESMO caminho
- * de `preverLancamentos` — versão publicada, de-para, camadas, acabamentos,
- * esquadrias) explodidas em insumos, datadas pelo cronograma da obra e com o
- * prazo do fornecedor.
+ * Prévia SEM gravar: as linhas desta planta NO ORÇAMENTO (F4b dos 5 níveis: com o nível escolhido — por
+ * pavimento, cada uma tem a sua tarefa no cronograma —, o item trocado e a quantidade aplicada) explodidas
+ * em insumos, datadas pelo cronograma da obra e com o prazo do fornecedor. Planta que ainda não está no
+ * orçamento: as linhas que a versão publicada geraria (o MESMO caminho de `preverLancamentos`).
  */
 export async function preverCompras(snapshotId: string, projectId: string, dataPadrao: string): Promise<PreviaDeCompras> {
   const snapshot = await getSnapshot(snapshotId);
@@ -81,8 +97,17 @@ export async function preverCompras(snapshotId: string, projectId: string, dataP
   const study = await getStudy(snapshot.study_id);
   if (!study) throw new Error(`blueprintCompras: estudo ${snapshot.study_id} não encontrado`);
 
-  const previa = await preverLancamentos(snapshotId);
-  const bruta = explodirEmInsumos(previa.entries);
+  const doOrcamento = await linhasDaPlantaNoOrcamento(projectId, study.id);
+  const origem: PreviaDeCompras['origem'] = doOrcamento.length > 0 ? 'ORCAMENTO' : 'VERSAO';
+  const linhasDaPlanta = origem === 'ORCAMENTO' ? doOrcamento : (await preverLancamentos(snapshotId)).entries;
+  const contexto: PreviaOrcamento['contexto'] = {
+    studyId: study.id,
+    studyName: study.name,
+    snapshotId: snapshot.id,
+    snapshotHash: snapshot.hash,
+    revision: snapshot.revision,
+  };
+  const bruta = explodirEmInsumos(linhasDaPlanta);
   // Os componentes do SINAPI importado vêm sem preço: o custo do insumo é o do
   // catálogo (SINAPI + base própria + biblioteca), pelo MESMO resolvedor do orçamento.
   const semPreco = bruta.insumos.filter((i) => i.custoUnitario === 0 && i.codigo).map((i) => i.codigo as string);
@@ -122,13 +147,14 @@ export async function preverCompras(snapshotId: string, projectId: string, dataP
   return {
     projectId,
     organizationId: snapshot.organization_id,
-    contexto: previa.contexto,
+    contexto,
     explosao,
     insumos,
     linhas: linhasDoPlano(explosao, ctx),
     resumo: resumirCompras(insumos),
     noPlano,
     tarefasDatadas: tarefas.filter((t) => Boolean(t.startDate)).length,
+    origem,
   };
 }
 

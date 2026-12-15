@@ -103,3 +103,30 @@ export function blocosPorLocal(linhas: BudgetEntry[], por: Exclude<AgruparPorLoc
   }
   return sem ? [...blocos.values(), sem] : [...blocos.values()];
 }
+
+// ── Cronograma e compras (F4b) ────────────────────────────────────────────────────────────
+
+/** O local da tarefa do cronograma (EAP física: Bloco/Torre › Pavimento › Ambiente), tirado da linha. */
+export function localDaTarefa(onde: Onde | undefined): { bloco?: string; pavimento?: string; ambiente?: string } | undefined {
+  if (!onde) return undefined;
+  const bloco = [onde.block ? `Bloco ${onde.block}` : '', onde.tower ? torreNaTela(onde.tower) : ''].filter(Boolean).join(' / ');
+  const pavimento = onde.floor?.trim() ?? '';
+  const ambiente = [onde.unit ? `Un. ${onde.unit}` : '', onde.room?.trim() ?? ''].filter(Boolean).join(' / ');
+  if (!bloco && !pavimento && !ambiente) return undefined;
+  return { ...(bloco ? { bloco } : {}), ...(pavimento ? { pavimento } : {}), ...(ambiente ? { ambiente } : {}) };
+}
+
+/**
+ * Onde a compra é entregue: torre + pavimento (a unidade e o ambiente sobem para o pavimento deles),
+ * só a torre, ou `null` = a obra toda. A chave separa o mesmo insumo por local (vai no id do item do plano
+ * de compras, no banco: sem o caractere nulo, que o Postgres recusa em texto); o rótulo vai à tela.
+ */
+export function localDaCompra(onde: Onde | undefined): { chave: string; rotulo: string } | null {
+  const torre = onde?.tower?.trim() ?? '';
+  const pav = onde?.floor?.trim() ?? '';
+  if (!torre && !pav) return null;
+  return {
+    chave: `${torre}|${pav}`,
+    rotulo: [torre ? torreNaTela(torre) : '', pav ? pavimentoNaTela(pav) : ''].filter(Boolean).join(' / '),
+  };
+}

@@ -1788,7 +1788,7 @@ describe('TelaAmbientes — ribbon da planta e recolher a lista', () => {
     expect(within(grupo('Unidades')).getByRole('button', { name: /Trazer unidades do Empreendimento/ })).toBeInTheDocument();
     expect(within(grupo('Unidades')).getByRole('button', { name: /Dividir pelas portas/ })).toBeInTheDocument();
     expect(within(grupo('Usos')).getByRole('button', { name: /Gerenciar usos/ })).toBeInTheDocument();
-    expect(within(grupo('Exibir')).getByRole('button', { name: /Exibir/ })).toBeInTheDocument();
+    expect(within(ribbon).getByRole('button', { name: 'Exibir' })).toBeInTheDocument();
     expect(within(ribbon).getByRole('combobox', { name: 'Pavimento' })).toBeInTheDocument();
   });
 
@@ -1852,6 +1852,32 @@ describe('TelaAmbientes · tela enxuta', () => {
     expect(screen.queryByText(/Clique num cômodo na planta/)).toBeNull();
     expect(within(ribbon()).getByText(/3 ambientes/)).toBeInTheDocument();
     expect(within(ribbon()).getByText('1 de 3 classificados')).toBeInTheDocument();
+  });
+
+  // 15/12/2026, 2ª volta: *"continua um dropdown acima da linha de menu"* — a 1ª linha tinha só o Pavimento e uma aba
+  // solitária, e os menus Uso ▾/Unidade ▾/Exibir ▾ desciam com os botões (que quebravam em 2 linhas a 1366 px).
+  it('linha de menu = Pavimento + Uso ▾ + Unidade ▾ + Exibir ▾ (sem aba solitária); linha de botões = só botões', () => {
+    montar();
+    const [menu, botoes] = Array.from(ribbon().children) as HTMLElement[];
+    expect(within(ribbon()).queryByRole('tablist')).toBeNull();
+    expect(within(menu).getByRole('combobox', { name: 'Pavimento' })).toBeInTheDocument();
+    for (const nome of ['Uso', 'Unidade', 'Exibir']) {
+      expect(within(menu).getByRole('button', { name: nome })).toBeInTheDocument();
+      expect(within(botoes).queryByRole('button', { name: nome })).toBeNull();
+    }
+    expect(within(botoes).getByRole('button', { name: 'Dividir ambiente' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('button', { name: 'Dividir ambiente' })).toBeNull();
+  });
+
+  it('o resumo nunca empurra a linha do menu: encolhe com reticências e o texto inteiro fica no title', () => {
+    montar();
+    const [menu] = Array.from(ribbon().children) as HTMLElement[];
+    const resumo = within(menu).getByText(/3 ambientes/).closest('p')!;
+    expect(resumo).toHaveClass('truncate');
+    // O andamento logo depois da contagem: com o resumo cortado, é o que continua à vista.
+    expect(resumo).toHaveAttribute('title', expect.stringMatching(/^3 ambientes · 1 de 3 classificados · /));
+    expect(resumo.textContent).toMatch(/^3 ambientes · 1 de 3 classificados · /);
+    expect(resumo.parentElement).toHaveClass('min-w-0');
   });
 
   it('menus Uso ▾ e Unidade ▾: desligados sem marcação, dizendo por quê', () => {

@@ -899,6 +899,16 @@ const dist = (p: Ponto, q: Ponto) => Math.hypot(p.x - q.x, p.y - q.y);
 export interface PapeisDeEsquadria {
   janela?: readonly string[];
   porta?: readonly string[];
+  /**
+   * PAREADOR (15/12/2026): camadas que a pessoa pareou a PORTA DE ABRIR — a porta sai só pelo arco; os traços sem
+   * bloco de porta/janela não são esquadria, nem com nome de correr ("o pareado vence o nome também para desligar").
+   */
+  abrir?: readonly string[];
+  /**
+   * PAREADOR (15/12/2026): camadas pareadas a PORTA DE CORRER — os traços valem como se o nome dissesse correr, e os
+   * arcos delas não viram porta de abrir. Contam como camada de porta, como as de `porta`.
+   */
+  correr?: readonly string[];
 }
 
 /** O nome da camada declara janela / porta — o palpite do papel no painel. */
@@ -1217,7 +1227,12 @@ export function aberturasDoDxf(
   opcoes?: { esquadrejarGraus?: number | null },
 ): { paredes: ParedeComAberturas[]; resumo: ResumoDeEsquadrias; esquadro?: { esquadrejadas: number; foraDoLimite: number } } {
   const camadaDeJanela = papeis?.janela ? ((c: string) => papeis.janela!.includes(c)) : (c: string) => NOME_DE_JANELA.test(c);
-  const camadaDePorta = papeis?.porta ? ((c: string) => papeis.porta!.includes(c)) : (c: string) => NOME_DE_PORTA.test(c);
+  const pareadaAbrir = new Set(papeis?.abrir ?? []);
+  const pareadaCorrer = new Set(papeis?.correr ?? []);
+  const portaPeloPapel = papeis?.porta ? ((c: string) => papeis.porta!.includes(c)) : (c: string) => NOME_DE_PORTA.test(c);
+  const camadaDePorta = (c: string) => pareadaCorrer.has(c) || pareadaAbrir.has(c) || portaPeloPapel(c);
+  /** A CAMADA diz correr: pareada a correr, ou com nome de correr e não pareada a abrir (pareador, 15/12/2026). */
+  const camadaDeCorrer = (c: string) => pareadaCorrer.has(c) || (!pareadaAbrir.has(c) && nomeDeCorrer(c));
   /**
    * A HIERARQUIA DA ESQUADRIA (02/12/2026, decisão do usuário: "considerar o nome que vem da importação.
    * Se vier escrito o motor fará uma porta. Caso não veja nada, então o motor criará").
@@ -1239,17 +1254,21 @@ export function aberturasDoDxf(
       if (NOME_QUE_NAO_E_ESQUADRIA.test(s.bloco)) return null;
       // "Correr" é o nome mais ESPECÍFICO, no bloco ou na camada: o usuário moveu os blocos "PORTA - P1"
       // para a camada "PORTA DE CORRER" justamente para dizer que são de correr (02/12/2026).
-      if (nomeDeCorrer(s.bloco) || nomeDeCorrer(s.camada)) return 'correr';
+      if (nomeDeCorrer(s.bloco) || camadaDeCorrer(s.camada)) return 'correr';
       if (BLOCO_DE_PORTA.test(s.bloco)) return 'porta';
     }
-    if (nomeDeCorrer(s.camada)) return 'correr';
+    if (camadaDeCorrer(s.camada)) return 'correr';
+    // Pareada a porta de ABRIR: a porta sai do arco; traço solto nela não é símbolo.
+    if (pareadaAbrir.has(s.camada)) return null;
     if (!papeis) return 'janela';
-    if (camadaDeJanela(s.camada)) return nomeDeCorrer(s.camada) ? 'correr' : 'janela';
+    if (camadaDeJanela(s.camada)) return camadaDeCorrer(s.camada) ? 'correr' : 'janela';
     if (camadaDePorta(s.camada)) return 'correr';
     return null;
   };
   const papelDoTraco = (s: { camada: string; bloco?: string }) => esquadriaDoTraco(s) !== null;
-  const arcos = hip.reconhecerSimbolos ? arcosDePorta(leitura.arcos, mmPorUnidade) : [];
+  // Os arcos de uma camada pareada a CORRER não são porta de abrir (pareador, 15/12/2026).
+  const arcosLidos = pareadaCorrer.size ? leitura.arcos.filter((a) => !pareadaCorrer.has(a.camada)) : leitura.arcos;
+  const arcos = hip.reconhecerSimbolos ? arcosDePorta(arcosLidos, mmPorUnidade) : [];
   const deParede = new Set(typeof camadaDeParede === 'string' ? [camadaDeParede] : camadaDeParede);
   const tracos = hip.reconhecerSimbolos ? tracosMm(leitura.segmentos, mmPorUnidade, deParede) : [];
   /** Traços CURTOS das camadas de parede: as tampas de um colunete desenhado dentro do buraco da porta. */
@@ -1298,6 +1317,8 @@ export function aberturasDoDxf(
         let estacionada = false;
         for (const s of tracos) {
           if (!camadaDePorta(s.camada) && !(s.bloco && NOME_DE_PORTA.test(s.bloco))) continue;
+          // Pareada a porta de ABRIR: a folha solta dela não é de correr.
+          if (pareadaAbrir.has(s.camada) && !s.bloco) continue;
           if (Math.abs(s.ux * v.ux + s.uy * v.uy) < 0.99985) continue;
           const la = local(s.a);
           const lb = local(s.b);
@@ -1454,7 +1475,7 @@ export function aberturasDoDxf(
           janelaPeloNome.push([Math.max(0, Math.min(la.t, lb.t)), Math.min(v.larguraMm, Math.max(la.t, lb.t))]);
           camadasDaJanela.add(s.camada);
         }
-        if (nomeDeCorrer(s.camada) || (s.bloco && nomeDeCorrer(s.bloco))) correrEscrito = true;
+        if (camadaDeCorrer(s.camada) || (s.bloco && nomeDeCorrer(s.bloco))) correrEscrito = true;
         if (!asDuasNaFaixa) continue;
         if (Math.abs(s.ux * v.ux + s.uy * v.uy) < 0.99985) continue; // ±1°
         const t0 = Math.max(0, Math.min(la.t, lb.t));

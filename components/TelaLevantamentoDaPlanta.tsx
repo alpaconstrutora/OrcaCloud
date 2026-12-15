@@ -388,7 +388,7 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
                                 <td className="px-3 py-2.5 border-r border-gray-100 text-sm font-normal text-gray-600">
                                   <span
                                     className="block truncate max-w-[18rem]"
-                                    title={Object.entries(p.linha.variaveis).map(([k, v]) => `${k} = ${v}`).join('\n') || undefined}
+                                    title={[p.linha.formula, ...Object.entries(p.linha.variaveis).map(([k, v]) => `${k} = ${v}`)].filter(Boolean).join('\n') || undefined}
                                   >
                                     {p.linha.formula ?? '—'}
                                   </span>

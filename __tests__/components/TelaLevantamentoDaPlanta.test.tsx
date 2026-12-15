@@ -148,6 +148,8 @@ describe('TelaLevantamentoDaPlanta', () => {
       ['Sala 101', 'área do contorno', '100%', '38,00 m²'],
       ['Hall', 'área do contorno', '50%', '6,00 m²'],
     ]);
+    // A fórmula longa é cortada na célula: o título traz o texto inteiro e as variáveis.
+    expect(within(memoria).getAllByText('área do contorno')[0].getAttribute('title')).toBe('área do contorno\narea = 38');
   });
 
   it('pendências acima da tabela, recolhidas; o que é do de-para abre o drawer', async () => {

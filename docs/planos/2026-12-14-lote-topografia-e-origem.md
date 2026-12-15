@@ -218,3 +218,8 @@ Em `utils/blueprintKernel/` (`model.ts`, `commands.ts`, `canonical.ts`, `units.t
   (`CANTO_NA_ORIGEM`, como "Encostar na origem" do DXF) quando os pontos passam de 900 m. Depois disso, as 19
   verificações da tela passaram (lote M1…M4 com cota, origem (1.000; 1.000) m, DXF caindo 10 m × 5,075 m de M1 como no
   arquivo, pergunta "Substituir o lote atual?"). Roteiro avulso: `c:/tmp/pwtest/conferencia-lote-origem.cjs`.
+  Depois (#1110, no ar). Dois pontos pedidos em seguida: (1) coordenada local acima de 5.000 era lida como mm (um sistema
+  em (500.100; 300.050) m virava um lote de 3 × 2 cm) — a unidade passa a ser decidida pelo TAMANHO do levantamento
+  (`pareceMilimetro`), conferido na tela: 600 m², M1 no zero, 19/19; (2) um 400 no console numa rodada com o fundo do DXF
+  marcado — não se repetiu em duas rodadas (fundo marcado; e recarregando no meio do envio, o tempo da original), com o
+  roteiro registrando endereço e corpo de todo 400; sem endereço não há o que atribuir.

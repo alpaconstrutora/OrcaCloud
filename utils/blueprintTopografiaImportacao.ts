@@ -62,6 +62,25 @@ export type UnidadeDoArquivo = 'AUTO' | 'M' | 'MM' | 'UTM';
  */
 export const LIMITE_DO_DIRETO_MM = 900_000;
 
+/**
+ * Metro ou milímetro, quando o arquivo não diz. Quem decide primeiro é o TAMANHO do levantamento (a maior extensão):
+ * - menos de 500 unidades de lado: metros — em mm seria um terreno de 50 cm;
+ * - mais de 5.000: milímetros — em m seria um levantamento de 5 km (UTM já foi tratado antes);
+ * - entre os dois (3 × 2 m em mm ou 3 × 2 km em m), a grandeza: coordenada local em metros raramente passa de alguns
+ *   milhares (a origem do topógrafo costuma ser 1000,1000); em mm do desenho um lote já passa de 5.000.
+ * Conferência na tela (14/12/2026): só pela grandeza, um sistema local em (500.100; 300.050) m era lido como mm e o lote
+ * de 30 × 20 m virava 3 × 2 cm.
+ */
+export function pareceMilimetro(pontos: readonly { e: number; n: number }[]): boolean {
+  if (pontos.length === 0) return false;
+  const es = pontos.map((p) => p.e);
+  const ns = pontos.map((p) => p.n);
+  const extensao = Math.max(Math.max(...es) - Math.min(...es), Math.max(...ns) - Math.min(...ns));
+  if (pontos.length >= 3 && extensao < 500) return false;
+  if (pontos.length >= 3 && extensao > 5000) return true;
+  return Math.max(...pontos.map((p) => Math.max(Math.abs(p.e), Math.abs(p.n)))) > 5000;
+}
+
 export type AncoragemDaImportacao = 'AUTO' | 'DIRETO' | 'CENTRO_DO_LOTE' | 'GEORREFERENCIA' | 'PONTO_DE_ORIGEM' | 'CANTO_NA_ORIGEM';
 
 export interface OpcoesDeImportacao {
@@ -1561,11 +1580,7 @@ export function importarPontos(
       ancoragem = 'GEORREFERENCIA';
       pontos = pontosEN.map((p) => ({ ...geoParaLocal(utmParaLatLon(p.e, p.n, zona, hemi), geo), cotaM: p.z, nome: p.nome, codigo: p.codigo, descricao: p.descricao, quebra: p.quebra, contorno: p.contorno, soContorno: p.soContorno, zConhecida: p.zConhecida }));
     } else {
-      const maior = Math.max(0, ...pontosEN.map((p) => Math.max(Math.abs(p.e), Math.abs(p.n))));
-      // Coordenada local em metros raramente passa de alguns milhares (a
-      // origem do topógrafo costuma ser 1000,1000); em mm do desenho um lote
-      // urbano já passa de 5000. UTM foi tratado antes.
-      const emMm = unidadePedida === 'MM' || (unidadePedida === 'AUTO' && (unidadeDoDxf === 'MM' || (unidadeDoDxf === null && maior > 5000)));
+      const emMm = unidadePedida === 'MM' || (unidadePedida === 'AUTO' && (unidadeDoDxf === 'MM' || (unidadeDoDxf === null && pareceMilimetro(pontosEN))));
       unidade = emMm ? 'MM' : 'M';
       const fator = emMm ? 1 : 1000;
       pontos = pontosEN.map((p) => ({ x: p.e * fator, y: p.n * fator, cotaM: p.z, nome: p.nome, codigo: p.codigo, descricao: p.descricao, quebra: p.quebra, contorno: p.contorno, soContorno: p.soContorno, zConhecida: p.zConhecida }));

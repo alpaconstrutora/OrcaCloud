@@ -87,6 +87,22 @@ describe('texto de estação total', () => {
     expect(r.pontos[0]).toMatchObject({ x: 2000, y: 10000 });
   });
 
+  it('metros longe do zero continuam metros: quem decide é o TAMANHO do levantamento, não a grandeza', () => {
+    // Conferência na tela (14/12/2026): um sistema local de (500.100; 300.050) m era lido como mm — o lote de 30 × 20 m
+    // virava 3 × 2 cm ("0,00 m²"). Em mm, um levantamento de 30 unidades de lado teria 3 cm: não existe.
+    const r = importarPontos('1;300050;500100;812,4\n2;300050;500130;812,1\n3;300070;500130;813\n4;300070;500100;813,3', 'TEXTO', { anel: null, georreferencia: null });
+    expect(r.detectado.unidade).toBe('M');
+    // E, a 500 km do zero, o Automático encosta o canto no zero: o lote tem os 30 × 20 m de verdade.
+    expect(r.detectado.ancoragem).toBe('CANTO_NA_ORIGEM');
+    expect(r.contorno!.areaM2).toBeCloseTo(600, 3);
+  });
+
+  it('na faixa ambígua de tamanho, a grandeza ainda decide (mm do desenho perto do zero)', () => {
+    // 3 × 2 m em mm (3.000 × 2.000 unidades): o tamanho sozinho não separa de 3 × 2 km em m; a grandeza (> 5.000) decide.
+    const r = importarPontos('6000,8000,100.0\n9000,8000,100.5\n9000,10000,100.8', 'TEXTO', CTX, { ordem: 'ENZ' });
+    expect(r.detectado.unidade).toBe('MM');
+  });
+
   it('coordenadas em mm do desenho são reconhecidas pela grandeza', () => {
     const r = importarPontos('2000,10000,100.5\n4000,20000,101\n8000,5000,100.8', 'TEXTO', CTX, { ordem: 'ENZ' });
     expect(r.detectado.unidade).toBe('MM');

@@ -21,6 +21,8 @@ export interface PlantaDoOrcamento {
   /** A última versão publicada (`null` = a planta nunca publicou). */
   ultimoSnapshotId: string | null;
   ultimaRevisao: number;
+  /** Quando a última versão foi publicada (ISO); `null` = nunca publicou. */
+  ultimaPublicacaoEm: string | null;
 }
 
 const ativa = (s: BlueprintStudy | null): s is BlueprintStudy => !!s && s.status !== 'ARQUIVADO';
@@ -74,5 +76,10 @@ export async function carregarPlantaDoOrcamento(orcamento: {
   if (!study) return null;
 
   const snaps = await listSnapshots(study.id);
-  return { study, ultimoSnapshotId: snaps[0]?.id ?? null, ultimaRevisao: snaps[0]?.revision ?? 0 };
+  return {
+    study,
+    ultimoSnapshotId: snaps[0]?.id ?? null,
+    ultimaRevisao: snaps[0]?.revision ?? 0,
+    ultimaPublicacaoEm: snaps[0]?.published_at ?? null,
+  };
 }

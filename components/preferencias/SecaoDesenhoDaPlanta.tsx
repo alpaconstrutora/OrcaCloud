@@ -1,23 +1,28 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Combine } from 'lucide-react';
-import TableSwitch from '../ui/TableSwitch';
 import SecaoTitulo from '../ui/SecaoTitulo';
 import { usePreferenciaDaPlanta } from '../../hooks/usePreferenciaDaPlanta';
 import { CATALOGO_DE_LANCAMENTO } from '../../utils/preferencias/catalogoLancamento';
 
-const ROTULO = 'Juntar ambientes: manter as pontas de parede do vão';
+/** As duas opções do "Juntar os ambientes" (valor gravado: manter as pontas = true). */
+const OPCOES: readonly { valor: boolean; rotulo: string }[] = [
+  { valor: true, rotulo: 'Manter as pontas de parede: sai só o trecho do vão' },
+  { valor: false, rotulo: 'Tirar a parede inteira entre os dois ambientes' },
+];
 
 /**
- * Seção "Desenho" das Preferências da Planta (07/12/2026) — pedido: *"ao escolher juntar ambientes o app está criando
- * colunete. Coloque como opção em preferências e por padrão desabilitado"*.
+ * Seção "Desenho" das Preferências da Planta (07/12/2026; duas opções desde 15/12/2026) — pedidos:
+ * *"ao escolher juntar ambientes o app está criando colunete. Coloque como opção em preferências"* e, depois que um
+ * trecho de 40 cm da Torre B sumiu num Juntar, *"Manter as pontas, mas inserir em preferências as duas opções para o
+ * usuário decidir"*.
  *
  * Preferência do USUÁRIO `planta.lancamento.pontasAoJuntar` (`usePreferenciaDaPlanta` com o catálogo do lançamento),
- * padrão desligada: excluir um vão livre e escolher "Juntar os ambientes" tira a parede do lado comum inteira. Ligada,
- * tira só o trecho do vão e as pontas ficam. Vale para quem está logado, em qualquer organização (REGRA #5).
+ * padrão = manter as pontas: excluir um vão livre e escolher "Juntar os ambientes" tira só o trecho do vão. A outra
+ * opção tira a parede do lado comum inteira. Vale para quem está logado, em qualquer organização (REGRA #5).
  */
 export default function SecaoDesenhoDaPlanta() {
   const [manterPontas, setManterPontas] = usePreferenciaDaPlanta<boolean>('pontasAoJuntar', CATALOGO_DE_LANCAMENTO);
-  const ligado = manterPontas === true;
+  const nome = useId();
 
   return (
     <section aria-labelledby="pref-planta-desenho-titulo" className="space-y-8">
@@ -30,18 +35,19 @@ export default function SecaoDesenhoDaPlanta() {
 
       <div className="space-y-4">
         <SecaoTitulo icon={Combine} titulo="Juntar os ambientes" />
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-sm font-normal text-gray-900">{ROTULO}</p>
-            <p className="mt-1 text-xs text-gray-500">
-              Ao excluir um vão livre e escolher &apos;Juntar os ambientes&apos;: desligado, sai a parede inteira entre os dois
-              ambientes; ligado, sai só o trecho do vão e os pedaços de parede dos lados dele ficam (colunetes).
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <TableSwitch checked={ligado} onChange={() => setManterPontas(!ligado)} ariaLabel={ROTULO} />
-            <span className="w-[4.5rem] text-sm font-normal text-gray-900">{ligado ? 'Ligado' : 'Desligado'}</span>
-          </div>
+        <div role="radiogroup" aria-label="Juntar os ambientes" className="space-y-3">
+          {OPCOES.map((o) => (
+            <label key={String(o.valor)} className="flex cursor-pointer items-start gap-3 text-sm font-normal text-gray-900">
+              <input
+                type="radio"
+                name={nome}
+                checked={(manterPontas !== false) === o.valor}
+                onChange={() => setManterPontas(o.valor)}
+                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer border-gray-300 text-blue-600 focus:ring-2 focus:ring-blue-500/20"
+              />
+              <span>{o.rotulo}</span>
+            </label>
+          ))}
         </div>
       </div>
     </section>

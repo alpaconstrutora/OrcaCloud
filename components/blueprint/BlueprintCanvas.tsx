@@ -12816,6 +12816,8 @@ export default function BlueprintCanvas({
           {mapaDeFundo.fontes.map((f) => FONTE_DO_MAPA[f.fonte].atribuicaoTexto).join(' · ')}
         </div>
       )}
+      {/* Dica VAZIA = sem rodapé (15/12/2026, tela Ambientes parada: "nada de dica fixa"). */}
+      {dica !== '' && (
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-white/90 px-2 py-1 text-xs text-slate-500 shadow-sm">
         {dica != null
           ? dica
@@ -12939,6 +12941,7 @@ export default function BlueprintCanvas({
           {ortogonal ? ' · orto (Shift libera)' : ' · Shift trava em 90°'} · botão direito arrasta · roda dá zoom
         </span>
       </div>
+      )}
     </div>
   );
 }

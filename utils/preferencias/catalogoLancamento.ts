@@ -58,12 +58,14 @@ export const ITENS_DE_LANCAMENTO: readonly DefinicaoDePreferencia[] = [
   // Pedido (07/12/2026): *"ao escolher juntar ambientes o app está criando colunete. Coloque como opção em
   // preferências e por padrão desabilitado"*. Desligada: o Juntar do vão tira a parede do lado comum inteira; ligada,
   // só o trecho do vão (as pontas ficam). Seção "Desenho" das Preferências; lido em `planoDeExcluirVaos`.
+  // 15/12/2026, o usuário inverteu o padrão: *"Manter as pontas, mas inserir em preferências as duas opções para o
+  // usuário decidir"* (um trecho de parede de 40 cm da Torre B sumiu num Juntar). Padrão = manter as pontas.
   {
     item: 'pontasAoJuntar',
     chaveAntiga: 'blueprint:lancamento:pontasAoJuntar',
-    rotulo: 'Juntar ambientes: manter as pontas de parede do vão',
+    rotulo: 'Juntar os ambientes',
     tipo: 'booleano',
-    padrao: false,
+    padrao: true,
   },
 ];
 

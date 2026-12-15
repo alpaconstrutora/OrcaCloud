@@ -118,6 +118,13 @@ function montar(over: Partial<PropsDaTelaAmbientes> = {}) {
   return { ...r, rerender, props, sala, coz };
 }
 
+/** Os menus Uso ▾ e Unidade ▾ do ribbon (15/12/2026: as fileiras de botões viraram menus — o mesmo gesto). */
+const menuDoRibbon = (nome: 'Uso' | 'Unidade') => within(screen.getByRole('toolbar', { name: 'Ferramentas dos ambientes' })).getByRole('button', { name: nome });
+async function noMenu(user: ReturnType<typeof userEvent.setup>, nome: 'Uso' | 'Unidade', item: string) {
+  await user.click(menuDoRibbon(nome));
+  await user.click(screen.getByRole('button', { name: item }));
+}
+
 describe('TelaAmbientes', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -317,9 +324,9 @@ describe('TelaAmbientes', () => {
     expect(onRunBatch).toHaveBeenLastCalledWith([{ type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u9', nome: 'Cozinha' }]);
   });
 
-  it('botões de uso: desligados sem marcação, com o motivo; o contador diz quantos faltam', () => {
+  it('menu de uso: desligado sem marcação, com o motivo; o contador diz quantos faltam', () => {
     montar();
-    const b = screen.getByRole('button', { name: 'Classificar como Cozinha' });
+    const b = menuDoRibbon('Uso');
     expect(b).toBeDisabled();
     expect(b.closest('[title]')).toHaveAttribute('title', 'Marque um ou mais ambientes na planta ou na lista');
     expect(screen.getByText('1 de 3 classificados')).toBeInTheDocument();
@@ -329,7 +336,7 @@ describe('TelaAmbientes', () => {
     const user = userEvent.setup();
     const { props } = montar();
     await user.click(screen.getByLabelText('Selecionar Cozinha'));
-    await user.click(screen.getByRole('button', { name: 'Classificar como Cozinha' }));
+    await noMenu(user, 'Uso', 'Classificar como Cozinha');
     expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetSpaceLabelProps', labelId: 'lbl_c', uso: 'COZINHA' }]);
     // Ordem: 101 (Sala) → sem unidade (Ambiente 3, Cozinha). Depois da Cozinha volta ao começo: Ambiente 3.
     expect(screen.getByLabelText('Selecionar Ambiente 3')).toBeChecked();
@@ -345,7 +352,7 @@ describe('TelaAmbientes', () => {
       }),
     });
     await user.click(screen.getByLabelText('Selecionar Cozinha'));
-    await user.click(screen.getByRole('button', { name: 'Classificar como Cozinha' }));
+    await noMenu(user, 'Uso', 'Classificar como Cozinha');
     expect(screen.getByRole('alert')).toHaveTextContent('travado por outro usuário');
     expect(screen.getByLabelText('Selecionar Cozinha')).toBeChecked();
   });
@@ -355,7 +362,7 @@ describe('TelaAmbientes', () => {
     montar();
     await user.click(screen.getByLabelText('Selecionar Cozinha'));
     await user.click(screen.getByLabelText('Selecionar Ambiente 3'));
-    await user.click(screen.getByRole('button', { name: 'Classificar como Outro' }));
+    await noMenu(user, 'Uso', 'Classificar como Outro');
     expect(screen.getByRole('status')).toHaveTextContent('Todos os ambientes deste pavimento estão classificados');
     expect(screen.getByLabelText('Selecionar Cozinha')).not.toBeChecked();
     expect(screen.getByLabelText('Selecionar Ambiente 3')).not.toBeChecked();
@@ -444,7 +451,7 @@ describe('TelaAmbientes', () => {
     localStorage.setItem('blueprint:tela-ambientes:busca', JSON.stringify('cozinha'));
     montar();
     await user.click(screen.getByLabelText('Selecionar Cozinha'));
-    await user.click(screen.getByRole('button', { name: 'Classificar como Cozinha' }));
+    await noMenu(user, 'Uso', 'Classificar como Cozinha');
     expect(screen.getByRole('status')).toHaveTextContent('Todos os ambientes à vista estão classificados — falta 1 fora da busca e do filtro.');
   });
 
@@ -547,9 +554,14 @@ describe('TelaAmbientes · uso na planta, lista ajustável e barra dos marcados 
     expect(onAlternarNomeOriginal).toHaveBeenCalledTimes(1);
   });
 
-  it('o rodapé da planta diz o que o clique faz aqui (marcar), não a dica de parede', () => {
-    montar();
-    expect(canvas.props?.dica).toMatch(/marcar ou desmarcar/);
+  // 15/12/2026, regra "nada de dica fixa": parada, a planta não tem rodapé (nem a dica de parede, nem a de marcar).
+  // A dica só aparece com uma ferramenta ligada (Dividir, Criar…), enquanto ela vale.
+  it('parada, a planta não tem rodapé de dica; com uma ferramenta ligada, a dica dela aparece', async () => {
+    const user = userEvent.setup();
+    montar({ onAddSeparador: vi.fn() });
+    expect(canvas.props?.dica).toBe('');
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    expect(canvas.props?.dica).toMatch(/Clique as duas pontas/);
   });
 
   it('a barra dos marcados fica no fluxo, acima da lista — nada fixo por cima da planta', async () => {
@@ -600,7 +612,8 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
-  it('os botões de uso vêm do catálogo: renomeado, escondido fora, criado depois dos padrão', () => {
+  it('os usos do menu vêm do catálogo: renomeado, escondido fora, criado depois dos padrão', async () => {
+    const user = userEvent.setup();
     montar({
       usos: usosFalsos([
         { id: 'p1', base: 'ESCRITORIO', rotulo: 'Escritório da casa', cor: '#fbcfe8', padrao: true, oculto: false, ordem: 0 },
@@ -608,6 +621,8 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
         HOME,
       ]),
     });
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(menuDoRibbon('Uso'));
     expect(screen.getByRole('button', { name: 'Classificar como Escritório da casa' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Classificar como Home office' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Classificar como Garagem' })).not.toBeInTheDocument();
@@ -617,7 +632,7 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
     const user = userEvent.setup();
     const { props } = montar({ usos: usosFalsos([HOME]) });
     await user.click(screen.getByLabelText('Selecionar Cozinha'));
-    await user.click(screen.getByRole('button', { name: 'Classificar como Home office' }));
+    await noMenu(user, 'Uso', 'Classificar como Home office');
     expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetSpaceLabelProps', labelId: 'lbl_c', uso: 'ESCRITORIO', usoDoCatalogo: 'u1' }]);
   });
 
@@ -709,14 +724,13 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
 
   // ── P3 (06/12/2026): *"Coluna unidade esta vazia … trazer as unidades de empreendimento"* ─────────────────
 
-  it('fileira Unidade: aplica a unidade aos marcados num lote e limpa a marcação', async () => {
+  it('menu Unidade: aplica a unidade aos marcados num lote e limpa a marcação', async () => {
     const user = userEvent.setup();
     const { props, coz } = montar();
-    const botao = screen.getByRole('button', { name: 'Atribuir à unidade 101' });
-    expect(botao).toBeDisabled();
+    expect(menuDoRibbon('Unidade')).toBeDisabled();
     await user.click(screen.getByLabelText('Selecionar Cozinha'));
     await user.click(screen.getByLabelText('Selecionar Ambiente 3'));
-    await user.click(botao);
+    await noMenu(user, 'Unidade', 'Atribuir à unidade 101');
     expect(props.onRunBatch).toHaveBeenCalledWith([
       { type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u101', nome: 'Cozinha' },
       { type: 'SetUnidadeDoAmbiente', spaceId: 'shaft', unidadeId: 'u101', nome: 'Ambiente 3' },
@@ -724,11 +738,11 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
     expect(screen.queryByTestId('marcados')).not.toBeInTheDocument();
   });
 
-  it('fileira Unidade: "Área comum" tira a unidade', async () => {
+  it('menu Unidade: "Área comum" tira a unidade', async () => {
     const user = userEvent.setup();
     const { props, sala } = montar();
     await user.click(screen.getByLabelText('Selecionar Sala'));
-    await user.click(screen.getByRole('button', { name: 'Atribuir à área comum' }));
+    await noMenu(user, 'Unidade', 'Atribuir à área comum');
     expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetUnidadeDoAmbiente', spaceId: sala, unidadeId: null, nome: 'Sala' }]);
   });
 
@@ -888,7 +902,8 @@ describe('TelaAmbientes · fileira "Unidade:" (revisão de 06/12/2026)', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
-  it('mostra as unidades deste pavimento e as sem cômodo; esconde a que tem cômodos só noutro lugar', () => {
+  it('mostra as unidades deste pavimento e as sem cômodo; esconde a que tem cômodos só noutro lugar', async () => {
+    const user = userEvent.setup();
     const base = cena().m;
     const m = applyBatch(base, [
       { type: 'AddUnidade', numero: '301', labelIds: [base.labels[0].id] },
@@ -903,18 +918,20 @@ describe('TelaAmbientes · fileira "Unidade:" (revisão de 06/12/2026)', () => {
         { id: u401.id, rotulo: '401' },
       ],
     });
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(menuDoRibbon('Unidade'));
     expect(screen.getByRole('button', { name: 'Atribuir à unidade 101' })).toBeInTheDocument(); // a Sala é dela
     expect(screen.getByRole('button', { name: 'Atribuir à unidade 401' })).toBeInTheDocument(); // sem cômodo: recém-trazida
     expect(screen.queryByRole('button', { name: 'Atribuir à unidade 301' })).not.toBeInTheDocument();
   });
 
-  it('mais de 12: vira um seletor que aplica aos marcados', async () => {
+  it('muitas unidades: o menu lista todas (rola) e aplica aos marcados — não há mais o seletor à parte', async () => {
     const user = userEvent.setup();
     const unidades = Array.from({ length: 13 }, (_, i) => ({ id: `u${i}`, rotulo: `${101 + i}` }));
     const { props, coz } = montar({ unidades });
-    expect(screen.queryByRole('button', { name: 'Atribuir à unidade 101' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Unidade dos marcados')).toBeNull();
     await user.click(screen.getByLabelText('Selecionar Cozinha'));
-    await user.selectOptions(screen.getByLabelText('Unidade dos marcados'), 'u2');
+    await noMenu(user, 'Unidade', 'Atribuir à unidade 103');
     expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u2', nome: 'Cozinha' }]);
   });
 });
@@ -1815,5 +1832,93 @@ describe('TelaAmbientes — ribbon da planta e recolher a lista', () => {
     await user.click(screen.getByRole('button', { name: 'Recolher a lista' }));
     await user.click(screen.getByRole('button', { name: /Dividir pelas portas/ }));
     expect(screen.getByTestId('coluna-da-lista')).not.toHaveClass('hidden');
+  });
+});
+
+// ── TELA ENXUTA (15/12/2026): "Metade da tela ocupada com menus, botões, texto … pare com essa prática" ──────────────
+// Uma linha de menu (pavimento · aba · resumo) e uma de botões (o ribbon); Uso e Unidade viram menus ▾ no ribbon; a dica
+// fixa sai; o recolher da LISTA mora na lista; "Excluir vão" chega na tela com a mesma pergunta do editor.
+describe('TelaAmbientes · tela enxuta', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  const ribbon = () => screen.getByRole('toolbar', { name: 'Ferramentas dos ambientes' });
+
+  it('sem as fileiras Uso:/Unidade: e sem a dica fixa; o resumo mora na linha do menu', () => {
+    montar();
+    expect(screen.queryByRole('group', { name: 'Classificar o uso dos marcados' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Atribuir a unidade dos marcados' })).toBeNull();
+    expect(screen.queryByText(/Clique num cômodo na planta/)).toBeNull();
+    expect(within(ribbon()).getByText(/3 ambientes/)).toBeInTheDocument();
+    expect(within(ribbon()).getByText('1 de 3 classificados')).toBeInTheDocument();
+  });
+
+  it('menus Uso ▾ e Unidade ▾: desligados sem marcação, dizendo por quê', () => {
+    montar();
+    for (const nome of ['Uso', 'Unidade']) {
+      const b = within(ribbon()).getByRole('button', { name: nome });
+      expect(b).toBeDisabled();
+      expect(b.closest('[title]')).toHaveAttribute('title', 'Marque um ou mais ambientes na planta ou na lista');
+    }
+  });
+
+  it('Uso ▾ classifica os marcados; Unidade ▾ atribui a unidade (com Área comum)', async () => {
+    const user = userEvent.setup();
+    const { props, coz } = montar();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await noMenu(user, 'Uso', 'Classificar como Cozinha');
+    expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetSpaceLabelProps', labelId: 'lbl_c', uso: 'COZINHA' }]);
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(within(ribbon()).getByRole('button', { name: 'Unidade' }));
+    expect(screen.getByRole('button', { name: 'Atribuir à área comum' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Atribuir à unidade 101' }));
+    expect(props.onRunBatch).toHaveBeenLastCalledWith(expect.arrayContaining([{ type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u101', nome: 'Cozinha' }]));
+  });
+
+  // Print do app (15/12/2026): os botões quebravam em 2 linhas. O grupo dá o contexto — rótulo CURTO, nome completo.
+  it('linha de botões com rótulos curtos; o nome acessível continua o completo', () => {
+    montar();
+    const curtos: [string, string][] = [
+      ['Dividir ambiente', 'Dividir'],
+      ['Unir ambientes', 'Unir'],
+      ['Criar ambiente', 'Criar'],
+      ['Ajustar separadores', 'Separadores'],
+      ['Excluir ambiente', 'Excluir'],
+      ['Trazer unidades do Empreendimento', 'Trazer'],
+      ['Gerenciar usos', 'Gerenciar'],
+    ];
+    for (const [nome, rotulo] of curtos) expect(within(ribbon()).getByRole('button', { name: nome })).toHaveTextContent(new RegExp(`^${rotulo}$`));
+  });
+
+  it('"Recolher a lista" fica na barra da lista, não no canto da planta', () => {
+    montar();
+    expect(within(screen.getByTestId('coluna-da-lista')).getByRole('button', { name: 'Recolher a lista' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('planta-dos-ambientes')).queryByRole('button', { name: 'Recolher a lista' })).toBeNull();
+  });
+
+  it('"Excluir vão": a planta só seleciona vão livre; o lote da pergunta do editor roda num runBatch', async () => {
+    const user = userEvent.setup();
+    const { m } = cena();
+    const parede = m.walls.find((w) => w.a.x === 0 && w.b.x === 8000)!.id;
+    const comVao = applyCommand(m, { type: 'AddOpening', wallId: parede, kind: 'passage', offsetMm: 1000, widthMm: 900, heightMm: 2100, sillMm: 0 }).model;
+    const vao = comVao.openings[0].id;
+    const lote: Command[] = [{ type: 'DeleteOpening', openingId: vao }];
+    const onPlanoDeExcluirVaos = vi.fn(async () => lote);
+    const { props } = montar({ model: comVao, levelId: comVao.levels[0].id, onPlanoDeExcluirVaos });
+    await user.click(within(ribbon()).getByRole('button', { name: 'Excluir vão' }));
+    expect(canvas.props?.tool).toBe('selecionar');
+    act(() => canvas.props?.onSelecionar?.([vao, parede]));
+    const botao = screen.getByRole('button', { name: 'Excluir vão (1)' });
+    await user.click(botao);
+    expect(onPlanoDeExcluirVaos).toHaveBeenCalledWith([vao]);
+    expect(props.onRunBatch).toHaveBeenCalledWith(lote);
+  });
+
+  it('"Excluir vão" sem a pergunta do editor: desligado dizendo por quê', () => {
+    montar();
+    const b = within(ribbon()).getByRole('button', { name: 'Excluir vão' });
+    expect(b).toBeDisabled();
+    expect(b).toHaveAttribute('title', 'Indisponível nesta tela');
   });
 });

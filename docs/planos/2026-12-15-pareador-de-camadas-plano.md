@@ -180,10 +180,11 @@ mandando sobre o palpite pelo nome e lembrado por organização.
 
 ### Task 6: Publicar e conferir
 
-- [ ] Revisor do ramo inteiro (modelo mais capaz) com este plano, a spec e o Review Focus; correções com teste.
-- [ ] Aplicar a migration ANTES do merge (tabela nova, só soma; o app publicado não a usa ainda):
+- [x] Revisor do ramo inteiro (modelo mais capaz) com este plano, a spec e o Review Focus; correções com teste.
+  (15/12: 3 importantes corrigidos com teste em 661969c29; 8 menores adiados, listados no PR.)
+- [x] Aplicar a migration ANTES do merge (tabela nova, só soma; o app publicado não a usa ainda):
   `npx supabase db query --linked -f supabase/migrations/aplicar_20271215100000_blueprint_pareamentos_dxf.sql`;
-  conferir por SELECT em `pg_policies` as 4 policies e `relrowsecurity = true`.
+  conferir por SELECT em `pg_policies` as 4 policies e `relrowsecurity = true`. (15/12: aplicada; RLS true, 4 policies, anon sem SELECT.)
 - [ ] PR (skill `pr`), CI todo verde, main parado, merge com `--match-head-commit`, `conferir-producao.sh`.
 - [ ] Caso real (Garden), pelo usuário: abrir a importação da prancha do tipo, parear e aplicar; reabrir a
   importação e ver tudo pareado. Eu confiro por SELECT em `blueprint_pareamentos_dxf` da org do Garden.

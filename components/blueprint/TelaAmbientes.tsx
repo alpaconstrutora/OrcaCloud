@@ -159,7 +159,8 @@ const COLUNAS_COM_TORRE: StandardTableColumn[] = [
 const ALTURA_DO_CORPO = { height: 'calc(100vh - 240px)', minHeight: 480 } as const;
 const nada = () => {};
 /** A tela tem UMA aba: o ribbon é o da planta (15/12/2026), e os comandos dela cabem num painel só. */
-const ABAS_DA_TELA: readonly AbaDoRibbon<'ambientes'>[] = [{ id: 'ambientes', rotulo: 'Ambientes' }];
+// Sem abas (15/12/2026, 2ª volta): a tela tem uma função só, e uma aba solitária ocupava a linha do menu sem ser menu.
+const ABAS_DA_TELA: readonly AbaDoRibbon<'ambientes'>[] = [];
 /** Botão da barra de opções da ferramenta — mesma roupa dos botões que estavam na fileira "Ambientes:". */
 const BOTAO_DA_BARRA =
   'inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary';
@@ -1055,6 +1056,19 @@ export default function TelaAmbientes({
     onTrocarPavimento(id);
   };
 
+  // O resumo em texto corrido: o `title` da linha do menu, para quando ele aparece cortado (2ª volta, 15/12/2026).
+  const textoDoResumo = [
+    `${linhas.length} ${linhas.length === 1 ? 'ambiente' : 'ambientes'}`,
+    `${classificados} de ${linhas.length} classificados`,
+    `${m2(areaTotal)} m² úteis`,
+    areaComParedes > 0 ? `${m2(areaComParedes)} m² total` : null,
+    pequenos > 0 ? `${pequenos} ${pequenos === 1 ? 'pequeno' : 'pequenos'} (< ${AREA_PEQUENA_M2} m²)` : null,
+    torresNaTela && contagemDasTorres.semTorre > 0 ? `${contagemDasTorres.semTorre} sem torre` : null,
+    torresNaTela && contagemDasTorres.divididos > 0 ? `${contagemDasTorres.divididos} ${contagemDasTorres.divididos === 1 ? 'dividido' : 'divididos'} entre torres` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <div className="space-y-3" data-testid="tela-ambientes">
       {(erroLocal ?? erro) && (
@@ -1093,9 +1107,16 @@ export default function TelaAmbientes({
           onRecolher={setRibbonRecolhido}
           ariaLabel="Ferramentas dos ambientes"
           // UMA linha de menu (15/12/2026, regra do usuário): o resumo do pavimento mora aqui, à direita das abas.
+          // A linha do menu NUNCA quebra por causa do resumo (2ª volta): ele encolhe com reticências; o inteiro no title.
+          direitaEncolhe
           direita={
-                <p className="ml-auto whitespace-nowrap text-xs text-gray-600" aria-live="polite">
-                  {linhas.length} {linhas.length === 1 ? 'ambiente' : 'ambientes'} · <strong className="font-medium text-gray-800">{m2(areaTotal)} m²</strong>{' '}
+                <p className="truncate text-xs text-gray-600" aria-live="polite" title={textoDoResumo}>
+                  {linhas.length} {linhas.length === 1 ? 'ambiente' : 'ambientes'} ·{' '}
+                  {/* O andamento vem logo depois da contagem: é o que não pode sumir quando o resumo é cortado. */}
+                  <span>
+                    {classificados} de {linhas.length} classificados
+                  </span>{' '}
+                  · <strong className="font-medium text-gray-800">{m2(areaTotal)} m²</strong>{' '}
                   <span title="Soma das áreas úteis, medidas pela face interna">úteis</span>
                   {areaComParedes > 0 && (
                     <>
@@ -1132,23 +1153,61 @@ export default function TelaAmbientes({
                       </span>
                     </>
                   )}
-                  {' · '}
-                  <span>
-                    {classificados} de {linhas.length} classificados
-                  </span>
                 </p>
           }
+          // A LINHA DO MENU (2ª volta, 15/12/2026): o pavimento e os menus ▾ (Uso, Unidade, Exibir) — os botões ficam embaixo.
           esquerda={
-            <label className="flex items-center gap-2 text-sm text-gray-700">
-              Pavimento
-              <select aria-label="Pavimento" value={levelId ?? ''} onChange={(e) => trocarPavimento(e.target.value)} className={`${CAMPO} w-56`}>
-                {pavimentos.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nome}
-                  </option>
+            <>
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                Pavimento
+                <select aria-label="Pavimento" value={levelId ?? ''} onChange={(e) => trocarPavimento(e.target.value)} className={`${CAMPO} w-52`}>
+                  {pavimentos.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {/* 15/12/2026: a fileira "Uso:" virou este menu — cada uso com a cor dele; aplica aos marcados. */}
+              <MenuDoRibbon rotulo="Uso" icone={Tag} desabilitadoPor={motivoDaFileira} ajuda="O uso dos marcados">
+                {catalogo.visiveis.map((o) => (
+                  <button key={o.chave} type="button" onClick={() => classificar(o)} aria-label={`Classificar como ${o.rotulo}`} className={ITEM_DO_MENU}>
+                    <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full border border-gray-300" style={{ backgroundColor: o.cor }} />
+                    {o.rotulo}
+                  </button>
                 ))}
-              </select>
-            </label>
+                <button type="button" onClick={() => classificar(null)} aria-label="Voltar para a classificar" className={ITEM_DO_MENU}>
+                  <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full border border-gray-300" style={{ backgroundColor: COR_A_CLASSIFICAR }} />
+                  {A_CLASSIFICAR}
+                </button>
+              </MenuDoRibbon>
+              {/* 15/12/2026: a fileira "Unidade:" virou este menu — o mesmo gesto (aplica aos marcados), sem ocupar uma linha. */}
+              <MenuDoRibbon rotulo="Unidade" icone={Home} desabilitadoPor={motivoDaFileira} ajuda="A unidade dos marcados">
+                {unidadesDaFileira.map((u) => (
+                  <button key={u.id} type="button" onClick={() => atribuirUnidade(u.id)} aria-label={`Atribuir à unidade ${u.rotulo}`} className={ITEM_DO_MENU}>
+                    {comTorre(u.id, u.rotulo)}
+                  </button>
+                ))}
+                <button type="button" onClick={() => atribuirUnidade(null)} aria-label="Atribuir à área comum" className={ITEM_DO_MENU}>
+                  Área comum
+                </button>
+              </MenuDoRibbon>
+              <MenuExibir
+                grupos={[
+                  [
+                    {
+                      chave: 'nomeOriginal',
+                      rotulo: 'Nome original do ambiente',
+                      icone: Tag,
+                      ligado: nomeOriginal,
+                      alternar: () => onAlternarNomeOriginal?.(),
+                      desabilitado: !onAlternarNomeOriginal,
+                      ajuda: 'Escreve na planta, abaixo do uso, o nome que o ambiente tem ("Ambiente 6", "Suíte master") — a mesma opção do Exibir da planta.',
+                    },
+                  ],
+                ]}
+              />
+            </>
           }
         >
           <GrupoDoRibbon rotulo="Ambientes">
@@ -1162,50 +1221,9 @@ export default function TelaAmbientes({
           <GrupoDoRibbon rotulo="Unidades">
             <BotaoDoRibbon icone={Building2} rotulo="Trazer" nome="Trazer unidades do Empreendimento" disabled={motivoDoTrazer != null} ajuda={motivoDoTrazer ?? 'Escolha a torre e o andar do Empreendimento: as unidades entram no estudo já ligadas a ele'} onClick={() => setTrazendo(true)} />
             <BotaoDoRibbon icone={DoorOpen} rotulo="Dividir pelas portas" disabled={motivoDaDivisao != null} ajuda={motivoDaDivisao ?? 'Marque na planta a área comum: os outros cômodos se agrupam pelas portas e passagens, um grupo por unidade'} onClick={abrirDivisao} />
-            {/* 15/12/2026: a fileira "Unidade:" virou este menu — o mesmo gesto (aplica aos marcados), sem ocupar uma linha. */}
-            <MenuDoRibbon rotulo="Unidade" icone={Home} desabilitadoPor={motivoDaFileira} ajuda="A unidade dos marcados">
-              {unidadesDaFileira.map((u) => (
-                <button key={u.id} type="button" onClick={() => atribuirUnidade(u.id)} aria-label={`Atribuir à unidade ${u.rotulo}`} className={ITEM_DO_MENU}>
-                  {comTorre(u.id, u.rotulo)}
-                </button>
-              ))}
-              <button type="button" onClick={() => atribuirUnidade(null)} aria-label="Atribuir à área comum" className={ITEM_DO_MENU}>
-                Área comum
-              </button>
-            </MenuDoRibbon>
           </GrupoDoRibbon>
           <GrupoDoRibbon rotulo="Usos">
-            {/* 15/12/2026: a fileira "Uso:" virou este menu — cada uso com a cor dele; aplica aos marcados. */}
-            <MenuDoRibbon rotulo="Uso" icone={Tag} desabilitadoPor={motivoDaFileira} ajuda="O uso dos marcados">
-              {catalogo.visiveis.map((o) => (
-                <button key={o.chave} type="button" onClick={() => classificar(o)} aria-label={`Classificar como ${o.rotulo}`} className={ITEM_DO_MENU}>
-                  <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full border border-gray-300" style={{ backgroundColor: o.cor }} />
-                  {o.rotulo}
-                </button>
-              ))}
-              <button type="button" onClick={() => classificar(null)} aria-label="Voltar para a classificar" className={ITEM_DO_MENU}>
-                <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full border border-gray-300" style={{ backgroundColor: COR_A_CLASSIFICAR }} />
-                {A_CLASSIFICAR}
-              </button>
-            </MenuDoRibbon>
             <BotaoDoRibbon icone={Settings2} rotulo="Gerenciar" nome="Gerenciar usos" ajuda="Os usos da organização: nome, cor e quais aparecem na fileira" onClick={() => setGerenciando(true)} />
-          </GrupoDoRibbon>
-          <GrupoDoRibbon rotulo="Exibir">
-            <MenuExibir
-              grupos={[
-                [
-                  {
-                    chave: 'nomeOriginal',
-                    rotulo: 'Nome original do ambiente',
-                    icone: Tag,
-                    ligado: nomeOriginal,
-                    alternar: () => onAlternarNomeOriginal?.(),
-                    desabilitado: !onAlternarNomeOriginal,
-                    ajuda: 'Escreve na planta, abaixo do uso, o nome que o ambiente tem ("Ambiente 6", "Suíte master") — a mesma opção do Exibir da planta.',
-                  },
-                ],
-              ]}
-            />
           </GrupoDoRibbon>
         </Ribbon>
         {ferramenta != null && (

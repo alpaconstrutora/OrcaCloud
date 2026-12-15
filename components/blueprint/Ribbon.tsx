@@ -68,6 +68,7 @@ export default function Ribbon<Id extends string>({
   onEscolher,
   esquerda,
   direita,
+  direitaEncolhe = false,
   acessoRapido,
   recolhido,
   onRecolher,
@@ -81,6 +82,11 @@ export default function Ribbon<Id extends string>({
   esquerda?: React.ReactNode;
   /** Depois das abas, encostado à direita. */
   direita?: React.ReactNode;
+  /**
+   * O `direita` ENCOLHE em vez de quebrar a linha (15/12/2026, tela Ambientes): um resumo longo descia para uma linha
+   * só dele. Com isto ele ocupa o que sobra e corta com reticências (quem passa o texto cuida do `truncate`/`title`).
+   */
+  direitaEncolhe?: boolean;
   /**
    * O ACESSO RÁPIDO (17/09/2026): linha PRÓPRIA sob as abas, alinhada à
    * esquerda. Antes ia no slot `direita` e, com 27 botões, caía torto na
@@ -108,6 +114,8 @@ export default function Ribbon<Id extends string>({
           menus ▾ abrem pela TELA (`usePopoverFixo`), senão a fileira rolável os cortaria. */}
       <div className={`flex flex-wrap items-center gap-2 px-4 pt-1.5 pointer-coarse:flex-nowrap ${recolhido ? 'pb-1.5' : ''}`}>
         {esquerda}
+        {/* Sem abas (tela de uma função só, ex. Ambientes — 15/12/2026): a linha é a dos menus; uma aba solitária não é menu. */}
+        {abas.length > 0 && (
         <div
           role="tablist"
           aria-label="Abas de ferramentas"
@@ -149,6 +157,7 @@ export default function Ribbon<Id extends string>({
             );
           })}
         </div>
+        )}
         {/* O gesto EXPLÍCITO de recolher. O duplo clique na aba faz o mesmo, mas
             duplo clique não se descobre olhando — este botão é o que se vê. */}
         {onRecolher && (
@@ -169,7 +178,7 @@ export default function Ribbon<Id extends string>({
             </svg>
           </button>
         )}
-        {direita && <div className="ml-auto flex shrink-0 items-center gap-1">{direita}</div>}
+        {direita && <div className={`ml-auto flex items-center gap-1 ${direitaEncolhe ? 'min-w-0 flex-1 basis-0 justify-end' : 'shrink-0'}`}>{direita}</div>}
       </div>
       {!recolhido && acessoRapido && <div className="px-4 pt-1.5">{acessoRapido}</div>}
 

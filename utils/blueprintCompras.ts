@@ -30,6 +30,7 @@
 // quantidade que cada uma contribuiu — é a memória de cálculo do comprador.
 
 import { SinapiCategory, SinapiType, type BudgetEntry } from '../types/budget';
+import { localDaCompra } from './localDaLinha';
 
 /** Uma linha da planta que contribuiu para um insumo, e com quanto. */
 export interface OrigemDoInsumo {
@@ -51,6 +52,11 @@ export interface InsumoDaPlanta {
   custoUnitario: number;
   /** `true` quando a própria linha da planta é o insumo (item de catálogo sem composição, tipo INSUMO). */
   direto: boolean;
+  /**
+   * Onde é entregue (F4b dos 5 níveis): "Torre A / Pavimento 1" quando as linhas são por torre/pavimento —
+   * o mesmo insumo sai separado por local, cada um com a data da tarefa DELE. `null` = a obra toda.
+   */
+  local: string | null;
   origens: OrigemDoInsumo[];
 }
 
@@ -97,10 +103,13 @@ export function explodirEmInsumos(linhas: readonly BudgetEntry[]): ExplosaoDeIns
   let soMaoDeObra = 0;
 
   const somar = (
-    chave: string,
-    base: Omit<InsumoDaPlanta, 'chave' | 'quantidade' | 'origens'>,
+    chaveDoInsumo: string,
+    base: Omit<InsumoDaPlanta, 'chave' | 'quantidade' | 'origens' | 'local'>,
     origem: OrigemDoInsumo,
+    onde: ReturnType<typeof localDaCompra>,
   ) => {
+    // Linha sem local (global) mantém a chave de sempre: regerar não troca os ids do plano.
+    const chave = onde ? `${chaveDoInsumo}@${onde.chave}` : chaveDoInsumo;
     const atual = porChave.get(chave);
     if (atual) {
       atual.quantidade += origem.quantidade;
@@ -109,13 +118,14 @@ export function explodirEmInsumos(linhas: readonly BudgetEntry[]): ExplosaoDeIns
       if (atual.custoUnitario === 0 && base.custoUnitario > 0) atual.custoUnitario = base.custoUnitario;
       return;
     }
-    porChave.set(chave, { ...base, chave, quantidade: origem.quantidade, origens: [origem] });
+    porChave.set(chave, { ...base, chave, local: onde?.rotulo ?? null, quantidade: origem.quantidade, origens: [origem] });
   };
 
   for (const linha of linhas) {
     const item = linha.sinapiItem;
     const qtd = Number(linha.quantity ?? 0);
     if (!item || !(qtd > 0)) continue;
+    const onde = localDaCompra(linha.location);
     // O catálogo às vezes entrega a composição como string JSON; quem lê do banco já converte, mas aqui não se confia.
     const comp = Array.isArray(item.composition) ? item.composition : [];
 
@@ -128,7 +138,7 @@ export function explodirEmInsumos(linhas: readonly BudgetEntry[]): ExplosaoDeIns
           unidade: item.unit,
           custoUnitario: Number(item.price ?? 0),
           direto: true,
-        }, { linhaId: linha.id, descricao: item.description, quantidade: qtd });
+        }, { linhaId: linha.id, descricao: item.description, quantidade: qtd }, onde);
       } else {
         semComposicao.push({ linhaId: linha.id, descricao: item.description, quantidade: qtd, unidade: item.unit });
       }
@@ -149,7 +159,7 @@ export function explodirEmInsumos(linhas: readonly BudgetEntry[]): ExplosaoDeIns
         unidade: c.unit,
         custoUnitario: Number(c.price ?? 0),
         direto: false,
-      }, { linhaId: linha.id, descricao: item.description, quantidade: coef * qtd });
+      }, { linhaId: linha.id, descricao: item.description, quantidade: coef * qtd }, onde);
     }
     if (!comprou) soMaoDeObra += 1;
   }
@@ -299,21 +309,32 @@ export interface InsumoDatado extends InsumoDaPlanta {
   aComprar: number;
 }
 
-/** Cada insumo com data, prazo e estoque resolvidos — o que a tela mostra e o que vira linha. */
+/**
+ * Cada insumo com data, prazo e estoque resolvidos — o que a tela mostra e o que vira linha.
+ *
+ * O estoque de um código é UM só: com o insumo separado por local (F4b), ele atende primeiro o
+ * local que precisa antes (empate: a ordem da lista), e o que sobra passa ao seguinte — descontar
+ * o estoque inteiro de cada pavimento compraria de menos. `emEstoque` = o que ainda há quando
+ * aquele local precisa (sem local, a posição inteira, como sempre).
+ */
 export function datarInsumos(explosao: ExplosaoDeInsumos, ctx: ContextoDeCompras): InsumoDatado[] {
-  return explosao.insumos.map((i) => {
+  const datados = explosao.insumos.map((i) => {
     const { data, doCronograma } = dataDeNecessidade(i, ctx.tarefas, ctx.dataPadrao);
     const prazo = prazoDoInsumo(i.codigo, ctx.prazos);
-    const emEstoque = Math.max(0, (i.codigo && ctx.posicaoLiquida?.get(i.codigo)) || 0);
-    return {
-      ...i,
-      necessarioEm: data,
-      doCronograma,
-      prazoDias: prazo.dias,
-      comprarAte: prazo.dias > 0 ? somarDias(data, -prazo.dias) : data,
-      emEstoque,
-      aComprar: arred(Math.max(0, i.quantidade - emEstoque)),
-    };
+    return { ...i, necessarioEm: data, doCronograma, prazoDias: prazo.dias, comprarAte: prazo.dias > 0 ? somarDias(data, -prazo.dias) : data };
+  });
+  const sobra = new Map<string, number>();
+  const estoque = new Map<number, number>();
+  const porData = datados.map((d, idx) => ({ d, idx })).sort((a, b) => a.d.necessarioEm.localeCompare(b.d.necessarioEm) || a.idx - b.idx);
+  for (const { d, idx } of porData) {
+    if (!d.codigo) continue;
+    const resta = sobra.get(d.codigo) ?? Math.max(0, ctx.posicaoLiquida?.get(d.codigo) || 0);
+    estoque.set(idx, arred(resta));
+    sobra.set(d.codigo, resta - Math.min(resta, d.quantidade));
+  }
+  return datados.map((d, idx) => {
+    const emEstoque = estoque.get(idx) ?? 0;
+    return { ...d, emEstoque, aComprar: arred(Math.max(0, d.quantidade - emEstoque)) };
   });
 }
 
@@ -337,7 +358,7 @@ export function linhasDoPlano(explosao: ExplosaoDeInsumos, ctx: ContextoDeCompra
       input_description: i.descricao,
       input_unit: i.unidade,
       source_budget_item_id: `${prefixo}${i.chave}`,
-      source_budget_item_desc: `Planta "${ctx.studyName}" rev. ${ctx.revision} · ${i.origens.length} linha(s)${i.direto ? ' · compra direta' : ''}`,
+      source_budget_item_desc: `Planta "${ctx.studyName}" rev. ${ctx.revision}${i.local ? ` · ${i.local}` : ''} · ${i.origens.length} linha(s)${i.direto ? ' · compra direta' : ''}`,
       source_budget_item_unit: i.unidade,
       required_qty: i.quantidade,
       net_required_qty: i.aComprar,

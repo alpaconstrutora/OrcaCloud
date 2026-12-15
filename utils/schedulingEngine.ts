@@ -1,4 +1,5 @@
 import { BudgetEntry, DependencyType, ItemScheduleDetails, ConstraintType, Baseline, ReplanMode, ResourceRole, ResourceWorker, ResourceTeam, ResourceAllocation, ResourceMaterial, ScheduleSegment, LevelingResult, LevelingIssue, CompositionComponent } from '../types';
+import { localDaTarefa } from './localDaLinha';
 
 /**
  * Duração efetiva de uma tarefa para cálculo de datas (envelope). Quando a tarefa está
@@ -1307,11 +1308,20 @@ export function ensureFullScheduleList(
     budgetItems: BudgetEntry[],
 ): ItemScheduleDetails[] {
     const budgetById = new Map(budgetItems.map(b => [b.id, b]));
-    // Backfill: itens já existentes que ainda não têm phase/subPhase (criados antes desta propagação).
+    // Backfill: itens já existentes que ainda não têm phase/subPhase (criados antes desta propagação)
+    // ou local. LOCAL (F4b dos 5 níveis, 15/12/2026): a tarefa herda torre/pavimento/unidade da linha —
+    // a Planta manda uma linha por pavimento, e a EAP física do cronograma (Bloco › Pavimento ›
+    // Ambiente) as agrupa sozinha. Só preenche o que está VAZIO: local posto à mão na tarefa fica.
     const list = currentItems.map(s => {
-        if (s.phase !== undefined) return s;
         const b = budgetById.get(s.id);
-        return b ? { ...s, phase: b.phase, subPhase: b.subPhase } : s;
+        if (!b) return s;
+        let r = s;
+        if (r.phase === undefined) r = { ...r, phase: b.phase, subPhase: b.subPhase };
+        if (r.location === undefined) {
+            const location = localDaTarefa(b.location);
+            if (location) r = { ...r, location };
+        }
+        return r;
     });
     budgetItems.forEach(item => {
         if (!list.some(s => s.id === item.id)) {
@@ -1329,6 +1339,7 @@ export function ensureFullScheduleList(
                 efficiencyFactor: 1.0,
                 phase: item.phase,
                 subPhase: item.subPhase,
+                ...(localDaTarefa(item.location) ? { location: localDaTarefa(item.location) } : {}),
             });
         }
     });

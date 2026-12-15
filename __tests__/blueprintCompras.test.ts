@@ -160,3 +160,43 @@ describe('precificarInsumos', () => {
     expect(emString.semComposicao).toHaveLength(1);
   });
 });
+
+describe('compras por local (F4b dos 5 níveis): linhas por pavimento', () => {
+  const PAV1 = `bp:${ESTUDO}:AREA_PAREDE:pav~lv1`;
+  const PAV2 = `bp:${ESTUDO}:AREA_PAREDE:pav~lv2`;
+  const naTorre = (id: string, qtd: number, floor: string): BudgetEntry => ({ ...linha(id, qtd, [BLOCO]), location: { tower: 'Torre A', floor } });
+  const ctx = (estoque: number): ContextoDeCompras => ({
+    studyId: ESTUDO, studyName: 'Planta', revision: 2, projectId: 'obra-1', organizationId: 'org-1',
+    dataPadrao: '2026-12-01',
+    // O 2º pavimento começa ANTES na lista do cronograma, mas a ordem da lista não importa: vale a data.
+    tarefas: indexarTarefas([{ id: PAV2, startDate: '2026-11-20' }, { id: PAV1, startDate: '2026-11-01' }]),
+    prazos: [],
+    posicaoLiquida: new Map([['37595', estoque]]),
+  });
+
+  it('o mesmo insumo sai um por pavimento, cada um com a data da SUA tarefa e o local no rótulo', () => {
+    const r = datarInsumos(explodirEmInsumos([naTorre(PAV1, 10, 'Pavimento 1'), naTorre(PAV2, 4, 'Pavimento 2')]), ctx(0));
+    expect(r.map((i) => [i.local, i.quantidade, i.necessarioEm])).toEqual([
+      ['Torre A / Pavimento 1', 130, '2026-11-01'],
+      ['Torre A / Pavimento 2', 52, '2026-11-20'],
+    ]);
+    const plano = linhasDoPlano(explodirEmInsumos([naTorre(PAV1, 10, 'Pavimento 1')]), ctx(0));
+    expect(plano[0].source_budget_item_id).toBe(`${prefixoDeCompras(ESTUDO)}37595@Torre A|Pavimento 1`);
+    expect(plano[0].source_budget_item_id).not.toContain('\u0000');
+    expect(plano[0].source_budget_item_desc).toContain('· Torre A / Pavimento 1 ·');
+  });
+
+  it('linha sem local continua com a chave de sempre (regerar não troca os ids do plano)', () => {
+    const [i] = explodirEmInsumos([linha(P1, 10, [BLOCO])]).insumos;
+    expect(i.chave).toBe('37595');
+    expect(i.local).toBeNull();
+  });
+
+  it('o estoque é UM só: atende primeiro o pavimento que precisa antes, o resto passa ao seguinte', () => {
+    const r = datarInsumos(explodirEmInsumos([naTorre(PAV2, 4, 'Pavimento 2'), naTorre(PAV1, 10, 'Pavimento 1')]), ctx(150));
+    const pav1 = r.find((i) => i.local === 'Torre A / Pavimento 1')!;
+    const pav2 = r.find((i) => i.local === 'Torre A / Pavimento 2')!;
+    expect([pav1.emEstoque, pav1.aComprar]).toEqual([150, 0]);
+    expect([pav2.emEstoque, pav2.aComprar]).toEqual([20, 32]);
+  });
+});

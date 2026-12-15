@@ -57,6 +57,7 @@ type PropsDoCanvas = {
   onMoverSelecao?: (wallIds: string[], boundaryIds: string[], structuralIds: string[], aguaIds: string[], delta: { x: number; y: number }) => void;
   ortogonal?: boolean;
   encaixesAtivos?: ReadonlySet<string>;
+  aberturasEmDestaque?: ReadonlySet<string>;
 };
 const canvas = vi.hoisted(() => ({ props: null as null | PropsDoCanvas }));
 vi.mock('../../components/blueprint/BlueprintCanvas', () => ({
@@ -1939,6 +1940,23 @@ describe('TelaAmbientes · tela enxuta', () => {
     await user.click(botao);
     expect(onPlanoDeExcluirVaos).toHaveBeenCalledWith([vao]);
     expect(props.onRunBatch).toHaveBeenCalledWith(lote);
+  });
+
+  // 15/12/2026: *"não consigo selecionar o vão, não mostra o vão selecionado"* — com a ferramenta ligada, a planta pinta
+  // os vãos livres do pavimento (onde clicar) e o selecionado (o que vai sair); desligada, nenhum destaque.
+  it('"Excluir vão" ligado: a planta destaca os vãos livres do pavimento, e só eles', async () => {
+    const user = userEvent.setup();
+    const { m } = cena();
+    const parede = m.walls.find((w) => w.a.x === 0 && w.b.x === 8000)!.id;
+    let comVao = applyCommand(m, { type: 'AddOpening', wallId: parede, kind: 'passage', offsetMm: 1000, widthMm: 900, heightMm: 2100, sillMm: 0 }).model;
+    comVao = applyCommand(comVao, { type: 'AddOpening', wallId: parede, kind: 'door', offsetMm: 5000, widthMm: 800, heightMm: 2100, sillMm: 0 }).model;
+    const vao = comVao.openings.find((o) => o.kind === 'passage')!.id;
+    montar({ model: comVao, levelId: comVao.levels[0].id, onPlanoDeExcluirVaos: vi.fn(async () => null) });
+    expect(canvas.props?.aberturasEmDestaque ?? new Set()).toEqual(new Set());
+    await user.click(within(ribbon()).getByRole('button', { name: 'Excluir vão' }));
+    expect(canvas.props?.aberturasEmDestaque).toEqual(new Set([vao]));
+    act(() => canvas.props?.onSelecionar?.([vao]));
+    expect(canvas.props?.selectedIds).toEqual([vao]);
   });
 
   it('"Excluir vão" sem a pergunta do editor: desligado dizendo por quê', () => {

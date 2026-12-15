@@ -189,7 +189,8 @@ interface Props {
   /** O nome do uso do ambiente no catálogo da organização — o "onde" da aba Componentes. Ausente = o do app. */
   rotuloDoUso?: RotuloDoUsoNoDesenho;
   /**
-   * A porta para Engenharia › Orçamentos (F2, 13/12/2026): abre o drawer "Planta → Orçamento".
+   * A porta para Engenharia › Orçamentos (F2, 13/12/2026): abre o drawer Orçamento da Planta (destino, de-para e, desde a
+   * F3b dos 5 níveis, "Abrir no orçamento" — as linhas vão pela tela do levantamento, dentro do orçamento).
    * É o MESMO drawer do item Orçamento do menu Quantidades — um lugar só para enviar (§18.1).
    */
   onEnviarAoOrcamento?: () => void;
@@ -435,7 +436,7 @@ export default function TelaQuantitativos({ model, quant, armadura, revisao, ofi
   // Azul sólido só quando é a única ação do cartão: com "Gerar oficial" na tela, o azul é dele (§17).
   const enviarEhPrimario = revisao > 0 && !!oficial;
   const botaoEnviar = onEnviarAoOrcamento && (
-    <span className="shrink-0" title={motivoSemEnvio ?? 'Destino, prévia e aplicar no orçamento da Engenharia'}>
+    <span className="shrink-0" title={motivoSemEnvio ?? 'Destino e de-para da planta, e o atalho para a tela do levantamento no orçamento da Engenharia'}>
       <button
         type="button"
         onClick={onEnviarAoOrcamento}

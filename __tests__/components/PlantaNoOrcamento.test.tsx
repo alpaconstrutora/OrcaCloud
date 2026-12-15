@@ -18,38 +18,10 @@ vi.mock('../../services/plantaDoOrcamento', () => ({
   carregarPlantaDoOrcamento: (...a: unknown[]) => carregarPlantaDoOrcamento(...a),
 }));
 
-// O painel tem a sua suíte (PainelOrcamento.test.tsx, "aberto no orçamento"); aqui basta um dublê que
-// aplica como ele aplicaria: as linhas DIRETAS da prévia (o de-para vai pela tela, por nível — F3).
-const NOVA = {
-  id: 'bp:std-1:camada:p1:c1',
-  group: 'Planta Inteligente',
-  phase: '5 Alvenaria',
-  subPhase: '',
-  quantity: 12,
-  calculationMemory: { variables: { snapshot: 'snap-2' } },
-} as unknown as BudgetEntry;
+// O painel tem a sua suíte (PainelOrcamento.test.tsx); aqui ele é só o conteúdo do drawer "De-para" — desde a F3b
+// nenhum envio sai dele.
 vi.mock('../../components/blueprint/PainelOrcamento', () => ({
-  default: ({ noEditor }: { noEditor?: { aplicar: (n: BudgetEntry[], s: string) => unknown } }) => {
-    const [erro, setErro] = React.useState('');
-    return (
-      <div>
-        <button
-          type="button"
-          onClick={() => {
-            try {
-              noEditor?.aplicar([NOVA], 'std-1');
-              setErro('aplicou');
-            } catch (e) {
-              setErro((e as Error).message);
-            }
-          }}
-        >
-          aplicar-dublê
-        </button>
-        {erro && <p>{erro}</p>}
-      </div>
-    );
-  },
+  default: (props: Record<string, unknown>) => <p>{`painel-de-para${'noEditor' in props || 'onAbrirNoOrcamento' in props ? ' com envio' : ''}`}</p>,
 }));
 
 // A tela do levantamento tem a suíte dela (TelaLevantamentoDaPlanta.test.tsx); aqui, um dublê com as saídas e o
@@ -68,7 +40,9 @@ vi.mock('../../components/TelaLevantamentoDaPlanta', () => ({
     onAbrirDePara,
     aplicar,
     fechado,
+    recarga,
   }: {
+    recarga: number;
     onVoltar: () => void;
     onAbrirDePara: () => void;
     aplicar: (p: { por: BudgetEntry[]; tirar: string[] }, s: string) => { adicionadas: number; atualizadas: number; removidas: number };
@@ -78,6 +52,7 @@ vi.mock('../../components/TelaLevantamentoDaPlanta', () => ({
     return (
       <section aria-label="Levantamento da Planta">
         <p>{fechado ? 'tela-fechada' : 'tela-aberta'}</p>
+        <p>{`recarga ${recarga}`}</p>
         <button
           type="button"
           onClick={() => {
@@ -93,7 +68,7 @@ vi.mock('../../components/TelaLevantamentoDaPlanta', () => ({
         </button>
         {saida && <p>{saida}</p>}
         <button type="button" onClick={onAbrirDePara}>
-          De-para e envio
+          De-para
         </button>
         <button type="button" onClick={onVoltar}>
           Voltar ao orçamento
@@ -104,6 +79,7 @@ vi.mock('../../components/TelaLevantamentoDaPlanta', () => ({
 }));
 
 import { usePlantaNoOrcamento } from '../../components/PlantaNoOrcamento';
+import { pedirAberturaDoLevantamento } from '../../utils/aberturaDoLevantamento';
 import BudgetRibbon, { type BudgetRibbonProps } from '../../components/BudgetRibbon';
 import { BudgetRow } from '../../components/BudgetRow';
 
@@ -119,6 +95,7 @@ const linha = (id: string, extra: Partial<BudgetEntry> = {}) =>
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
   carregarPlantaDoOrcamento.mockResolvedValue(PLANTA);
 });
 
@@ -164,42 +141,47 @@ describe('usePlantaNoOrcamento — o botão "Planta" do orçamento', () => {
     expect(screen.getByRole('button', { name: 'Planta' })).toBeDisabled();
   });
 
-  it('o drawer substitui só as linhas DIRETAS da planta: o de-para (por nível) e as medidas à mão ficam; caminho na EAP', async () => {
-    const budget = [
-      linha('manual'),
-      linha('bp:std-1:camada:velha', { calculationMemory: { variables: { snapshot: 'snap-1' } } }),
-      linha('bp:std-1:map-1:torre~comum', { calculationMemory: { variables: { snapshot: 'snap-2' } } }),
-      linha('bp:std-1:med:forma-1'),
-    ];
-    render(<Editor budgetInicial={budget} settingsIniciais={SETTINGS} />);
-    // A planta publicou a versão 2 e as linhas são da 1: o aviso aparece.
-    expect(await screen.findByText('versão nova 2')).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Planta' }));
-    await userEvent.click(within(screen.getByRole('region', { name: 'Levantamento da Planta' })).getByRole('button', { name: 'De-para e envio' }));
-    const drawer = await screen.findByRole('dialog', { name: /Planta → Orçamento/ });
-    await userEvent.click(within(drawer).getByRole('button', { name: 'aplicar-dublê' }));
-
-    const ids = within(screen.getByTestId('linhas')).getAllByRole('listitem').map((li) => li.textContent);
-    expect(ids).toEqual(['manual', 'bp:std-1:map-1:torre~comum', 'bp:std-1:med:forma-1', 'bp:std-1:camada:p1:c1']);
-    expect(screen.getByTestId('eap').textContent).toContain('["Planta Inteligente",["5 Alvenaria"]]');
-    // As linhas agora são da versão publicada: o aviso some.
-    expect(screen.queryByText(/versão nova/)).toBeNull();
-  });
-
-  it('primeiro envio: a planta é procurada de novo SEM desmontar o drawer (a prévia e o aviso ficam)', async () => {
-    // Achado do roteiro de tela (13/12): a primeira linha da planta passa a citá-la, o hook procura a planta de novo
-    // e, ao voltar a "procurando", o drawer sumia e voltava zerado — sem a prévia e sem o aviso do que foi aplicado.
+  it('F3b: "De-para" abre o drawer só do de-para (sem envio); fechar faz a tela refazer a prévia', async () => {
     render(<Editor budgetInicial={[linha('manual')]} settingsIniciais={SETTINGS} />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Planta' }));
-    await userEvent.click(screen.getByRole('button', { name: 'De-para e envio' }));
-    const drawer = await screen.findByRole('dialog', { name: /Planta → Orçamento/ });
-    await userEvent.click(within(drawer).getByRole('button', { name: 'aplicar-dublê' }));
+    expect(screen.getByText('recarga 0')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'De-para' }));
+    const drawer = await screen.findByRole('dialog', { name: /De-para da planta/ });
+    expect(within(drawer).getByText('painel-de-para')).toBeInTheDocument();
+    await userEvent.click(within(drawer).getAllByRole('button', { name: /Fechar/ }).at(-1)!);
+    expect(await screen.findByText('recarga 1')).toBeInTheDocument();
+  });
+
+  it('primeiro envio pela tela: a planta é procurada de novo SEM desmontar a tela (o aviso do que foi feito fica)', async () => {
+    // Achado do roteiro de tela (13/12): a primeira linha da planta passa a citá-la, o hook procura a planta de novo
+    // e, ao voltar a "procurando", o que estava aberto sumia e voltava zerado.
+    render(<Editor budgetInicial={[linha('manual')]} settingsIniciais={SETTINGS} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Planta' }));
+    await userEvent.click(screen.getByRole('button', { name: 'enviar-por-nível-dublê' }));
 
     await waitFor(() => expect(carregarPlantaDoOrcamento).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
-    expect(within(screen.getByRole('dialog', { name: /Planta → Orçamento/ })).getByText('aplicou')).toBeInTheDocument();
+    expect(screen.getByText('+1 ~0 -0')).toBeInTheDocument();
+  });
+
+  it('F3b: "Abrir no orçamento" da Planta — o orçamento pedido abre direto na tela, uma vez só', async () => {
+    pedirAberturaDoLevantamento('orc-outro');
+    const { unmount } = render(<Editor budgetInicial={[]} settingsIniciais={SETTINGS} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
+    // Pedido para OUTRO orçamento: este não abre a tela (e não consome o pedido alheio).
+    expect(screen.queryByRole('region', { name: 'Levantamento da Planta' })).toBeNull();
+    unmount();
+
+    pedirAberturaDoLevantamento('orc-1');
+    const segundo = render(<Editor budgetInicial={[]} settingsIniciais={SETTINGS} />);
+    expect(await screen.findByRole('region', { name: 'Levantamento da Planta' })).toBeInTheDocument();
+    segundo.unmount();
+
+    render(<Editor budgetInicial={[]} settingsIniciais={SETTINGS} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
+    expect(screen.queryByRole('region', { name: 'Levantamento da Planta' })).toBeNull();
   });
 
   it('F2/F3: "Planta" abre a tela do levantamento (sem o drawer); "Voltar" fecha; "Atualizar" da versão nova também abre a tela', async () => {
@@ -256,16 +238,6 @@ describe('usePlantaNoOrcamento — o botão "Planta" do orçamento', () => {
     expect(within(screen.getByTestId('linhas')).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['bp:std-1:map-1:total']);
   });
 
-  it('orçamento fechado: aplicar recusa com o motivo, nada muda', async () => {
-    const budget = [linha('bp:std-1:velha')];
-    render(<Editor budgetInicial={budget} settingsIniciais={{ ...SETTINGS, budgetStatus: 'Fechado' } as ProjectSettings} />);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
-    await userEvent.click(screen.getByRole('button', { name: 'Planta' }));
-    await userEvent.click(screen.getByRole('button', { name: 'De-para e envio' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'aplicar-dublê' }));
-    expect(await screen.findByText(/fechado: reabra-o/)).toBeInTheDocument();
-    expect(within(screen.getByTestId('linhas')).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['bp:std-1:velha']);
-  });
 });
 
 describe('BudgetRibbon — grupo Planta Inteligente e o aviso de versão nova', () => {

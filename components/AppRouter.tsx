@@ -627,7 +627,10 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
       return (
         <React.Suspense fallback={<Spinner />}>
           {/* A aba Mapa Regulatório leva a trava que a rota `regulatory-maps` levava. */}
-          <BlueprintModule podeVerMapaRegulatorio={isModuleAllowed('canViewImovib', 'incorporacao')} />
+          <BlueprintModule
+            podeVerMapaRegulatorio={isModuleAllowed('canViewImovib', 'incorporacao')}
+            onAbrirOrcamento={(orcamentoId) => void handleLoadProject(orcamentoId, 'analytic')}
+          />
         </React.Suspense>
       );
 

@@ -3,7 +3,8 @@
  * F2 (14/12/2026) — a tela "Levantamento da Planta" no orçamento: lê o levantamento congelado na versão (por
  * `garantir`) e a prévia da MESMA versão, detalha por nível, mostra a situação de cada linha no orçamento aberto, as
  * pendências acima da tabela e a memória de cálculo. F3 (15/12): marcar linhas e Adicionar / Atualizar / Retirar, com
- * a troca de nível e os vínculos mostrados antes. Dados sintéticos — o repositório é público.
+ * a troca de nível e os vínculos mostrados antes. F3b: a aba "Itens do desenho" (família direta), com a mesma barra.
+ * Dados sintéticos — o repositório é público.
  */
 import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -280,11 +281,101 @@ describe('TelaLevantamentoDaPlanta', () => {
     expect(aplicar).not.toHaveBeenCalled();
   });
 
-  it('voltar e De-para e envio chamam quem abriu a tela', async () => {
+  it('voltar e De-para chamam quem abriu a tela', async () => {
     const { onVoltar, onAbrirDePara } = montar();
-    await userEvent.click(screen.getByRole('button', { name: 'De-para e envio' }));
+    await userEvent.click(screen.getByRole('button', { name: 'De-para' }));
     expect(onAbrirDePara).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: 'Voltar ao orçamento' }));
     expect(onVoltar).toHaveBeenCalledTimes(1);
+  });
+
+  describe('F3b — aba "Itens do desenho"', () => {
+    const PAREDE = { code: 'REV-1', description: 'Reboco', unit: 'M2', price: 30 };
+    const VIDRO = { code: 'VID-6', description: 'Vidro 6 mm', unit: 'M2', price: 90 };
+    const CAMADA = 'bp:std-1:camada:REV-1:REVESTIMENTO';
+    const PARTE = 'bp:std-1:esquadria-parte:VIDRO:VID-6';
+    const COM_DESENHO = {
+      ...PREVIA,
+      entries: [
+        ...PREVIA.entries,
+        { id: CAMADA, quantity: 120, sinapiItem: PAREDE, group: 'Planta Inteligente', phase: 'Revestimentos', calculationMemory: { formula: 'área × faces', variables: { areaM2: 120, snapshot: 'snap-3' } } },
+        { id: PARTE, quantity: 4.2, sinapiItem: VIDRO, group: 'Esquadrias — partes', phase: 'Esquadrias', calculationMemory: { variables: { snapshot: 'snap-3' } } },
+      ],
+      divergencias: [{ mapeamentoId: 'camada:GESSO-9', medida: 'CAMADA', itemCode: 'GESSO-9', motivo: 'Item GESSO-9 não encontrado no catálogo (SINAPI nem base própria).' }],
+    };
+    const ORFA = { id: 'bp:std-1:camada:SAIU:REBOCO', quantity: 9, sinapiItem: PAREDE, calculationMemory: { variables: { snapshot: 'snap-2' } } } as unknown as BudgetEntry;
+    const NA_VERSAO = { id: PARTE, quantity: 4.2, sinapiItem: VIDRO, calculationMemory: { variables: { snapshot: 'snap-3' } } } as unknown as BudgetEntry;
+
+    beforeEach(() => preverLancamentos.mockResolvedValue(COM_DESENHO));
+
+    const abrirAba = async () => {
+      const aba = await screen.findByRole('tab', { name: /Itens do desenho/ });
+      await waitFor(() => expect(aba).toHaveTextContent('2'));
+      await userEvent.click(aba);
+    };
+
+    it('lista uma linha por item, pela família, com a situação no orçamento aberto; sem "Detalhar por"', async () => {
+      montar({ budget: [...NO_ORCAMENTO, NA_VERSAO] });
+      await abrirAba();
+      expect(screen.queryByTestId('detalhar-por')).toBeNull();
+      const camada = screen.getByRole('checkbox', { name: 'Selecionar REV-1 · Camadas de parede' }).closest('tr')!;
+      expect(camada).toHaveTextContent(/REV-1 — Reboco.*120 M2.*Fora.*Planta Inteligente › Revestimentos/);
+      const parte = screen.getByRole('checkbox', { name: 'Selecionar VID-6 · Partes da esquadria' }).closest('tr')!;
+      expect(parte).toHaveTextContent(/No orçamento/);
+      // As partes da esquadria num grupo próprio (somam à esquadria: a contagem dobrada fica à vista).
+      expect(screen.getByText('Partes da esquadria', { selector: 'span, td, th, div' })).toBeInTheDocument();
+      expect(screen.getByTestId('resumo-do-desenho')).toHaveTextContent(/1\s*fora.*1\s*no orçamento.*2\s*itens/);
+    });
+
+    it('Adicionar o item marcado aplica só ele, sem pergunta, e audita a aba', async () => {
+      const { aplicar } = montar({ budget: NO_ORCAMENTO });
+      await abrirAba();
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Selecionar REV-1 · Camadas de parede' }));
+      await userEvent.click(within(screen.getByRole('region', { name: 'Ações nas linhas marcadas' })).getByRole('button', { name: 'Adicionar ao orçamento' }));
+      await waitFor(() => expect(aplicar).toHaveBeenCalledTimes(1));
+      const [plano] = aplicar.mock.calls[0] as unknown as [{ por: BudgetEntry[]; tirar: string[] }];
+      expect(plano.por.map((e) => [e.id, e.quantity])).toEqual([[CAMADA, 120]]);
+      expect(plano.tirar).toEqual([]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(recordAudit).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ acao: 'ADICIONAR', aba: 'desenho', nivel: null }) }));
+    });
+
+    it('Retirar e Atualizar desligados com o motivo quando nada marcado está no orçamento; trocar de aba desmarca', async () => {
+      montar({ budget: NO_ORCAMENTO });
+      await abrirAba();
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Selecionar REV-1 · Camadas de parede' }));
+      const barra = screen.getByRole('region', { name: 'Ações nas linhas marcadas' });
+      expect(within(barra).getByRole('button', { name: 'Retirar do orçamento' }).parentElement).toHaveAttribute('title', 'Nenhuma das marcadas está no orçamento');
+      expect(within(barra).getByRole('button', { name: 'Atualizar para esta versão' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('tab', { name: /Medidas/ }));
+      expect(screen.queryByRole('region', { name: 'Ações nas linhas marcadas' })).toBeNull();
+    });
+
+    it('pendências: a linha que a versão não gera mais (com botão para retirar, confirmado) e o material recusado', async () => {
+      const { aplicar } = montar({ budget: [...NO_ORCAMENTO, ORFA] });
+      await abrirAba();
+      const titulo = screen.getByRole('button', { name: /Pendências dos itens do desenho/ });
+      expect(titulo).toHaveTextContent('2 pendências');
+      await userEvent.click(titulo);
+      expect(screen.getByText(/1 linha de item do desenho está no orçamento e esta versão não a\(s\) gera mais/)).toBeInTheDocument();
+      expect(screen.getByText(/Item GESSO-9 não encontrado no catálogo/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Retirar as que a versão não gera' }));
+      const dialogo = await screen.findByRole('dialog');
+      expect(dialogo).toHaveTextContent(/Retirar as linhas que esta versão não gera mais/);
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Retirar as linhas' }));
+      await waitFor(() => expect(aplicar).toHaveBeenCalledTimes(1));
+      expect((aplicar.mock.calls[0] as unknown as [{ tirar: string[] }])[0].tirar).toEqual(['bp:std-1:camada:SAIU:REBOCO']);
+    });
+
+    it('Exportar Excel na aba: a planilha dos itens do desenho', async () => {
+      montar();
+      await abrirAba();
+      await userEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }));
+      await waitFor(() => expect(writeFile).toHaveBeenCalledTimes(1));
+      const [livro, nome] = writeFile.mock.calls[0] as [{ folhas: { aoa: unknown[][] }[] }, string];
+      expect(nome).toBe('levantamento-planta-v3-itens-do-desenho.xlsx');
+      expect(livro.folhas[0].aoa).toHaveLength(3);
+      expect(livro.folhas[0].aoa[1]).toEqual(expect.arrayContaining(['Camadas de parede', 'REV-1', 'Reboco', 120, 'M2', 'Fora']));
+    });
   });
 });

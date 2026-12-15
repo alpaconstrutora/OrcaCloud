@@ -305,16 +305,20 @@ export function planoDoEnvio(acao: AcaoDoEnvio, linhas: readonly LinhaDoEnvio[],
 /**
  * Aplica o plano ao orçamento: tira os ids de `tirar`, regrava NO LUGAR a linha que volta com o mesmo id (o que a
  * pessoa pôs nela à mão — BDI, centro de custo, responsável, anexos — fica; quantidade, item, etapa e memória vêm da
- * versão) e acrescenta as novas no fim. Só toca linhas do de-para DESTA planta: o resto do orçamento (à mão, outra
- * planta, a família direta, as medidas à mão) não é tocado, e pedir para tocá-lo é erro.
+ * versão) e acrescenta as novas no fim. Só toca linhas DESTA planta que a tela envia — o de-para (por nível) e os itens
+ * do desenho (família direta, F3b): o resto do orçamento (à mão, outra planta, as medidas à mão) não é tocado, e pedir
+ * para tocá-lo é erro.
  */
 export function aplicarPorId(
   orcamento: readonly BudgetEntry[],
   plano: Pick<PlanoDoEnvio, 'por' | 'tirar'>,
   studyId: string,
 ): { budget: BudgetEntry[]; adicionadas: number; atualizadas: number; removidas: number } {
-  const fora = [...plano.por.map((e) => String(e.id)), ...plano.tirar].find((id) => familiaDaLinha(id, studyId) !== 'DE_PARA');
-  if (fora) throw new Error(`Linha "${fora}" não é do de-para da planta ${studyId}: o envio por nível não a toca.`);
+  const fora = [...plano.por.map((e) => String(e.id)), ...plano.tirar].find((id) => {
+    const f = familiaDaLinha(id, studyId);
+    return f !== 'DE_PARA' && f !== 'DIRETO';
+  });
+  if (fora) throw new Error(`Linha "${fora}" não é do de-para nem dos itens do desenho da planta ${studyId}: o envio da tela não a toca.`);
   const novas = new Map(plano.por.map((e) => [String(e.id), e]));
   const tirar = new Set(plano.tirar);
   let atualizadas = 0;

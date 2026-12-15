@@ -7,6 +7,7 @@ import { FilterPopover } from './ui/FilterPopover';
 import { SeletorDeEscopo } from './ui/SeletorDeEscopo';
 import { ResumoDoEscopo } from './ui/ResumoDoEscopo';
 import { SecaoRecolhivel } from './reconciliation/SecaoRecolhivel';
+import { TabsBar } from './ui/TabsBar';
 import type { PlantaDoOrcamento } from '../services/plantaDoOrcamento';
 import { blueprintSnapshotLevantamentoService } from '../services/blueprintSnapshotLevantamentoService';
 import { preverLancamentos, referenciaDoOrcamento, vinculosDasLinhas, type LinhaQueSaiComVinculo, type PreviaOrcamento } from '../services/blueprintBudgetService';
@@ -22,6 +23,7 @@ import {
   type ContextoDoEnvio,
   type PlanoDoEnvio,
 } from '../utils/blueprintEnvioPorNivel';
+import { linhasDoDesenho, orfasDoDesenho, planilhaDoDesenho, planoDoDesenho, type LinhaDoDesenho } from '../utils/blueprintItensDoDesenho';
 import { NIVEIS_DO_LEVANTAMENTO, type Levantamento, type NivelDoLevantamento } from '../utils/blueprintLevantamento';
 import {
   ROTULO_DA_SITUACAO,
@@ -48,8 +50,12 @@ import {
  *
  * F3 (15/12/2026): a pessoa marca linhas e Adiciona, Atualiza ou Retira — o que marcou, no nível em que está
  * (`utils/blueprintEnvioPorNivel.ts`). Grava no ESTADO do editor (`aplicar`), e o salvamento automático dele leva ao
- * banco, como o drawer fazia. O drawer "De-para e envio" fica com o de-para e com o envio do que o desenho já diz o item
- * (camadas, esquadrias, peças), que não passa pelo levantamento.
+ * banco, como o drawer fazia.
+ *
+ * F3b (15/12/2026): duas abas. "Medidas (de-para)" é o levantamento por nível; "Itens do desenho" é a família direta —
+ * o que o desenho já diz o item (camadas, esquadrias, peças, instalações) —, que antes só ia pelo drawer, inteira
+ * (`utils/blueprintItensDoDesenho.ts`). As duas com a mesma barra de lote e a mesma gravação por id. O drawer virou só o
+ * "De-para" (cadastro, sugestão, composições); nenhum envio sai mais dele.
  *
  * Tela cheia por cima do editor (`fixed inset-0`, a mesma mecânica da tela cheia do orçamento): o editor continua
  * montado e não perde expansão, rolagem nem edição. Sem animação de entrada — um `transform` na raiz prenderia o
@@ -78,6 +84,17 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'unidade', label: 'Unidade', sortable: true, width: 130, defaultHidden: true },
 ];
 
+const COLUNAS_DO_DESENHO: StandardTableColumn[] = [
+  { key: 'item', label: 'Item', sortable: true, width: 320 },
+  { key: 'familia', label: 'Família', sortable: true, width: 190 },
+  { key: 'quantidade', label: 'Quantidade', sortable: true, width: 150, align: 'right' },
+  { key: 'situacao', label: 'Situação no orçamento', sortable: true, width: 190 },
+  { key: 'etapa', label: 'Etapa', sortable: true, width: 220 },
+  { key: 'local', label: 'Ambiente', sortable: true, width: 170, defaultHidden: true },
+];
+
+type Aba = 'medidas' | 'desenho';
+
 /** Na memória de cálculo, quantos elementos à vista antes de "e mais N". */
 const ELEMENTOS_NA_MEMORIA = 50;
 
@@ -94,8 +111,9 @@ export interface TelaLevantamentoDaPlantaProps {
   /** O orçamento aberto no editor (a situação compara com ele, ao vivo). */
   budget: BudgetEntry[];
   onVoltar: () => void;
+  /** Abre o "De-para" (cadastro medida → item, sugestão, composições por peça) por cima da tela. */
   onAbrirDePara: () => void;
-  /** Muda quando o drawer do de-para fecha: o de-para pode ter mudado, a prévia é refeita. */
+  /** Muda quando o de-para fecha: ele pode ter mudado, a prévia é refeita. */
   recarga: number;
   /** O orçamento está Fechado: nada daqui o altera (os botões dizem por quê). */
   fechado: boolean;
@@ -104,6 +122,9 @@ export interface TelaLevantamentoDaPlantaProps {
 }
 
 const NO_ORCAMENTO: ReadonlySet<SituacaoNoOrcamento> = new Set(['NO_ORCAMENTO', 'VERSAO_ANTERIOR', 'QUANTIDADE_MUDOU']);
+
+/** As situações que um item do desenho pode ter (não há "sem item" nem nível). */
+const SITUACOES_DO_DESENHO = SITUACOES.filter((s): s is SituacaoNoOrcamento => s === 'QUANTIDADE_MUDOU' || s === 'VERSAO_ANTERIOR' || s === 'FORA' || s === 'NO_ORCAMENTO');
 
 const MOTIVO_FECHADO = 'O orçamento está fechado: reabra-o ("Em Andamento") para mudar as linhas';
 
@@ -134,6 +155,8 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
   const [filtroSituacao, setFiltroSituacao] = usePersistedState<SituacaoNoOrcamento | ''>('orcamento:levantamento:situacao', '');
   const [abertas, setAbertas] = useState<Set<string>>(() => new Set());
   const [exportando, setExportando] = useState(false);
+  const [aba, setAba] = usePersistedState<Aba>('orcamento:levantamento:aba', 'medidas');
+  const [filtroDoDesenho, setFiltroDoDesenho] = usePersistedState<SituacaoNoOrcamento | ''>('orcamento:levantamento:desenho:situacao', '');
   const [selecionadas, setSelecionadas] = useState<Set<string>>(() => new Set());
   const [ocupado, setOcupado] = useState(false);
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -196,29 +219,62 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
     return { linhas: todas.length, n };
   }, [todas]);
 
-  // Trocar de nível troca as linhas: a marcação do nível anterior não vale neste.
-  useEffect(() => setSelecionadas(new Set()), [nivel]);
+  /** F3b: a família direta (o desenho já diz o item), linha a linha, com a situação no orçamento aberto. */
+  const doDesenho = useMemo(
+    () => (pronto ? linhasDoDesenho(pronto.previa.entries, budget, planta.study.id, pronto.previa.contexto.snapshotId) : []),
+    [pronto, budget, planta.study.id],
+  );
+  const orfasDesenho = useMemo(() => (pronto ? orfasDoDesenho(pronto.previa.entries, budget, planta.study.id) : []), [pronto, budget, planta.study.id]);
+  const linhasDesenho = useMemo(() => (filtroDoDesenho ? doDesenho.filter((l) => l.situacao === filtroDoDesenho) : doDesenho), [doDesenho, filtroDoDesenho]);
+  /** As recusas da prévia que não são de um de-para: material do desenho sem item no catálogo ou com unidade que não casa. */
+  const recusasDoDesenho = useMemo(
+    () => (pronto ? pronto.previa.divergencias.filter((d) => !d.parcial && !pronto.previa.mapeamentos.some((m) => m.id === d.mapeamentoId)) : []),
+    [pronto],
+  );
+  const pendenciasDoDesenho = useMemo(
+    () => [
+      ...(orfasDesenho.length > 0
+        ? [{ id: 'orfas', texto: `${plural(orfasDesenho.length, 'linha de item do desenho está', 'linhas de itens do desenho estão')} no orçamento e esta versão não a(s) gera mais (o material ou a peça saiu do desenho).` }]
+        : []),
+      ...recusasDoDesenho.map((d, i) => ({ id: `recusa-${i}`, texto: d.motivo })),
+    ],
+    [orfasDesenho, recusasDoDesenho],
+  );
+  const porSituacaoDoDesenho = useMemo(() => {
+    const n = new Map<SituacaoNoOrcamento, number>();
+    for (const l of doDesenho) n.set(l.situacao, (n.get(l.situacao) ?? 0) + 1);
+    return { linhas: doDesenho.length, n };
+  }, [doDesenho]);
+
+  // Trocar de nível ou de aba troca as linhas: a marcação de antes não vale aqui.
+  useEffect(() => setSelecionadas(new Set()), [nivel, aba]);
   const marcadas = useMemo(() => todas.filter((l) => selecionadas.has(l.id)), [todas, selecionadas]);
+  const marcadasDesenho = useMemo(() => doDesenho.filter((l) => selecionadas.has(l.id)), [doDesenho, selecionadas]);
+  const situacoesMarcadas: SituacaoNoOrcamento[] = aba === 'desenho' ? marcadasDesenho.map((l) => l.situacao) : marcadas.map((l) => l.situacao);
 
   /** Por que cada ação está desligada para as marcadas; `null` = ligada. */
   const motivoDesligado = (acao: AcaoDoEnvio): string | null => {
     if (fechado) return MOTIVO_FECHADO;
     if (ocupado) return 'Aguarde: aplicando';
-    const noOrcamento = marcadas.filter((l) => NO_ORCAMENTO.has(l.situacao));
+    const noOrcamento = situacoesMarcadas.filter((s) => NO_ORCAMENTO.has(s));
     if (acao === 'ADICIONAR')
-      return marcadas.every((l) => l.situacao === 'NO_ORCAMENTO') ? 'As marcadas já estão no orçamento, iguais a esta versão' : null;
+      return situacoesMarcadas.every((s) => s === 'NO_ORCAMENTO') ? 'As marcadas já estão no orçamento, iguais a esta versão' : null;
     if (noOrcamento.length === 0) return 'Nenhuma das marcadas está no orçamento';
-    if (acao === 'ATUALIZAR' && noOrcamento.every((l) => l.situacao === 'NO_ORCAMENTO')) return 'As marcadas já estão iguais a esta versão';
+    if (acao === 'ATUALIZAR' && noOrcamento.every((s) => s === 'NO_ORCAMENTO')) return 'As marcadas já estão iguais a esta versão';
     return null;
   };
 
   /** Monta o plano, mostra o que sai (com os vínculos) e aplica no orçamento aberto. */
   const executar = async (acao: AcaoDoEnvio | 'ORFAS') => {
     if (!ctx || !indice || !pronto) return;
+    const desenho = aba === 'desenho';
+    const orfas = desenho ? orfasDesenho : indice.orfas;
     const plano: PlanoDoEnvio =
       acao === 'ORFAS'
-        ? { por: [], tirar: indice.orfas.map((e) => String(e.id)), trocas: [], ignoradas: 0 }
-        : planoDoEnvio(acao, marcadas, budget, ctx);
+        ? { por: [], tirar: orfas.map((e) => String(e.id)), trocas: [], ignoradas: 0 }
+        : desenho
+          ? planoDoDesenho(acao, marcadasDesenho)
+          : planoDoEnvio(acao, marcadas, budget, ctx);
     if (plano.por.length === 0 && plano.tirar.length === 0) {
       showToast('Nada a mudar no orçamento com as linhas marcadas.', 'error');
       return;
@@ -228,7 +284,8 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
       if (plano.tirar.length > 0 || plano.trocas.length > 0) {
         let vinculos: LinhaQueSaiComVinculo[] | null = null;
         try {
-          vinculos = await vinculosDasLinhas(orcamentoId, plano.tirar.map((id) => indice.porId.get(id)).filter((e): e is BudgetEntry => !!e));
+          const porId = new Map(budget.map((e) => [String(e.id), e]));
+          vinculos = await vinculosDasLinhas(orcamentoId, plano.tirar.map((id) => porId.get(id)).filter((e): e is BudgetEntry => !!e));
         } catch (e) {
           console.warn('vínculos das linhas que saem:', e);
         }
@@ -243,7 +300,7 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
           .filter(Boolean)
           .join(' ');
         const ok = await confirmar({
-          title: acao === 'ORFAS' ? 'Retirar as linhas do de-para apagado?' : `${ROTULO_DA_ACAO[acao]}?`,
+          title: acao === 'ORFAS' ? (desenho ? 'Retirar as linhas que esta versão não gera mais?' : 'Retirar as linhas do de-para apagado?') : `${ROTULO_DA_ACAO[acao]}?`,
           message: mensagem,
           variant: acao === 'RETIRAR' || acao === 'ORFAS' || (vinculos?.length ?? 0) > 0 || vinculos === null ? 'warning' : 'default',
           confirmLabel: acao === 'ORFAS' ? 'Retirar as linhas' : ROTULO_DA_ACAO[acao],
@@ -269,7 +326,8 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
           snapshot_id: pronto.previa.contexto.snapshotId,
           revision: pronto.previa.contexto.revision,
           acao: acao === 'ORFAS' ? 'RETIRAR_ORFAS' : acao,
-          nivel,
+          aba,
+          nivel: desenho ? null : nivel,
           adicionadas: r.adicionadas,
           atualizadas: r.atualizadas,
           removidas: r.removidas,
@@ -296,8 +354,13 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
     try {
       const XLSX = await import('xlsx');
       const livro = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(livro, XLSX.utils.aoa_to_sheet(planilhaDoLevantamento(linhas)), 'Levantamento');
-      XLSX.writeFile(livro, `levantamento-planta-v${planta.ultimaRevisao}-${ROTULO_DO_NIVEL[nivel].toLowerCase()}.xlsx`);
+      if (aba === 'desenho') {
+        XLSX.utils.book_append_sheet(livro, XLSX.utils.aoa_to_sheet(planilhaDoDesenho(linhasDesenho, ROTULO_DA_SITUACAO)), 'Itens do desenho');
+        XLSX.writeFile(livro, `levantamento-planta-v${planta.ultimaRevisao}-itens-do-desenho.xlsx`);
+      } else {
+        XLSX.utils.book_append_sheet(livro, XLSX.utils.aoa_to_sheet(planilhaDoLevantamento(linhas)), 'Levantamento');
+        XLSX.writeFile(livro, `levantamento-planta-v${planta.ultimaRevisao}-${ROTULO_DO_NIVEL[nivel].toLowerCase()}.xlsx`);
+      }
     } finally {
       setExportando(false);
     }
@@ -310,7 +373,16 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
   const motivoSemExportar = !snapshotId
     ? 'A planta ainda não publicou uma versão'
     : !pronto
-      ? 'Aguarde o levantamento carregar' : linhas.length === 0 ? 'Nenhuma linha para exportar neste nível e filtro' : null;
+      ? 'Aguarde o levantamento carregar'
+      : (aba === 'desenho' ? linhasDesenho : linhas).length === 0
+        ? aba === 'desenho' ? 'Nenhum item do desenho com este filtro' : 'Nenhuma linha para exportar neste nível e filtro'
+        : null;
+  const tituloDoExportar =
+    motivoSemExportar ??
+    (aba === 'desenho'
+      ? `Exporta os ${linhasDesenho.length} item(ns) do desenho${filtroDoDesenho ? ' com o filtro de situação' : ''}`
+      : `Exporta as ${linhas.length} linha(s) do nível ${ROTULO_DO_NIVEL[nivel]}${filtroSituacao ? ' com o filtro de situação' : ''}`);
+  const nMarcadas = aba === 'desenho' ? marcadasDesenho.length : marcadas.length;
 
   const BOTAO = 'inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-gray-200 bg-white px-3.5 text-[13px] font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -337,7 +409,7 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
             <p className="text-gray-500 text-sm mt-1.5 font-medium ml-12">{subtitulo}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 ml-auto">
-            <span className="inline-flex" title={motivoSemExportar ?? `Exporta as ${linhas.length} linha(s) do nível ${ROTULO_DO_NIVEL[nivel]}${filtroSituacao ? ' com o filtro de situação' : ''}`}>
+            <span className="inline-flex" title={tituloDoExportar}>
               <button type="button" onClick={exportar} disabled={!!motivoSemExportar || exportando} className={BOTAO}>
                 <FileSpreadsheet className="w-[15px] h-[15px]" />
                 {exportando ? 'Exportando…' : 'Exportar Excel'}
@@ -346,11 +418,11 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
             <button
               type="button"
               onClick={onAbrirDePara}
-              title="O de-para dos itens (medida → item do catálogo) e o envio do que o desenho já diz o item: camadas, esquadrias, peças e instalações"
+              title="O de-para dos itens (medida → item do catálogo), a sugestão de itens e as composições por peça"
               className={BOTAO}
             >
               <Link2 className="w-[15px] h-[15px]" />
-              De-para e envio
+              De-para
             </button>
           </div>
         </div>
@@ -373,6 +445,17 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
           </div>
         ) : (
           <div>
+            <TabsBar<Aba>
+              rotulo="O que veio da planta"
+              value={aba}
+              onChange={setAba}
+              tabs={[
+                { id: 'medidas', label: 'Medidas (de-para)', badge: pronto ? todas.length : undefined, badgeTitulo: `Linhas no nível ${ROTULO_DO_NIVEL[nivel]}` },
+                { id: 'desenho', label: 'Itens do desenho', badge: pronto ? doDesenho.length : undefined, badgeTitulo: 'Itens que o desenho já diz (camadas, esquadrias, peças, instalações)' },
+              ]}
+            />
+            {aba === 'medidas' ? (
+              <>
             {/* Escopo (§19.1.1): o seletor à esquerda, o resumo em texto à direita. */}
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mb-3">
               <SeletorDeEscopo<NivelDoLevantamento>
@@ -645,15 +728,166 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
                     }
               }
             />
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mb-3">
+                  <p className="text-sm text-gray-600 max-w-[80ch]">
+                    O que o desenho já diz o item: camadas de parede, acabamentos, esquadrias e as partes delas, guarda-corpos, estrutura, instalações, escada e componentes. Uma linha por item, da planta inteira.
+                  </p>
+                  {pronto && doDesenho.length > 0 && (
+                    <ResumoDoEscopo
+                      data-testid="resumo-do-desenho"
+                      partes={SITUACOES_DO_DESENHO.filter((s) => porSituacaoDoDesenho.n.get(s)).map((s) => ({
+                        valor: String(porSituacaoDoDesenho.n.get(s)),
+                        rotulo: ROTULO_DA_SITUACAO[s].toLowerCase(),
+                        titulo: `Itens do desenho na situação "${ROTULO_DA_SITUACAO[s]}"`,
+                      }))}
+                      total={porSituacaoDoDesenho.n.size > 1 ? { valor: String(porSituacaoDoDesenho.linhas), rotulo: porSituacaoDoDesenho.linhas === 1 ? 'item' : 'itens' } : undefined}
+                    />
+                  )}
+                </div>
+
+                {pendenciasDoDesenho.length > 0 && (
+                  <div className="mb-3">
+                    <SecaoRecolhivel
+                      chave="orcamento-levantamento-pendencias-desenho"
+                      icone={<ClipboardList className="w-4 h-4 text-amber-600 shrink-0" />}
+                      titulo="Pendências dos itens do desenho"
+                      resumo={`${pendenciasDoDesenho.length} ${pendenciasDoDesenho.length === 1 ? 'pendência' : 'pendências'}`}
+                      acoes={
+                        orfasDesenho.length > 0 ? (
+                          <span className="inline-flex" title={fechado ? MOTIVO_FECHADO : 'Tira do orçamento as linhas de itens do desenho que esta versão não gera mais'}>
+                            <button
+                              type="button"
+                              onClick={() => void executar('ORFAS')}
+                              disabled={fechado || ocupado}
+                              className="h-8 px-2 rounded-[6px] text-sm font-medium text-blue-600 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              Retirar as que a versão não gera
+                            </button>
+                          </span>
+                        ) : undefined
+                      }
+                    >
+                      <ul className="divide-y divide-gray-100">
+                        {pendenciasDoDesenho.map((p) => (
+                          <li key={p.id} className="px-4 py-2.5 text-sm text-gray-700">
+                            {p.texto}
+                          </li>
+                        ))}
+                      </ul>
+                    </SecaoRecolhivel>
+                  </div>
+                )}
+
+                <StandardTable<LinhaDoDesenho>
+                  storageKey="orcamento:levantamento-da-planta:desenho"
+                  columns={COLUNAS_DO_DESENHO}
+                  rows={linhasDesenho}
+                  rowKey={(l) => l.id}
+                  loading={carga.estado === 'carregando'}
+                  searchText={(l) => `${l.entrada.sinapiItem?.code ?? ''} ${l.entrada.sinapiItem?.description ?? ''} ${l.rotuloDaFamilia} ${l.entrada.phase ?? ''} ${l.entrada.location?.room ?? ''} ${ROTULO_DA_SITUACAO[l.situacao]}`}
+                  searchPlaceholder="Buscar item, família ou etapa…"
+                  filters={
+                    <FilterPopover<SituacaoNoOrcamento | ''>
+                      label="Situação"
+                      value={filtroDoDesenho}
+                      onChange={setFiltroDoDesenho}
+                      options={[{ value: '', label: 'Todas' }, ...SITUACOES_DO_DESENHO.map((s) => ({ value: s, label: ROTULO_DA_SITUACAO[s] }))]}
+                    />
+                  }
+                  pagination={{ defaultPageSize: 100 }}
+                  selection={{
+                    selected: selecionadas,
+                    onChange: setSelecionadas,
+                    label: (l) => `Selecionar ${l.entrada.sinapiItem?.code ?? l.id} · ${l.rotuloDaFamilia}`,
+                  }}
+                  sortValue={(key, l) => {
+                    if (key === 'item') return `${l.entrada.sinapiItem?.code ?? ''} ${l.entrada.sinapiItem?.description ?? ''}`;
+                    if (key === 'familia') return l.rotuloDaFamilia;
+                    if (key === 'quantidade') return l.entrada.quantity;
+                    if (key === 'situacao') return SITUACOES.indexOf(l.situacao);
+                    if (key === 'etapa') return `${l.entrada.group ?? ''} ${l.entrada.phase ?? ''}`;
+                    if (key === 'local') return l.entrada.location?.room ?? '';
+                    return null;
+                  }}
+                  renderCell={(key, l) => {
+                    const item = l.entrada.sinapiItem;
+                    if (key === 'item') {
+                      const texto = item ? `${item.code} — ${item.description}` : l.id;
+                      return (
+                        <span className="block truncate text-sm font-normal text-gray-700" title={texto}>
+                          {texto}
+                        </span>
+                      );
+                    }
+                    if (key === 'familia') return <span className="block truncate text-sm font-normal text-gray-700">{l.rotuloDaFamilia}</span>;
+                    if (key === 'quantidade') {
+                      const memoria = l.entrada.calculationMemory;
+                      const titulo = [memoria?.formula, ...Object.entries(memoria?.variables ?? {}).filter(([k]) => k !== 'snapshot').map(([k, v]) => `${k} = ${v}`)].filter(Boolean).join('\n');
+                      return (
+                        <span className="text-sm font-normal text-gray-700 tabular-nums whitespace-nowrap" title={titulo || undefined}>
+                          {`${l.entrada.quantity.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ${item?.unit ?? ''}`}
+                        </span>
+                      );
+                    }
+                    if (key === 'situacao')
+                      return (
+                        <span className={`block truncate text-sm font-normal ${COR_DA_SITUACAO[l.situacao]}`} title={l.detalhe}>
+                          {ROTULO_DA_SITUACAO[l.situacao]}
+                        </span>
+                      );
+                    const texto = key === 'etapa' ? [l.entrada.group, l.entrada.phase].filter(Boolean).join(' › ') : l.entrada.location?.room ?? '';
+                    return (
+                      <span className="block truncate text-sm font-normal text-gray-700" title={texto || undefined}>
+                        {texto || '—'}
+                      </span>
+                    );
+                  }}
+                  agrupamento={{
+                    opcoes: [
+                      { value: 'familia', label: 'Família' },
+                      { value: 'situacao', label: 'Situação no orçamento' },
+                      { value: 'etapa', label: 'Etapa' },
+                    ],
+                    padrao: 'familia',
+                    title: 'Agrupar os itens do desenho',
+                    chave: (campo, l) => {
+                      if (campo === 'familia') return { key: l.familia, label: l.rotuloDaFamilia };
+                      if (campo === 'situacao') return { key: l.situacao, label: ROTULO_DA_SITUACAO[l.situacao] };
+                      const etapa = [l.entrada.group, l.entrada.phase].filter(Boolean).join(' › ');
+                      return etapa ? { key: etapa, label: etapa } : null;
+                    },
+                    semRotulo: () => 'Sem etapa',
+                    ordem: (campo) => (campo === 'situacao' ? [...SITUACOES] : campo === 'familia' ? 'aparicao' : 'rotulo'),
+                  }}
+                  empty={
+                    doDesenho.length === 0
+                      ? {
+                          icon: <Inbox className="w-12 h-12 text-gray-300 mx-auto mb-4" />,
+                          title: 'Nenhum item que o desenho já diz',
+                          subtitle: 'A versão publicada não tem material vinculado no desenho (camadas, esquadrias, guarda-corpos, instalações…). As medidas vão pela aba "Medidas (de-para)".',
+                        }
+                      : {
+                          icon: <Inbox className="w-12 h-12 text-gray-300 mx-auto mb-4" />,
+                          title: 'Nenhum item com este filtro',
+                          subtitle: 'Troque a situação.',
+                          acao: { rotulo: 'Mostrar todas as situações', onClick: () => setFiltroDoDesenho(''), desligadoPor: filtroDoDesenho ? undefined : 'Nenhum filtro de situação ligado' },
+                        }
+                  }
+                />
+              </>
+            )}
 
             {/* §10: barra de lote fixa no rodapé, azul. Os botões desligados dizem por quê. */}
-            {marcadas.length > 0 && (
+            {nMarcadas > 0 && (
               <div
                 role="region"
                 aria-label="Ações nas linhas marcadas"
                 className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex flex-wrap items-center gap-3 p-4 bg-blue-600 text-white rounded-2xl shadow-lg shadow-blue-900/20 max-w-[calc(100vw-2rem)]"
               >
-                <span className="flex-1 text-sm font-bold whitespace-nowrap">{plural(marcadas.length, 'linha marcada', 'linhas marcadas')}</span>
+                <span className="flex-1 text-sm font-bold whitespace-nowrap">{plural(nMarcadas, 'linha marcada', 'linhas marcadas')}</span>
                 {(['ADICIONAR', 'ATUALIZAR', 'RETIRAR'] as const).map((acao) => {
                   const motivo = motivoDesligado(acao);
                   return (

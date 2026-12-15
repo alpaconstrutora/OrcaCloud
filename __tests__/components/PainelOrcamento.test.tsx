@@ -141,14 +141,14 @@ beforeEach(() => {
   eapDoOrcamento.mockResolvedValue([]);
 });
 
-async function montar(over: Partial<BlueprintStudy> = {}) {
+async function montar(over: Partial<BlueprintStudy> = {}, onAbrirNoOrcamento?: (id: string) => void) {
   const { default: PainelOrcamento } = await import(
     '../../components/blueprint/PainelOrcamento'
   );
   const { ConfirmProvider } = await import('../../components/ui/confirm');
   render(
     <ConfirmProvider>
-      <PainelOrcamento study={{ ...study, ...over }} revisao={1} dirty={false} />
+      <PainelOrcamento study={{ ...study, ...over }} revisao={1} dirty={false} onAbrirNoOrcamento={onAbrirNoOrcamento} />
     </ConfirmProvider>,
   );
   await waitFor(() => expect(listMappings).toHaveBeenCalled());
@@ -221,61 +221,32 @@ describe('PainelOrcamento · o que o painel oferece', () => {
     expect(screen.getByText(/cotado em "M"/)).toBeInTheDocument();
   });
 
-  it('sem obra vinculada, Aplicar não fica habilitado', async () => {
-    // O estudo sem `project_id` não tem orçamento onde escrever. Oferecer o botão
-    // habilitado seria prometer uma ação que só pode falhar.
-    preverLancamentos.mockResolvedValue({
-      entries: [
-        {
-          id: 'bp:std_1:camada:c1',
-          sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 },
-          quantity: 10.97,
-          phase: '',
-          group: 'Planta Inteligente',
-        },
-      ],
-      divergencias: [],
-      contexto: CONTEXTO,
-      totalEstimado: 548.5,
-      cobertura: COBERTURA,
-    });
-
-    await montar();
-    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-
-    const aplicar = await screen.findByRole('button', { name: /aplicar no orçamento/i });
-    expect(aplicar).toBeDisabled();
-    expect(await screen.findByText(/escolha o orçamento/i)).toBeInTheDocument();
+  it('F3b: sem destino, "Abrir no orçamento" fica desligado e diz por quê; o painel não envia nada', async () => {
+    // O estudo sem orçamento de destino não tem onde abrir. As linhas vão ao orçamento pela tela do levantamento,
+    // dentro dele — o painel não tem mais "Aplicar".
+    const abrir = vi.fn();
+    await montar({}, abrir);
+    const botao = await screen.findByRole('button', { name: /abrir no orçamento/i });
+    expect(botao).toBeDisabled();
+    expect(botao.parentElement).toHaveAttribute('title', expect.stringMatching(/Escolha antes o orçamento de destino/));
+    expect(screen.queryByRole('button', { name: /aplicar no orçamento/i })).toBeNull();
   });
 
-  it('com obra vinculada, Aplicar chama o serviço e relata a substituição', async () => {
-    preverLancamentos.mockResolvedValue({
-      entries: [
-        {
-          id: 'bp:std_1:camada:c1',
-          sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 },
-          quantity: 10.97,
-          phase: '',
-          group: 'Planta Inteligente',
-        },
-      ],
-      divergencias: [],
-      contexto: CONTEXTO,
-      totalEstimado: 548.5,
-      cobertura: COBERTURA,
-    });
-    aplicarNoProjeto.mockResolvedValue({ removidas: 3, adicionadas: 1, total: 4 });
+  it('F3b: com destino, "Abrir no orçamento" leva ao orçamento de destino (a tela do levantamento abre lá)', async () => {
+    const abrir = vi.fn();
+    await montar({ project_id: 'prj_1' }, abrir);
+    const botao = await screen.findByRole('button', { name: /abrir no orçamento/i });
+    await waitFor(() => expect(botao).toBeEnabled());
+    expect(botao.parentElement).toHaveAttribute('title', expect.stringMatching(/Residencial Alfa/));
+    await userEvent.click(botao);
+    expect(abrir).toHaveBeenCalledWith('prj_1');
+    expect(aplicarNoProjeto).not.toHaveBeenCalled();
+  });
 
+  it('F3b: dentro do orçamento (sem quem abra), o painel não oferece "Abrir no orçamento"', async () => {
     await montar({ project_id: 'prj_1' });
-    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-    const aplicar = await screen.findByRole('button', { name: /aplicar no orçamento/i });
-    // Liga depois de conferir o que sai com vínculo (F2).
-    await waitFor(() => expect(aplicar).toBeEnabled());
-    await userEvent.click(aplicar);
-
-    await waitFor(() => expect(aplicarNoProjeto).toHaveBeenCalledWith('prj_1', expect.any(Array), CONTEXTO, 'DIRETO'));
-    // Substituir 3 linhas é informação que o usuário precisa VER, não deduzir.
-    expect(await screen.findByText(/substituindo 3/i)).toBeInTheDocument();
+    await screen.findByTestId('destino-do-orcamento');
+    expect(screen.queryByTestId('abrir-no-orcamento')).toBeNull();
   });
 
   it('com destino, a prévia orça pela UF/encargos/competência DO ORÇAMENTO', async () => {
@@ -332,12 +303,12 @@ describe('PainelOrcamento · o que o painel oferece', () => {
 
     await montar({ project_id: 'prj_1' });
     await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-    expect(await screen.findByText(/Total estimado/i)).toBeInTheDocument();
+    expect(await screen.findByTestId('cobertura-orcamento')).toBeInTheDocument();
 
     listMappings.mockResolvedValue([]);
     await userEvent.click(screen.getByRole('button', { name: /remover mapeamento/i }));
 
-    await waitFor(() => expect(screen.queryByText(/Total estimado/i)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('cobertura-orcamento')).not.toBeInTheDocument());
   });
 
   it('a medida escolhida explica o que é, e mostra a dimensão', async () => {
@@ -379,7 +350,7 @@ describe('PainelOrcamento · vincular a obra', () => {
       cobertura: COBERTURA,
     });
 
-    await montar();
+    await montar({}, vi.fn());
     const user = userEvent.setup();
 
     // Espera a OPÇÃO, não o seletor: a lista chega depois do destino resolvido.
@@ -393,8 +364,7 @@ describe('PainelOrcamento · vincular a obra', () => {
       expect(screen.queryByLabelText(/orçamento a vincular/i)).not.toBeInTheDocument(),
     );
 
-    await user.click(screen.getByRole('button', { name: /prévia/i }));
-    expect(await screen.findByRole('button', { name: /aplicar no orçamento/i })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: /abrir no orçamento/i })).toBeEnabled();
   });
 
   it('sem orçamento na organização, diz o que fazer em vez de só listar vazio', async () => {
@@ -421,85 +391,6 @@ describe('PainelOrcamento · vincular a obra', () => {
   });
 });
 
-
-/**
- * A TRAVA DO ORÇAMENTO FECHADO (06/09/2026).
- *
- * Até esta data `aplicarNoProjeto` lia `projects.budget`, substituía as linhas
- * do prefixo `bp:` e gravava — sem olhar para `settings.budgetStatus`. A tela de
- * Orçamento trava a edição quando o status é 'Fechado' (`BudgetEditor`,
- * `isLocked`), então a pessoa fechava o orçamento, o editor travava, e
- * republicar a planta reescrevia por baixo: dinheiro mudando em silêncio.
- *
- * A trava de verdade é do SERVIÇO — e é ela que impede o dano mesmo se outra
- * tela chamar. O que estes casos cobrem é a outra metade: avisar ANTES, para
- * ninguém montar o de-para, conferir a prévia e só descobrir no clique.
- */
-describe('PainelOrcamento · orçamento fechado', () => {
-  const UMA_LINHA = {
-    entries: [
-      {
-        id: 'bp:std_1:camada:c1',
-        sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 },
-        quantity: 10.97,
-        phase: '',
-        group: 'Planta Inteligente',
-      },
-    ],
-    divergencias: [],
-    contexto: CONTEXTO,
-    totalEstimado: 548.5,
-    cobertura: COBERTURA,
-  };
-
-  async function comPrevia() {
-    preverLancamentos.mockResolvedValue(UMA_LINHA);
-    await montar({ project_id: 'prj_1' });
-    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-    return screen.findByRole('button', { name: /aplicar no orçamento/i });
-  }
-
-  it('AVISA e desabilita quando o destino está fechado', async () => {
-    orcamentoFechado.mockResolvedValue(true);
-    const aplicar = await comPrevia();
-
-    await waitFor(() => expect(aplicar).toBeDisabled());
-    // O aviso diz o que fazer, não só que não dá: sem a saída, quem lê fica sem
-    // ação — e a saída é deliberadamente FORA daqui.
-    expect(screen.getByText(/reabra-o na tela de Orçamento/i)).toBeInTheDocument();
-  });
-
-  it('e o serviço NÃO é chamado — a tela não tenta e falha depois', async () => {
-    orcamentoFechado.mockResolvedValue(true);
-    const aplicar = await comPrevia();
-    await waitFor(() => expect(aplicar).toBeDisabled());
-
-    await userEvent.click(aplicar).catch(() => {});
-    expect(aplicarNoProjeto).not.toHaveBeenCalled();
-  });
-
-  it('em andamento continua aplicando — nada regrediu', async () => {
-    orcamentoFechado.mockResolvedValue(false);
-    const aplicar = await comPrevia();
-
-    await waitFor(() => expect(aplicar).toBeEnabled());
-    expect(screen.queryByText(/reabra-o na tela de Orçamento/i)).not.toBeInTheDocument();
-    await userEvent.click(aplicar);
-    await waitFor(() => expect(aplicarNoProjeto).toHaveBeenCalled());
-  });
-
-  it('se a CONSULTA falhar, a tela não trava — a trava do serviço basta', async () => {
-    // Bloquear por uma leitura que caiu seria pior que deixar seguir: o serviço
-    // recusa de qualquer jeito, e um botão desabilitado sem motivo visível é
-    // indistinguível de defeito.
-    orcamentoFechado.mockRejectedValue(new Error('rede'));
-    const aplicar = await comPrevia();
-
-    await waitFor(() => expect(aplicar).toBeEnabled());
-    expect(screen.queryByText(/reabra-o na tela de Orçamento/i)).not.toBeInTheDocument();
-  });
-
-});
 
 describe('PainelOrcamento · cobertura', () => {
   /**
@@ -579,78 +470,6 @@ describe('PainelOrcamento · vincular item pela cobertura', () => {
     await user.click(screen.getByRole('button', { name: /escolher-item-dubl/ }));
     await waitFor(() => expect(saveMapping).toHaveBeenCalled());
     expect(saveMapping.mock.calls[0][0]).toMatchObject({ medida: 'COMPRIMENTO_RODAPE', item_code: '87251', active: true });
-  });
-});
-
-describe('PainelOrcamento · bloco das partes da esquadria (frente 3a)', () => {
-  it('a prévia mostra as partes da esquadria num bloco próprio, separado das outras linhas', async () => {
-    preverLancamentos.mockResolvedValue({
-      entries: [
-        { id: 'bp:std_1:esquadria:p1', sinapiItem: { code: 'KIT-PORTA', description: 'Porta', unit: 'UN', price: 50 }, quantity: 2, phase: '', group: 'Esquadrias' },
-        { id: 'bp:std_1:esquadria-parte:VIDRO:VID-6', sinapiItem: { code: 'VID-6', description: 'Vidro', unit: 'M2', price: 50 }, quantity: 2.87, phase: '', group: 'Esquadrias — partes' },
-      ],
-      divergencias: [],
-      contexto: CONTEXTO,
-      totalEstimado: 243.5,
-      cobertura: COBERTURA,
-    });
-    await montar();
-    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-    const bloco = await screen.findByRole('rowheader', { name: 'Esquadrias — partes' });
-    const linhas = screen.getAllByRole('row');
-    const i = linhas.findIndex((r) => r.contains(bloco));
-    expect(linhas[i + 1]).toHaveTextContent('VID-6');
-    expect(linhas.slice(0, i).some((r) => /KIT-PORTA/.test(r.textContent ?? ''))).toBe(true);
-  });
-});
-
-describe('PainelOrcamento · bloco das peças do guarda-corpo', () => {
-  it('a prévia mostra as peças do guarda-corpo num bloco próprio, depois do das partes da esquadria', async () => {
-    preverLancamentos.mockResolvedValue({
-      entries: [
-        { id: 'bp:std_1:guarda-corpo-peca:REPETIDA:MT-1', sinapiItem: { code: 'MT-1', description: 'Montante', unit: 'UN', price: 30 }, quantity: 3, phase: '', group: 'Guarda-corpos — peças' },
-        { id: 'bp:std_1:esquadria-parte:VIDRO:VID-6', sinapiItem: { code: 'VID-6', description: 'Vidro', unit: 'M2', price: 50 }, quantity: 2.87, phase: '', group: 'Esquadrias — partes' },
-        { id: 'bp:std_1:esquadria:p1', sinapiItem: { code: 'KIT-PORTA', description: 'Porta', unit: 'UN', price: 50 }, quantity: 2, phase: '', group: 'Esquadrias' },
-      ],
-      divergencias: [],
-      contexto: CONTEXTO,
-      totalEstimado: 333.5,
-      cobertura: COBERTURA,
-    });
-    await montar();
-    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-    const pecas = await screen.findByRole('rowheader', { name: 'Guarda-corpos — peças' });
-    const partes = screen.getByRole('rowheader', { name: 'Esquadrias — partes' });
-    const linhas = screen.getAllByRole('row');
-    const i = linhas.findIndex((r) => r.contains(pecas));
-    expect(linhas[i + 1]).toHaveTextContent('MT-1');
-    expect(linhas.findIndex((r) => r.contains(partes))).toBeLessThan(i);
-    expect(linhas.slice(0, i).some((r) => /KIT-PORTA/.test(r.textContent ?? ''))).toBe(true);
-  });
-});
-
-describe('PainelOrcamento · bloco das partes da escada (frente 3c, entrega 2)', () => {
-  it('a prévia mostra as partes da escada num bloco próprio, depois das peças do guarda-corpo', async () => {
-    preverLancamentos.mockResolvedValue({
-      entries: [
-        { id: 'bp:std_1:escada-parte:DEGRAU:GR', sinapiItem: { code: 'GR', description: 'Granito', unit: 'M2', price: 80 }, quantity: 4.2, phase: '', group: 'Escadas — partes' },
-        { id: 'bp:std_1:guarda-corpo-peca:REPETIDA:MT-1', sinapiItem: { code: 'MT-1', description: 'Montante', unit: 'UN', price: 30 }, quantity: 3, phase: '', group: 'Guarda-corpos — peças' },
-        { id: 'bp:std_1:esquadria:p1', sinapiItem: { code: 'KIT-PORTA', description: 'Porta', unit: 'UN', price: 50 }, quantity: 2, phase: '', group: 'Esquadrias' },
-      ],
-      divergencias: [],
-      contexto: CONTEXTO,
-      totalEstimado: 526,
-      cobertura: COBERTURA,
-    });
-    await montar();
-    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-    const escada = await screen.findByRole('rowheader', { name: 'Escadas — partes' });
-    const pecas = screen.getByRole('rowheader', { name: 'Guarda-corpos — peças' });
-    const linhas = screen.getAllByRole('row');
-    const i = linhas.findIndex((r) => r.contains(escada));
-    expect(linhas[i + 1]).toHaveTextContent('GR');
-    expect(linhas.findIndex((r) => r.contains(pecas))).toBeLessThan(i);
-    expect(linhas.slice(0, i).some((r) => /KIT-PORTA/.test(r.textContent ?? ''))).toBe(true);
   });
 });
 
@@ -750,16 +569,15 @@ describe('PainelOrcamento · destino pelo Empreendimento (F1)', () => {
     expect(screen.queryByRole('button', { name: /criar orçamento/i })).not.toBeInTheDocument();
   });
 
-  it('vínculo antigo com a OBRA: avisa e pede confirmar o orçamento — Aplicar não vai para a obra', async () => {
+  it('vínculo antigo com a OBRA: avisa e pede confirmar o orçamento — "Abrir no orçamento" não vai para a obra', async () => {
     carregarDestinoDaPlanta.mockResolvedValue({ situacao: 'CONFIRMAR', empreendimento: null, obra: OBRA, orcamentos: [{ id: 'orc_1', name: 'Garden' }], orcamento: { id: 'orc_1', name: 'Garden' }, legadoObra: true });
     preverLancamentos.mockResolvedValue({
       entries: [{ id: 'bp:std_1:camada:c1', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 1, phase: '', group: 'G' }],
       divergencias: [], contexto: CONTEXTO, totalEstimado: 50, cobertura: COBERTURA,
     });
-    await montar({ project_id: 'obra_1' });
+    await montar({ project_id: 'obra_1' }, vi.fn());
     expect(await screen.findByText(/estava ligada à obra/i)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-    expect(await screen.findByRole('button', { name: /aplicar no orçamento/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /abrir no orçamento/i })).toBeDisabled();
   });
 
   it('vários orçamentos na obra: escolhe na lista da obra (não na da organização)', async () => {
@@ -774,86 +592,6 @@ describe('PainelOrcamento · destino pelo Empreendimento (F1)', () => {
   });
 });
 
-/**
- * O QUE O ENVIO TIRA E JÁ TINHA COISA PENDURADA (F2, 13/12/2026).
- *
- * Reenviar a planta substitui as linhas que ela gerou antes. A que volta com o mesmo id não perde nada;
- * a que SOME deixa o item de contrato, a compra ou o cronograma apontando para nada. A tela tem de dizer
- * isso antes do clique — e o clique tem de pedir confirmação.
- */
-describe('PainelOrcamento · linhas que saem com vínculo', () => {
-  const PREVIA = {
-    entries: [{ id: 'bp:std_1:camada:c1', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 1, phase: '', group: 'G' }],
-    divergencias: [], contexto: CONTEXTO, totalEstimado: 50, cobertura: COBERTURA,
-  };
-  const SAEM = [
-    { id: 'bp:std_1:map_9:total', descricao: 'Alvenaria antiga', vinculos: ['contrato', 'cronograma'] },
-    { id: 'bp:std_1:map_8:total', descricao: 'Forro de gesso', vinculos: ['compras'] },
-  ];
-
-  async function comPrevia() {
-    preverLancamentos.mockResolvedValue(PREVIA);
-    await montar({ project_id: 'prj_1' });
-    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-    return screen.findByRole('button', { name: /aplicar no orçamento/i });
-  }
-
-  it('confere o destino com as linhas da prévia, no escopo do derivado', async () => {
-    await comPrevia();
-    await waitFor(() => expect(linhasQueSaemComVinculo).toHaveBeenCalledWith('prj_1', PREVIA.entries, 'std_1', 'DIRETO'));
-  });
-
-  it('lista o que sai com vínculo ANTES do clique, e o clique pede confirmação', async () => {
-    linhasQueSaemComVinculo.mockResolvedValue(SAEM);
-    const aplicar = await comPrevia();
-
-    const bloco = await screen.findByTestId('saem-com-vinculo');
-    expect(within(bloco).getByText(/2 linha\(s\) saem do orçamento com vínculo: 1 em contrato, 1 no plano de compras, 1 no cronograma/)).toBeInTheDocument();
-    expect(within(bloco).getByText(/Alvenaria antiga · contrato, cronograma/)).toBeInTheDocument();
-
-    await waitFor(() => expect(aplicar).toBeEnabled());
-    await userEvent.click(aplicar);
-    const dialogo = await screen.findByRole('dialog');
-    // Cancelar: nada é gravado.
-    await userEvent.click(within(dialogo).getByRole('button', { name: /cancelar/i }));
-    expect(aplicarNoProjeto).not.toHaveBeenCalled();
-
-    await userEvent.click(aplicar);
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /aplicar no orçamento/i }));
-    await waitFor(() => expect(aplicarNoProjeto).toHaveBeenCalledTimes(1));
-  });
-
-  it('sem nada pendurado, aplica direto — sem pergunta à toa', async () => {
-    const aplicar = await comPrevia();
-    await waitFor(() => expect(aplicar).toBeEnabled());
-    await userEvent.click(aplicar);
-    await waitFor(() => expect(aplicarNoProjeto).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('saem-com-vinculo')).not.toBeInTheDocument();
-  });
-
-  it('se a conferência CAIR, não afirma "nada pendurado": avisa e pede confirmação', async () => {
-    linhasQueSaemComVinculo.mockRejectedValue(new Error('rede'));
-    const aplicar = await comPrevia();
-    expect(await screen.findByText(/Não deu para conferir o que sai do orçamento/i)).toBeInTheDocument();
-    await waitFor(() => expect(aplicar).toBeEnabled());
-    await userEvent.click(aplicar);
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(aplicarNoProjeto).not.toHaveBeenCalled();
-  });
-
-  it('enquanto confere, Aplicar fica desligado e diz por quê', async () => {
-    linhasQueSaemComVinculo.mockReturnValue(new Promise(() => {}));
-    const aplicar = await comPrevia();
-    expect(aplicar).toBeDisabled();
-    expect(aplicar.parentElement).toHaveAttribute('title', expect.stringMatching(/conferindo o que sai/i));
-  });
-});
-
-/**
- * F3 (13/12/2026) — sugerir e confirmar o de-para. O app PROPÕE item e etapa; nada é gravado antes de "Confirmar
- * selecionadas", e confirmar refaz a prévia (a cobertura sobe na tela).
- */
 describe('PainelOrcamento · sugerir e confirmar o de-para (F3)', () => {
   const FALTA = {
     entries: [],
@@ -1000,66 +738,3 @@ describe('PainelOrcamento · sugerir e confirmar o de-para (F3)', () => {
   });
 });
 
-/**
- * F4 (13/12/2026) — o MESMO painel aberto pelo botão "Planta" do orçamento. Aplicar grava no estado do editor
- * (o auto-save leva ao banco); gravar direto no banco com o editor aberto perderia para esse auto-save.
- */
-describe('PainelOrcamento · aberto no orçamento (F4)', () => {
-  const PREVIA = {
-    entries: [{ id: 'bp:std_1:camada:c1', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 10, phase: '', group: 'Planta Inteligente' }],
-    divergencias: [],
-    contexto: CONTEXTO,
-    totalEstimado: 10,
-    cobertura: COBERTURA,
-  };
-
-  async function montarNoEditor(orcamentoId: string, aplicar = vi.fn(() => ({ removidas: 2, adicionadas: 1 }))) {
-    const { default: PainelOrcamento } = await import('../../components/blueprint/PainelOrcamento');
-    const { ConfirmProvider } = await import('../../components/ui/confirm');
-    render(
-      <ConfirmProvider>
-        <PainelOrcamento study={{ ...study, project_id: 'prj_1' }} revisao={1} dirty={false} noEditor={{ orcamentoId, aplicar }} />
-      </ConfirmProvider>,
-    );
-    await waitFor(() => expect(listMappings).toHaveBeenCalled());
-    return aplicar;
-  }
-
-  it('aplicar vai ao EDITOR (não ao banco), registra a auditoria e diz "no orçamento aberto"', async () => {
-    preverLancamentos.mockResolvedValue(PREVIA);
-    const aplicar = await montarNoEditor('prj_1');
-    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-    const botao = await screen.findByRole('button', { name: /aplicar no orçamento/i });
-    await waitFor(() => expect(botao).toBeEnabled());
-    await userEvent.click(botao);
-
-    await waitFor(() => expect(aplicar).toHaveBeenCalledWith(PREVIA.entries, 'std_1'));
-    expect(aplicarNoProjeto).not.toHaveBeenCalled();
-    expect(recordAudit).toHaveBeenCalledWith(expect.objectContaining({ action: 'ORCAMENTO_ATUALIZADO', targetId: 'prj_1' }));
-    expect(await screen.findByText(/no orçamento aberto, substituindo 2/i)).toBeInTheDocument();
-  });
-
-  it('F3 (5 níveis): prévia mista — o drawer lista e aplica só as DIRETAS; o de-para vai pela tela, e o painel diz isso', async () => {
-    const DE_PARA = { id: 'bp:std_1:map_1:total', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 99, phase: '', group: 'Planta Inteligente' };
-    preverLancamentos.mockResolvedValue({ ...PREVIA, entries: [...PREVIA.entries, DE_PARA], totalEstimado: 10 + 99 * 50 });
-    const aplicar = await montarNoEditor('prj_1');
-    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-    expect(await screen.findByTestId('de-para-pela-tela')).toHaveTextContent(/1 linha\(s\) das medidas do de-para .*Levantamento da Planta/);
-    const botao = await screen.findByRole('button', { name: /aplicar no orçamento/i });
-    await waitFor(() => expect(linhasQueSaemComVinculo).toHaveBeenCalledWith('prj_1', PREVIA.entries, 'std_1', 'DIRETO'));
-    await waitFor(() => expect(botao).toBeEnabled());
-    await userEvent.click(botao);
-    await waitFor(() => expect(aplicar).toHaveBeenCalledWith(PREVIA.entries, 'std_1'));
-  });
-
-  it('a planta manda para OUTRO orçamento: Aplicar desligado, dizendo qual', async () => {
-    preverLancamentos.mockResolvedValue(PREVIA);
-    const aplicar = await montarNoEditor('prj_outro');
-    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
-    const botao = await screen.findByRole('button', { name: /aplicar no orçamento/i });
-    await waitFor(() => expect(linhasQueSaemComVinculo).toHaveBeenCalled());
-    expect(botao).toBeDisabled();
-    expect(botao.parentElement).toHaveAttribute('title', expect.stringMatching(/vinculada ao orçamento "Residencial Alfa", não a este/));
-    expect(aplicar).not.toHaveBeenCalled();
-  });
-});

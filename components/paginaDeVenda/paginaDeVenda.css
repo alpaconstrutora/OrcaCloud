@@ -1,0 +1,93 @@
+/*
+ * PÁGINA DE VENDA — "Fachada que acende" (docs/planos/2026-12-15-pagina-de-venda.md). Peça pública, fora do guia do
+ * app (como a landing): fundo de hora azul, marfim, luz morna, serifa nos títulos. Aparece no link do comprador e na
+ * apresentação ao investidor; por isso o CSS é todo dela (prefixo pv-) e não depende de quem a hospeda.
+ */
+.pv-cena {
+    --pv-fundo: #070b16;
+    --pv-texto: #f5efe4;
+    --pv-fraco: rgba(245, 239, 228, 0.68);
+    --pv-luz: #f4c47c;
+    --pv-borda: rgba(255, 255, 255, 0.13);
+    position: relative;
+    background: var(--pv-fundo);
+    color: var(--pv-texto);
+    -webkit-font-smoothing: antialiased;
+}
+.pv-cena :focus-visible { outline: 2px solid var(--pv-luz); outline-offset: 3px; }
+.pv-serifa { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.01em; }
+.pv-palco { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: linear-gradient(#0a1020, #070b16); }
+.pv-tela { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.pv-empe .pv-tela { height: 50%; }
+.pv-celulas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.pv-empe .pv-celulas { height: 50%; }
+.pv-celulas polygon { fill: transparent; stroke: transparent; cursor: pointer; outline: none; }
+.pv-celulas polygon:hover, .pv-celulas polygon:focus-visible, .pv-celulas polygon[aria-expanded='true'] { fill: rgba(244, 196, 124, 0.16); stroke: var(--pv-luz); stroke-width: 1.5; }
+.pv-veu { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5, 8, 18, 0.78), rgba(5, 8, 18, 0.25) 34%, transparent 52%); transition: opacity 0.6s; }
+.pv-empe .pv-veu { display: none; }
+.pv-borda { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(4, 6, 14, 0.55)); }
+.pv-empe .pv-borda { bottom: 50%; background: linear-gradient(transparent 72%, #0a1020); }
+.pv-oculto { opacity: 0 !important; pointer-events: none !important; }
+
+.pv-abertura { position: absolute; left: 4.5vw; top: 50%; transform: translateY(-50%); max-width: min(22rem, 24vw); transition: opacity 0.5s, transform 0.6s; }
+.pv-abertura h1 { font-size: clamp(2.6rem, 5vw, 5.2rem); line-height: 0.95; margin: 0; }
+.pv-abertura p { margin: 1.4rem 0 0; font-size: 1.05rem; line-height: 1.55; color: var(--pv-fraco); }
+.pv-role { margin-top: 2.2rem; display: inline-flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; color: var(--pv-luz); }
+.pv-role i { width: 1px; height: 2.2rem; background: linear-gradient(var(--pv-luz), transparent); display: block; animation: pv-descer 1.8s ease-in-out infinite; transform-origin: top; }
+@keyframes pv-descer { 0% { transform: scaleY(0); } 55% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+.pv-abertura.pv-oculto { transform: translateY(-50%) translateX(-18px); }
+.pv-empe .pv-abertura { left: 22px; right: 22px; top: calc(50% + 26px); transform: none; max-width: none; }
+.pv-empe .pv-abertura h1 { font-size: 3.1rem; }
+.pv-empe .pv-abertura.pv-oculto { transform: translateY(10px); }
+
+.pv-cartao { position: absolute; top: 50%; width: clamp(17.5rem, 22vw, 22.5rem); max-height: 92%; transform: translateY(-50%); padding: 1.35rem 1.35rem 1.1rem; border: 1px solid var(--pv-borda); border-radius: 18px; background: rgba(9, 13, 25, 0.74); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); transition: opacity 0.45s, transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1); display: flex; flex-direction: column; }
+.pv-cartao.pv-esquerda { left: 2.5vw; }
+.pv-cartao.pv-direita { right: 2.5vw; }
+.pv-cartao.pv-oculto.pv-esquerda { transform: translateY(-50%) translateX(-22px); }
+.pv-cartao.pv-oculto.pv-direita { transform: translateY(-50%) translateX(22px); }
+.pv-cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.pv-sobre { margin: 0; font-size: 0.82rem; color: var(--pv-fraco); }
+.pv-cartao h2 { font-size: 2.15rem; line-height: 1.05; margin: 0.35rem 0 0; }
+.pv-situacao { font-size: 0.78rem; font-weight: 600; padding: 0.28rem 0.6rem; border-radius: 999px; white-space: nowrap; }
+.pv-situacao[data-situacao='disponivel'] { color: #8ee3ab; background: rgba(86, 199, 128, 0.14); }
+.pv-situacao[data-situacao='reservada'] { color: #f4c47c; background: rgba(244, 196, 124, 0.14); }
+.pv-situacao[data-situacao='vendida'], .pv-situacao[data-situacao='indisponivel'] { color: #c9c4d6; background: rgba(201, 196, 214, 0.12); }
+.pv-fatos { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin: 0.9rem 0 0; padding: 0; font-size: 0.84rem; color: var(--pv-fraco); }
+.pv-fatos b { display: block; font-size: 1.3rem; font-weight: 500; color: var(--pv-texto); font-variant-numeric: tabular-nums; }
+.pv-cartao figure { margin: 1rem 0 0; border-radius: 12px; overflow: hidden; background: #f3efe8; aspect-ratio: 4 / 3; flex: 0 1 auto; min-height: 0; }
+.pv-cartao figure img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pv-valor { margin: 0.8rem 0 0; font-size: 0.84rem; color: var(--pv-fraco); display: flex; justify-content: space-between; gap: 1rem; }
+.pv-valor span { color: var(--pv-luz); font-variant-numeric: tabular-nums; }
+.pv-fechar { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--pv-fraco); cursor: pointer; border-radius: 999px; }
+.pv-fechar:hover { color: var(--pv-texto); }
+.pv-cartao.pv-com-fechar .pv-cartao-topo { padding-right: 2.25rem; }
+.pv-empe .pv-cartao, .pv-empe .pv-cartao.pv-oculto { left: 12px; right: 12px; width: auto; top: calc(50% + 8px); bottom: 12px; max-height: none; transform: none; padding: 1rem 1rem 0.8rem; }
+.pv-empe .pv-cartao.pv-oculto { transform: translateY(14px); }
+.pv-empe .pv-cartao h2 { font-size: 2rem; }
+.pv-empe .pv-cartao figure { flex: 1 1 0; aspect-ratio: auto; margin-top: 0.75rem; }
+.pv-empe .pv-fatos { margin-top: 0.6rem; }
+
+.pv-fio { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 0.4s; }
+.pv-fio line { stroke: var(--pv-luz); stroke-width: 1; stroke-dasharray: 2 4; opacity: 0.85; }
+.pv-empe .pv-fio { display: none; }
+.pv-alvo { position: absolute; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 1.5px solid var(--pv-luz); pointer-events: none; transition: opacity 0.4s; }
+.pv-alvo::after { content: ''; position: absolute; inset: -1.5px; border-radius: 50%; border: 1.5px solid var(--pv-luz); animation: pv-pulso 2s ease-out infinite; }
+@keyframes pv-pulso { from { transform: scale(1); opacity: 0.8; } to { transform: scale(2.6); opacity: 0; } }
+
+.pv-luzes { list-style: none; margin: 0; position: absolute; left: 50%; bottom: 1.6rem; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 13rem; padding: 7px; border-radius: 8px; background: rgba(9, 13, 25, 0.6); border: 1px solid var(--pv-borda); transition: opacity 0.5s; }
+.pv-luzes li { width: 15px; height: 9px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); transition: background 0.5s, box-shadow 0.5s; }
+.pv-luzes li[data-acesa='true'] { background: var(--pv-luz); box-shadow: 0 0 10px rgba(244, 196, 124, 0.8); }
+.pv-empe .pv-luzes { left: auto; right: 14px; bottom: auto; top: 14px; transform: none; max-width: 6.5rem; }
+
+.pv-fecho { position: absolute; left: 0; right: 0; bottom: 4.5vh; text-align: center; padding: 0 1.5rem; transition: opacity 0.6s, transform 0.6s; pointer-events: none; }
+.pv-fecho h2 { font-size: clamp(2rem, 4.2vw, 3.6rem); line-height: 1.02; margin: 0; text-shadow: 0 2px 30px rgba(0, 0, 0, 0.7); }
+.pv-fecho p { margin: 0.8rem 0 0; color: var(--pv-fraco); font-size: 1rem; }
+.pv-fecho p b { color: var(--pv-luz); font-weight: 600; }
+.pv-fecho.pv-oculto { transform: translateY(14px); }
+.pv-empe .pv-fecho { bottom: auto; top: calc(50% + 40px); }
+
+.pv-carregando { position: absolute; inset: 0; display: grid; place-items: center; background: var(--pv-fundo); color: var(--pv-fraco); font-size: 0.9rem; transition: opacity 0.5s; }
+
+@media (prefers-reduced-motion: reduce) {
+    .pv-cena *, .pv-cena *::after { animation: none !important; transition: none !important; }
+}

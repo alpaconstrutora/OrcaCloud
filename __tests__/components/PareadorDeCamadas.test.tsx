@@ -136,4 +136,20 @@ describe('PareadorDeCamadas', () => {
     abrir();
     expect(screen.getByTestId('contagem-do-pareador')).toHaveTextContent('1 pareados · 3 no automático');
   });
+  // 15/12/2026 ("sim" do usuário): a camada que mistura portas de abrir e de correr — o desenho decide cada uma.
+  it('grupo "Portas de abrir e de correr": a camada mista vai para PORTA, sem modelo ou com um modelo de ABRIR', () => {
+    const onAplicar = abrir();
+    const grupo = screen.getByRole('group', { name: 'Portas de abrir e de correr' });
+    expect(within(grupo).queryByRole('button', { name: /PC-01 Correr/ })).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Marcar a camada ESQ-PC' }));
+    fireEvent.click(within(grupo).getByRole('button', { name: /PA-80 Abrir madeira/ }));
+    expect(within(linha('ESQ-PC')).getByText('PA-80 Abrir madeira (abrir e correr)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Marcar a camada ESQ-PX' }));
+    fireEvent.click(within(grupo).getByRole('button', { name: /Qualquer porta \(abrir e correr\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar e reconhecer' }));
+    expect([...onAplicar.mock.calls[0][0].mexidos.entries()]).toEqual([
+      [chaveDaEntrada('CAMADA', 'ESQ-PC'), { papel: 'PORTA', modeloId: 'pa1' }],
+      [chaveDaEntrada('CAMADA', 'ESQ-PX'), { papel: 'PORTA', modeloId: null }],
+    ]);
+  });
 });

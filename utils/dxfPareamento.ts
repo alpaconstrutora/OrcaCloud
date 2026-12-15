@@ -17,6 +17,8 @@ export type PapelDoPareamento =
   | 'PAREDE'
   | 'ABRIR'
   | 'CORRER'
+  /** Porta de abrir E de correr na mesma camada, pelo desenho (arco = abrir, folha = correr); o modelo vai para as de abrir. */
+  | 'PORTA'
   | 'JANELA'
   | 'GUARDA_CORPO'
   | 'MURO'

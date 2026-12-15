@@ -54,6 +54,7 @@ const QUALQUER: Partial<Record<PapelDoPareamento, string>> = {
   PAREDE: 'Qualquer parede',
   ABRIR: 'Qualquer porta de abrir',
   CORRER: 'Qualquer porta de correr',
+  PORTA: 'Qualquer porta (abrir e correr)',
   JANELA: 'Qualquer janela',
   GUARDA_CORPO: 'Qualquer guarda-corpo',
   MURO: 'Qualquer muro',
@@ -97,6 +98,18 @@ function montarGrupos(modelos: readonly ModeloDaImportacao[]): Grupo[] {
     deCamada('PAREDE', 'Paredes'),
     deCamada('ABRIR', 'Portas de abrir'),
     deCamada('CORRER', 'Portas de correr'),
+    // A CAMADA MISTA (15/12/2026): portas de abrir e de correr juntas, o desenho decide cada uma. O modelo só cabe às de
+    // abrir — por isso só os modelos de abrir entram aqui; as de correr da camada seguem sem modelo.
+    {
+      rotulo: 'Portas de abrir e de correr',
+      itens: [
+        { chave: 'PORTA:-', nome: QUALQUER.PORTA!, detalhe: 'pelo desenho: arco = de abrir, folha = de correr', destino: { papel: 'PORTA', modeloId: null }, para: 'CAMADA' },
+        ...modelos
+          .filter((m) => papelDoModelo(m) === 'ABRIR')
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+          .map((m): Item => ({ chave: `PORTA:${m.id}`, nome: m.nome, detalhe: `${detalheDoModelo(m)} · só nas de abrir`, destino: { papel: 'PORTA', modeloId: m.id }, para: 'CAMADA' })),
+      ],
+    },
     deCamada('JANELA', 'Janelas'),
     deCamada('GUARDA_CORPO', 'Guarda-corpos'),
     deCamada('MURO', 'Muros'),
@@ -132,7 +145,12 @@ function Gaveta({ onFechar, nomeDoArquivo, nomeDoPavimento, camadas, blocos, des
 
   const grupos = useMemo(() => montarGrupos(modelos), [modelos]);
   const nomeDoModelo = useMemo(() => new Map(modelos.map((m) => [m.id, m.nome])), [modelos]);
-  const rotuloDoDestino = (d: Destino) => (d.modeloId && nomeDoModelo.get(d.modeloId)) || QUALQUER[d.papel] || d.papel;
+  const rotuloDoDestino = (d: Destino) => {
+    const modelo = d.modeloId ? nomeDoModelo.get(d.modeloId) : undefined;
+    // O mesmo modelo de abrir aparece em dois grupos: na camada mista o chip diz que ela lê as duas.
+    if (modelo) return d.papel === 'PORTA' ? `${modelo} (abrir e correr)` : modelo;
+    return QUALQUER[d.papel] || d.papel;
+  };
 
   const entradas = useMemo(
     () => [

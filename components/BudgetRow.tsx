@@ -11,6 +11,7 @@ import { useConfirm } from './ui/confirm';
 import { converterQuantidade, unidadeInformadaValida } from '../utils/equivalenciaUnidades';
 import { Copy } from 'lucide-react';
 import { AJUDA_DA_ORIGEM_DA_PLANTA, ROTULO_DA_ORIGEM_DA_PLANTA, origemDaPlanta } from '../utils/linhaDaPlanta';
+import { textoDoLocal } from '../utils/localDaLinha';
 
 /** Posição das colunas fixas à esquerda (BudgetEditor calcula pelas larguras atuais). */
 export interface EsquerdaFixa { drag: number; item: number; base: number; codigo: number; descricao: number }
@@ -52,6 +53,10 @@ interface BudgetRowProps {
     unidadesPossiveis?: string[] | null;
     /** Troca a unidade em que o item é MOSTRADO; `null` volta para a unidade do item. */
     onUpdateUnidade?: (id: string, unidade: string | null) => void;
+    /** Coluna Local (F4 dos 5 níveis): o BudgetEditor liga quando alguma linha tem local. */
+    mostrarLocal?: boolean;
+    /** Arraste desligado, com o motivo no title (ex.: orçamento agrupado por local). */
+    motivoSemArrastar?: string;
 }
 
 /** Classe base de toda célula de dado — separador vertical + altura de linha (§6.6/§7.2).
@@ -122,6 +127,8 @@ export const BudgetRow: React.FC<BudgetRowProps> = ({
     precoTotalFixo,
     unidadesPossiveis,
     onUpdateUnidade,
+    mostrarLocal,
+    motivoSemArrastar,
 }) => {
     const origemPlanta = origemDaPlanta(item.id);
     const {
@@ -131,7 +138,7 @@ export const BudgetRow: React.FC<BudgetRowProps> = ({
         transform,
         transition,
         isDragging,
-    } = useSortable({ id: item.id });
+    } = useSortable({ id: item.id, disabled: !!motivoSemArrastar });
 
     const style = {
         transform: CSS.Transform.toString(transform),
@@ -151,8 +158,9 @@ export const BudgetRow: React.FC<BudgetRowProps> = ({
     const canOpenCPU = item.sinapiItem?.type === SinapiType.COMPOSITION || hasComposition;
     const hasCalculationMemory = !!(item.calculationMemory?.formula?.trim() || item.calculationMemory?.justification?.trim() || item.calculationMemory?.result !== undefined);
     // Colunas da tabela (BudgetEditor.tsx monta o mesmo <colgroup>): drag + 10
-    // redimensionáveis + espaçador (§6.1.1) + preço total, mais 3 de natureza.
-    const totalCols = showNatureBreakdown ? 16 : 13;
+    // redimensionáveis + espaçador (§6.1.1) + preço total, mais 3 de natureza e a Local.
+    const totalCols = (showNatureBreakdown ? 16 : 13) + (mostrarLocal ? 1 : 0);
+    const local = mostrarLocal ? textoDoLocal(item.location) : '';
 
     // Célula fixa: fundo opaco (o resto da linha rola por baixo). #fafcff = o hover blue-50/30
     // da linha já composto sobre o branco.
@@ -221,7 +229,7 @@ export const BudgetRow: React.FC<BudgetRowProps> = ({
                 className={`border-b border-gray-100 hover:bg-blue-50/30 transition-colors group ${isExpanded ? 'bg-blue-50/20' : ''} ${isDragging ? 'relative z-50 bg-white shadow-xl' : ''}`}
             >
                 <td style={fixa(esquerdaFixa?.drag)} className={`${TD} text-center ${esquerdaFixa ? FUNDO_FIXO : ''}`}>
-                    <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing text-gray-500 hover:text-gray-700" title="Arrastar para reordenar">
+                    <button {...attributes} {...listeners} disabled={!!motivoSemArrastar} className={motivoSemArrastar ? 'cursor-not-allowed text-gray-300' : 'cursor-grab active:cursor-grabbing text-gray-500 hover:text-gray-700'} title={motivoSemArrastar ?? 'Arrastar para reordenar'}>
                         <GripVertical className="w-3.5 h-3.5" />
                     </button>
                 </td>
@@ -282,6 +290,12 @@ export const BudgetRow: React.FC<BudgetRowProps> = ({
                         <span className="line-clamp-2" title={item.sinapiItem?.description || undefined}>{item.sinapiItem?.description || 'Descrição não disponível'}</span>
                     </div>
                 </td>
+
+                {mostrarLocal && (
+                    <td className={`${TD} text-sm text-gray-600 leading-snug`}>
+                        <span className="line-clamp-2" title={local || 'Linha sem local'}>{local || '—'}</span>
+                    </td>
+                )}
 
                 <td className={TD}>
                     <input

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   chaveDaEntrada,
   chaveDoPareamento,
+  avisosDeModeloAusente,
   destinosIniciais,
   oQueGravar,
   type Destino,
@@ -34,52 +35,51 @@ describe('chaves do pareamento', () => {
 
 describe('destinosIniciais — o lembrado por cima do palpite', () => {
   it('o lembrado de "Par-15" vale para a camada "PAR 15" do arquivo', () => {
-    const { destinos, avisos } = destinosIniciais(
-      [{ tipo: 'CAMADA', nome: 'PAR 15' }],
-      [lembrado('Par-15', { papel: 'PAREDE', modeloId: 'm1' })],
-      new Set(['m1']),
-    );
+    const destinos = destinosIniciais([{ tipo: 'CAMADA', nome: 'PAR 15' }], [lembrado('Par-15', { papel: 'PAREDE', modeloId: 'm1' })]);
     expect(destinos.get(chaveDaEntrada('CAMADA', 'PAR 15'))).toEqual({ papel: 'PAREDE', modeloId: 'm1' });
-    expect(avisos).toEqual([]);
   });
 
   it('sem lembrado o nome não entra (fica para o palpite de hoje)', () => {
-    const { destinos } = destinosIniciais([{ tipo: 'CAMADA', nome: 'ESQ-PA' }], [lembrado('ESQ-PC', correr)], new Set());
-    expect(destinos.size).toBe(0);
+    expect(destinosIniciais([{ tipo: 'CAMADA', nome: 'ESQ-PA' }], [lembrado('ESQ-PC', correr)]).size).toBe(0);
   });
 
   it('um lembrado de BLOCO não vale para a CAMADA de mesmo nome', () => {
-    const { destinos } = destinosIniciais(
-      [{ tipo: 'CAMADA', nome: 'ESQ-PC' }],
-      [lembrado('ESQ-PC', { papel: 'FUNDO', modeloId: null }, 'BLOCO')],
-      new Set(),
-    );
-    expect(destinos.size).toBe(0);
+    expect(destinosIniciais([{ tipo: 'CAMADA', nome: 'ESQ-PC' }], [lembrado('ESQ-PC', { papel: 'FUNDO', modeloId: null }, 'BLOCO')]).size).toBe(0);
   });
 
-  it('modelo lembrado fora do cadastro cai para "sem modelo" e avisa', () => {
-    const { destinos, avisos } = destinosIniciais(
-      [{ tipo: 'CAMADA', nome: 'ESQ-PC' }],
-      [lembrado('ESQ-PC', { papel: 'CORRER', modeloId: 'apagado' })],
-      new Set(['outro']),
-    );
-    expect(destinos.get(chaveDaEntrada('CAMADA', 'ESQ-PC'))).toEqual({ papel: 'CORRER', modeloId: null });
-    expect(avisos).toEqual(['o modelo lembrado para "ESQ-PC" não está no cadastro']);
+  // REVISÃO (15/12/2026): o catálogo pode chegar DEPOIS do arquivo — derrubar o modelo na leitura o perdia para sempre.
+  it('o modelo lembrado é mantido mesmo que o cadastro ainda não o tenha', () => {
+    const destinos = destinosIniciais([{ tipo: 'CAMADA', nome: 'ESQ-PC' }], [lembrado('ESQ-PC', { papel: 'CORRER', modeloId: 'ainda-nao-chegou' })]);
+    expect(destinos.get(chaveDaEntrada('CAMADA', 'ESQ-PC'))).toEqual({ papel: 'CORRER', modeloId: 'ainda-nao-chegou' });
   });
 
   it('duas camadas que casam com o mesmo lembrado recebem as duas o destino', () => {
-    const { destinos } = destinosIniciais(
+    const destinos = destinosIniciais(
       [
         { tipo: 'CAMADA', nome: 'PAR 15' },
         { tipo: 'CAMADA', nome: 'Par-15' },
       ],
       [lembrado('par 15', { papel: 'FUNDO', modeloId: null })],
-      new Set(),
     );
     expect([...destinos.values()]).toEqual([
       { papel: 'FUNDO', modeloId: null },
       { papel: 'FUNDO', modeloId: null },
     ]);
+  });
+});
+
+describe('avisosDeModeloAusente — calculado com o cadastro de AGORA', () => {
+  const destinos = new Map<string, Destino>([
+    [chaveDaEntrada('CAMADA', 'ESQ-PC'), { papel: 'CORRER', modeloId: 'pc70' }],
+    [chaveDaEntrada('CAMADA', 'PAR 15'), { papel: 'PAREDE', modeloId: null }],
+  ]);
+
+  it('modelo pareado fora do cadastro avisa, com o nome do arquivo', () => {
+    expect(avisosDeModeloAusente(destinos, new Set(['outro']))).toEqual(['o modelo lembrado para "ESQ-PC" não está entre os modelos carregados da organização do estudo']);
+  });
+
+  it('o modelo chegou: sem aviso; sem modelo pareado: nunca avisa', () => {
+    expect(avisosDeModeloAusente(destinos, new Set(['pc70']))).toEqual([]);
   });
 });
 

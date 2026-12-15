@@ -58,27 +58,25 @@ export function chaveDoPareamento(tipo: TipoDoPareamento, nomeNoArquivo: string)
 
 /**
  * O que cada entrada do arquivo traz LEMBRADO. Só entra quem tem lembrado — o resto fica para o palpite de hoje.
- * Modelo lembrado fora de `modelosIds` (apagado, desativado, de outra organização) cai para "sem modelo" da mesma
- * categoria e avisa; a queda não é gravada por cima (quem grava é só o mexido).
+ * O modelo lembrado é MANTIDO mesmo fora do cadastro de agora: o catálogo pode chegar depois do arquivo (revisão,
+ * 15/12/2026), e a tela resolve o modelo a cada desenho — ausente, a camada fica sem modelo e `avisosDeModeloAusente`
+ * avisa enquanto faltar. Nada disso é gravado por cima (quem grava é só o mexido).
  */
-export function destinosIniciais(
-  entradas: readonly EntradaDoArquivo[],
-  lembrados: readonly Lembrado[],
-  modelosIds: ReadonlySet<string>,
-): { destinos: Map<string, Destino>; avisos: string[] } {
+export function destinosIniciais(entradas: readonly EntradaDoArquivo[], lembrados: readonly Lembrado[]): Map<string, Destino> {
   const porChave = new Map(lembrados.map((l) => [`${l.tipo}:${l.nome}`, l]));
   const destinos = new Map<string, Destino>();
-  const avisos: string[] = [];
   for (const e of entradas) {
     const l = porChave.get(chaveDoPareamento(e.tipo, e.nome));
-    if (!l) continue;
-    const temModelo = l.destino.modeloId !== null && modelosIds.has(l.destino.modeloId);
-    if (l.destino.modeloId !== null && !temModelo) {
-      avisos.push(`o modelo lembrado para "${e.nome}" não está no cadastro`);
-    }
-    destinos.set(chaveDaEntrada(e.tipo, e.nome), { papel: l.destino.papel, modeloId: temModelo ? l.destino.modeloId : null });
+    if (l) destinos.set(chaveDaEntrada(e.tipo, e.nome), { papel: l.destino.papel, modeloId: l.destino.modeloId });
   }
-  return { destinos, avisos };
+  return destinos;
+}
+
+/** Os pareamentos cujo modelo não está nos modelos carregados AGORA (apagado, desativado, outra organização, ainda chegando). */
+export function avisosDeModeloAusente(destinos: ReadonlyMap<string, Destino>, modelosIds: ReadonlySet<string>): string[] {
+  return [...destinos]
+    .filter(([, d]) => d.modeloId !== null && !modelosIds.has(d.modeloId))
+    .map(([k]) => `o modelo lembrado para "${k.slice(k.indexOf(':') + 1)}" não está entre os modelos carregados da organização do estudo`);
 }
 
 /**

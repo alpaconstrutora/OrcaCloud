@@ -639,7 +639,9 @@ export function larguraDoNome(nome: string): number | null {
 
 /** Os nomes que declararam a porta (bloco e camada do arco ou dos traços do símbolo). Interno: sai no fim. */
 type NomeDaPorta = { camada: string; bloco?: string };
-type ComNomes = AberturaLida & { nomesDaLargura?: NomeDaPorta[]; camadasDaJanela?: string[] };
+// `camadasDaFolha` (pareador, 15/12/2026): as camadas da folha de correr lida por `deCorrer` — só dão o MODELO pareado,
+// não entram na largura pelo nome (por isso fora de `nomesDaLargura`).
+type ComNomes = AberturaLida & { nomesDaLargura?: NomeDaPorta[]; camadasDaJanela?: string[]; camadasDaFolha?: string[] };
 
 const nomeDoArco = (a: { camada: string; bloco?: string }): NomeDaPorta => ({ camada: a.camada, ...(a.bloco ? { bloco: a.bloco } : {}) });
 
@@ -675,8 +677,8 @@ function aplicarLarguraDoNome(paredes: ParedeComAberturas[], resumo: Pick<Resumo
     // Em sequência: a porta já ajustada é o obstáculo da seguinte (duas não crescem para o mesmo pilarete).
     // A CAMADA (Modelos de componentes, 09/12/2026): o que sai é a lista de camadas do símbolo — a tela pareia com o modelo.
     const aberturas: AberturaLida[] = p.aberturas.map((ab) => {
-      const { nomesDaLargura, camadasDaJanela, ...limpa } = ab as ComNomes;
-      const camadas = [...new Set([...(nomesDaLargura ?? []).map((n) => n.camada), ...(camadasDaJanela ?? [])])];
+      const { nomesDaLargura, camadasDaJanela, camadasDaFolha, ...limpa } = ab as ComNomes;
+      const camadas = [...new Set([...(nomesDaLargura ?? []).map((n) => n.camada), ...(camadasDaJanela ?? []), ...(camadasDaFolha ?? [])])];
       return camadas.length > 0 ? { ...limpa, camadas } : limpa;
     });
     p.aberturas.forEach((ab, i) => {
@@ -1306,6 +1308,7 @@ export function aberturasDoDxf(
       // O símbolo de correr não tem arco: é a folha (uma ou duas) deslizando rente à parede, por
       // fora dela. Procura-se traço paralelo ao eixo, afastado entre meia espessura e meia espessura
       // + 50 cm, cobrindo boa parte do vão. Só vale quando NENHUM arco casou: com arco, é de abrir.
+      const camadasDaFolha = new Set<string>();
       const deCorrer = (): boolean => {
         const meiaEsp = v.espessuraMm / 2;
         // ⚠️ SÓ COM O NOME DECLARANDO, e só sem arco por perto. Numa planta real há dezenas de traços
@@ -1315,6 +1318,7 @@ export function aberturasDoDxf(
         // separa de uma linha de piso que passa ali por acaso.
         let cobertura = 0;
         let estacionada = false;
+        camadasDaFolha.clear();
         for (const s of tracos) {
           if (!camadaDePorta(s.camada) && !(s.bloco && NOME_DE_PORTA.test(s.bloco))) continue;
           // Pareada a porta de ABRIR: a folha solta dela não é de correr.
@@ -1324,10 +1328,12 @@ export function aberturasDoDxf(
           const lb = local(s.b);
           const nMed = (la.n + lb.n) / 2;
           if (Math.abs(nMed) < meiaEsp - 20 || Math.abs(nMed) > meiaEsp + CORRER_FORA_MAX_MM) continue;
-          if (folhaEstacionadaNoVao(Math.min(la.t, lb.t), Math.max(la.t, lb.t), v.larguraMm, true)) estacionada = true;
+          const naVaga = folhaEstacionadaNoVao(Math.min(la.t, lb.t), Math.max(la.t, lb.t), v.larguraMm, true);
+          if (naVaga) estacionada = true;
           const t0 = Math.max(0, Math.min(la.t, lb.t));
           const t1 = Math.min(v.larguraMm, Math.max(la.t, lb.t));
           if (t1 - t0 > cobertura) cobertura = t1 - t0;
+          if (naVaga || t1 - t0 > 0) camadasDaFolha.add(s.camada);
         }
         if (cobertura < 0.6 * v.larguraMm && !estacionada) return false;
         // Arco de folha por perto (mesmo sem casar com este vão) = porta de abrir mal lida, não correr.
@@ -1490,7 +1496,7 @@ export function aberturasDoDxf(
       const janelaDoVao = (): AberturaLida => ({ ...janela(), ...(camadasDaJanela.size > 0 ? { camadasDaJanela: [...camadasDaJanela] } : {}) }) as ComNomes;
       const correr = (): AberturaLida => {
         resumo.correr++;
-        return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, correr: true, ...comModeloEscrito(nomesDeCorrer), nomesDaLargura: nomesDaPorta } as ComNomes & { correr: true };
+        return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, correr: true, ...comModeloEscrito(nomesDeCorrer), nomesDaLargura: nomesDaPorta, ...(camadasDaFolha.size > 0 ? { camadasDaFolha: [...camadasDaFolha] } : {}) } as ComNomes & { correr: true };
       };
       const porta = (): AberturaLida => {
         // Porta escrita, mas larga demais para uma folha de abrir: é de correr (a "P12 - Porta" de 4 m).

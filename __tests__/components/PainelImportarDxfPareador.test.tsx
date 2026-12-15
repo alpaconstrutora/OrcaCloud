@@ -11,6 +11,7 @@ import PainelImportarDxf from '../../components/blueprint/PainelImportarDxf';
 import { ConfirmProvider } from '../../components/ui/confirm';
 import { applyCommand, emptyModel } from '../../utils/blueprintKernel';
 import type { Lembrado } from '../../utils/dxfPareamento';
+import { camadasDeParede } from '../apoio/gavetaDoPareador';
 
 vi.mock('../../services/blueprintDwgService', () => ({ converterDwgParaDxf: vi.fn() }));
 const servico = vi.hoisted(() => ({ listarPareamentos: vi.fn(), gravarPareamentos: vi.fn() }));
@@ -38,17 +39,20 @@ function nivel() {
 async function abrir(texto: string, extra: Partial<React.ComponentProps<typeof PainelImportarDxf>> = {}) {
   const onImportar = vi.fn();
   const model = nivel();
-  const { container } = render(
+  const ui = (mais: Partial<React.ComponentProps<typeof PainelImportarDxf>>) => (
     <ConfirmProvider>
-      <PainelImportarDxf model={model} levelIdAtivo={model.levels[0].id} onImportar={onImportar} organizacaoDoEstudo="org-do-estudo" {...extra} />
-    </ConfirmProvider>,
+      <PainelImportarDxf model={model} levelIdAtivo={model.levels[0].id} onImportar={onImportar} organizacaoDoEstudo="org-do-estudo" {...extra} {...mais} />
+    </ConfirmProvider>
   );
+  const { container, rerender } = render(ui({}));
   const input = container.querySelector('#importar-dxf-arquivo') as HTMLInputElement;
   const arquivo = new File([texto], 'planta.dxf', { type: 'application/dxf' });
   Object.defineProperty(arquivo, 'text', { value: async () => texto });
   fireEvent.change(input, { target: { files: [arquivo] } });
   await waitFor(() => expect(screen.getByText('planta.dxf')).toBeTruthy());
-  return { onImportar };
+  /** O editor manda a lista de modelos de novo (o catálogo chegou depois do arquivo). */
+  const trocarProps = (mais: Partial<React.ComponentProps<typeof PainelImportarDxf>>) => rerender(ui(mais));
+  return { onImportar, trocarProps };
 }
 
 const botaoDoPareador = () => screen.getByRole('button', { name: /Parear camadas e blocos/ });
@@ -63,6 +67,19 @@ function importar(onImportar: ReturnType<typeof vi.fn>) {
   fireEvent.click(screen.getByRole('button', { name: /^Importar/ }));
   return onImportar.mock.calls[0][0] as Array<Record<string, unknown>>;
 }
+
+/** A mesma parede, com a folha de correr ESTACIONADA inteira ao lado do vão (o caso do #1117). */
+const comFolhaEstacionada = () =>
+  dxf(
+    L(-3000, -75, 0, -75, 'PAREDE'), L(-3000, 75, 0, 75, 'PAREDE'), L(700, -75, 3000, -75, 'PAREDE'), L(700, 75, 3000, 75, 'PAREDE'),
+    L(0, -75, 0, 75, 'PAREDE'), L(700, -75, 700, 75, 'PAREDE'),
+    L(-700, -121, 0, -121, 'ESQ-PC'), L(0, -121, 0, -71, 'ESQ-PC'), L(0, -71, -700, -71, 'ESQ-PC'), L(-700, -71, -700, -121, 'ESQ-PC'),
+    L(0, -3000, 3000, -3000, 'ESQ-PX'),
+  );
+const CORRER_70 = {
+  id: 'pc70', nome: 'PC-70 Correr', categoria: 'PORTA' as const, larguraMm: 700,
+  esquadria: { kind: 'sliding' as const, widthMm: 700, heightMm: 2100, sillMm: 0, embutida: false, itemCode: 'ESQ-PC70', descricao: 'Descrição ESQ-PC70', vidro: null, configuracao: null },
+};
 
 describe('importar DXF · o pareador', () => {
   beforeEach(() => {
@@ -145,5 +162,37 @@ describe('importar DXF · o pareador', () => {
       </ConfirmProvider>,
     );
     await waitFor(() => expect(screen.getByTestId('camadas-que-faltam').textContent).toMatch(/Uma camada de parede ainda não foi gerada\s*PAREDE-10/));
+  });
+  it('pareada a um modelo de correr, a porta da folha ESTACIONADA entra com o modelo', async () => {
+    const { onImportar } = await abrir(comFolhaEstacionada(), { modelos: [CORRER_70] });
+    parearNaGaveta('ESQ-PC', /PC-70 Correr/);
+    const correr = importar(onImportar).filter((c) => c.kind === 'sliding');
+    expect(correr).toHaveLength(1);
+    expect(correr[0]).toMatchObject({ esquadria: { nome: 'PC-70 Correr', itemCode: 'ESQ-PC70' } });
+  });
+  it('parede lembrada num arquivo sem nome de parede: a camada de MAIS TRAÇO não entra junto', async () => {
+    servico.listarPareamentos.mockResolvedValue([lembrado('PAR-15', 'par 15', 'PAREDE')]);
+    await abrir(
+      dxf(
+        L(-3000, -75, 3000, -75, 'PAR-15'), L(-3000, 75, 3000, 75, 'PAR-15'),
+        L(-9000, 5000, 9000, 5000, 'HACH'), L(-9000, 6000, 9000, 6000, 'HACH'), L(-9000, 7000, 9000, 7000, 'HACH'),
+      ),
+    );
+    await waitFor(() => expect(camadasDeParede()).toMatch(/PAR-15/));
+    expect(camadasDeParede()).not.toMatch(/HACH/);
+  });
+
+  it('sem parede lembrada, segue o palpite de sempre: a de mais traço (controle)', async () => {
+    await abrir(dxf(L(-3000, -75, 3000, -75, 'PAR-15'), L(-9000, 5000, 9000, 5000, 'HACH')));
+    expect(camadasDeParede()).toMatch(/HACH/);
+  });
+  it('o modelo lembrado sobrevive ao catálogo que chega DEPOIS do arquivo: aviso só enquanto falta, e a porta entra com ele', async () => {
+    servico.listarPareamentos.mockResolvedValue([{ tipo: 'CAMADA', nome: 'esq pc', nomeOriginal: 'ESQ-PC', destino: { papel: 'CORRER', modeloId: 'pc70' } }]);
+    const { onImportar, trocarProps } = await abrir(comFolha(), { modelos: [] });
+    await waitFor(() => expect(screen.getByText(/o modelo lembrado para "ESQ-PC"/)).toBeTruthy());
+    trocarProps({ modelos: [CORRER_70] });
+    expect(screen.queryByText(/o modelo lembrado para "ESQ-PC"/)).toBeNull();
+    const correr = importar(onImportar).filter((c) => c.kind === 'sliding');
+    expect(correr[0]).toMatchObject({ esquadria: { nome: 'PC-70 Correr' } });
   });
 });

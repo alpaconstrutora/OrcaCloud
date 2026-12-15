@@ -50,7 +50,7 @@ import { LIMITE_DO_ESQUADRO_GRAUS } from '../../utils/blueprintEsquadrejar';
 import { camposDaAberturaPeloModelo, camposDaParedePeloModelo, palpiteDeModelo, textoDaParedeDivergente, textoDoModeloDivergente, type ModeloDaImportacao, type ModeloDeEsquadriaDaImportacao, type ModeloDeParedeDaImportacao } from '../../utils/dxfModeloDaCamada';
 import { camposDoGuardaCorpo, camposDoMuro } from '../../utils/blueprintTipos';
 import { blocosDoDesenho, comandoDaPeca, jaNoLugar, medidaDivergente, modelosDeMovel, palpiteDeModeloDoBloco, pecasDosBlocos, textoDaMedidaDivergente, type ModeloDeMovelDaImportacao } from '../../utils/dxfMovelDoBloco';
-import { chaveDaEntrada, chaveDoPareamento, destinosIniciais, oQueGravar, type Destino, type Lembrado } from '../../utils/dxfPareamento';
+import { avisosDeModeloAusente, chaveDaEntrada, chaveDoPareamento, destinosIniciais, oQueGravar, type Destino, type Lembrado } from '../../utils/dxfPareamento';
 import { gravarPareamentos, listarPareamentos } from '../../services/blueprintPareamentosDxfService';
 import { PareadorDeCamadas } from './PareadorDeCamadas';
 
@@ -402,12 +402,9 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   /** O palpite pelo nome desta abertura — para onde volta a camada posta no Automático. */
   const [palpite, setPalpite] = useState<{ camadas: string[]; papeis: Record<string, PapelDaCamada> }>({ camadas: [], papeis: {} });
   const [gavetaAberta, setGavetaAberta] = useState(false);
-  const [avisosDoPareamento, setAvisosDoPareamento] = useState<string[]>([]);
   /** Os lembrados da organização DONA DO ESTUDO; `lembradosRef` é a leitura em curso (o arquivo pode chegar antes dela). */
   const [lembrados, setLembrados] = useState<Lembrado[]>([]);
   const lembradosRef = useRef<Promise<{ lista: Lembrado[]; erro: string | null }>>(Promise.resolve({ lista: [], erro: null }));
-  const modelosRef = useRef(modelos);
-  modelosRef.current = modelos;
   useEffect(() => {
     if (!organizacaoDoEstudo) {
       lembradosRef.current = Promise.resolve({ lista: [], erro: null });
@@ -482,7 +479,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       // Palpite inicial: as camadas cujo nome diz parede; sem nenhuma, a mais longa. Quem confirma é a pessoa.
       const deParede = palpiteDeCamadas(p.porCamada);
       // PAREADOR: o lembrado da organização do estudo por cima do palpite.
-      aplicarOsLembrados(p, deParede, palpiteDePapeis(p.porCamada, deParede), lembradosAgora);
+      // Sem camada com nome de parede, o palpite é a de MAIS TRAÇO — que só vale se a organização não lembrar parede.
+      aplicarOsLembrados(p, deParede, palpiteDePapeis(p.porCamada, deParede), lembradosAgora, undefined, camadasDeParedePeloNome(p.porCamada).length === 0);
       if (erroDosLembrados) setErro(`Os pareamentos lembrados não foram lidos: ${erroDosLembrados}`);
       setMmPorUnidade(p.escalas[0]?.mmPorUnidade ?? 1000);
       setModo('FACES');
@@ -504,7 +502,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
 
   /**
    * PAREADOR: o palpite pelo nome e, por cima, o que a organização lembra. `soEstas` ("gerar as que faltam"): parede
-   * lembrada fora delas NÃO é marcada — repetiria a parede que já entrou.
+   * lembrada fora delas NÃO é marcada — repetiria a parede que já entrou. `deParedeEhOMaisTraco`: o palpite de parede é
+   * a camada de mais traço (nenhum nome diz parede) — com parede lembrada ele cai: lembrado → nome → nada.
    */
   function aplicarOsLembrados(
     p: Pick<Preparado, 'porCamada' | 'segmentos' | 'arcos' | 'insercoes'>,
@@ -512,18 +511,23 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     papeisDoPalpite: Record<string, PapelDaCamada>,
     lista: readonly Lembrado[],
     soEstas?: readonly string[],
+    deParedeEhOMaisTraco = false,
   ) {
     const blocosDoArq = blocosDoDesenho(p);
     const entradas = [...p.porCamada.map((c) => ({ tipo: 'CAMADA' as const, nome: c.camada })), ...blocosDoArq.map((b) => ({ tipo: 'BLOCO' as const, nome: b.nome }))];
-    const ini = destinosIniciais(entradas, lista, new Set((modelosRef.current ?? []).map((m) => m.id)));
+    const destinos = destinosIniciais(entradas, lista);
     if (soEstas) {
-      for (const [k, d] of [...ini.destinos]) if (d.papel === 'PAREDE' && k.startsWith('CAMADA:') && !soEstas.includes(k.slice('CAMADA:'.length))) ini.destinos.delete(k);
+      for (const [k, d] of [...destinos]) if (d.papel === 'PAREDE' && k.startsWith('CAMADA:') && !soEstas.includes(k.slice('CAMADA:'.length))) destinos.delete(k);
+    }
+    if (deParedeEhOMaisTraco && [...destinos.values()].some((d) => d.papel === 'PAREDE')) {
+      deParede = [];
+      papeisDoPalpite = palpiteDePapeis(p.porCamada, []);
     }
     const estado = estadoComPareamentos(
       { camadas: deParede, papeis: papeisDoPalpite, escolhaDeModelo: {}, escolhaDoBloco: {} },
       { camadas: deParede, papeis: papeisDoPalpite },
       new Map(),
-      ini.destinos,
+      destinos,
       p.porCamada,
       blocosDoArq,
     );
@@ -532,8 +536,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     setEscolhaDeModelo(estado.escolhaDeModelo);
     setEscolhaDoBloco(estado.escolhaDoBloco);
     setPalpite({ camadas: deParede, papeis: papeisDoPalpite });
-    setPareados(ini.destinos);
-    setAvisosDoPareamento(ini.avisos);
+    setPareados(destinos);
   }
 
   const temOpura = preparado ? temPadraoOpura(preparado) : false;
@@ -586,6 +589,9 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     }
     return null;
   };
+  // PAREADOR (revisão, 15/12/2026): o aviso do modelo pareado que falta é do cadastro de AGORA — o catálogo pode chegar
+  // depois do arquivo, e aí o aviso some e a camada pega o modelo sozinha.
+  const avisosDoPareamento = useMemo(() => avisosDeModeloAusente(pareados, new Set((modelos ?? []).map((m) => m.id))), [pareados, modelos]);
   // MÓVEL DO BLOCO (12/12/2026): os blocos do desenho, o modelo de cada um (escolha à mão, senão o palpite) e o
   // desenho SEM os blocos pareados — é ele que o reconhecimento lê: a peça substitui o desenho do bloco.
   const moveis = useMemo(() => modelosDeMovel(modelos ?? []), [modelos]);
@@ -623,7 +629,6 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     setEscolhaDeModelo(estado.escolhaDeModelo);
     setEscolhaDoBloco(estado.escolhaDoBloco);
     setPareados(r.destinos);
-    setAvisosDoPareamento([]);
     setGavetaAberta(false);
     if (!r.lembrar || !organizacaoDoEstudo || r.mexidos.size === 0) return;
     const { gravar, apagar } = oQueGravar(r.mexidos, entradasDaGaveta);

@@ -66,3 +66,19 @@ describe('camada pareada a PORTA DE ABRIR', () => {
     expect(aberturas(importar([], { janela: [], porta: [], abrir: ['ESQ-PA'] }, arco))).toEqual(['door:700']);
   });
 });
+
+// REVISÃO (15/12/2026): a porta de correr tem de dizer de QUE CAMADA veio a folha — é por ela que a tela dá o modelo
+// pareado. A folha estacionada inteira ao lado do vão, ou desenhada longe da face, não passava pela faixa da largura.
+describe('a porta de correr leva a camada da folha', () => {
+  const camadas = (r: ReturnType<typeof importar>) =>
+    r.paredes.flatMap((p) => p.aberturas).filter((a) => (a as { correr?: boolean }).correr).map((a) => (a as { camadas?: string[] }).camadas ?? []);
+  const folhaEm = (x0: number, x1: number, y0: number, y1: number, camada: string) => [sg(x0, y0, x1, y0, camada), sg(x1, y0, x1, y1, camada), sg(x1, y1, x0, y1, camada), sg(x0, y1, x0, y0, camada)];
+
+  it('folha estacionada inteira ao lado do vão', () => {
+    expect(camadas(importar(folha(-700, 0, 'ESQ-PC'), { janela: [], porta: [], correr: ['ESQ-PC'] }))).toEqual([['ESQ-PC']]);
+  });
+
+  it('folha cobrindo o vão, 25 cm fora da face', () => {
+    expect(camadas(importar(folhaEm(0, 700, -300, -250, 'ESQ-PC'), { janela: [], porta: [], correr: ['ESQ-PC'] }))).toEqual([['ESQ-PC']]);
+  });
+});

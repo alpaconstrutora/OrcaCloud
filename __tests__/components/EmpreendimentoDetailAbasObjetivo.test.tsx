@@ -6,7 +6,7 @@
  *  - 1   a Visão Geral é a ficha editável — o botão "Editar" do topo saiu.
  */
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../services/empreendimentoProposalService', () => ({
@@ -17,6 +17,7 @@ vi.mock('../../components/empreendimento/CuradoriaTab', () => ({ default: () => 
 vi.mock('../../components/empreendimento/TowerEditor', () => ({ default: () => null }));
 vi.mock('../../components/empreendimento/EspelhoVendasTab', () => ({ EspelhoVendasTab: () => null }));
 vi.mock('../../components/empreendimento/EspelhoLocacoesTab', () => ({ EspelhoLocacoesTab: () => null }));
+vi.mock('../../components/empreendimento/PaginaDeVendaTab', () => ({ default: () => null }));
 vi.mock('../../components/empreendimento/CaracteristicasAdicionaisTab', () => ({ default: () => null }));
 vi.mock('../../components/empreendimento/VinculacoesTab', () => ({ default: () => null }));
 vi.mock('../../components/empreendimento/HistoricoTab', () => ({ default: () => null }));
@@ -60,6 +61,16 @@ describe('Empreendimento › abas', () => {
     montar('VENDAS');
     expect(screen.getByRole('tab', { name: /Espelho de Vendas/ })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Espelho de Locações/ })).not.toBeInTheDocument();
+  });
+
+  // Página de venda (docs/planos/2026-12-15-pagina-de-venda.md, F1): logo depois do Espelho de Vendas, só onde há venda.
+  it('Página de venda vem logo depois do Espelho de Vendas e some sem venda', () => {
+    montar('VENDAS');
+    const abas = nomesDasAbas();
+    expect(abas[abas.indexOf('Espelho de Vendas') + 1]).toBe('Página de venda');
+    cleanup();
+    montar('LOCACAO');
+    expect(screen.queryByRole('tab', { name: /Página de venda/ })).not.toBeInTheDocument();
   });
 
   it('Locação esconde o Espelho de Vendas', () => {

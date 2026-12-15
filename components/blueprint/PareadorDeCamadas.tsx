@@ -257,7 +257,7 @@ function Gaveta({ onFechar, nomeDoArquivo, nomeDoPavimento, camadas, blocos, des
           segue o reconhecimento automático, como hoje.
         </SheetDescription>
       </SheetHeader>
-      <SheetPanel className="grid min-h-0 grid-cols-1 sm:grid-cols-[1fr_340px]">
+      <SheetPanel className="grid min-h-0 grid-cols-1 sm:grid-cols-[1fr_380px]">
         <div className="flex min-h-0 flex-col">
           <div className="flex items-center gap-2 border-b border-gray-200 px-4 py-3">
             <input
@@ -306,9 +306,9 @@ function Gaveta({ onFechar, nomeDoArquivo, nomeDoPavimento, camadas, blocos, des
               value={categoria}
               onChange={(ev) => setCategoria(ev.target.value)}
               aria-label="Categoria"
-              className="h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm"
+              className="h-9 w-36 shrink-0 rounded-[6px] border border-gray-300 bg-white px-2 text-sm"
             >
-              <option value="">Todas as categorias</option>
+              <option value="">Todas</option>
               {grupos.map((g) => (
                 <option key={g.rotulo} value={g.rotulo}>{g.rotulo}</option>
               ))}
@@ -351,22 +351,22 @@ function Gaveta({ onFechar, nomeDoArquivo, nomeDoPavimento, camadas, blocos, des
           </div>
         </div>
       </SheetPanel>
-      <SheetFooter className="justify-between">
-        <span data-testid="contagem-do-pareador" className="text-sm text-gray-700">
+      <SheetFooter className="flex-wrap justify-between gap-3">
+        <span data-testid="contagem-do-pareador" className="whitespace-nowrap text-sm text-gray-700">
           <b>{pareadas}</b> pareados · <b>{entradas.length - pareadas}</b> no automático
         </span>
-        <label className="flex items-center gap-2 text-sm text-gray-700">
+        <label className="flex min-w-0 flex-1 items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" checked={lembrar} onChange={(ev) => setLembrar(ev.target.checked)} className="h-4 w-4 rounded border-gray-300 text-blue-600" />
           Lembrar estes pareamentos nos próximos arquivos desta organização
         </label>
-        <div className="flex gap-2">
-          <button type="button" onClick={onFechar} className="h-9 rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">
+        <div className="flex shrink-0 gap-2">
+          <button type="button" onClick={onFechar} className="h-9 whitespace-nowrap rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">
             Cancelar
           </button>
           <button
             type="button"
             onClick={() => onAplicar({ destinos: atual, mexidos, lembrar })}
-            className="h-9 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700"
+            className="h-9 whitespace-nowrap rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700"
           >
             Aplicar e reconhecer
           </button>

@@ -53,8 +53,9 @@ function painel(o: { motivoSemLigar?: string | null; onLigar?: (id: string) => v
 }
 
 describe('Pavimentos · torre de cada pavimento', () => {
-  it('cada linha diz a torre: de uma, compartilhado, ou sem torre', () => {
+  it('cada linha diz a torre: de uma, compartilhado, ou sem torre (nos detalhes, 14/12/2026)', () => {
     painel();
+    for (const nome of ['Junto', 'Rascunho']) fireEvent.click(screen.getByRole('button', { name: `Expandir detalhes de ${nome}` }));
     expect(screen.getByTestId('torre-L0').textContent).toBe('Torre A · Térreo');
     expect(screen.getByTestId('torre-L1').textContent).toBe('Compartilhado: Torre A e Torre B');
     expect(screen.getByTestId('torre-L2').textContent).toBe('Não ligado aos andares');

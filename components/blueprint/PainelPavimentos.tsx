@@ -20,12 +20,14 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Copy, MoreVertical, Pencil, Trash2, Check, X, Layers, Link2, Unlink, ChevronRight, Contrast, Eye, EyeOff, Image as ImageIcon, Ruler, Building2 } from 'lucide-react';
+import { AlertTriangle, Copy, MoreVertical, Pencil, Trash2, Check, X, Layers, Link2, Unlink, ChevronRight, Contrast, Eye, EyeOff, Image as ImageIcon, Ruler, Building2 } from 'lucide-react';
 import { textoDaSituacao, torresDaSituacao, type SituacaoDoPavimento } from '../../utils/blueprintAndaresNaPlanta';
 import type { BlueprintModel, Command, Level } from '../../utils/blueprintKernel';
 import { useConfirm } from '../ui/confirm';
 import ActionIconButton from '../ui/ActionIconButton';
 import { BotaoDaLinha } from './PainelCamadas';
+import { usePersistedState } from '../ui/TableUtils';
+import { gruposDosPavimentos, nomeNaTorre, type GrupoDePavimentos } from '../../utils/blueprintPavimentosPorTorre';
 import type { UnderlayRow } from '../../services/blueprintUnderlayService';
 import {
   agruparPranchasPorPavimento,
@@ -157,6 +159,23 @@ interface Props {
   fundo?: FundoDosPavimentos;
   /** De qual torre é cada pavimento (14/12/2026). Ausente = planta sem Empreendimento: nada de torre no painel. */
   torres?: TorresDosPavimentos;
+  /** Os ambientes dentro do pavimento (14/12/2026) — só na planta. Ausente = o painel não fala de ambientes. */
+  ambientes?: AmbientesDosPavimentos;
+}
+
+/**
+ * AMBIENTES DENTRO DO PAVIMENTO (14/12/2026, docs/planos/2026-12-14-painel-pavimentos-por-torre.md): o resumo,
+ * nunca a lista. O editor deriva e mede só o pavimento ATIVO, então o bloco dele (áreas, "Abrir tela Ambientes" e os
+ * avisos que impedem ambiente de fechar) vem pronto; os outros mostram a contagem e "Abrir".
+ */
+export interface AmbientesDosPavimentos {
+  contagemDe: (levelId: string) => number;
+  /** O bloco do pavimento ativo, montado pelo editor. */
+  doAtivo: React.ReactNode;
+  /** Quantos avisos o ativo tem — o ⚠ da linha fechada. */
+  avisosDoAtivo: number;
+  /** Torna o pavimento ativo e abre a tela Ambientes. */
+  onAbrir: (levelId: string) => void;
 }
 
 /**
@@ -496,11 +515,23 @@ export default function PainelPavimentos({
   onAdicionando,
   fundo,
   torres,
+  ambientes,
 }: Props) {
   const confirmar = useConfirm();
   const [editando, setEditando] = useState<string | null>(null);
-  /** Pavimentos com as pranchas abertas — leitura da sessão, fechado por padrão. */
-  const [fundoAberto, setFundoAberto] = useState<Record<string, boolean>>({});
+  /**
+   * Pavimentos com os detalhes abertos (a seta) — leitura da sessão. O ATIVO nasce aberto, uma vez: é nele que se
+   * trabalha, e é ele que traz os ambientes e os avisos; depois, só a seta abre ou fecha.
+   */
+  const [abertos, setAbertos] = useState<Record<string, boolean>>({});
+  const abriuOAtivo = useRef(false);
+  useEffect(() => {
+    if (abriuOAtivo.current || !nivelAtivoId) return;
+    abriuOAtivo.current = true;
+    setAbertos((a) => ({ ...a, [nivelAtivoId]: true }));
+  }, [nivelAtivoId]);
+  /** Grupos de torre fechados — no navegador, como as seções do painel. */
+  const [gruposFechados, setGruposFechados] = usePersistedState<string[]>('blueprint:pavimentos:gruposFechados', []);
 
   // Do mais alto para o mais baixo — a ordem em que se pensa num prédio.
   const niveis = [...model.levels].sort((a, b) => b.elevationMm - a.elevationMm);
@@ -543,8 +574,7 @@ export default function PainelPavimentos({
   const nivelDoFundoAtivo = comFundo ? nivelDoFundo(nivelAtivoId, tipoDoAtivo, comFundo.pranchas) : null;
   /** Para onde uma prancha pode ir: os pavimentos de cima para baixo, menos as cópias (usam a do tipo). */
   const destinos = niveis.filter((l) => !l.tipoDeId).map((l) => ({ id: l.id, name: l.name }));
-  const algumaSeta = !!grupos && (model.levels.some((l) => pranchasDe(l.id).length > 0) || grupos.semPavimento.length > 0);
-  const alternarFundo = (chave: string) => setFundoAberto((a) => ({ ...a, [chave]: !a[chave] }));
+  const alternar = (chave: string) => setAbertos((a) => ({ ...a, [chave]: !a[chave] }));
 
   /** Por que a prancha não está na tela — `null` quando está. */
   const motivoForaDaTela = (p: UnderlayRow): string | null => {
@@ -573,16 +603,16 @@ export default function PainelPavimentos({
     comFundo.onRemover(p.id);
   };
 
-  /** A seta que abre as pranchas — mesma mecânica do expansor de Camadas. */
-  const setaDoFundo = (chave: string, rotulo: string) => {
-    const aberto = !!fundoAberto[chave];
-    const acao = `${aberto ? 'Recolher' : 'Expandir'} as plantas de fundo de ${rotulo}`;
+  /** A seta que abre os detalhes do pavimento (ou as pranchas de "Sem pavimento") — a mecânica do expansor de Camadas. */
+  const seta = (chave: string, oQue: string) => {
+    const aberto = !!abertos[chave];
+    const acao = `${aberto ? 'Recolher' : 'Expandir'} ${oQue}`;
     return (
       <button
         type="button"
-        onClick={() => alternarFundo(chave)}
+        onClick={() => alternar(chave)}
         aria-expanded={aberto}
-        aria-controls={`fundo-${chave}`}
+        aria-controls={chave === 'sem-pavimento' ? 'fundo-sem-pavimento' : `detalhes-${chave}`}
         aria-label={acao}
         title={acao}
         className="shrink-0 rounded-[6px] p-0.5 pointer-coarse:p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
@@ -593,7 +623,7 @@ export default function PainelPavimentos({
   };
 
   const listaDoFundo = (chave: string, rotulo: string, pranchas: UnderlayRow[], soRemover: boolean) =>
-    comFundo && fundoAberto[chave] ? (
+    comFundo && abertos[chave] && pranchas.length > 0 ? (
       <ul id={`fundo-${chave}`} aria-label={`Plantas de fundo de ${rotulo}`} className="mb-1 ml-5 border-l border-slate-200">
         {pranchas.map((p) => (
           <LinhaDaPrancha
@@ -668,6 +698,298 @@ export default function PainelPavimentos({
     }
   };
 
+  // ── UMA LINHA POR PAVIMENTO (14/12/2026, docs/planos/2026-12-14-painel-pavimentos-por-torre.md) ─────────
+  // *"Fazer tudo em uma linha apenas, se o usuário quiser mais detalhes clica e expande"*: a linha tem seta,
+  // rádio, nome, cota e ⋮; a seta abre cota/pé-direito/paredes, torre, tipo, ambientes e plantas de fundo.
+  const ehAtivo = (id: string) => !modoVista && nivelAtivoId === id;
+
+  const linhaDoNivel = (l: Level, nomeExibido: string) => {
+    if (editando === l.id) {
+      return (
+        <li key={l.id}>
+          <FormNivel
+            titulo="Editar pavimento"
+            inicial={{
+              name: l.name,
+              elevacaoM: mmParaM(l.elevationMm),
+              peDireitoM: mmParaM(l.defaultHeightMm),
+            }}
+            onConfirmar={(r) => salvarEdicao(l, r)}
+            onCancelar={() => setEditando(null)}
+          />
+        </li>
+      );
+    }
+    const aberto = !!abertos[l.id];
+    const avisos = ambientes && ehAtivo(l.id) ? ambientes.avisosDoAtivo : 0;
+    const nAmbientes = ambientes && !modoVista ? ambientes.contagemDe(l.id) : 0;
+    return (
+      <li key={l.id} data-pavimento={l.id} className="rounded-md border border-slate-100">
+        <div className="flex items-center gap-1.5 px-1.5 py-1">
+          {seta(l.id, `detalhes de ${l.name}`)}
+          <input
+            type={modoVista ? 'checkbox' : 'radio'}
+            name="nivel-blueprint"
+            checked={modoVista ? niveisVisiveis.includes(l.id) : nivelAtivoId === l.id}
+            onChange={() => (modoVista ? alternarVisivel(l.id) : onEscolherAtivo(l.id))}
+            className="shrink-0"
+            aria-label={`${modoVista ? 'Mostrar' : 'Editar'} ${l.name}`}
+          />
+          {/* O ícone de fundo vai DENTRO do <p>, depois do nome: o nome segue sendo o texto do <p>. */}
+          <p className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800" title={l.name}>
+            {nomeExibido}
+            {pranchasDe(l.id).length > 0 && comFundo && (() => {
+              const ids = pranchasDe(l.id).map((p) => p.id);
+              const todasOcultas = ids.every((id) => estadoDaPrancha(comFundo.estados, id) === 'OCULTA');
+              return (
+                <span
+                  data-testid={`tem-fundo-${l.id}`}
+                  className={`ml-1.5 inline-flex align-[-1px] ${todasOcultas ? 'text-slate-300' : 'text-slate-400'}`}
+                  title={`${ids.length} planta${ids.length === 1 ? '' : 's'} de fundo${todasOcultas ? (ids.length === 1 ? ' — oculta' : ' — todas ocultas') : ''}`}
+                >
+                  <ImageIcon className="h-3 w-3" aria-hidden="true" />
+                </span>
+              );
+            })()}
+            {l.tipoDeId !== undefined && (
+              <span className="ml-1.5 inline-flex align-[-1px] text-blue-700" title={`Cópia viva de ${nomeDe(l.tipoDeId)}`}>
+                <Link2 className="h-3 w-3" aria-hidden="true" />
+              </span>
+            )}
+          </p>
+          {avisos > 0 && (
+            <span
+              data-testid={`avisos-${l.id}`}
+              className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-amber-700"
+              title={`${avisos} aviso(s) que impedem ambiente de fechar — abra o pavimento para corrigir`}
+            >
+              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+              {avisos}
+            </span>
+          )}
+          <span className="shrink-0 text-[11px] tabular-nums text-slate-500" title={`Cota do piso: ${mmParaM(l.elevationMm)} m`}>
+            {mmParaM(l.elevationMm)} m
+          </span>
+          <MenuAcoesNivel
+            rotulo={`Ações de ${l.name}`}
+            acoes={[
+              { chave: 'editar', rotulo: 'Editar', icone: Pencil, onClick: () => setEditando(l.id) },
+              { chave: 'duplicar', rotulo: 'Duplicar', icone: Copy, onClick: () => duplicar(l) },
+              ...(l.tipoDeId === undefined
+                ? [
+                    { chave: 'repetir', rotulo: 'Repetir como pavimento tipo…', icone: Layers, onClick: () => setRepetindo(l.id), ajuda: 'Cria N cópias vivas deste pavimento; editar aqui propaga a todas' },
+                    ...(copiasDe(l.id) === 0 && model.levels.some((t) => t.id !== l.id && t.tipoDeId === undefined)
+                      ? [{ chave: 'vincular', rotulo: 'Vincular a um tipo…', icone: Link2, onClick: () => setVinculando(l.id), ajuda: 'Este pavimento passa a ser cópia viva de outro' }]
+                      : []),
+                  ]
+                : [{ chave: 'desvincular', rotulo: 'Desvincular do tipo', icone: Unlink, onClick: () => desvincular(l), ajuda: 'As cópias ficam, agora editáveis; deixam de acompanhar o tipo' }]),
+              ...(torres
+                ? [
+                    {
+                      chave: 'ligar-andares',
+                      rotulo: 'Ligar aos andares do Empreendimento…',
+                      icone: Building2,
+                      desabilitado: torres.motivoSemLigar != null,
+                      ajuda: torres.motivoSemLigar ?? 'Diz de qual torre (e andar) é este pavimento; andares de duas torres = torres desenhadas juntas',
+                      onClick: () => torres.onLigar(l.id),
+                    },
+                  ]
+                : []),
+              {
+                chave: 'remover',
+                rotulo: 'Remover',
+                icone: Trash2,
+                perigo: true,
+                desabilitado: model.levels.length <= 1,
+                ajuda: model.levels.length <= 1 ? 'É o único pavimento' : undefined,
+                onClick: () => void remover(l),
+              },
+            ]}
+          />
+        </div>
+
+        {/* Os formulários do ⋮ aparecem com a linha fechada também: quem pediu "Repetir" não precisa abrir. */}
+        {repetindo === l.id && (
+          <div className="flex items-center gap-1.5 pb-1.5 pl-[42px] pr-2">
+            <input
+              autoFocus
+              value={quantasRepeticoes}
+              onChange={(e) => setQuantasRepeticoes(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') repetir(l);
+                if (e.key === 'Escape') setRepetindo(null);
+              }}
+              inputMode="numeric"
+              aria-label={`Quantas cópias de ${l.name}`}
+              className="h-7 w-14 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400"
+            />
+            <span className="text-[11px] text-slate-500">cópias vivas acima do topo</span>
+            <button type="button" onClick={() => repetir(l)} className="h-7 rounded-[6px] bg-blue-600 px-2 text-[12px] font-medium text-white">
+              Repetir
+            </button>
+            <button type="button" onClick={() => setRepetindo(null)} className="h-7 px-1 text-[12px] text-slate-500">
+              Cancelar
+            </button>
+          </div>
+        )}
+        {vinculando === l.id && (
+          <div className="flex flex-wrap items-center gap-1.5 pb-1.5 pl-[42px] pr-2">
+            <select
+              autoFocus
+              defaultValue=""
+              onChange={(e) => e.target.value && vincular(l, e.target.value)}
+              aria-label={`Vincular ${l.name} a um pavimento tipo`}
+              className="h-7 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400"
+            >
+              <option value="">Vincular a…</option>
+              {model.levels
+                .filter((t) => t.id !== l.id && t.tipoDeId === undefined && copiasDe(l.id) === 0)
+                .map((t) => {
+                  // A cópia viva de um pavimento de OUTRA torre quase sempre é engano (14/12/2026).
+                  const sitL = torres?.situacaoDe(l.uid);
+                  const sitT = torres?.situacaoDe(t.uid);
+                  const minhas = sitL ? torresDaSituacao(sitL) : [];
+                  const dele = sitT ? torresDaSituacao(sitT) : [];
+                  const outra = minhas.length > 0 && dele.length > 0 && !dele.some((x) => minhas.includes(x));
+                  return (
+                    <option key={t.id} value={t.id}>{outra ? `${t.name} (outra torre)` : t.name}</option>
+                  );
+                })}
+            </select>
+            <span className="text-[11px] text-amber-700">o que este pavimento tem de arquitetura e estrutura será substituído pela cópia</span>
+            <button type="button" onClick={() => setVinculando(null)} className="h-7 px-1 text-[12px] text-slate-500">
+              Cancelar
+            </button>
+          </div>
+        )}
+
+        {aberto && (
+          <div id={`detalhes-${l.id}`} className="space-y-0.5 pb-1.5 pl-[42px] pr-2">
+            <p className="text-[11px] text-slate-500">
+              cota {mmParaM(l.elevationMm)} m · pé-direito {mmParaM(l.defaultHeightMm)} m ·{' '}
+              {paredesDe(l.id)} parede(s)
+            </p>
+            {torres && (() => {
+              const sit = torres.situacaoDe(l.uid);
+              if (!sit) return null;
+              return (
+                <p className={`flex items-center gap-1 text-[11px] ${COR_DA_SITUACAO[sit.tipo]}`} data-testid={`torre-${l.id}`}>
+                  <Building2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{textoDaSituacao(sit)}</span>
+                </p>
+              );
+            })()}
+            {/* PAVIMENTO TIPO (E2.1): a cópia diz de quem é; o tipo diz quantos o copiam. */}
+            {l.tipoDeId !== undefined && (
+              <p className="flex items-center gap-1 text-[11px] text-blue-700" data-testid={`vinculo-${l.id}`}>
+                <Link2 className="h-3 w-3" /> cópia de <strong>{nomeDe(l.tipoDeId)}</strong> — edite lá, propaga aqui
+              </p>
+            )}
+            {/* A cópia viva sem prancha própria mostra a do tipo — sem repetir as sublinhas aqui. */}
+            {comFundo && l.tipoDeId !== undefined && pranchasDe(l.id).length === 0 && pranchasDe(l.tipoDeId).length > 0 && (
+              <p className="flex items-center gap-1 text-[11px] text-slate-600" data-testid={`fundo-do-tipo-${l.id}`}>
+                <ImageIcon className="h-3 w-3" aria-hidden="true" /> planta de fundo do tipo <strong>{nomeDe(l.tipoDeId)}</strong>
+              </p>
+            )}
+            {copiasDe(l.id) > 0 && (
+              <p className="flex items-center gap-1 text-[11px] text-slate-600" data-testid={`tipo-${l.id}`}>
+                <Layers className="h-3 w-3" /> pavimento tipo de {copiasDe(l.id)} pavimento(s)
+              </p>
+            )}
+            {/* AMBIENTES DENTRO DO PAVIMENTO (14/12/2026): o resumo, nunca a lista ("mais de 100 ambientes em um
+                painel lateral estreito… confuso", 05/12). O ativo traz o bloco do editor: áreas, a tela e os avisos. */}
+            {ambientes && !modoVista &&
+              (ehAtivo(l.id) ? (
+                <div data-testid={`ambientes-${l.id}`} className="pt-1">{ambientes.doAtivo}</div>
+              ) : (
+                <p className="flex items-center gap-1.5 text-[11px] text-slate-600" data-testid={`ambientes-${l.id}`}>
+                  <span>{nAmbientes} ambiente(s)</span>
+                  <span className="inline-flex" title={nAmbientes === 0 ? 'Nenhum ambiente fechado neste pavimento' : undefined}>
+                    <button
+                      type="button"
+                      disabled={nAmbientes === 0}
+                      onClick={() => ambientes.onAbrir(l.id)}
+                      aria-label={`Abrir tela Ambientes de ${l.name}`}
+                      title={nAmbientes === 0 ? undefined : `Torna ${l.name} o pavimento ativo e abre a tela Ambientes`}
+                      className="rounded-[6px] px-1 font-medium text-blue-700 enabled:hover:bg-blue-50 disabled:cursor-not-allowed disabled:text-slate-400"
+                    >
+                      Abrir
+                    </button>
+                  </span>
+                </p>
+              ))}
+          </div>
+        )}
+        {listaDoFundo(l.id, l.name, pranchasDe(l.id), false)}
+      </li>
+    );
+  };
+
+  // ── GRUPOS POR TORRE (14/12/2026) ──────────────────────────────────────────────────────────────────────
+  // A torre é a da LIGAÇÃO com os andares (nunca a do nome). Sem grupo (`null`): planta sem Empreendimento,
+  // torres ainda lendo, ou nenhum pavimento ligado — a lista plana de antes.
+  const gruposDeTorre = torres ? gruposDosPavimentos(niveis, torres.situacaoDe) : null;
+  // O grupo do pavimento ativo abre sozinho quando o ativo muda (ou quando as torres chegam) — fechar à mão vale.
+  const chaveDoGrupoDoAtivo = gruposDeTorre?.find((g) => g.niveis.some((n) => n.id === nivelAtivoId))?.chave ?? null;
+  useEffect(() => {
+    if (chaveDoGrupoDoAtivo) setGruposFechados((f) => (f.includes(chaveDoGrupoDoAtivo) ? f.filter((c) => c !== chaveDoGrupoDoAtivo) : f));
+  }, [nivelAtivoId, chaveDoGrupoDoAtivo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const alternarGrupo = (chave: string) =>
+    setGruposFechados((f) => (f.includes(chave) ? f.filter((c) => c !== chave) : [...f, chave]));
+
+  const grupoDeTorre = (g: GrupoDePavimentos<Level>) => {
+    const fechado = gruposFechados.includes(g.chave);
+    const ids = g.niveis.map((n) => n.id);
+    const todosVisiveis = ids.every((id) => niveisVisiveis.includes(id));
+    const algumVisivel = ids.some((id) => niveisVisiveis.includes(id));
+    // Nunca esconder tudo — a mesma régua da caixa de um pavimento.
+    const motivoSemEsconder =
+      todosVisiveis && niveisVisiveis.every((id) => ids.includes(id)) ? 'Pelo menos um pavimento fica à mostra nas vistas' : null;
+    return (
+      <li key={g.chave} data-grupo={g.chave}>
+        <div className="flex items-center gap-1.5 px-1 py-1">
+          <button
+            type="button"
+            onClick={() => alternarGrupo(g.chave)}
+            aria-expanded={!fechado}
+            aria-controls={`grupo-${g.chave}`}
+            className="flex min-w-0 flex-1 items-center gap-1 rounded-[6px] px-0.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 ${fechado ? '' : 'rotate-90'}`} aria-hidden="true" />
+            <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+            <span className="truncate">{g.rotulo}</span>
+          </button>
+          {modoVista && (
+            <span className="inline-flex shrink-0" title={motivoSemEsconder ?? undefined}>
+              <input
+                type="checkbox"
+                checked={todosVisiveis}
+                ref={(el) => {
+                  if (el) el.indeterminate = !todosVisiveis && algumVisivel;
+                }}
+                disabled={motivoSemEsconder !== null}
+                onChange={() =>
+                  onNiveisVisiveis(
+                    todosVisiveis ? niveisVisiveis.filter((id) => !ids.includes(id)) : [...new Set([...niveisVisiveis, ...ids])],
+                  )
+                }
+                aria-label={`Mostrar todos os pavimentos de ${g.rotulo}`}
+              />
+            </span>
+          )}
+          <span className="shrink-0 text-[11px] tabular-nums text-slate-500" title={`${g.niveis.length} pavimento(s)`}>
+            {g.niveis.length}
+          </span>
+        </div>
+        {!fechado && (
+          <ul id={`grupo-${g.chave}`} aria-label={`Pavimentos de ${g.rotulo}`} className="flex flex-col gap-1 pl-3">
+            {g.niveis.map((l) => linhaDoNivel(l, nomeNaTorre(l.name, g.torre)))}
+          </ul>
+        )}
+      </li>
+    );
+  };
+
   return (
     // Sem cabeçalho próprio: o rótulo "Pavimentos" e o botão "Adicionar" são o
     // cabeçalho da `<SecaoAccordion>` que envolve este painel. Ter os dois
@@ -689,183 +1011,12 @@ export default function PainelPavimentos({
       )}
 
       <ul className="flex flex-col gap-1">
-        {niveis.map((l) =>
-          editando === l.id ? (
-            <li key={l.id}>
-              <FormNivel
-                titulo="Editar pavimento"
-                inicial={{
-                  name: l.name,
-                  elevacaoM: mmParaM(l.elevationMm),
-                  peDireitoM: mmParaM(l.defaultHeightMm),
-                }}
-                onConfirmar={(r) => salvarEdicao(l, r)}
-                onCancelar={() => setEditando(null)}
-              />
-            </li>
-          ) : (
-            <li key={l.id} className="rounded-md border border-slate-100">
-            <div className="flex items-center gap-2 px-2 py-1.5">
-              {algumaSeta &&
-                (pranchasDe(l.id).length > 0 ? setaDoFundo(l.id, l.name) : <span className="w-[18px] shrink-0" aria-hidden="true" />)}
-              <input
-                type={modoVista ? 'checkbox' : 'radio'}
-                name="nivel-blueprint"
-                checked={modoVista ? niveisVisiveis.includes(l.id) : nivelAtivoId === l.id}
-                onChange={() => (modoVista ? alternarVisivel(l.id) : onEscolherAtivo(l.id))}
-                className="shrink-0"
-                aria-label={`${modoVista ? 'Mostrar' : 'Editar'} ${l.name}`}
-              />
-              <div className="min-w-0 flex-1">
-                {/* O ícone de fundo vai DENTRO do <p>, depois do nome: o nome segue sendo o texto do <p> (quem
-                    procura o pavimento pelo texto acha) e o bloco de informações segue sendo o pai dele. */}
-                <p className="truncate text-sm font-medium text-slate-800">
-                  {l.name}
-                  {pranchasDe(l.id).length > 0 && comFundo && (() => {
-                    const ids = pranchasDe(l.id).map((p) => p.id);
-                    const todasOcultas = ids.every((id) => estadoDaPrancha(comFundo.estados, id) === 'OCULTA');
-                    return (
-                      <span
-                        data-testid={`tem-fundo-${l.id}`}
-                        className={`ml-1.5 inline-flex align-[-1px] ${todasOcultas ? 'text-slate-300' : 'text-slate-400'}`}
-                        title={`${ids.length} planta${ids.length === 1 ? '' : 's'} de fundo${todasOcultas ? (ids.length === 1 ? ' — oculta' : ' — todas ocultas') : ''}`}
-                      >
-                        <ImageIcon className="h-3 w-3" aria-hidden="true" />
-                      </span>
-                    );
-                  })()}
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  cota {mmParaM(l.elevationMm)} m · pé-direito {mmParaM(l.defaultHeightMm)} m ·{' '}
-                  {paredesDe(l.id)} parede(s)
-                </p>
-                {torres && (() => {
-                  const sit = torres.situacaoDe(l.uid);
-                  if (!sit) return null;
-                  return (
-                    <p className={`mt-0.5 flex items-center gap-1 text-[11px] ${COR_DA_SITUACAO[sit.tipo]}`} data-testid={`torre-${l.id}`}>
-                      <Building2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{textoDaSituacao(sit)}</span>
-                    </p>
-                  );
-                })()}
-                {/* PAVIMENTO TIPO (E2.1): a cópia diz de quem é; o tipo diz quantos o copiam. */}
-                {l.tipoDeId !== undefined && (
-                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-blue-700" data-testid={`vinculo-${l.id}`}>
-                    <Link2 className="h-3 w-3" /> cópia de <strong>{nomeDe(l.tipoDeId)}</strong> — edite lá, propaga aqui
-                  </p>
-                )}
-                {/* A cópia viva sem prancha própria mostra a do tipo — sem repetir as sublinhas aqui. */}
-                {comFundo && l.tipoDeId !== undefined && pranchasDe(l.id).length === 0 && pranchasDe(l.tipoDeId).length > 0 && (
-                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-600" data-testid={`fundo-do-tipo-${l.id}`}>
-                    <ImageIcon className="h-3 w-3" aria-hidden="true" /> planta de fundo do tipo <strong>{nomeDe(l.tipoDeId)}</strong>
-                  </p>
-                )}
-                {copiasDe(l.id) > 0 && (
-                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-600" data-testid={`tipo-${l.id}`}>
-                    <Layers className="h-3 w-3" /> pavimento tipo de {copiasDe(l.id)} pavimento(s)
-                  </p>
-                )}
-                {repetindo === l.id && (
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <input
-                      autoFocus
-                      value={quantasRepeticoes}
-                      onChange={(e) => setQuantasRepeticoes(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') repetir(l);
-                        if (e.key === 'Escape') setRepetindo(null);
-                      }}
-                      inputMode="numeric"
-                      aria-label={`Quantas cópias de ${l.name}`}
-                      className="h-7 w-14 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400"
-                    />
-                    <span className="text-[11px] text-slate-500">cópias vivas acima do topo</span>
-                    <button type="button" onClick={() => repetir(l)} className="h-7 rounded-[6px] bg-blue-600 px-2 text-[12px] font-medium text-white">
-                      Repetir
-                    </button>
-                    <button type="button" onClick={() => setRepetindo(null)} className="h-7 px-1 text-[12px] text-slate-500">
-                      Cancelar
-                    </button>
-                  </div>
-                )}
-                {vinculando === l.id && (
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <select
-                      autoFocus
-                      defaultValue=""
-                      onChange={(e) => e.target.value && vincular(l, e.target.value)}
-                      aria-label={`Vincular ${l.name} a um pavimento tipo`}
-                      className="h-7 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400"
-                    >
-                      <option value="">Vincular a…</option>
-                      {model.levels
-                        .filter((t) => t.id !== l.id && t.tipoDeId === undefined && copiasDe(l.id) === 0)
-                        .map((t) => {
-                          // A cópia viva de um pavimento de OUTRA torre quase sempre é engano (14/12/2026).
-                          const sitL = torres?.situacaoDe(l.uid);
-                          const sitT = torres?.situacaoDe(t.uid);
-                          const minhas = sitL ? torresDaSituacao(sitL) : [];
-                          const dele = sitT ? torresDaSituacao(sitT) : [];
-                          const outra = minhas.length > 0 && dele.length > 0 && !dele.some((x) => minhas.includes(x));
-                          return (
-                            <option key={t.id} value={t.id}>{outra ? `${t.name} (outra torre)` : t.name}</option>
-                          );
-                        })}
-                    </select>
-                    <span className="text-[11px] text-amber-700">o que este pavimento tem de arquitetura e estrutura será substituído pela cópia</span>
-                    <button type="button" onClick={() => setVinculando(null)} className="h-7 px-1 text-[12px] text-slate-500">
-                      Cancelar
-                    </button>
-                  </div>
-                )}
-              </div>
-              <MenuAcoesNivel
-                rotulo={`Ações de ${l.name}`}
-                acoes={[
-                  { chave: 'editar', rotulo: 'Editar', icone: Pencil, onClick: () => setEditando(l.id) },
-                  { chave: 'duplicar', rotulo: 'Duplicar', icone: Copy, onClick: () => duplicar(l) },
-                  ...(l.tipoDeId === undefined
-                    ? [
-                        { chave: 'repetir', rotulo: 'Repetir como pavimento tipo…', icone: Layers, onClick: () => setRepetindo(l.id), ajuda: 'Cria N cópias vivas deste pavimento; editar aqui propaga a todas' },
-                        ...(copiasDe(l.id) === 0 && model.levels.some((t) => t.id !== l.id && t.tipoDeId === undefined)
-                          ? [{ chave: 'vincular', rotulo: 'Vincular a um tipo…', icone: Link2, onClick: () => setVinculando(l.id), ajuda: 'Este pavimento passa a ser cópia viva de outro' }]
-                          : []),
-                      ]
-                    : [{ chave: 'desvincular', rotulo: 'Desvincular do tipo', icone: Unlink, onClick: () => desvincular(l), ajuda: 'As cópias ficam, agora editáveis; deixam de acompanhar o tipo' }]),
-                  ...(torres
-                    ? [
-                        {
-                          chave: 'ligar-andares',
-                          rotulo: 'Ligar aos andares do Empreendimento…',
-                          icone: Building2,
-                          desabilitado: torres.motivoSemLigar != null,
-                          ajuda: torres.motivoSemLigar ?? 'Diz de qual torre (e andar) é este pavimento; andares de duas torres = torres desenhadas juntas',
-                          onClick: () => torres.onLigar(l.id),
-                        },
-                      ]
-                    : []),
-                  {
-                    chave: 'remover',
-                    rotulo: 'Remover',
-                    icone: Trash2,
-                    perigo: true,
-                    desabilitado: model.levels.length <= 1,
-                    ajuda: model.levels.length <= 1 ? 'É o único pavimento' : undefined,
-                    onClick: () => void remover(l),
-                  },
-                ]}
-              />
-            </div>
-            {listaDoFundo(l.id, l.name, pranchasDe(l.id), false)}
-            </li>
-          ),
-        )}
+        {gruposDeTorre ? gruposDeTorre.map(grupoDeTorre) : niveis.map((l) => linhaDoNivel(l, l.name))}
         {/* SEM PAVIMENTO: nível nulo, ou de pavimento removido. Só se remove — não aparecem em lugar nenhum. */}
         {grupos && grupos.semPavimento.length > 0 && (
           <li className="rounded-md border border-dashed border-slate-200">
-            <div className="flex items-center gap-2 px-2 py-1.5">
-              {setaDoFundo('sem-pavimento', 'Sem pavimento')}
+            <div className="flex items-center gap-1.5 px-1.5 py-1">
+              {seta('sem-pavimento', 'as plantas de fundo de Sem pavimento')}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-800">Sem pavimento</p>
                 <p className="text-[11px] text-slate-600">

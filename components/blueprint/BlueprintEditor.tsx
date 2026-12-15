@@ -1169,7 +1169,8 @@ const SECOES_DO_PAINEL = [
   // F9 (11/10/2026): a BIBLIOTECA arrastável — logo depois do inventário, de onde se tira a peça.
   // Fechada por padrão (abre pelo botão Biblioteca da Arquitetura); só na planta, onde se solta.
   { id: 'biblioteca', rotulo: 'Biblioteca', naVista: false, no3d: false },
-  { id: 'ambientes', rotulo: 'Ambientes', naVista: false, no3d: false },
+  // AMBIENTES saiu em 14/12/2026: o resumo, a tela e os avisos moram dentro do pavimento (seção Pavimentos) —
+  // torre › pavimento › ambientes (docs/planos/2026-12-14-painel-pavimentos-por-torre.md).
   // Até 13/09/2026 havia mais doze aqui — Do PDF, Do IFC, Do DXF, Do BCF,
   // Comentários, Conflitos, Elétrica, Medições, Quantitativos, Orçamento,
   // Versões. Viraram TAREFAS abertas pelo ribbon (`ROTULO_DA_TAREFA`) e
@@ -1532,7 +1533,6 @@ const SECOES_ABERTAS_PADRAO: Record<SecaoDoPainel, boolean> = {
   // O editor também a abre sozinho ao selecionar um componente.
   componentes: true,
   biblioteca: false,
-  ambientes: true,
 };
 
 interface Props {
@@ -4120,6 +4120,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   }
 
   const areaTotal = ambientes.reduce((soma, a) => soma + a.areaM2, 0);
+  /** Quantos ambientes cada pavimento tem — a linha de ambientes dos detalhes no painel Pavimentos. */
+  const ambientesPorPavimento = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const sp of editor.model.spaces) m.set(sp.levelId, (m.get(sp.levelId) ?? 0) + 1);
+    return m;
+  }, [editor.model.spaces]);
 
   /**
    * Os rótulos escritos DENTRO de cada ambiente no desenho.
@@ -17174,7 +17180,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   />
                 )}
                 {/* A MESMA régua do botão "Abrir tela Ambientes" do painel (some nas vistas de fachada/corte). */}
-                {secaoVisivel('ambientes') && (
+                {!emVista && (
                   <BotaoDoRibbon
                     icone={LayoutGrid}
                     rotulo="Ambientes"
@@ -19863,129 +19869,23 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     }
                   : undefined
               }
-            />
-            <ImportarPavimentosDoEmpreendimento
-              aberto={importandoPavimentos}
-              onFechar={() => setImportandoPavimentos(false)}
-              model={editor.model}
-              nomeDoEmpreendimento={empreendimentoVinculado?.name ?? ''}
-              estruturas={empreendimentoVinculado && unidadesDoEmpreendimento.carregadoDe === empreendimentoVinculado.id ? estruturasDaCasa : null}
-              erro={unidadesDoEmpreendimento.erro ?? null}
-              onAplicar={(comandos) => editor.tentarLote(comandos).ok}
-              torres={empreendimentoVinculado ? andaresNaPlanta.torres : undefined}
-              onVincular={empreendimentoVinculado ? andaresNaPlanta.gravar : undefined}
-            />
-            <LigarPavimentoAosAndares
-              pavimento={(() => {
-                const l = ligandoPavimento ? editor.model.levels.find((x) => x.id === ligandoPavimento) : null;
-                return l ? { uid: l.uid, nome: l.name } : null;
-              })()}
-              onFechar={() => setLigandoPavimento(null)}
-              torres={andaresNaPlanta.torres}
-              nomeDoPavimento={(uid) => editor.model.levels.find((x) => x.uid === uid)?.name ?? null}
-              onGravar={andaresNaPlanta.gravar}
-              somenteLeitura={somenteLeitura}
-              sugestao={(uid) => {
-                const l = editor.model.levels.find((x) => x.uid === uid);
-                return l ? andaresPelasUnidades(editor.model, l.id, unidadesDoEmpreendimento.torres) : [];
-              }}
-            />
-          </SecaoAccordion>
-          )}
-          {idDaSecao === 'componentes' && secaoVisivel('componentes') && (
-            <SecaoAccordion alca={alca}
-              titulo="Componentes"
-              contagem={
-                em3d
-                  ? componentesDo3d.reduce((n, b) => n + b.linhas.length, 0)
-                  : // O mesmo total que o painel escreve ("161 peças neste pavimento"):
-                    // contar só parede/abertura/estrutura deixava o cabeçalho em 79
-                    // ao lado de um corpo que dizia 161 (visto em 16/09/2026).
-                    componentesDoNivel.paredes.length +
-                    componentesDoNivel.aberturas.length +
-                    componentesDoNivel.estruturas.length +
-                    componentesDoNivel.aguas.length +
-                    componentesDoNivel.escadas.length +
-                    componentesDoNivel.rede.trechos.length +
-                    componentesDoNivel.rede.terminais.length +
-                    componentesDoNivel.rede.quadros.length
-              }
-              aberta={secoes.componentes}
-              onAlternar={() => alternarSecao('componentes')}
-              acoes={
-                // A saída de emergência de quem escondeu trinta peças e não quer
-                // reacender uma a uma. Só aparece quando há o que devolver.
-                ocultosNoDesenho.size > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setOcultosNoDesenho(new Set())}
-                    className="inline-flex items-center gap-1 rounded-[6px] border border-slate-300 px-1.5 py-0.5 text-xs text-slate-600 hover:bg-slate-50"
-                  >
-                    <Eye className="h-3 w-3" /> Mostrar tudo
-                  </button>
-                ) : undefined
-              }
-            >
-              {/* Só o INVENTÁRIO: as propriedades da peça selecionada moram na
-                  metade de baixo do painel desde o F2 — o slot `propriedades`
-                  deixou de ser passado. */}
-              <PainelComponentes
-                paredes={componentesDoNivel.paredes}
-                aberturas={componentesDoNivel.aberturas}
-                estruturas={componentesDoNivel.estruturas}
-                aguas={componentesDoNivel.aguas}
-                escadas={{ model: editor.model, itens: componentesDoNivel.escadas, nucleos: nucleosDoNivelAtivo, vagas: vagasDoNivelAtivo, componentes: componentesDoNivelAtivo, guardaCorpos: guardaCorposDoNivelAtivo }}
-                rede={componentesDoNivel.rede}
-                selecionados={editor.selectedIds}
-                // Pela LISTA, as propriedades abrem em Sheet (17/09/2026).
-                onSelecionar={selecionarEAbrir}
-                onSelecionarPeca={(id) => {
-                  selecionarSoAPeca(id);
-                  setPropriedadesEmSheet(true);
-                }}
-                onExcluir={excluirComponente}
-                // No 3D a lista troca de fonte (os pavimentos empilhados); o olho
-                // vale nas duas vistas, e desde 16/09/2026 a linha também
-                // SELECIONA no 3D — a peça acende na cena e as propriedades
-                // abrem embaixo, como na planta.
-                blocos={em3d ? componentesDo3d : undefined}
-                ocultos={ocultosNoDesenho}
-                onAlternarOculto={alternarOcultoNoDesenho}
-              />
-            </SecaoAccordion>
-          )}
-
-          {idDaSecao === 'biblioteca' && secaoVisivel('biblioteca') && (
-            <SecaoAccordion alca={alca} titulo="Biblioteca" aberta={secoes.biblioteca} onAlternar={() => alternarSecao('biblioteca')}>
-              <PainelBibliotecaComponentes
-                ativo={editor.tool === 'componente' ? tipoDeComponente : null}
-                onEscolher={(componente) => escolherComponente({ tool: 'componente', componente })}
-                semPavimento={!levelId}
-              />
-            </SecaoAccordion>
-          )}
-          {idDaSecao === 'ambientes' && secaoVisivel('ambientes') && (
-          <SecaoAccordion alca={alca}
-            titulo="Ambientes"
-            contagem={ambientes.length}
-            aberta={secoes.ambientes}
-            onAlternar={() => alternarSecao('ambientes')}
-          >
-          <div>
-          <div className="border-b border-slate-200 px-4 py-2">
-            {/* Sem <h2> "Ambientes": o cabeçalho da seção já o diz. Sobra o
-                subtítulo, que carrega o que o título não conta. */}
-            <p className="text-xs text-slate-500">
-              Derivados da topologia — não são desenhados à mão.
-            </p>
-          </div>
-
+              // AMBIENTES DENTRO DO PAVIMENTO (14/12/2026, docs/planos/2026-12-14-painel-pavimentos-por-torre.md): a seção
+              // Ambientes do painel saiu; o resumo, a tela e os avisos do pavimento ativo moram nos detalhes dele.
+              ambientes={{
+                contagemDe: (id) => ambientesPorPavimento.get(id) ?? 0,
+                avisosDoAtivo: vaosCandidatos.soltas.length + guardaCorposSoltosDoNivel.length,
+                onAbrir: (id) => {
+                  setNivelAtivoId(id);
+                  abrirTelaAmbientes();
+                },
+                doAtivo: (
+                  <div className="space-y-1.5">
           {/* O TERRENO saiu daqui (F2): é tarefa — "Dados do lote", na aba
               Terreno do ribbon — e propriedade da divisa selecionada. Aqui
               ficou o que a topologia DERIVA do desenho: os vãos que impedem o
               anel de fechar e a lista de ambientes. */}
           {vaosCandidatos.soltas.length > 0 && (
-            <div className="border-b border-amber-200 bg-amber-50 px-4 py-3">
+            <div className="rounded-md border border-amber-200 bg-amber-50 px-2 py-2">
               <p className="text-xs text-amber-800">
                 <strong>{vaosCandidatos.soltas.length} ponta(s) solta(s).</strong> Enquanto
                 houver ponta sem encontro, o contorno não fecha e o ambiente não aparece.
@@ -20227,7 +20127,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               peça desenhada como linha fina, não se vê; no 3D é um buraco de
               16 cm no peitoril, que é o oposto do que um guarda-corpo faz. */}
           {guardaCorposSoltosDoNivel.length > 0 && (
-            <div className="border-b border-amber-200 bg-amber-50 px-4 py-3" data-testid="guarda-corpos-soltos">
+            <div className="rounded-md border border-amber-200 bg-amber-50 px-2 py-2" data-testid="guarda-corpos-soltos">
               <p className="text-xs text-amber-800">
                 <strong>
                   {guardaCorposSoltosDoNivel.length} ponta(s) de guarda-corpo sem encostar.
@@ -20249,7 +20149,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             </div>
           )}
 
-          <div aria-live="polite" className="px-4 py-2 text-xs text-slate-600">
+          <div aria-live="polite" className="py-0.5 text-xs text-slate-600">
             {ambientes.length === 0 ? (
               'Nenhum ambiente fechado ainda.'
             ) : (
@@ -20278,29 +20178,131 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               confuso e de dificil navegação"* → *"tela inteira"*. Os cartões (nome, uso, unidade, acabamentos,
               grafo, disciplinas) foram para a tela — um lugar só para editar (guia §18.1). Aqui fica o resumo
               acima e o caminho até lá; o duplo clique num cômodo do desenho também abre. */}
-          <div className="px-4 pb-3">
+          <div className="pb-0.5">
             <span title={ambientes.length === 0 ? 'Nenhum ambiente fechado ainda' : undefined}>
               <button
                 type="button"
                 onClick={() => abrirTelaAmbientes()}
                 disabled={ambientes.length === 0}
+                // A explicação virou dica (14/12/2026): dentro do pavimento, o painel precisa ser compacto.
+                title={ambientes.length === 0 ? undefined : 'Nome, uso e unidade se editam lá. Duplo clique num cômodo do desenho abre a tela com ele marcado.'}
                 className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <LayoutGrid className="h-4 w-4" aria-hidden="true" />
                 Abrir tela Ambientes
               </button>
             </span>
-            <p className="mt-1.5 text-xs text-slate-500">Nome, uso e unidade se editam lá. Duplo clique num cômodo do desenho abre a tela com ele marcado.</p>
           </div>
 
           {ambientes.length === 0 && !editor.loading && (
-            <p className="px-4 py-3 text-xs text-slate-400">
+            <p className="py-0.5 text-xs text-slate-400">
               Feche um contorno de paredes para que um ambiente apareça. Pontas soltas
               não fecham área.
             </p>
           )}
-          </div>
+                  </div>
+                ),
+              }}
+            />
+            <ImportarPavimentosDoEmpreendimento
+              aberto={importandoPavimentos}
+              onFechar={() => setImportandoPavimentos(false)}
+              model={editor.model}
+              nomeDoEmpreendimento={empreendimentoVinculado?.name ?? ''}
+              estruturas={empreendimentoVinculado && unidadesDoEmpreendimento.carregadoDe === empreendimentoVinculado.id ? estruturasDaCasa : null}
+              erro={unidadesDoEmpreendimento.erro ?? null}
+              onAplicar={(comandos) => editor.tentarLote(comandos).ok}
+              torres={empreendimentoVinculado ? andaresNaPlanta.torres : undefined}
+              onVincular={empreendimentoVinculado ? andaresNaPlanta.gravar : undefined}
+            />
+            <LigarPavimentoAosAndares
+              pavimento={(() => {
+                const l = ligandoPavimento ? editor.model.levels.find((x) => x.id === ligandoPavimento) : null;
+                return l ? { uid: l.uid, nome: l.name } : null;
+              })()}
+              onFechar={() => setLigandoPavimento(null)}
+              torres={andaresNaPlanta.torres}
+              nomeDoPavimento={(uid) => editor.model.levels.find((x) => x.uid === uid)?.name ?? null}
+              onGravar={andaresNaPlanta.gravar}
+              somenteLeitura={somenteLeitura}
+              sugestao={(uid) => {
+                const l = editor.model.levels.find((x) => x.uid === uid);
+                return l ? andaresPelasUnidades(editor.model, l.id, unidadesDoEmpreendimento.torres) : [];
+              }}
+            />
           </SecaoAccordion>
+          )}
+          {idDaSecao === 'componentes' && secaoVisivel('componentes') && (
+            <SecaoAccordion alca={alca}
+              titulo="Componentes"
+              contagem={
+                em3d
+                  ? componentesDo3d.reduce((n, b) => n + b.linhas.length, 0)
+                  : // O mesmo total que o painel escreve ("161 peças neste pavimento"):
+                    // contar só parede/abertura/estrutura deixava o cabeçalho em 79
+                    // ao lado de um corpo que dizia 161 (visto em 16/09/2026).
+                    componentesDoNivel.paredes.length +
+                    componentesDoNivel.aberturas.length +
+                    componentesDoNivel.estruturas.length +
+                    componentesDoNivel.aguas.length +
+                    componentesDoNivel.escadas.length +
+                    componentesDoNivel.rede.trechos.length +
+                    componentesDoNivel.rede.terminais.length +
+                    componentesDoNivel.rede.quadros.length
+              }
+              aberta={secoes.componentes}
+              onAlternar={() => alternarSecao('componentes')}
+              acoes={
+                // A saída de emergência de quem escondeu trinta peças e não quer
+                // reacender uma a uma. Só aparece quando há o que devolver.
+                ocultosNoDesenho.size > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setOcultosNoDesenho(new Set())}
+                    className="inline-flex items-center gap-1 rounded-[6px] border border-slate-300 px-1.5 py-0.5 text-xs text-slate-600 hover:bg-slate-50"
+                  >
+                    <Eye className="h-3 w-3" /> Mostrar tudo
+                  </button>
+                ) : undefined
+              }
+            >
+              {/* Só o INVENTÁRIO: as propriedades da peça selecionada moram na
+                  metade de baixo do painel desde o F2 — o slot `propriedades`
+                  deixou de ser passado. */}
+              <PainelComponentes
+                paredes={componentesDoNivel.paredes}
+                aberturas={componentesDoNivel.aberturas}
+                estruturas={componentesDoNivel.estruturas}
+                aguas={componentesDoNivel.aguas}
+                escadas={{ model: editor.model, itens: componentesDoNivel.escadas, nucleos: nucleosDoNivelAtivo, vagas: vagasDoNivelAtivo, componentes: componentesDoNivelAtivo, guardaCorpos: guardaCorposDoNivelAtivo }}
+                rede={componentesDoNivel.rede}
+                selecionados={editor.selectedIds}
+                // Pela LISTA, as propriedades abrem em Sheet (17/09/2026).
+                onSelecionar={selecionarEAbrir}
+                onSelecionarPeca={(id) => {
+                  selecionarSoAPeca(id);
+                  setPropriedadesEmSheet(true);
+                }}
+                onExcluir={excluirComponente}
+                // No 3D a lista troca de fonte (os pavimentos empilhados); o olho
+                // vale nas duas vistas, e desde 16/09/2026 a linha também
+                // SELECIONA no 3D — a peça acende na cena e as propriedades
+                // abrem embaixo, como na planta.
+                blocos={em3d ? componentesDo3d : undefined}
+                ocultos={ocultosNoDesenho}
+                onAlternarOculto={alternarOcultoNoDesenho}
+              />
+            </SecaoAccordion>
+          )}
+
+          {idDaSecao === 'biblioteca' && secaoVisivel('biblioteca') && (
+            <SecaoAccordion alca={alca} titulo="Biblioteca" aberta={secoes.biblioteca} onAlternar={() => alternarSecao('biblioteca')}>
+              <PainelBibliotecaComponentes
+                ativo={editor.tool === 'componente' ? tipoDeComponente : null}
+                onEscolher={(componente) => escolherComponente({ tool: 'componente', componente })}
+                semPavimento={!levelId}
+              />
+            </SecaoAccordion>
           )}
                     </>
                   )}

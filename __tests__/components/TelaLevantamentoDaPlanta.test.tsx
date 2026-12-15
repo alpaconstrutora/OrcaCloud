@@ -4,6 +4,7 @@
  * `garantir`) e a prévia da MESMA versão, detalha por nível, mostra a situação de cada linha no orçamento aberto, as
  * pendências acima da tabela e a memória de cálculo. F3 (15/12): marcar linhas e Adicionar / Atualizar / Retirar, com
  * a troca de nível e os vínculos mostrados antes. F3b: a aba "Itens do desenho" (família direta), com a mesma barra.
+ * F3c: Trocar item / Trocar etapa / Voltar ao da planta na barra, só na linha deste orçamento.
  * Dados sintéticos — o repositório é público.
  */
 import React from 'react';
@@ -20,10 +21,28 @@ vi.mock('../../services/blueprintSnapshotLevantamentoService', () => ({
 const preverLancamentos = vi.fn();
 const referenciaDoOrcamento = vi.fn();
 const vinculosDasLinhas = vi.fn();
+const resolverItens = vi.fn();
 vi.mock('../../services/blueprintBudgetService', () => ({
   preverLancamentos: (...a: unknown[]) => preverLancamentos(...a),
   referenciaDoOrcamento: (...a: unknown[]) => referenciaDoOrcamento(...a),
   vinculosDasLinhas: (...a: unknown[]) => vinculosDasLinhas(...a),
+  resolverItens: (...a: unknown[]) => resolverItens(...a),
+}));
+/** O catálogo (dublê): aberto, mostra o título e um botão por item que "escolhe". */
+const DO_CATALOGO = [
+  { code: 'VID-8', description: 'Vidro 8 mm', unit: 'M2', price: 1 },
+  { code: 'VID-KG', description: 'Vidro a granel', unit: 'KG', price: 1 },
+];
+vi.mock('../../components/DatabasePickerModal', () => ({
+  default: ({ isOpen, title, onSelect }: { isOpen: boolean; title?: string; onSelect: (i: unknown) => void }) =>
+    isOpen ? (
+      <div data-testid="catalogo-dublê">
+        <p>{title}</p>
+        {DO_CATALOGO.map((i) => (
+          <button key={i.code} type="button" onClick={() => onSelect(i)}>{`escolher ${i.code}`}</button>
+        ))}
+      </div>
+    ) : null,
 }));
 const recordAudit = vi.fn();
 vi.mock('../../services/blueprintService', () => ({ recordAudit: (...a: unknown[]) => recordAudit(...a) }));
@@ -81,17 +100,35 @@ const PLANTA = {
 
 const NO_ORCAMENTO = [{ id: 'bp:std-1:m1:total', quantity: 50, sinapiItem: PISO_CERAMICO, calculationMemory: { variables: { snapshot: 'snap-3' } } } as unknown as BudgetEntry];
 
+const WBS = [
+  { id: 'g1', name: 'Acabamentos', phases: [{ id: 'f1', name: 'Pisos', subPhases: [] }] },
+  { id: 'g2', name: 'Esquadrias', phases: [{ id: 'f2', name: 'Vidros', subPhases: [] }, { id: 'f3', name: 'Esquadrias', subPhases: [] }] },
+];
+
 function montar(props: Partial<React.ComponentProps<typeof TelaLevantamentoDaPlanta>> = {}) {
   const onVoltar = vi.fn();
   const onAbrirDePara = vi.fn();
-  const aplicar = vi.fn(() => ({ adicionadas: 2, atualizadas: 0, removidas: 1 }));
+  const aplicar = vi.fn(() => ({ adicionadas: 2, atualizadas: 0, removidas: 1, trocasDesfeitas: 0 }));
+  const trocar = vi.fn(() => ({ trocadas: 1, recusadas: [] as { id: string; motivo: string }[] }));
   const tela = (p: Partial<React.ComponentProps<typeof TelaLevantamentoDaPlanta>>) => (
     <ConfirmProvider>
-      <TelaLevantamentoDaPlanta planta={PLANTA} orcamentoId="orc-1" budget={NO_ORCAMENTO} onVoltar={onVoltar} onAbrirDePara={onAbrirDePara} recarga={0} fechado={false} aplicar={aplicar} {...p} />
+      <TelaLevantamentoDaPlanta
+        planta={PLANTA}
+        orcamentoId="orc-1"
+        budget={NO_ORCAMENTO}
+        onVoltar={onVoltar}
+        onAbrirDePara={onAbrirDePara}
+        recarga={0}
+        fechado={false}
+        wbs={WBS}
+        aplicar={aplicar}
+        trocar={trocar}
+        {...p}
+      />
     </ConfirmProvider>
   );
   const r = render(tela(props));
-  return { ...r, onVoltar, onAbrirDePara, aplicar, rerenderCom: (p: Partial<React.ComponentProps<typeof TelaLevantamentoDaPlanta>>) => r.rerender(tela({ ...props, ...p })) };
+  return { ...r, onVoltar, onAbrirDePara, aplicar, trocar, rerenderCom: (p: Partial<React.ComponentProps<typeof TelaLevantamentoDaPlanta>>) => r.rerender(tela({ ...props, ...p })) };
 }
 
 /** As linhas de DADO da tabela (sem cabeçalho, grupo e totais): o texto de cada célula. */
@@ -377,5 +414,108 @@ describe('TelaLevantamentoDaPlanta', () => {
       expect(livro.folhas[0].aoa).toHaveLength(3);
       expect(livro.folhas[0].aoa[1]).toEqual(expect.arrayContaining(['Camadas de parede', 'REV-1', 'Reboco', 120, 'M2', 'Fora']));
     });
+
+    describe('F3c — Trocar item / Trocar etapa, só neste orçamento', () => {
+      const barra = () => within(screen.getByRole('region', { name: 'Ações nas linhas marcadas' }));
+      const marcarVidro = () => userEvent.click(screen.getByRole('checkbox', { name: 'Selecionar VID-6 · Partes da esquadria' }));
+
+      it('Trocar item: o catálogo abre para o item da linha; o escolhido entra com o preço da referência do orçamento', async () => {
+        resolverItens.mockResolvedValue(new Map([['VID-8', { ...DO_CATALOGO[0], price: 321 }]]));
+        const { trocar } = montar({ budget: [...NO_ORCAMENTO, NA_VERSAO] });
+        await abrirAba();
+        await marcarVidro();
+        expect(barra().getByRole('button', { name: 'Trocar item' }).parentElement).toHaveAttribute('title', expect.stringMatching(/só nestas linhas deste orçamento \(o de-para da organização não muda\)/));
+        await userEvent.click(barra().getByRole('button', { name: 'Trocar item' }));
+        expect(screen.getByTestId('catalogo-dublê')).toHaveTextContent('Trocar VID-6 — Vidro 6 mm');
+        await userEvent.click(screen.getByRole('button', { name: 'escolher VID-8' }));
+        await waitFor(() => expect(trocar).toHaveBeenCalledTimes(1));
+        expect(resolverItens).toHaveBeenCalledWith(['VID-8'], 'org-1', { uf: 'SP' });
+        const [troca, ids, versao, studyId] = trocar.mock.calls[0] as unknown as [unknown, Set<string>, Map<string, BudgetEntry>, string];
+        expect(troca).toEqual({ tipo: 'ITEM', de: 'VID-6', para: expect.objectContaining({ code: 'VID-8', price: 321 }) });
+        expect([...ids]).toEqual([PARTE]);
+        expect(versao.get(PARTE)?.sinapiItem.code).toBe('VID-6');
+        expect(studyId).toBe('std-1');
+        expect(recordAudit).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ acao: 'TROCAR_ITEM', de: 'VID-6', para: 'VID-8' }) }));
+      });
+
+      it('Trocar item por um de outra unidade: não troca nem vai ao banco', async () => {
+        const { trocar } = montar({ budget: [...NO_ORCAMENTO, NA_VERSAO] });
+        await abrirAba();
+        await marcarVidro();
+        await userEvent.click(barra().getByRole('button', { name: 'Trocar item' }));
+        await userEvent.click(screen.getByRole('button', { name: 'escolher VID-KG' }));
+        expect(screen.queryByTestId('catalogo-dublê')).toBeNull();
+        expect(resolverItens).not.toHaveBeenCalled();
+        expect(trocar).not.toHaveBeenCalled();
+      });
+
+      it('Trocar etapa: escolhe na EAP do orçamento (vem marcada a atual) e troca', async () => {
+        const { trocar } = montar({ budget: [...NO_ORCAMENTO, { ...NA_VERSAO, group: 'Esquadrias', phase: 'Esquadrias' } as BudgetEntry] });
+        await abrirAba();
+        await marcarVidro();
+        await userEvent.click(barra().getByRole('button', { name: 'Trocar etapa' }));
+        const dialogo = await screen.findByRole('dialog', { name: 'Trocar etapa' });
+        const etapa = within(dialogo).getByLabelText('Etapa') as HTMLSelectElement;
+        expect(etapa.selectedOptions[0].textContent).toBe('Esquadrias › Esquadrias');
+        await userEvent.selectOptions(etapa, 'Esquadrias\u0000Vidros');
+        await userEvent.click(within(dialogo).getByRole('button', { name: 'Trocar etapa' }));
+        await waitFor(() => expect(trocar).toHaveBeenCalledTimes(1));
+        expect(trocar.mock.calls[0][0]).toEqual({ tipo: 'ETAPA', group: 'Esquadrias', phase: 'Vidros' });
+      });
+
+      it('desligados com o motivo: marcada fora do orçamento; Voltar sem nada trocado; EAP vazia', async () => {
+        const { rerenderCom } = montar({ budget: [...NO_ORCAMENTO, NA_VERSAO] });
+        await abrirAba();
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Selecionar REV-1 · Camadas de parede' }));
+        expect(barra().getByRole('button', { name: 'Trocar item' })).toBeDisabled();
+        expect(barra().getByRole('button', { name: 'Trocar item' }).parentElement).toHaveAttribute('title', 'Nenhuma das marcadas está no orçamento: adicione antes de trocar');
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Selecionar REV-1 · Camadas de parede' }));
+        await marcarVidro();
+        expect(barra().getByRole('button', { name: 'Trocar item' })).toBeEnabled();
+        expect(barra().getByRole('button', { name: 'Voltar ao da planta' }).parentElement).toHaveAttribute('title', 'Nenhuma das marcadas tem item ou etapa trocados neste orçamento');
+        rerenderCom({ budget: [...NO_ORCAMENTO, NA_VERSAO], wbs: [] });
+        expect(barra().getByRole('button', { name: 'Trocar etapa' }).parentElement).toHaveAttribute('title', 'O orçamento ainda não tem etapas na EAP');
+      });
+
+      it('a linha com item trocado mostra o do orçamento, marcado "trocado"; Voltar ao da planta confirma e desfaz', async () => {
+        const trocado = { ...NA_VERSAO, sinapiItem: DO_CATALOGO[0], trocadoNoOrcamento: { item: true } } as unknown as BudgetEntry;
+        const { trocar } = montar({ budget: [...NO_ORCAMENTO, trocado] });
+        await abrirAba();
+        const linha = screen.getByRole('checkbox', { name: 'Selecionar VID-6 · Partes da esquadria' }).closest('tr')!;
+        expect(linha).toHaveTextContent(/VID-8 — Vidro 8 mm\s*trocado/);
+        expect(linha).toHaveTextContent(/No orçamento/);
+        await marcarVidro();
+        await userEvent.click(barra().getByRole('button', { name: 'Voltar ao da planta' }));
+        const dialogo = await screen.findByRole('dialog');
+        await userEvent.click(within(dialogo).getByRole('button', { name: 'Voltar ao da planta' }));
+        await waitFor(() => expect(trocar).toHaveBeenCalledTimes(1));
+        expect(trocar.mock.calls[0][0]).toEqual({ tipo: 'VOLTAR' });
+      });
+    });
+  });
+
+  it('F3c — medida com dois itens no de-para: pergunta qual item trocar, e o catálogo abre para ele', async () => {
+    const CONTRAPISO = { code: 'CPISO', description: 'Contrapiso', unit: 'M2', price: 1 };
+    preverLancamentos.mockResolvedValue({
+      ...PREVIA,
+      mapeamentos: [...PREVIA.mapeamentos, { id: 'm2', medida: 'PISO', active: true, item_code: 'CPISO' }],
+      envio: [...PREVIA.envio, { mapeamento: { id: 'm2', medida: 'PISO', phase: 'Contrapiso', budget_group: 'Acabamentos' }, item: CONTRAPISO, conversao: { dimensao: 'M2', fator: 1 }, refs: null }],
+    });
+    resolverItens.mockResolvedValue(new Map());
+    const dois = [...NO_ORCAMENTO, { id: 'bp:std-1:m2:total', quantity: 50, sinapiItem: CONTRAPISO, calculationMemory: { variables: { snapshot: 'snap-3' } } } as unknown as BudgetEntry];
+    const { trocar } = montar({ budget: dois });
+    await waitFor(() => expect(linhasDeDado()).toHaveLength(2));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Área de piso · Toda a obra' }));
+    await userEvent.click(within(screen.getByRole('region', { name: 'Ações nas linhas marcadas' })).getByRole('button', { name: 'Trocar item' }));
+    const dialogo = await screen.findByRole('dialog');
+    expect(dialogo).toHaveTextContent('Qual item trocar?');
+    await userEvent.click(within(dialogo).getByRole('button', { name: /CPISO — Contrapiso/ }));
+    expect(await screen.findByTestId('catalogo-dublê')).toHaveTextContent('Trocar CPISO — Contrapiso');
+    await userEvent.click(screen.getByRole('button', { name: 'escolher VID-8' }));
+    await waitFor(() => expect(trocar).toHaveBeenCalledTimes(1));
+    const [troca, ids] = trocar.mock.calls[0] as unknown as [{ tipo: string; de: string; para: { code: string } }, Set<string>];
+    // Sem o item na referência do orçamento: fica o do catálogo (e o aviso diz).
+    expect(troca).toMatchObject({ tipo: 'ITEM', de: 'CPISO', para: { code: 'VID-8' } });
+    expect([...ids].sort()).toEqual(['bp:std-1:m1:total', 'bp:std-1:m2:total']);
   });
 });

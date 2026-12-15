@@ -90,6 +90,11 @@ export interface BudgetEntry {
         uploadedAt?: string;
     }[];
     precisionClass?: 'A' | 'B' | 'C' | 'D' | 'E';
+    /**
+     * Planta Inteligente (F3c dos 5 niveis, 15/12/2026): item e/ou etapa trocados NESTE orcamento, na tela do
+     * levantamento. So esta linha muda (o de-para da organizacao nao); "Atualizar para esta versao" mantem o trocado.
+     */
+    trocadoNoOrcamento?: { item?: boolean; etapa?: boolean };
     calculationMemory?: {
         formula?: string;
         variables?: Record<string, number | string>;

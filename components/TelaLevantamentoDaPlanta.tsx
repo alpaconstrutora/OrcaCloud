@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, ClipboardList, FileSpreadsheet, Inbox, Link2, X } from 'lucide-react';
-import type { BudgetEntry } from '../types';
+import type { BudgetEntry, SinapiItem, WBSGroup } from '../types';
 import StandardTable, { type StandardTableColumn } from './ui/StandardTable';
 import { usePersistedState } from './ui/TableUtils';
 import { FilterPopover } from './ui/FilterPopover';
@@ -8,22 +8,36 @@ import { SeletorDeEscopo } from './ui/SeletorDeEscopo';
 import { ResumoDoEscopo } from './ui/ResumoDoEscopo';
 import { SecaoRecolhivel } from './reconciliation/SecaoRecolhivel';
 import { TabsBar } from './ui/TabsBar';
+import { Modal, ModalBody, ModalFooter, ModalHeader } from './ui/modal';
+import DatabasePickerModal from './DatabasePickerModal';
 import type { PlantaDoOrcamento } from '../services/plantaDoOrcamento';
 import { blueprintSnapshotLevantamentoService } from '../services/blueprintSnapshotLevantamentoService';
-import { preverLancamentos, referenciaDoOrcamento, vinculosDasLinhas, type LinhaQueSaiComVinculo, type PreviaOrcamento } from '../services/blueprintBudgetService';
+import {
+  preverLancamentos,
+  referenciaDoOrcamento,
+  resolverItens,
+  vinculosDasLinhas,
+  type LinhaQueSaiComVinculo,
+  type PreviaOrcamento,
+  type ReferenciaDePreco,
+} from '../services/blueprintBudgetService';
 import { recordAudit } from '../services/blueprintService';
-import { useConfirm } from './ui/confirm';
+import { useConfirm, useEscolha } from './ui/confirm';
 import { useToast } from '../hooks/useToast';
 import {
   ROTULO_DO_NIVEL_NO_ORCAMENTO,
+  idsDaLinha,
   indiceDoOrcamento,
+  lancamentosDaLinha,
   planoDoEnvio,
   situacaoDaLinha,
   type AcaoDoEnvio,
   type ContextoDoEnvio,
   type PlanoDoEnvio,
 } from '../utils/blueprintEnvioPorNivel';
-import { linhasDoDesenho, orfasDoDesenho, planilhaDoDesenho, planoDoDesenho, type LinhaDoDesenho } from '../utils/blueprintItensDoDesenho';
+import { comoNaTela, linhasDoDesenho, orfasDoDesenho, planilhaDoDesenho, planoDoDesenho, type LinhaDoDesenho } from '../utils/blueprintItensDoDesenho';
+import { itensDasLinhas, mesmaUnidade, type ResultadoDaTroca, type TrocaNaLinha } from '../utils/blueprintTrocaNoOrcamento';
+import { fasesDaEap } from '../utils/blueprintSugestaoDeItem';
 import { NIVEIS_DO_LEVANTAMENTO, type Levantamento, type NivelDoLevantamento } from '../utils/blueprintLevantamento';
 import {
   ROTULO_DA_SITUACAO,
@@ -56,6 +70,10 @@ import {
  * o que o desenho já diz o item (camadas, esquadrias, peças, instalações) —, que antes só ia pelo drawer, inteira
  * (`utils/blueprintItensDoDesenho.ts`). As duas com a mesma barra de lote e a mesma gravação por id. O drawer virou só o
  * "De-para" (cadastro, sugestão, composições); nenhum envio sai mais dele.
+ *
+ * F3c (15/12/2026): "Trocar item" e "Trocar etapa" na barra de lote, nas marcadas que já estão no orçamento. Muda SÓ a
+ * linha deste orçamento (o de-para da organização fica) e "Atualizar para esta versão" mantém o trocado
+ * (`utils/blueprintTrocaNoOrcamento.ts`); "Voltar ao da planta" desfaz.
  *
  * Tela cheia por cima do editor (`fixed inset-0`, a mesma mecânica da tela cheia do orçamento): o editor continua
  * montado e não perde expansão, rolagem nem edição. Sem animação de entrada — um `transform` na raiz prenderia o
@@ -103,7 +121,7 @@ const dataBR = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('
 type Carga =
   | { estado: 'carregando' }
   | { estado: 'erro'; mensagem: string }
-  | { estado: 'pronto'; levantamento: Levantamento; previa: PreviaOrcamento };
+  | { estado: 'pronto'; levantamento: Levantamento; previa: PreviaOrcamento; referencia: ReferenciaDePreco };
 
 export interface TelaLevantamentoDaPlantaProps {
   planta: PlantaDoOrcamento;
@@ -117,8 +135,15 @@ export interface TelaLevantamentoDaPlantaProps {
   recarga: number;
   /** O orçamento está Fechado: nada daqui o altera (os botões dizem por quê). */
   fechado: boolean;
+  /** A EAP do orçamento: as etapas para "Trocar etapa". */
+  wbs: readonly WBSGroup[];
   /** Aplica o plano no orçamento aberto (estado do editor; o auto-save grava). */
-  aplicar: (plano: Pick<PlanoDoEnvio, 'por' | 'tirar'>, studyId: string) => { adicionadas: number; atualizadas: number; removidas: number };
+  aplicar: (
+    plano: Pick<PlanoDoEnvio, 'por' | 'tirar'>,
+    studyId: string,
+  ) => { adicionadas: number; atualizadas: number; removidas: number; trocasDesfeitas: number };
+  /** Troca item ou etapa nas linhas do orçamento com esses ids — só neste orçamento (F3c). */
+  trocar: (troca: TrocaNaLinha, ids: ReadonlySet<string>, versao: ReadonlyMap<string, BudgetEntry>, studyId: string) => Omit<ResultadoDaTroca, 'budget'>;
 }
 
 const NO_ORCAMENTO: ReadonlySet<SituacaoNoOrcamento> = new Set(['NO_ORCAMENTO', 'VERSAO_ANTERIOR', 'QUANTIDADE_MUDOU']);
@@ -134,6 +159,15 @@ const ROTULO_DA_ACAO: Record<AcaoDoEnvio, string> = {
   RETIRAR: 'Retirar do orçamento',
 };
 
+/** F3c: as trocas na barra de lote. */
+type Troca = 'ITEM' | 'ETAPA' | 'VOLTAR';
+const ROTULO_DA_TROCA: Record<Troca, string> = { ITEM: 'Trocar item', ETAPA: 'Trocar etapa', VOLTAR: 'Voltar ao da planta' };
+const TITULO_DA_TROCA: Record<Troca, string> = {
+  ITEM: 'Troca o item só nestas linhas deste orçamento (o de-para da organização não muda). "Atualizar para esta versão" mantém o item trocado.',
+  ETAPA: 'Troca a etapa só nestas linhas deste orçamento (o de-para da organização não muda). "Atualizar para esta versão" mantém a etapa trocada.',
+  VOLTAR: 'Devolve às marcadas o item e a etapa que esta versão da planta gera',
+};
+
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** "2 linha(s) com vínculo: 1 contrato, 1 cronograma." */
@@ -147,7 +181,10 @@ function textoDosVinculos(v: LinhaQueSaiComVinculo[]): string {
   return `${plural(v.length, 'linha que sai tem', 'linhas que saem têm')} vínculo (${partes.join(', ')}): a linha sai e o vínculo fica apontando para ela.`;
 }
 
-export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar, onAbrirDePara, recarga, fechado, aplicar }: TelaLevantamentoDaPlantaProps) {
+/** A chave do `<option>` de etapa: grupo e fase juntos (o mesmo nome de fase pode existir em dois grupos). */
+const chaveDaEtapa = (group: string, phase: string) => `${group}\u0000${phase}`;
+
+export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar, onAbrirDePara, recarga, fechado, wbs, aplicar, trocar }: TelaLevantamentoDaPlantaProps) {
   const snapshotId = planta.ultimoSnapshotId;
   const [carga, setCarga] = useState<Carga>({ estado: 'carregando' });
   const [tentativa, setTentativa] = useState(0);
@@ -159,8 +196,13 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
   const [filtroDoDesenho, setFiltroDoDesenho] = usePersistedState<SituacaoNoOrcamento | ''>('orcamento:levantamento:desenho:situacao', '');
   const [selecionadas, setSelecionadas] = useState<Set<string>>(() => new Set());
   const [ocupado, setOcupado] = useState(false);
+  /** F3c: o item que sai, enquanto o catálogo está aberto para escolher o que entra. */
+  const [trocandoItem, setTrocandoItem] = useState<SinapiItem | null>(null);
+  /** F3c: o diálogo de etapa aberto, com a etapa escolhida (`chaveDaEtapa`). */
+  const [trocandoEtapa, setTrocandoEtapa] = useState<string | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   const confirmar = useConfirm();
+  const escolher = useEscolha();
   const { showToast } = useToast();
 
   // A tela cobre o editor: o foco vai para o título, senão ficaria num botão escondido atrás dela.
@@ -172,9 +214,9 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
     setCarga((c) => (c.estado === 'pronto' ? c : { estado: 'carregando' }));
     Promise.all([
       blueprintSnapshotLevantamentoService.garantir(snapshotId),
-      referenciaDoOrcamento(orcamentoId).then((ref) => preverLancamentos(snapshotId, undefined, ref)),
+      referenciaDoOrcamento(orcamentoId).then(async (referencia) => ({ referencia, previa: await preverLancamentos(snapshotId, undefined, referencia) })),
     ])
-      .then(([levantamento, previa]) => vivo && setCarga({ estado: 'pronto', levantamento, previa }))
+      .then(([levantamento, { previa, referencia }]) => vivo && setCarga({ estado: 'pronto', levantamento, previa, referencia }))
       .catch((e) => vivo && setCarga({ estado: 'erro', mensagem: e instanceof Error ? e.message : String(e) }));
     return () => {
       vivo = false;
@@ -211,6 +253,13 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
     () => (pronto ? pendenciasDoLevantamento(pronto.levantamento, dePara, todas, indice?.orfas.length ?? 0) : []),
     [pronto, dePara, todas, indice],
   );
+
+  /** F3c: as linhas da tela com alguma linha do orçamento de item ou etapa trocados ali. */
+  const trocadasNaTela = useMemo(() => {
+    const s = new Set<string>();
+    if (ctx && indice) for (const l of todas) if (idsDaLinha(l, ctx).some((id) => indice.porId.get(id)?.trocadoNoOrcamento)) s.add(l.id);
+    return s;
+  }, [todas, ctx, indice]);
 
   /** Quantas LINHAS da tela em cada situação, no nível escolhido. */
   const porSituacao = useMemo(() => {
@@ -264,6 +313,140 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
     return null;
   };
 
+  /**
+   * F3c: as linhas DO ORÇAMENTO das marcadas (uma marcada de medida pode ter várias: uma por item do de-para) e, de
+   * cada uma, como esta versão a gera — para "Voltar ao da planta" e para saber se a troca volta ao que a planta diz.
+   */
+  const doOrcamentoMarcadas = useMemo(() => {
+    const ids = new Set<string>();
+    const versao = new Map<string, BudgetEntry>();
+    if (aba === 'desenho') {
+      for (const l of marcadasDesenho) {
+        versao.set(l.id, l.entrada);
+        if (l.noOrcamento) ids.add(l.id);
+      }
+    } else if (ctx && indice) {
+      for (const l of marcadas) {
+        for (const g of lancamentosDaLinha(l, ctx)) versao.set(String(g.id), g);
+        for (const id of idsDaLinha(l, ctx)) if (indice.porId.has(id)) ids.add(id);
+      }
+    }
+    return { ids, versao };
+  }, [aba, marcadasDesenho, marcadas, ctx, indice]);
+  const algumaTrocada = budget.some((e) => e.trocadoNoOrcamento && doOrcamentoMarcadas.ids.has(String(e.id)));
+  const etapas = useMemo(() => fasesDaEap(wbs), [wbs]);
+
+  const motivoSemTrocar = (t: Troca): string | null => {
+    if (fechado) return MOTIVO_FECHADO;
+    if (ocupado) return 'Aguarde: aplicando';
+    if (doOrcamentoMarcadas.ids.size === 0) return 'Nenhuma das marcadas está no orçamento: adicione antes de trocar';
+    if (t === 'ETAPA' && etapas.length === 0) return 'O orçamento ainda não tem etapas na EAP';
+    if (t === 'VOLTAR' && !algumaTrocada) return 'Nenhuma das marcadas tem item ou etapa trocados neste orçamento';
+    return null;
+  };
+  /** Grava a troca e diz o que fez (e o que não coube). `aviso` vai junto no mesmo aviso de tela. */
+  const aplicarTroca = (troca: TrocaNaLinha, aviso = '') => {
+    if (!pronto) return;
+    try {
+      const r = trocar(troca, doOrcamentoMarcadas.ids, doOrcamentoMarcadas.versao, planta.study.id);
+      const recusa = [
+        r.recusadas.length > 0 ? `${plural(r.recusadas.length, 'linha ficou como estava', 'linhas ficaram como estavam')}: ${[...new Set(r.recusadas.map((x) => x.motivo))].join('; ')}.` : '',
+        aviso,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      if (r.trocadas === 0) {
+        showToast(recusa || 'Nada a trocar nas linhas marcadas.', 'error');
+        return;
+      }
+      setSelecionadas(new Set());
+      showToast(
+        `${troca.tipo === 'VOLTAR' ? plural(r.trocadas, 'linha voltou ao da planta', 'linhas voltaram ao da planta') : plural(r.trocadas, 'linha trocada', 'linhas trocadas')} neste orçamento. O salvamento automático grava.${recusa ? ` ${recusa}` : ''}`,
+      );
+      void recordAudit({
+        organizationId: planta.study.organization_id,
+        studyId: planta.study.id,
+        action: 'ORCAMENTO_ATUALIZADO',
+        targetType: 'PROJECT',
+        targetId: orcamentoId,
+        metadata: {
+          snapshot_id: pronto.previa.contexto.snapshotId,
+          acao: troca.tipo === 'ITEM' ? 'TROCAR_ITEM' : troca.tipo === 'ETAPA' ? 'TROCAR_ETAPA' : 'VOLTAR_AO_DA_PLANTA',
+          aba,
+          ...(troca.tipo === 'ITEM' ? { de: troca.de, para: troca.para.code } : troca.tipo === 'ETAPA' ? { grupo: troca.group, etapa: troca.phase } : {}),
+          trocadas: r.trocadas,
+          recusadas: r.recusadas.length,
+          no_editor: true,
+        },
+      }).catch((e) => console.warn('auditoria da troca:', e));
+    } catch (e) {
+      showToast(`Não deu para trocar: ${e instanceof Error ? e.message : String(e)}`, 'error');
+    }
+  };
+
+  const iniciarTroca = async (t: Troca) => {
+    if (t === 'ETAPA') {
+      const primeira = budget.find((e) => doOrcamentoMarcadas.ids.has(String(e.id)));
+      const atual = primeira && etapas.find((f) => f.budget_group === primeira.group && f.phase === primeira.phase);
+      setTrocandoEtapa(chaveDaEtapa((atual ?? etapas[0]).budget_group, (atual ?? etapas[0]).phase));
+      return;
+    }
+    if (t === 'VOLTAR') {
+      const ok = await confirmar({
+        title: 'Voltar ao item e à etapa da planta?',
+        message: 'As marcadas com item ou etapa trocados neste orçamento voltam ao que esta versão da planta gera. O BDI, o centro de custo e o resto do que foi posto à mão ficam.',
+        confirmLabel: 'Voltar ao da planta',
+      });
+      if (ok) aplicarTroca({ tipo: 'VOLTAR' });
+      return;
+    }
+    const itens = itensDasLinhas(budget, doOrcamentoMarcadas.ids);
+    if (itens.length === 1) {
+      setTrocandoItem(itens[0].item);
+      return;
+    }
+    // Uma medida com dois itens no de-para (contrapiso e piso, por exemplo): qual sai?
+    const codigo = await escolher({
+      title: 'Qual item trocar?',
+      message: 'As linhas marcadas têm mais de um item no orçamento. Escolha o que sai; o novo entra só nas linhas dele.',
+      opcoes: itens.map(({ item, linhas: n }) => ({
+        valor: item.code,
+        rotulo: `${item.code} — ${item.description}`,
+        descricao: `${plural(n, 'linha', 'linhas')} · ${item.unit}`,
+      })),
+    });
+    const escolhido = itens.find((i) => i.item.code === codigo);
+    if (escolhido) setTrocandoItem(escolhido.item);
+  };
+
+  /** O item escolhido no catálogo, com o preço na referência do orçamento (a mesma da prévia). */
+  const escolherItemNovo = async (doCatalogo: SinapiItem) => {
+    const sai = trocandoItem;
+    setTrocandoItem(null);
+    if (!sai || !pronto) return;
+    if (!mesmaUnidade(sai.unit, doCatalogo.unit)) {
+      showToast(`O item ${doCatalogo.code} é cotado em ${doCatalogo.unit} e a linha em ${sai.unit}: a quantidade da planta não serviria. Escolha um item em ${sai.unit}, ou mude o de-para, que converte a unidade.`, 'error');
+      return;
+    }
+    setOcupado(true);
+    let item = doCatalogo;
+    let semReferencia = false;
+    try {
+      const achado = (await resolverItens([doCatalogo.code], planta.study.organization_id, pronto.referencia)).get(doCatalogo.code);
+      if (achado) item = achado;
+      else semReferencia = true;
+    } catch (e) {
+      console.warn('preço do item na referência do orçamento:', e);
+      semReferencia = true;
+    } finally {
+      setOcupado(false);
+    }
+    aplicarTroca(
+      { tipo: 'ITEM', de: sai.code, para: item },
+      semReferencia ? `O item ${item.code} não foi achado na referência de preço do orçamento: ficou o preço do catálogo escolhido.` : '',
+    );
+  };
+
   /** Monta o plano, mostra o que sai (com os vínculos) e aplica no orçamento aberto. */
   const executar = async (acao: AcaoDoEnvio | 'ORFAS') => {
     if (!ctx || !indice || !pronto) return;
@@ -314,7 +497,11 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
         r.atualizadas > 0 && plural(r.atualizadas, 'linha atualizada', 'linhas atualizadas'),
         r.removidas > 0 && plural(r.removidas, 'linha retirada', 'linhas retiradas'),
       ].filter(Boolean);
-      showToast(`${feito.join(', ')} no orçamento aberto. O salvamento automático grava.`);
+      const desfeitas =
+        r.trocasDesfeitas > 0
+          ? ` ${plural(r.trocasDesfeitas, 'linha voltou', 'linhas voltaram')} ao item da planta: a versão passou a cotá-la(s) noutra unidade e o item trocado não serviria à quantidade.`
+          : '';
+      showToast(`${feito.join(', ')} no orçamento aberto. O salvamento automático grava.${desfeitas}`);
       // Mesma trilha do envio pelo drawer. Já aplicou na tela: a auditoria que falhar não desfaz nada.
       void recordAudit({
         organizationId: planta.study.organization_id,
@@ -593,8 +780,15 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
                 if (key === 'elementos') return <span className="text-sm font-normal text-gray-600 tabular-nums">{l.partes.length}</span>;
                 if (key === 'situacao')
                   return (
-                    <span className={`block truncate text-sm font-normal ${COR_DA_SITUACAO[l.situacao]}`} title={l.detalhe}>
-                      {ROTULO_DA_SITUACAO[l.situacao]}
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <span className={`truncate text-sm font-normal ${COR_DA_SITUACAO[l.situacao]}`} title={l.detalhe}>
+                        {ROTULO_DA_SITUACAO[l.situacao]}
+                      </span>
+                      {trocadasNaTela.has(l.id) && (
+                        <span className="shrink-0 text-xs font-medium text-violet-800" title="Item ou etapa trocados neste orçamento: Atualizar para esta versão mantém">
+                          trocado
+                        </span>
+                      )}
                     </span>
                   );
                 if (key === 'itens') {
@@ -787,7 +981,10 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
                   rows={linhasDesenho}
                   rowKey={(l) => l.id}
                   loading={carga.estado === 'carregando'}
-                  searchText={(l) => `${l.entrada.sinapiItem?.code ?? ''} ${l.entrada.sinapiItem?.description ?? ''} ${l.rotuloDaFamilia} ${l.entrada.phase ?? ''} ${l.entrada.location?.room ?? ''} ${ROTULO_DA_SITUACAO[l.situacao]}`}
+                  searchText={(l) => {
+                    const e = comoNaTela(l);
+                    return `${e.sinapiItem?.code ?? ''} ${e.sinapiItem?.description ?? ''} ${l.rotuloDaFamilia} ${e.group ?? ''} ${e.phase ?? ''} ${l.entrada.location?.room ?? ''} ${ROTULO_DA_SITUACAO[l.situacao]} ${l.troca ?? ''}`;
+                  }}
                   searchPlaceholder="Buscar item, família ou etapa…"
                   filters={
                     <FilterPopover<SituacaoNoOrcamento | ''>
@@ -804,21 +1001,30 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
                     label: (l) => `Selecionar ${l.entrada.sinapiItem?.code ?? l.id} · ${l.rotuloDaFamilia}`,
                   }}
                   sortValue={(key, l) => {
-                    if (key === 'item') return `${l.entrada.sinapiItem?.code ?? ''} ${l.entrada.sinapiItem?.description ?? ''}`;
+                    if (key === 'item') return `${comoNaTela(l).sinapiItem?.code ?? ''} ${comoNaTela(l).sinapiItem?.description ?? ''}`;
                     if (key === 'familia') return l.rotuloDaFamilia;
                     if (key === 'quantidade') return l.entrada.quantity;
                     if (key === 'situacao') return SITUACOES.indexOf(l.situacao);
-                    if (key === 'etapa') return `${l.entrada.group ?? ''} ${l.entrada.phase ?? ''}`;
+                    if (key === 'etapa') return `${comoNaTela(l).group ?? ''} ${comoNaTela(l).phase ?? ''}`;
                     if (key === 'local') return l.entrada.location?.room ?? '';
                     return null;
                   }}
                   renderCell={(key, l) => {
-                    const item = l.entrada.sinapiItem;
+                    const naTela = comoNaTela(l);
+                    const item = naTela.sinapiItem;
+                    // F3c: trocado neste orçamento — a tela mostra o do orçamento e diz o que a planta gera.
+                    const daPlanta = l.entrada.sinapiItem;
+                    const itemTrocado = !!l.noOrcamento?.trocadoNoOrcamento?.item;
+                    const etapaTrocada = !!l.noOrcamento?.trocadoNoOrcamento?.etapa;
                     if (key === 'item') {
                       const texto = item ? `${item.code} — ${item.description}` : l.id;
                       return (
-                        <span className="block truncate text-sm font-normal text-gray-700" title={texto}>
-                          {texto}
+                        <span
+                          className="flex items-center gap-1.5 min-w-0"
+                          title={itemTrocado ? `${texto}\nTrocado neste orçamento. A planta gera: ${daPlanta ? `${daPlanta.code} — ${daPlanta.description}` : '—'}` : texto}
+                        >
+                          <span className="truncate text-sm font-normal text-gray-700">{texto}</span>
+                          {itemTrocado && <span className="shrink-0 text-xs font-medium text-violet-800">trocado</span>}
                         </span>
                       );
                     }
@@ -838,7 +1044,17 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
                           {ROTULO_DA_SITUACAO[l.situacao]}
                         </span>
                       );
-                    const texto = key === 'etapa' ? [l.entrada.group, l.entrada.phase].filter(Boolean).join(' › ') : l.entrada.location?.room ?? '';
+                    if (key === 'etapa') {
+                      const texto = [naTela.group, naTela.phase].filter(Boolean).join(' › ');
+                      const daPlantaEtapa = [l.entrada.group, l.entrada.phase].filter(Boolean).join(' › ');
+                      return (
+                        <span className="flex items-center gap-1.5 min-w-0" title={etapaTrocada ? `${texto}\nTrocada neste orçamento. A planta gera: ${daPlantaEtapa || '—'}` : texto || undefined}>
+                          <span className="truncate text-sm font-normal text-gray-700">{texto || '—'}</span>
+                          {etapaTrocada && <span className="shrink-0 text-xs font-medium text-violet-800">trocada</span>}
+                        </span>
+                      );
+                    }
+                    const texto = l.entrada.location?.room ?? '';
                     return (
                       <span className="block truncate text-sm font-normal text-gray-700" title={texto || undefined}>
                         {texto || '—'}
@@ -856,7 +1072,7 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
                     chave: (campo, l) => {
                       if (campo === 'familia') return { key: l.familia, label: l.rotuloDaFamilia };
                       if (campo === 'situacao') return { key: l.situacao, label: ROTULO_DA_SITUACAO[l.situacao] };
-                      const etapa = [l.entrada.group, l.entrada.phase].filter(Boolean).join(' › ');
+                      const etapa = [comoNaTela(l).group, comoNaTela(l).phase].filter(Boolean).join(' › ');
                       return etapa ? { key: etapa, label: etapa } : null;
                     },
                     semRotulo: () => 'Sem etapa',
@@ -903,6 +1119,22 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
                     </span>
                   );
                 })}
+                <span className="h-6 w-px bg-blue-400" aria-hidden="true" />
+                {(['ITEM', 'ETAPA', 'VOLTAR'] as const).map((t) => {
+                  const motivo = motivoSemTrocar(t);
+                  return (
+                    <span key={t} className="inline-flex" title={motivo ?? TITULO_DA_TROCA[t]}>
+                      <button
+                        type="button"
+                        onClick={() => void iniciarTroca(t)}
+                        disabled={!!motivo}
+                        className="h-9 px-3.5 rounded-[6px] bg-white text-blue-700 text-sm font-medium hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {ROTULO_DA_TROCA[t]}
+                      </button>
+                    </span>
+                  );
+                })}
                 <button
                   type="button"
                   onClick={() => setSelecionadas(new Set())}
@@ -916,6 +1148,60 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
           </div>
         )}
       </div>
+
+      <DatabasePickerModal
+        isOpen={trocandoItem !== null}
+        onClose={() => setTrocandoItem(null)}
+        title={trocandoItem ? `Trocar ${trocandoItem.code} — ${trocandoItem.description}` : 'Trocar item'}
+        subtitle={`Só nas linhas marcadas deste orçamento; o de-para da organização não muda. O item novo tem de ser cotado em ${trocandoItem?.unit ?? 'a mesma unidade'}, como a linha.`}
+        termoInicial={trocandoItem?.description.split(/\s+/).slice(0, 2).join(' ')}
+        onSelect={(item) => void escolherItemNovo(item)}
+      />
+
+      <Modal open={trocandoEtapa !== null} onClose={() => setTrocandoEtapa(null)} size="md" labelledBy="titulo-trocar-etapa">
+        <ModalHeader
+          title={<span id="titulo-trocar-etapa">Trocar etapa</span>}
+          description="Só nas linhas marcadas deste orçamento; o de-para da organização não muda. Atualizar para esta versão mantém a etapa escolhida."
+          onClose={() => setTrocandoEtapa(null)}
+        />
+        <ModalBody>
+          <label className="block text-sm font-medium text-gray-700 mb-1.5" htmlFor="etapa-nova">
+            Etapa
+          </label>
+          <select
+            id="etapa-nova"
+            className="h-9 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-gray-900"
+            value={trocandoEtapa ?? ''}
+            onChange={(e) => setTrocandoEtapa(e.target.value)}
+          >
+            {etapas.map((f) => {
+              const k = chaveDaEtapa(f.budget_group, f.phase);
+              return (
+                <option key={k} value={k}>
+                  {`${f.budget_group} › ${f.phase}`}
+                </option>
+              );
+            })}
+          </select>
+          <p className="text-sm text-gray-600 mt-2">{`${plural(doOrcamentoMarcadas.ids.size, 'linha do orçamento muda', 'linhas do orçamento mudam')}.`}</p>
+        </ModalBody>
+        <ModalFooter>
+          <button type="button" onClick={() => setTrocandoEtapa(null)} className={BOTAO}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const [group, phase] = (trocandoEtapa ?? '').split('\u0000');
+              setTrocandoEtapa(null);
+              if (group && phase) aplicarTroca({ tipo: 'ETAPA', group, phase });
+            }}
+            className="inline-flex h-9 items-center rounded-[6px] bg-blue-600 px-3.5 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            Trocar etapa
+          </button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }

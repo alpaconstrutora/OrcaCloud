@@ -17,6 +17,8 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import PainelImportarDxf from '../../components/blueprint/PainelImportarDxf';
+import { ConfirmProvider } from '../../components/ui/confirm';
+import { camadasDeParede, naGaveta, parear } from '../apoio/gavetaDoPareador';
 import { applyCommand, emptyModel } from '../../utils/blueprintKernel';
 import { gerarTemplateOpura, REGRAS_DO_PADRAO } from '../../utils/dxfPadraoOpura';
 
@@ -95,6 +97,8 @@ async function abrirComArquivo(texto: string) {
   const { model, levelId } = comNivel();
   const { container } = render(
     <PainelImportarDxf model={model} levelIdAtivo={levelId} onImportar={onImportar} />,
+    // A gaveta do pareador é um Sheet: pede o provedor de confirmação.
+    { wrapper: ConfirmProvider },
   );
   const input = container.querySelector('#importar-dxf-arquivo') as HTMLInputElement;
   const arquivo = new File([texto], 'planta.dxf', { type: 'application/dxf' });
@@ -108,11 +112,10 @@ async function abrirComArquivo(texto: string) {
 describe('importar DXF · as escolhas', () => {
   it('oferece as camadas do arquivo, com a contagem de traços — a que diz parede já marcada', async () => {
     await abrirComArquivo(dxfDeUmaParede());
-    const grupo = screen.getByRole('group', { name: 'Camadas que contêm as paredes' });
-    expect(grupo.textContent).toMatch(/PAREDE\s*2 traços/);
-    expect(grupo.textContent).toMatch(/COTAS\s*1 traços/);
-    expect((screen.getByLabelText('Camada PAREDE') as HTMLSelectElement).value).toBe('PAREDE');
-    expect((screen.getByLabelText('Camada COTAS') as HTMLSelectElement).value).not.toBe('PAREDE');
+    // Pareador (15/12/2026): as camadas e o que cada uma vira moram na gaveta.
+    expect(naGaveta('PAREDE')).toMatch(/2 traços \| Automático: parede$/);
+    expect(naGaveta('COTAS')).toMatch(/1 traços \| Automático: fundo$/);
+    expect(camadasDeParede()).toBe('Camadas de parede · 1 de 2: PAREDE');
   });
 
   it('SUGERE a unidade medindo, e mostra quantas paredes cada uma daria', async () => {
@@ -168,14 +171,14 @@ describe('importar DXF · o que entra', () => {
     // O botão desabilitado é a resposta certa: importar zero parede e dizer que
     // deu certo seria pior que dizer que não deu.
     await abrirComArquivo(dxfDeUmaParede());
-    fireEvent.change(screen.getByLabelText('Camada PAREDE'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText('Camada COTAS'), { target: { value: 'PAREDE' } });
+    parear('camada', 'PAREDE', /^Só fundo/);
+    parear('camada', 'COTAS', /^Qualquer parede/);
     expect(screen.getByText(/Nenhuma parede reconhecida/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Importar/ })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: /^Importar/ })).toHaveProperty('disabled', true);
     // E o botão diz por quê.
-    fireEvent.change(screen.getByLabelText('Camada COTAS'), { target: { value: '' } });
+    parear('camada', 'COTAS', /^Só fundo/);
     expect(screen.getByText('Nenhuma camada de parede marcada.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Importar/ }).getAttribute('title')).toBe('Marque ao menos uma camada de parede ou de lote');
+    expect(screen.getByRole('button', { name: /^Importar/ }).getAttribute('title')).toBe('Marque ao menos uma camada de parede ou de lote');
   });
 });
 
@@ -301,7 +304,7 @@ describe('importar DXF · Padrão ÒPURA (P2.35)', () => {
     expect(screen.getByTestId('aviso-opura').textContent).toMatch(/Arquivo no Padrão ÒPURA/);
     expect(screen.getByTestId('resumo-opura').textContent).toBe('4 parede(s) de 150 mm · 1 porta(s) · 1 janela(s) · 0 de correr · 0 vão(s) · 1 ambiente(s)');
     // As perguntas que o padrão já respondeu não aparecem.
-    expect(screen.queryByRole('group', { name: 'Camadas que contêm as paredes' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Camadas de parede' })).toBeNull();
     expect(screen.queryByLabelText('Unidade em que o arquivo foi desenhado')).toBeNull();
     expect(screen.getByTestId('resumo-juncoes').textContent).toBe('Todas as pontas de parede encostam em outra.');
     expect(screen.getByRole('button', { name: /Importar/ }).textContent).toMatch(/Importar 4 \+ 3/);
@@ -316,7 +319,7 @@ describe('importar DXF · Padrão ÒPURA (P2.35)', () => {
   it('desligar "Ler pelo Padrão ÒPURA" volta ao caminho comum (camada e unidade reaparecem)', async () => {
     await abrirComArquivo(gerarTemplateOpura());
     fireEvent.click(screen.getByLabelText('Ler pelo Padrão ÒPURA'));
-    expect(screen.getByRole('group', { name: 'Camadas que contêm as paredes' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Camadas de parede' })).toBeTruthy();
   });
 
   it('antes de escolher arquivo, o painel oferece o template e as regras', () => {
@@ -463,9 +466,9 @@ function dxfDeDuasCamadas(): string {
 describe('importar DXF · várias camadas numa importação só', () => {
   it('as duas camadas de parede chegam marcadas e entram juntas, cada uma com a sua espessura', async () => {
     const { onImportar } = await abrirComArquivo(dxfDeDuasCamadas());
-    expect((screen.getByLabelText('Camada Parede 20cm') as HTMLSelectElement).value).toBe('PAREDE');
-    expect((screen.getByLabelText('Camada Parede 15cm') as HTMLSelectElement).value).toBe('PAREDE');
-    expect((screen.getByLabelText('Camada COTAS') as HTMLSelectElement).value).not.toBe('PAREDE');
+    expect(camadasDeParede()).toMatch(/^Camadas de parede · 2 de 3: /);
+    expect(camadasDeParede()).toContain('Parede 20cm');
+    expect(camadasDeParede()).toContain('Parede 15cm');
     importarComoNoArquivo(/Importar/);
     const paredes = (semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string; thicknessMm: number }>).filter((c) => c.type === 'AddWall');
     expect(paredes.map((p) => p.thicknessMm).sort()).toEqual([150, 200]);
@@ -478,13 +481,12 @@ describe('importar DXF · várias camadas numa importação só', () => {
       const onRegravarDesenho = vi.fn(async () => true);
       const { model, levelId } = comNivel();
       const antigo = { v: 1 as const, nomeArquivo: 'planta.dxf', mmPorUnidade: 1, camada: 'Parede 20cm', modo: 'FACES' as const, espessuraMm: 150, dx: 0, dy: 0, texto: dxfDeDuasCamadas() };
-      render(<PainelImportarDxf model={model} levelIdAtivo={levelId} onImportar={onImportar} onDesenhoGuardado={async () => antigo} onRegravarDesenho={onRegravarDesenho} />);
+      render(<PainelImportarDxf model={model} levelIdAtivo={levelId} onImportar={onImportar} onDesenhoGuardado={async () => antigo} onRegravarDesenho={onRegravarDesenho} />, { wrapper: ConfirmProvider });
       await waitFor(() => expect(screen.getByTestId('camadas-que-faltam')).toBeTruthy());
       expect(screen.getByTestId('camadas-que-faltam').textContent).toMatch(/Uma camada de parede ainda não foi gerada\s*Parede 15cm/);
       fireEvent.click(screen.getByRole('button', { name: /Gerar a que falta/ }));
       await waitFor(() => expect(screen.getByText('planta.dxf')).toBeTruthy());
-      expect((screen.getByLabelText('Camada Parede 15cm') as HTMLSelectElement).value).toBe('PAREDE');
-      expect((screen.getByLabelText('Camada Parede 20cm') as HTMLSelectElement).value).not.toBe('PAREDE');
+      expect(camadasDeParede()).toBe('Camadas de parede · 1 de 3: Parede 15cm');
       importarComoNoArquivo(/Importar/);
       await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(1));
       const paredes = (semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string; thicknessMm: number }>).filter((c) => c.type === 'AddWall');
@@ -695,8 +697,8 @@ describe('importar DXF · o papel de cada camada (02/12/2026)', () => {
 
   it('guarda-corpo e muro chegam com o papel pelo nome e entram no mesmo lote das paredes', async () => {
     const { onImportar } = await abrirComArquivo(dxfComGuardaCorpoEMuro());
-    expect((screen.getByLabelText('Camada GUARDA CORPO') as HTMLSelectElement).value).toBe('GUARDA_CORPO');
-    expect((screen.getByLabelText('Camada TOP - MURO') as HTMLSelectElement).value).toBe('MURO');
+    expect(naGaveta('GUARDA CORPO')).toMatch(/Automático: guarda-corpo$/);
+    expect(naGaveta('TOP - MURO')).toMatch(/Automático: muro$/);
     expect(screen.getByTestId('resumo-outros-elementos').textContent).toBe('1 guarda-corpo(s) · 1 trecho(s) de muro');
     importarComoNoArquivo(/Importar 1 \+ 2/);
     const lote = semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string }>;
@@ -706,19 +708,19 @@ describe('importar DXF · o papel de cada camada (02/12/2026)', () => {
     expect(Math.abs(gc.pontos[1].x - gc.pontos[0].x)).toBe(3000);
   });
 
-  it('camada posta em "—" não gera nada', async () => {
+  it('camada pareada a "Só fundo" não gera nada', async () => {
     const { onImportar } = await abrirComArquivo(dxfComGuardaCorpoEMuro());
-    fireEvent.change(screen.getByLabelText('Camada GUARDA CORPO'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText('Camada TOP - MURO'), { target: { value: '' } });
+    parear('camada', 'GUARDA CORPO', /^Só fundo/);
+    parear('camada', 'TOP - MURO', /^Só fundo/);
     expect(screen.queryByTestId('resumo-outros-elementos')).toBeNull();
     importarComoNoArquivo(/Importar/);
     expect((semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string }>).map((c) => c.type)).toEqual(['AddWall']);
   });
 
-  it('uma camada pode virar parede pelo seletor (e deixa de ter o outro papel)', async () => {
+  it('uma camada pode virar parede pela gaveta (e deixa de ter o outro papel)', async () => {
     await abrirComArquivo(dxfComGuardaCorpoEMuro());
-    fireEvent.change(screen.getByLabelText('Camada TOP - MURO'), { target: { value: 'PAREDE' } });
-    expect((screen.getByLabelText('Camada TOP - MURO') as HTMLSelectElement).value).toBe('PAREDE');
+    parear('camada', 'TOP - MURO', /^Qualquer parede/);
+    expect(camadasDeParede()).toContain('TOP - MURO');
     expect(screen.getByTestId('resumo-outros-elementos').textContent).toBe('1 guarda-corpo(s)');
   });
 });
@@ -740,7 +742,7 @@ describe('importar DXF · lote/terreno pela camada (09/12/2026)', () => {
 
   it('a camada LOTE chega como Lote/Terreno; o maior contorno vira o terreno e o outro um lote, no mesmo lote das paredes', async () => {
     const { onImportar } = await abrirComArquivo(dxfComLote());
-    expect((screen.getByLabelText('Camada LOTE') as HTMLSelectElement).value).toBe('TERRENO');
+    expect(naGaveta('LOTE')).toMatch(/Automático: lote\/terreno$/);
     expect(screen.getByText(/600,00 m²/)).toBeTruthy();
     expect((screen.getByLabelText(/Contorno 1 como terreno/) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByLabelText(/Criar os demais como lotes do loteamento \(1\)/));
@@ -758,7 +760,7 @@ describe('importar DXF · lote/terreno pela camada (09/12/2026)', () => {
 
   it('só a camada de lote, sem parede: o Importar liga e entra só o terreno', async () => {
     const { onImportar } = await abrirComArquivo(dxfComLote());
-    fireEvent.change(screen.getByLabelText('Camada PAREDE'), { target: { value: '' } });
+    parear('camada', 'PAREDE', /^Só fundo/);
     importarComoNoArquivo(/^Importar/);
     await waitFor(() => expect(onImportar).toHaveBeenCalled());
     expect([...new Set((semOrigem(onImportar.mock.calls[0][0]) as Array<{ type: string }>).map((c) => c.type))]).toEqual(['AddBoundary']);
@@ -782,28 +784,29 @@ describe('importar DXF · a camada do lote escolhida no desenho (09/12/2026)', (
     const onArmarClique = vi.fn();
     const { model, levelId } = comNivel();
     const props = { model, levelIdAtivo: levelId, onImportar: vi.fn(), onDesenhoGuardado: async () => guardado(), onArmarClique };
-    const { rerender } = render(<PainelImportarDxf {...props} />);
+    const { rerender } = render(<PainelImportarDxf {...props} />, { wrapper: ConfirmProvider });
     await waitFor(() => expect(screen.getByTestId('desenho-guardado')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: /Gerar de novo com este desenho/ }));
-    await waitFor(() => expect(screen.getByLabelText('Camada CONTORNO')).toBeTruthy());
-    expect((screen.getByLabelText('Camada CONTORNO') as HTMLSelectElement).value).toBe('');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Parear camadas e blocos/ })).toBeTruthy());
+    expect(naGaveta('CONTORNO')).toMatch(/Automático: fundo$/);
     fireEvent.click(screen.getByRole('button', { name: /Apontar a linha do lote no desenho/ }));
     expect(onArmarClique).toHaveBeenCalled();
     // A linha x = 0 do arquivo está em x = 1000 no modelo (o deslocamento guardado).
     rerender(<PainelImportarDxf {...props} pontoClicado={{ seq: 1, p: { x: 1040, y: 17000 } }} />);
-    await waitFor(() => expect((screen.getByLabelText('Camada CONTORNO') as HTMLSelectElement).value).toBe('TERRENO'));
+    // Apontar é parear: a gaveta mostra a camada pareada a Lote / terreno.
+    await waitFor(() => expect(naGaveta('CONTORNO')).toMatch(/Lote \/ terreno/));
     expect(screen.getByText(/600,00 m²/)).toBeTruthy();
   });
 
   it('clique longe de qualquer linha: avisa, e nada muda', async () => {
     const { model, levelId } = comNivel();
     const props = { model, levelIdAtivo: levelId, onImportar: vi.fn(), onDesenhoGuardado: async () => guardado(), onArmarClique: vi.fn() };
-    const { rerender } = render(<PainelImportarDxf {...props} />);
+    const { rerender } = render(<PainelImportarDxf {...props} />, { wrapper: ConfirmProvider });
     await waitFor(() => expect(screen.getByTestId('desenho-guardado')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: /Gerar de novo com este desenho/ }));
-    await waitFor(() => expect(screen.getByLabelText('Camada CONTORNO')).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('button', { name: /Parear camadas e blocos/ })).toBeTruthy());
     rerender(<PainelImportarDxf {...props} pontoClicado={{ seq: 1, p: { x: 11000, y: 17000 } }} />);
     await waitFor(() => expect(screen.getByTestId('clique-camada-lote').textContent).toMatch(/Nenhuma linha perto do clique/));
-    expect((screen.getByLabelText('Camada CONTORNO') as HTMLSelectElement).value).toBe('');
+    expect(naGaveta('CONTORNO')).toMatch(/Automático: fundo$/);
   });
 });

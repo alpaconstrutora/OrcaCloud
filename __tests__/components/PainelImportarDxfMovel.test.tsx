@@ -9,9 +9,11 @@
  * traços do bloco saem do reconhecimento. "—" mantém hoje. DXF sintético (o repositório é público).
  */
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PainelImportarDxf from '../../components/blueprint/PainelImportarDxf';
+import { ConfirmProvider } from '../../components/ui/confirm';
+import { naGaveta, parear } from '../apoio/gavetaDoPareador';
 import { applyCommand, emptyModel } from '../../utils/blueprintKernel';
 import type { ModeloDaImportacao } from '../../utils/dxfModeloDaCamada';
 import type { DesenhoDaPrancha } from '../../services/blueprintUnderlayService';
@@ -66,7 +68,11 @@ function nivel() {
 async function abrir(opcoes: { modelos?: ModeloDaImportacao[]; soMoveis?: boolean } = {}) {
   const onImportar = vi.fn();
   const model = nivel();
-  const { container } = render(<PainelImportarDxf model={model} levelIdAtivo={model.levels[0].id} onImportar={onImportar} {...(opcoes.modelos ? { modelos: opcoes.modelos } : {})} />);
+  const { container } = render(
+    <ConfirmProvider>
+      <PainelImportarDxf model={model} levelIdAtivo={model.levels[0].id} onImportar={onImportar} {...(opcoes.modelos ? { modelos: opcoes.modelos } : {})} />
+    </ConfirmProvider>,
+  );
   const input = container.querySelector('#importar-dxf-arquivo') as HTMLInputElement;
   const texto = dxf(opcoes.soMoveis);
   const arquivo = new File([texto], 'planta.dxf', { type: 'application/dxf' });
@@ -76,7 +82,15 @@ async function abrir(opcoes: { modelos?: ModeloDaImportacao[]; soMoveis?: boolea
   fireEvent.change(screen.getByRole('combobox', { name: 'Onde ancorar o desenho importado' }), { target: { value: 'ARQUIVO' } });
   return { onImportar };
 }
-const seletor = (b: string) => screen.queryByRole('combobox', { name: `Modelo do bloco ${b}` }) as HTMLSelectElement | null;
+/** O grupo "Móveis e louças" da gaveta (pareador, 15/12/2026): os nomes dos modelos, ou o texto de vazio. */
+function moveisNaGaveta(): string[] {
+  fireEvent.click(screen.getByRole('button', { name: /Parear camadas e blocos/ }));
+  const grupo = screen.getByRole('group', { name: 'Móveis e louças' });
+  const itens = within(grupo).queryAllByRole('button').map((b) => b.querySelector('span span')?.textContent ?? '');
+  const texto = itens.length > 0 ? itens : [grupo.textContent ?? ''];
+  fireEvent.click(screen.getByRole('button', { name: 'Fechar painel' }));
+  return texto;
+}
 function importar(onImportar: ReturnType<typeof vi.fn>) {
   const esquadro = screen.queryByRole('radio', { name: 'Manter como no arquivo' });
   if (esquadro) fireEvent.click(esquadro);
@@ -88,22 +102,19 @@ const pecas = (comandos: Array<Record<string, unknown>>) => comandos.filter((c) 
 describe('importar DXF · modelo do móvel por bloco', () => {
   beforeEach(() => localStorage.clear());
 
-  it('sem a lista de modelos, não há lista de blocos — a importação de sempre', async () => {
+  it('sem a lista de modelos, o bloco fica no automático (o desenho) — a importação de sempre', async () => {
     const { onImportar } = await abrir();
-    expect(screen.queryByTestId('blocos-dxf')).toBeNull();
+    expect(naGaveta('VASO SANITARIO')).toMatch(/Automático: desenho do bloco$/);
     expect(pecas(importar(onImportar))).toEqual([]);
   });
 
-  it('a lista: nome e quantidade de cada bloco; o palpite pelo nome; só modelos de móvel e louça', async () => {
+  it('a gaveta: nome e quantidade de cada bloco; o palpite pelo nome; só modelos de móvel e louça', async () => {
     await abrir({ modelos: MODELOS });
-    const lista = screen.getByTestId('blocos-dxf');
-    expect(lista.textContent).toContain('VASO SANITARIO');
-    expect(lista.textContent).toContain('× 2');
-    expect(seletor('VASO SANITARIO')!.value).toBe('vaso-ravena');
-    expect(seletor('CAMA CASAL')!.value).toBe('cama-queen');
-    expect(seletor('ARMARIO 1')!.value).toBe('armario');
-    expect(seletor('ARVORE')!.value).toBe('');
-    expect([...seletor('ARVORE')!.options].map((o) => o.textContent)).toEqual(['—', 'Armário 180', 'Cama queen', 'Vaso Ravena']);
+    expect(naGaveta('VASO SANITARIO')).toMatch(/bloco · 2 no desenho \| Automático: Vaso Ravena$/);
+    expect(naGaveta('CAMA CASAL')).toMatch(/Automático: Cama queen$/);
+    expect(naGaveta('ARMARIO 1')).toMatch(/Automático: Armário 180$/);
+    expect(naGaveta('ARVORE')).toMatch(/Automático: desenho do bloco$/);
+    expect(moveisNaGaveta()).toEqual(['Armário 180', 'Cama queen', 'Vaso Ravena']);
   });
 
   it('cada INSERT pareado vira peça com o modelo, no centro do bloco e com o giro; o resumo conta', async () => {
@@ -131,18 +142,18 @@ describe('importar DXF · modelo do móvel por bloco', () => {
     expect(importar(com.onImportar).filter((c) => c.type === 'AddWall')).toHaveLength(1);
   });
 
-  it('"—" mantém hoje: o bloco não vira peça e o traço segue (o armário volta a ser parede)', async () => {
+  it('"Só fundo" no bloco (pareador, 15/12/2026): não vira peça e o traço sai do reconhecimento (o armário não vira parede)', async () => {
     const { onImportar } = await abrir({ modelos: MODELOS });
-    fireEvent.change(seletor('ARMARIO 1')!, { target: { value: '' } });
-    fireEvent.change(seletor('VASO SANITARIO')!, { target: { value: '' } });
+    parear('bloco', 'ARMARIO 1', /^Só fundo/);
+    parear('bloco', 'VASO SANITARIO', /^Só fundo/);
     const comandos = importar(onImportar);
-    expect(comandos.filter((c) => c.type === 'AddWall')).toHaveLength(2);
+    expect(comandos.filter((c) => c.type === 'AddWall')).toHaveLength(1);
     expect(pecas(comandos).map((c) => c.modelo)).toEqual(['Cama queen']);
   });
 
   it('trocar o modelo vale na hora', async () => {
     const { onImportar } = await abrir({ modelos: MODELOS });
-    fireEvent.change(seletor('ARVORE')!, { target: { value: 'armario' } });
+    parear('bloco', 'ARVORE', /^Armário 180/);
     expect(pecas(importar(onImportar)).filter((c) => c.modelo === 'Armário 180')).toHaveLength(2);
   });
 
@@ -153,10 +164,9 @@ describe('importar DXF · modelo do móvel por bloco', () => {
     expect(pecas(importar(onImportar))).toHaveLength(3);
   });
 
-  it('sem modelo de móvel no cadastro: a lista diz por quê, sem seletor', async () => {
+  it('sem modelo de móvel no cadastro: a gaveta diz por quê, sem modelo para escolher', async () => {
     await abrir({ modelos: MODELOS.filter((m) => m.categoria !== 'COMPONENTE') });
-    expect(screen.getByTestId('blocos-dxf').textContent).toContain('Nenhum modelo de móvel ou louça no cadastro');
-    expect(seletor('VASO SANITARIO')).toBeNull();
+    expect(moveisNaGaveta()[0]).toContain('Nenhum modelo de móvel ou louça no cadastro');
   });
 });
 
@@ -170,10 +180,14 @@ describe('importar DXF · móvel pelo desenho guardado da prancha (P2.38)', () =
     const levelId = base.levels[0].id;
     // O primeiro vaso já entrou numa importação anterior (no lugar da prancha: + dx).
     const model = applyCommand(base, { type: 'AddComponente', levelId, tipoId: 'VASO', at: { x: 1290, y: 1300 }, modelo: 'Vaso Ravena' }).model;
-    render(<PainelImportarDxf model={model} levelIdAtivo={levelId} onImportar={onImportar} onDesenhoGuardado={async () => guardado()} modelos={MODELOS} />);
+    render(
+      <ConfirmProvider>
+        <PainelImportarDxf model={model} levelIdAtivo={levelId} onImportar={onImportar} onDesenhoGuardado={async () => guardado()} modelos={MODELOS} />
+      </ConfirmProvider>,
+    );
     fireEvent.click(await screen.findByRole('button', { name: /Gerar de novo com este desenho/ }));
-    await waitFor(() => expect(seletor('VASO SANITARIO')).toBeTruthy());
-    expect(seletor('VASO SANITARIO')!.value).toBe('vaso-ravena');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Parear camadas e blocos/ })).toBeTruthy());
+    expect(naGaveta('VASO SANITARIO')).toMatch(/Automático: Vaso Ravena$/);
     expect(screen.getByTestId('resumo-outros-elementos').textContent).toContain('3 peça(s) de móvel e louça por modelo (1 já no desenho)');
     const p = pecas(importar(onImportar));
     expect(p.map((c) => [c.modelo, c.at])).toEqual([

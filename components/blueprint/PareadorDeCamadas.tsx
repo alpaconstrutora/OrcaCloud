@@ -46,6 +46,8 @@ interface Item {
 interface Grupo {
   rotulo: string;
   itens: Item[];
+  /** O que dizer quando o grupo não tem nada para oferecer (cadastro vazio). */
+  vazio?: string;
 }
 
 const QUALQUER: Partial<Record<PapelDoPareamento, string>> = {
@@ -75,7 +77,7 @@ function papelDoModelo(m: ModeloDaImportacao): PapelDoPareamento {
 }
 
 function montarGrupos(modelos: readonly ModeloDaImportacao[]): Grupo[] {
-  const deCamada = (papel: PapelDoPareamento, rotulo: string, comSemModelo = true): Grupo => {
+  const deCamada = (papel: PapelDoPareamento, rotulo: string, comSemModelo = true, vazio?: string): Grupo => {
     const daCategoria = modelos
       .filter((m) => papelDoModelo(m) === papel)
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -84,6 +86,7 @@ function montarGrupos(modelos: readonly ModeloDaImportacao[]): Grupo[] {
       : [];
     return {
       rotulo,
+      ...(vazio ? { vazio } : {}),
       itens: [
         ...semModelo,
         ...daCategoria.map((m) => ({ chave: `${papel}:${m.id}`, nome: m.nome, detalhe: detalheDoModelo(m), destino: { papel, modeloId: m.id }, para: papel === 'COMPONENTE' ? ('BLOCO' as const) : ('CAMADA' as const) })),
@@ -98,7 +101,7 @@ function montarGrupos(modelos: readonly ModeloDaImportacao[]): Grupo[] {
     deCamada('GUARDA_CORPO', 'Guarda-corpos'),
     deCamada('MURO', 'Muros'),
     deCamada('TERRENO', 'Lote/terreno'),
-    deCamada('COMPONENTE', 'Móveis e louças', false),
+    deCamada('COMPONENTE', 'Móveis e louças', false, 'Nenhum modelo de móvel ou louça no cadastro — cadastre em Modelos de componentes › Móveis e louças para parear os blocos.'),
     {
       rotulo: 'Outros',
       itens: [
@@ -184,7 +187,7 @@ function Gaveta({ onFechar, nomeDoArquivo, nomeDoPavimento, camadas, blocos, des
   const gruposVisiveis = grupos
     .filter((g) => !categoria || g.rotulo === categoria)
     .map((g) => ({ ...g, itens: g.itens.filter((i) => !buscaDir.trim() || contem(i.nome, buscaDir)) }))
-    .filter((g) => g.itens.length > 0);
+    .filter((g) => g.itens.length > 0 || (g.vazio && !buscaDir.trim()));
 
   const secao = (tipo: TipoDoPareamento) => {
     const lista = visiveis.filter((e) => e.tipo === tipo);
@@ -320,6 +323,7 @@ function Gaveta({ onFechar, nomeDoArquivo, nomeDoPavimento, camadas, blocos, des
             {gruposVisiveis.map((g) => (
               <div key={g.rotulo} role="group" aria-label={g.rotulo}>
                 <h3 className="px-4 pt-3 pb-1 text-xs font-semibold text-gray-500">{g.rotulo}</h3>
+                {g.itens.length === 0 && g.vazio && <p className="mx-4 mb-2 text-xs text-gray-500">{g.vazio}</p>}
                 {g.itens.map((item) => {
                   const motivo = motivoDesligado(item);
                   return (

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, DoorOpen, Download, FileUp, Loader2, SquareDashedMousePointer, Wand2, X } from 'lucide-react';
 import type { BlueprintModel, Command, ModeloDeCorrer, Point } from '../../utils/blueprintKernel';
 import { novoUid } from '../../utils/blueprintKernel';
@@ -50,6 +50,9 @@ import { LIMITE_DO_ESQUADRO_GRAUS } from '../../utils/blueprintEsquadrejar';
 import { camposDaAberturaPeloModelo, camposDaParedePeloModelo, palpiteDeModelo, textoDaParedeDivergente, textoDoModeloDivergente, type ModeloDaImportacao, type ModeloDeEsquadriaDaImportacao, type ModeloDeParedeDaImportacao } from '../../utils/dxfModeloDaCamada';
 import { camposDoGuardaCorpo, camposDoMuro } from '../../utils/blueprintTipos';
 import { blocosDoDesenho, comandoDaPeca, jaNoLugar, medidaDivergente, modelosDeMovel, palpiteDeModeloDoBloco, pecasDosBlocos, textoDaMedidaDivergente, type ModeloDeMovelDaImportacao } from '../../utils/dxfMovelDoBloco';
+import { chaveDaEntrada, chaveDoPareamento, destinosIniciais, oQueGravar, type Destino, type Lembrado } from '../../utils/dxfPareamento';
+import { gravarPareamentos, listarPareamentos } from '../../services/blueprintPareamentosDxfService';
+import { PareadorDeCamadas } from './PareadorDeCamadas';
 
 /**
  * Importar PAREDES de um DXF.
@@ -193,6 +196,11 @@ interface Props {
    * 12/12/2026) vão para a lista de BLOCOS — cada bloco pareado vira peça com o modelo.
    */
   modelos?: readonly ModeloDaImportacao[];
+  /**
+   * PAREADOR (15/12/2026): a organização DONA DO ESTUDO (REGRA #5) — de onde os pareamentos lembrados são lidos e onde
+   * são gravados. Ausente/nula = a gaveta funciona, mas nada é lembrado.
+   */
+  organizacaoDoEstudo?: string | null;
 }
 
 interface Preparado {
@@ -228,16 +236,80 @@ function palpiteDeCamadas(porCamada: readonly { camada: string }[]): string[] {
  * guardado e para o aviso de "camadas que faltam"); os outros papéis moram aqui. Janela e porta mudam
  * a EVIDÊNCIA das esquadrias (`aberturasDoDxf`); guarda-corpo e muro geram o elemento pela linha.
  */
-type PapelDaCamada = 'JANELA' | 'PORTA' | 'GUARDA_CORPO' | 'MURO' | 'TERRENO';
-const ROTULO_DO_PAPEL: Record<PapelDaCamada | 'PAREDE' | '', string> = {
-  '': '—',
-  PAREDE: 'Parede',
-  JANELA: 'Janela',
-  PORTA: 'Porta',
-  GUARDA_CORPO: 'Guarda-corpo',
-  MURO: 'Muro',
-  TERRENO: 'Lote/Terreno',
+// PAREADOR (15/12/2026): ABRIR, CORRER e FUNDO só nascem de pareamento — o palpite pelo nome não os dá.
+type PapelDaCamada = 'JANELA' | 'PORTA' | 'GUARDA_CORPO' | 'MURO' | 'TERRENO' | 'ABRIR' | 'CORRER' | 'FUNDO';
+/** O texto do "Automático: …" da gaveta — o que o palpite pelo nome faz com a camada. */
+const ROTULO_DO_PAPEL: Record<PapelDaCamada | 'PAREDE', string> = {
+  PAREDE: 'parede',
+  JANELA: 'janela',
+  PORTA: 'porta',
+  GUARDA_CORPO: 'guarda-corpo',
+  MURO: 'muro',
+  TERRENO: 'lote/terreno',
+  ABRIR: 'porta de abrir',
+  CORRER: 'porta de correr',
+  FUNDO: 'fundo',
 };
+/** A categoria do cadastro de modelos de cada papel (porta de abrir e de correr são modelos de PORTA). */
+const categoriaDoPapel = (papel: PapelDaCamada | 'PAREDE'): ModeloDaImportacao['categoria'] | null =>
+  papel === 'TERRENO' || papel === 'FUNDO' ? null : papel === 'ABRIR' || papel === 'CORRER' ? 'PORTA' : papel;
+
+/** O que o reconhecimento usa de cada camada e bloco — o estado do painel que o pareamento escreve. */
+interface EstadoDasCamadas {
+  camadas: string[];
+  papeis: Record<string, PapelDaCamada>;
+  escolhaDeModelo: Record<string, string>;
+  escolhaDoBloco: Record<string, string>;
+}
+
+/**
+ * O PAREAMENTO NO ESTADO DO PAINEL (15/12/2026). Cada camada/bloco pareado em `depois` recebe o destino; o que estava
+ * pareado em `antes` e saiu volta ao PALPITE pelo nome; o resto fica como está. Parede é a lista `camadas` (na ordem de
+ * antes, as novas no fim); o modelo pareado vira a escolha à mão (sem modelo = `''`, "nenhum", e não o palpite). Bloco:
+ * móvel/louça com modelo → o modelo; Só fundo → nenhum modelo (o desenho do bloco sai do reconhecimento pelo `lido`).
+ */
+function estadoComPareamentos(
+  base: EstadoDasCamadas,
+  palpite: { camadas: readonly string[]; papeis: Readonly<Record<string, PapelDaCamada>> },
+  antes: ReadonlyMap<string, Destino>,
+  depois: ReadonlyMap<string, Destino>,
+  porCamada: readonly { camada: string }[],
+  blocos: readonly { nome: string }[],
+): EstadoDasCamadas {
+  const ficam = new Set(base.camadas);
+  const papeis = { ...base.papeis };
+  const escolhaDeModelo = { ...base.escolhaDeModelo };
+  const escolhaDoBloco = { ...base.escolhaDoBloco };
+  for (const { camada: c } of porCamada) {
+    const k = chaveDaEntrada('CAMADA', c);
+    const d = depois.get(k);
+    if (d) {
+      if (d.papel === 'COMPONENTE') continue; // a gaveta não deixa; móvel é de bloco
+      if (d.papel === 'PAREDE') {
+        ficam.add(c);
+        delete papeis[c];
+      } else {
+        ficam.delete(c);
+        papeis[c] = d.papel;
+      }
+      escolhaDeModelo[c] = d.modeloId ?? '';
+    } else if (antes.has(k)) {
+      if (palpite.camadas.includes(c)) ficam.add(c);
+      else ficam.delete(c);
+      if (palpite.papeis[c]) papeis[c] = palpite.papeis[c];
+      else delete papeis[c];
+      delete escolhaDeModelo[c];
+    }
+  }
+  for (const { nome: b } of blocos) {
+    const k = chaveDaEntrada('BLOCO', b);
+    const d = depois.get(k);
+    if (d) escolhaDoBloco[b] = d.papel === 'COMPONENTE' ? (d.modeloId ?? '') : '';
+    else if (antes.has(k)) delete escolhaDoBloco[b];
+  }
+  const camadas = [...base.camadas.filter((c) => ficam.has(c)), ...porCamada.map((p) => p.camada).filter((c) => ficam.has(c) && !base.camadas.includes(c))];
+  return { camadas, papeis, escolhaDeModelo, escolhaDoBloco };
+}
 const NOME_DE_GUARDA_CORPO = /guarda.?corpo|parapeito|corrim/i;
 const NOME_DE_MURO = /muro/i;
 /** Guarda-corpo desenhado em par: 30–90 mm entre as linhas na prancha real; muro: a faixa da parede. */
@@ -272,7 +344,7 @@ function textoDaLarguraDivergente(lista: readonly { nome: string; declaradaMm: n
   return `${lista.length} ${lista.length === 1 ? 'porta' : 'portas'} com a largura do nome diferente do vão — ficou o vão: ${grupos.join('; ')}`;
 }
 
-export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onFundo, fundoAtivo = false, onDesenhoGuardado, onRegravarDesenho, regiao = null, regiaoArmada = false, onArmarRegiao, onLimparRegiao, onPreviaDoLote, onPreviaDasParedes, onArmarClique, cliqueArmado = false, pontoClicado = null, onArmarPonto, pontoArmado = null, pontoDoAlinhamento = null, modelos }: Props) {
+export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onFundo, fundoAtivo = false, onDesenhoGuardado, onRegravarDesenho, regiao = null, regiaoArmada = false, onArmarRegiao, onLimparRegiao, onPreviaDoLote, onPreviaDasParedes, onArmarClique, cliqueArmado = false, pontoClicado = null, onArmarPonto, pontoArmado = null, pontoDoAlinhamento = null, modelos, organizacaoDoEstudo = null }: Props) {
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [preparado, setPreparado] = useState<Preparado | null>(null);
@@ -324,6 +396,37 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   // ESQUADRIAS (P2.33): as hipóteses de altura e o teto do vão livre, persistidas por tela.
   const [hip, setHip] = usePersistedState<HipotesesDeEsquadrias>('blueprint:dxf-esquadrias', HIPOTESES_ESQUADRIAS_PADRAO);
   const hipoteses: HipotesesDeEsquadrias = { ...HIPOTESES_ESQUADRIAS_PADRAO, ...hip };
+  // ─── PAREADOR (15/12/2026) ──────────────────────────────────────────────────
+  /** O que está pareado neste arquivo (lembrado ou da gaveta), chave = `chaveDaEntrada`. */
+  const [pareados, setPareados] = useState<Map<string, Destino>>(() => new Map());
+  /** O palpite pelo nome desta abertura — para onde volta a camada posta no Automático. */
+  const [palpite, setPalpite] = useState<{ camadas: string[]; papeis: Record<string, PapelDaCamada> }>({ camadas: [], papeis: {} });
+  const [gavetaAberta, setGavetaAberta] = useState(false);
+  const [avisosDoPareamento, setAvisosDoPareamento] = useState<string[]>([]);
+  /** Os lembrados da organização DONA DO ESTUDO; `lembradosRef` é a leitura em curso (o arquivo pode chegar antes dela). */
+  const [lembrados, setLembrados] = useState<Lembrado[]>([]);
+  const lembradosRef = useRef<Promise<{ lista: Lembrado[]; erro: string | null }>>(Promise.resolve({ lista: [], erro: null }));
+  const modelosRef = useRef(modelos);
+  modelosRef.current = modelos;
+  useEffect(() => {
+    if (!organizacaoDoEstudo) {
+      lembradosRef.current = Promise.resolve({ lista: [], erro: null });
+      setLembrados([]);
+      return;
+    }
+    let vivo = true;
+    const leitura = listarPareamentos(organizacaoDoEstudo).then(
+      (lista) => ({ lista, erro: null }),
+      (e: unknown) => ({ lista: [] as Lembrado[], erro: e instanceof Error ? e.message : String(e) }),
+    );
+    lembradosRef.current = leitura;
+    void leitura.then((r) => {
+      if (vivo) setLembrados(r.lista);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [organizacaoDoEstudo]);
 
   // P2.38: ao abrir a tela, ver se a prancha de fundo ativa traz um desenho guardado.
   useEffect(() => {
@@ -345,11 +448,20 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     if (!temGuardado) return [];
     try {
       const feitas = new Set(camadasDoDesenho(temGuardado));
-      return camadasDeParedePeloNome(lerDxf(temGuardado.texto).porCamada).filter((c) => !feitas.has(c));
+      // PAREADOR: a camada lembrada como outra coisa não é de parede; a lembrada como parede é, com qualquer nome.
+      const papelLembrado = new Map(lembrados.map((l) => [`${l.tipo}:${l.nome}`, l.destino.papel]));
+      const porCamada = lerDxf(temGuardado.texto).porCamada;
+      const peloNome = new Set(camadasDeParedePeloNome(porCamada));
+      return porCamada
+        .map((c) => c.camada)
+        .filter((c) => {
+          const lembrado = papelLembrado.get(chaveDoPareamento('CAMADA', c));
+          return (lembrado ? lembrado === 'PAREDE' : peloNome.has(c)) && !feitas.has(c);
+        });
     } catch {
       return [];
     }
-  }, [temGuardado]);
+  }, [temGuardado, lembrados]);
 
   const preparar = useCallback(async (arquivo: File) => {
     setLendo(true);
@@ -360,6 +472,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       const convertido = ehDwg ? await converterDwgParaDxf(arquivo) : null;
       const texto = convertido ? convertido.dxf : await arquivo.text();
       const p = prepararDxf(texto);
+      const { lista: lembradosAgora, erro: erroDosLembrados } = await lembradosRef.current;
       setPreparado({
         nomeArquivo: arquivo.name,
         texto,
@@ -368,10 +481,9 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       });
       // Palpite inicial: as camadas cujo nome diz parede; sem nenhuma, a mais longa. Quem confirma é a pessoa.
       const deParede = palpiteDeCamadas(p.porCamada);
-      setCamadas(deParede);
-      setPapeis(palpiteDePapeis(p.porCamada, deParede));
-      setEscolhaDeModelo({});
-      setEscolhaDoBloco({});
+      // PAREADOR: o lembrado da organização do estudo por cima do palpite.
+      aplicarOsLembrados(p, deParede, palpiteDePapeis(p.porCamada, deParede), lembradosAgora);
+      if (erroDosLembrados) setErro(`Os pareamentos lembrados não foram lidos: ${erroDosLembrados}`);
       setMmPorUnidade(p.escalas[0]?.mmPorUnidade ?? 1000);
       setModo('FACES');
       setEspessurasFora(new Set());
@@ -387,7 +499,42 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     } finally {
       setLendo(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `aplicarOsLembrados` só usa setters e refs.
   }, []);
+
+  /**
+   * PAREADOR: o palpite pelo nome e, por cima, o que a organização lembra. `soEstas` ("gerar as que faltam"): parede
+   * lembrada fora delas NÃO é marcada — repetiria a parede que já entrou.
+   */
+  function aplicarOsLembrados(
+    p: Pick<Preparado, 'porCamada' | 'segmentos' | 'arcos' | 'insercoes'>,
+    deParede: string[],
+    papeisDoPalpite: Record<string, PapelDaCamada>,
+    lista: readonly Lembrado[],
+    soEstas?: readonly string[],
+  ) {
+    const blocosDoArq = blocosDoDesenho(p);
+    const entradas = [...p.porCamada.map((c) => ({ tipo: 'CAMADA' as const, nome: c.camada })), ...blocosDoArq.map((b) => ({ tipo: 'BLOCO' as const, nome: b.nome }))];
+    const ini = destinosIniciais(entradas, lista, new Set((modelosRef.current ?? []).map((m) => m.id)));
+    if (soEstas) {
+      for (const [k, d] of [...ini.destinos]) if (d.papel === 'PAREDE' && k.startsWith('CAMADA:') && !soEstas.includes(k.slice('CAMADA:'.length))) ini.destinos.delete(k);
+    }
+    const estado = estadoComPareamentos(
+      { camadas: deParede, papeis: papeisDoPalpite, escolhaDeModelo: {}, escolhaDoBloco: {} },
+      { camadas: deParede, papeis: papeisDoPalpite },
+      new Map(),
+      ini.destinos,
+      p.porCamada,
+      blocosDoArq,
+    );
+    setCamadas(estado.camadas);
+    setPapeis(estado.papeis);
+    setEscolhaDeModelo(estado.escolhaDeModelo);
+    setEscolhaDoBloco(estado.escolhaDoBloco);
+    setPalpite({ camadas: deParede, papeis: papeisDoPalpite });
+    setPareados(ini.destinos);
+    setAvisosDoPareamento(ini.avisos);
+  }
 
   const temOpura = preparado ? temPadraoOpura(preparado) : false;
   const pelaOpura = temOpura && usarOpura;
@@ -398,9 +545,10 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const modeloDaCamada = (camada: string): ModeloDaImportacao | null => {
     const ehDeParede = pelaOpura ? CAMADA_PAREDE_OPURA.test(camada) : marcadas.has(camada);
     const papel = ehDeParede ? 'PAREDE' : marcadas.has(camada) ? undefined : papeis[camada];
-    if (!modelos || !papel || papel === 'TERRENO') return null;
-    const id = camada in escolhaDeModelo ? escolhaDeModelo[camada] : palpiteDeModelo(camada, papel, modelos);
-    return (id && modelos.find((m) => m.id === id && m.categoria === papel)) || null;
+    const categoria = papel ? categoriaDoPapel(papel) : null;
+    if (!modelos || !categoria) return null;
+    const id = camada in escolhaDeModelo ? escolhaDeModelo[camada] : palpiteDeModelo(camada, categoria, modelos);
+    return (id && modelos.find((m) => m.id === id && m.categoria === categoria)) || null;
   };
   /** O seletor "Modelo" de uma camada: a escolha à mão, senão o palpite; só os modelos da categoria do papel. */
   const seletorDeModelo = (camada: string, papel: string) => (
@@ -426,6 +574,18 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     }
     return null;
   };
+  /**
+   * PAREADOR (15/12/2026): a porta de CORRER entra com o modelo só quando a camada dela foi PAREADA a porta de correr
+   * com um modelo de correr (`kind = 'sliding'`). Sem pareamento, a de correr segue sem modelo, como sempre.
+   */
+  const modeloDaCorrer = (ab: { camadas?: string[] }): ModeloDeEsquadriaDaImportacao | null => {
+    for (const c of ab.camadas ?? []) {
+      if (papeis[c] !== 'CORRER' || marcadas.has(c)) continue;
+      const m = modeloDaCamada(c);
+      if (m && m.categoria === 'PORTA' && m.esquadria.kind === 'sliding') return m as ModeloDeEsquadriaDaImportacao;
+    }
+    return null;
+  };
   // MÓVEL DO BLOCO (12/12/2026): os blocos do desenho, o modelo de cada um (escolha à mão, senão o palpite) e o
   // desenho SEM os blocos pareados — é ele que o reconhecimento lê: a peça substitui o desenho do bloco.
   const moveis = useMemo(() => modelosDeMovel(modelos ?? []), [modelos]);
@@ -434,18 +594,75 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     const comPalpite = (nome: string) => (palpiteDeModeloDoBloco(nome, moveis) ? 0 : 1);
     return blocosDoDesenho(preparado).sort((a, b) => comPalpite(a.nome) - comPalpite(b.nome) || b.quantas - a.quantas || a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
   }, [preparado, modelos, moveis]);
+  // PAREADOR (15/12/2026): o que a gaveta lista — as camadas (fora do Padrão ÒPURA, que tem os seletores dele) e TODOS
+  // os blocos do desenho, com ou sem modelo de móvel no cadastro (Só fundo vale para qualquer bloco).
+  const blocosDoArquivo = useMemo(() => (preparado ? blocosDoDesenho(preparado) : []), [preparado]);
+  const camadasDaGaveta = preparado && !pelaOpura ? preparado.porCamada.map((c) => ({ nome: c.camada, segmentos: c.segmentos, arcos: c.arcos })) : [];
+  const entradasDaGaveta = [...camadasDaGaveta.map((c) => ({ tipo: 'CAMADA' as const, nome: c.nome })), ...blocosDoArquivo.map((b) => ({ tipo: 'BLOCO' as const, nome: b.nome }))];
+  const pareadosNoArquivo = entradasDaGaveta.filter((e) => pareados.has(chaveDaEntrada(e.tipo, e.nome))).length;
+  /** "Automático: …" — o que o PALPITE pelo nome faz com a camada/bloco que não está pareado. */
+  const textoDoAutomatico = (tipo: 'CAMADA' | 'BLOCO', nome: string): string => {
+    if (tipo === 'BLOCO') {
+      const id = moveis.length > 0 ? palpiteDeModeloDoBloco(nome, moveis) : null;
+      const m = id ? moveis.find((x) => x.id === id) : null;
+      return m ? `Automático: ${m.nome}` : 'Automático: desenho do bloco';
+    }
+    const papel = palpite.camadas.includes(nome) ? 'PAREDE' : palpite.papeis[nome];
+    if (!papel) return 'Automático: fundo';
+    const categoria = categoriaDoPapel(papel);
+    const id = modelos && categoria ? palpiteDeModelo(nome, categoria, modelos) : null;
+    const m = id ? modelos!.find((x) => x.id === id) : null;
+    return `Automático: ${ROTULO_DO_PAPEL[papel]}${m ? ` · ${m.nome}` : ''}`;
+  };
+  /** "Aplicar e reconhecer": o estado do painel passa a seguir a gaveta; com "Lembrar", grava só o mexido. */
+  async function aplicarPareamentos(r: { destinos: Map<string, Destino>; mexidos: Map<string, Destino | 'AUTOMATICO'>; lembrar: boolean }) {
+    if (!preparado) return;
+    const estado = estadoComPareamentos({ camadas, papeis, escolhaDeModelo, escolhaDoBloco }, palpite, pareados, r.destinos, camadasDaGaveta.map((c) => ({ camada: c.nome })), blocosDoArquivo);
+    setCamadas(estado.camadas);
+    setPapeis(estado.papeis);
+    setEscolhaDeModelo(estado.escolhaDeModelo);
+    setEscolhaDoBloco(estado.escolhaDoBloco);
+    setPareados(r.destinos);
+    setAvisosDoPareamento([]);
+    setGavetaAberta(false);
+    if (!r.lembrar || !organizacaoDoEstudo || r.mexidos.size === 0) return;
+    const { gravar, apagar } = oQueGravar(r.mexidos, entradasDaGaveta);
+    if (gravar.length + apagar.length === 0) return;
+    try {
+      await gravarPareamentos(organizacaoDoEstudo, gravar, apagar);
+      // A próxima abertura (outro arquivo, a prancha guardada) já vê o que acabou de ser lembrado.
+      const fora = new Set([...gravar, ...apagar].map((l) => `${l.tipo}:${l.nome}`));
+      const lista = [...lembrados.filter((l) => !fora.has(`${l.tipo}:${l.nome}`)), ...gravar];
+      setLembrados(lista);
+      lembradosRef.current = Promise.resolve({ lista, erro: null });
+    } catch (e) {
+      setErro(`Os pareamentos não foram lembrados: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   const modeloDoBloco = (nome: string): ModeloDeMovelDaImportacao | null => {
     if (moveis.length === 0) return null;
     const id = nome in escolhaDoBloco ? escolhaDoBloco[nome] : palpiteDeModeloDoBloco(nome, moveis);
     return (id && moveis.find((m) => m.id === id)) || null;
   };
   const chaveDosPareados = blocos.filter((b) => modeloDoBloco(b.nome)).map((b) => b.nome).join('\u0000');
-  const lido = useMemo(() => {
+  /** Sem os blocos pareados a móvel: é o desenho do FUNDO (a peça toma o lugar do bloco). */
+  const semMoveis = useMemo(() => {
     if (!preparado || !chaveDosPareados) return preparado;
     const pareados = new Set(chaveDosPareados.split('\u0000'));
     const fora = (t: { bloco?: string }) => !!t.bloco && pareados.has(t.bloco);
     return { ...preparado, segmentos: preparado.segmentos.filter((s) => !fora(s)), arcos: preparado.arcos.filter((a) => !fora(a)) };
   }, [preparado, chaveDosPareados]);
+  // PAREADOR — SÓ FUNDO (15/12/2026): a camada ou o bloco pareado a Só fundo sai do RECONHECIMENTO (nem o nome vale) e
+  // fica no desenho de fundo.
+  const camadasSoFundo = Object.keys(papeis).filter((c) => papeis[c] === 'FUNDO').sort().join('\u0000');
+  const blocosSoFundo = [...pareados].filter(([k, d]) => k.startsWith('BLOCO:') && d.papel === 'FUNDO').map(([k]) => k.slice('BLOCO:'.length)).sort().join('\u0000');
+  const lido = useMemo(() => {
+    if (!semMoveis || (!camadasSoFundo && !blocosSoFundo)) return semMoveis;
+    const camadasFora = new Set(camadasSoFundo ? camadasSoFundo.split('\u0000') : []);
+    const blocosFora = new Set(blocosSoFundo ? blocosSoFundo.split('\u0000') : []);
+    const fora = (t: { camada: string; bloco?: string }) => camadasFora.has(t.camada) || (!!t.bloco && blocosFora.has(t.bloco));
+    return { ...semMoveis, segmentos: semMoveis.segmentos.filter((s) => !fora(s)), arcos: semMoveis.arcos.filter((a) => !fora(a)) };
+  }, [semMoveis, camadasSoFundo, blocosSoFundo]);
   const daCamada = lido && !pelaOpura ? lido.segmentos.filter((s) => marcadas.has(s.camada)) : [];
   // ⚠️ A limpeza vale só para o caminho das FACES: é lá que a mesma parede pode
   // ser pareada duas vezes. Na camada de eixo cada traço é um traço, e remover
@@ -479,7 +696,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const esquadrias = opura
     ? { paredes: opura.paredes, resumo: opura.resumo }
     : preparado && !pelaOpura
-      ? aberturasDoDxf(filtradas, lido!, mmPorUnidade, camadas, nivel?.defaultHeightMm ?? 2800, hipoteses, { janela: camadasDoPapel('JANELA'), porta: camadasDoPapel('PORTA') }, { esquadrejarGraus: grausDoEsquadro(escolhaDoEsquadro, limiteDoEsquadro) })
+      ? aberturasDoDxf(filtradas, lido!, mmPorUnidade, camadas, nivel?.defaultHeightMm ?? 2800, hipoteses, { janela: camadasDoPapel('JANELA'), porta: camadasDoPapel('PORTA'), abrir: camadasDoPapel('ABRIR'), correr: camadasDoPapel('CORRER') }, { esquadrejarGraus: grausDoEsquadro(escolhaDoEsquadro, limiteDoEsquadro) })
       : { paredes: [], resumo: { portas: 0, janelas: 0, vaos: 0, arcosSemParede: 0, tocosDeBatente: 0, encostadas: 0, pontasSoltas: 0, cantosFechados: 0, arcosSemVao: 0, portasNoCanto: 0, janelasPeloSimbolo: 0, simbolosDeJanelaIgnorados: 0, correr: 0, vaosLargosDemais: 0, larguraDivergente: [] } };
   // REGIÃO (P2.38): gera só o que está dentro do retângulo marcado no desenho. O critério é o ponto
   // MÉDIO da parede: uma parede que atravessa a borda pertence a quem tem a maior parte dela.
@@ -601,6 +818,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     const camada = preparado.segmentos[i].camada;
     setCamadas((atual) => atual.filter((c) => c !== camada));
     setPapeis((atual) => ({ ...atual, [camada]: 'TERRENO' }));
+    // Apontar é parear (um lugar só): a gaveta mostra a camada como Lote/terreno.
+    setPareados((atual) => new Map(atual).set(chaveDaEntrada('CAMADA', camada), { papel: 'TERRENO', modeloId: null }));
     setAvisoDoClique(`Camada ${camada} passou para Lote/Terreno.`);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só o clique novo (seq) dispara; o resto é lido no momento.
   }, [seqDoClique]);
@@ -642,7 +861,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const comprimentoTotal = paredes.reduce((s, p) => s + p.comprimentoMm, 0);
   // FUNDO (P2.36): o plano do raster (tamanho e resolução), sem desenhar — só para o relatório.
   const opcoesDoFundo = preparado ? { mmPorUnidade: pelaOpura ? 1 : mmPorUnidade, dx, dy, camadaDestaque: pelaOpura ? null : camadas } : null;
-  const planoDoFundo = preparado && opcoesDoFundo && onFundo && guardarFundo && !daPrancha ? planejarFundo(lido!, opcoesDoFundo) : null;
+  const planoDoFundo = preparado && opcoesDoFundo && onFundo && guardarFundo && !daPrancha ? planejarFundo(semMoveis!, opcoesDoFundo) : null;
 
   async function importar() {
     if (!levelIdAtivo || paredes.length + outrosElementos + doLoteQueEntra === 0 || !nivel || importando || faltaEscolherEsquadro) return;
@@ -662,7 +881,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       setImportando(true);
       try {
         // O fundo também sai SEM os blocos pareados: a peça toma o lugar do desenho (o DXF guardado segue inteiro).
-        const r = await rasterizarDxf(lido ?? preparado, opcoesDoFundo);
+        // "Só fundo" (pareador) fica no fundo: é o desenho SEM móveis, não o do reconhecimento.
+        const r = await rasterizarDxf(semMoveis ?? preparado, opcoesDoFundo);
         if (!r) avisoDoFundo = 'O desenho original não pôde ser rasterizado neste navegador; as paredes entraram sem a planta de fundo.';
         // O DESENHO vai junto (P2.38): é ele que permite gerar de novo sem apontar o arquivo.
         else if (!(await onFundo(r.blob, preparado.nomeArquivo, r.plano.underlay, r.plano.larguraPx, { v: 1, nomeArquivo: preparado.nomeArquivo, mmPorUnidade, camada: camadas[0] ?? '', camadas, modo, espessuraMm, dx, dy, texto: preparado.texto }))) avisoDoFundo = 'As paredes entraram, mas a planta de fundo não foi guardada — veja o painel Planta de fundo.';
@@ -703,7 +923,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
         const opuraAb = ab as typeof ab & { correr?: boolean; tipo?: string; modeloEscrito?: ModeloDeCorrer; folhasEscritas?: number };
         const kind = opuraAb.correr ? 'sliding' : ab.kind;
         // MODELO DA CAMADA (09/12/2026): nome, item, altura, peitoril (e as folhas, se do mesmo tipo); a largura é a do vão.
-        const modelo = kind === 'passage' || opuraAb.correr ? null : modeloDaAbertura(ab);
+        const modelo = kind === 'passage' ? null : opuraAb.correr ? modeloDaCorrer(ab) : modeloDaAbertura(ab);
         comandos.push({
           type: 'AddOpening',
           wallId: '',
@@ -784,12 +1004,10 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       const p = prepararDxf(temGuardado.texto);
       setPreparado({ nomeArquivo: temGuardado.nomeArquivo, texto: temGuardado.texto, ...p });
       const deParede = soEstas ?? camadasDoDesenho(temGuardado);
-      setCamadas(deParede);
       // O papel das outras camadas também nasce do nome aqui — sem isto, gerar pela prancha guardada não
       // fazia guarda-corpo nem muro, e (com a esquadria pelo papel) nem janela (02/12/2026).
-      setPapeis(palpiteDePapeis(p.porCamada, [...new Set([...camadasDoDesenho(temGuardado), ...deParede])]));
-      setEscolhaDeModelo({});
-      setEscolhaDoBloco({});
+      // PAREADOR (15/12/2026): e o lembrado da organização por cima.
+      aplicarOsLembrados(p, deParede, palpiteDePapeis(p.porCamada, [...new Set([...camadasDoDesenho(temGuardado), ...deParede])]), lembrados, soEstas);
       setMmPorUnidade(temGuardado.mmPorUnidade);
       setModo(temGuardado.modo);
       setEspessuraMm(temGuardado.espessuraMm);
@@ -1023,66 +1241,50 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
             </div>
           )}
 
+          {/* ── PAREADOR (15/12/2026): o que cada camada e cada bloco vira mora na gaveta — um lugar só ── */}
+          {(!pelaOpura || blocosDoArquivo.length > 0) && (
+            <div className="mt-2" data-testid="pareador-dxf">
+              <button
+                type="button"
+                onClick={() => setGavetaAberta(true)}
+                className="flex h-9 w-full items-center justify-between gap-2 rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                <span>Parear camadas e blocos</span>
+                <span className="text-xs font-normal text-slate-500">· {pareadosNoArquivo} de {camadasDaGaveta.length + blocosDoArquivo.length} pareados</span>
+              </button>
+              {avisosDoPareamento.length > 0 && (
+                <p role="status" className="mt-0.5 text-[11px] text-amber-800">{avisosDoPareamento.join(' · ')}</p>
+              )}
+            </div>
+          )}
+
           {!pelaOpura && (
             <>
-          {/* ── As camadas (várias, 01/12/2026) ──────────────────────────── */}
-          <div className="mt-2" role="group" aria-label="Camadas que contêm as paredes" data-testid="camadas-dxf">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-slate-600">
-                Camadas de parede · {camadas.length} de {preparado.porCamada.length} marcada{camadas.length === 1 ? '' : 's'}
+          {/* ── As camadas de parede (várias, 01/12/2026) — escolhidas na gaveta ── */}
+          <div className="mt-2" role="group" aria-label="Camadas de parede" data-testid="camadas-dxf">
+            <div className="flex items-start justify-between gap-2">
+              <span className="min-w-0 text-[11px] font-semibold text-slate-600" data-testid="camadas-de-parede">
+                Camadas de parede · {camadas.length} de {preparado.porCamada.length}
+                {camadas.length > 0 ? `: ${camadas.join(', ')}` : ''}
               </span>
               {camadasDeParedePeloNome(preparado.porCamada).length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setCamadas(camadasDeParedePeloNome(preparado.porCamada))}
-                  className="rounded px-1.5 py-0.5 text-[10px] font-medium text-blue-700 hover:bg-blue-50"
+                  onClick={() => {
+                    // As de nome de parede — menos as pareadas a outra coisa —, mais as pareadas a parede.
+                    const destino = (c: string) => pareados.get(chaveDaEntrada('CAMADA', c));
+                    const peloNome = camadasDeParedePeloNome(preparado.porCamada).filter((c) => !destino(c) || destino(c)!.papel === 'PAREDE');
+                    const pareadas = preparado.porCamada.map((c) => c.camada).filter((c) => destino(c)?.papel === 'PAREDE');
+                    setCamadas([...new Set([...peloNome, ...pareadas])]);
+                  }}
+                  className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium text-blue-700 hover:bg-blue-50"
                 >
                   As que dizem parede
                 </button>
               )}
             </div>
-            <div className="mt-0.5 max-h-40 overflow-y-auto rounded-md border border-gray-300 bg-white px-2 py-1">
-              {preparado.porCamada.map((c) => {
-                const papel = marcadas.has(c.camada) ? 'PAREDE' : (papeis[c.camada] ?? '');
-                return (
-                  <div key={c.camada}>
-                  <div className="flex items-center gap-2 py-0.5 text-xs text-slate-800">
-                    <span className="min-w-0 flex-1 truncate" title={c.camada}>{c.camada}</span>
-                    <span className="shrink-0 tabular-nums text-[10px] text-slate-500">
-                      {c.segmentos} traços{c.arcos > 0 ? ` · ${c.arcos} arcos` : ''}
-                    </span>
-                    <select
-                      value={papel}
-                      onChange={(e) => {
-                        const novo = e.target.value as PapelDaCamada | 'PAREDE' | '';
-                        setCamadas(novo === 'PAREDE' ? (marcadas.has(c.camada) ? camadas : [...camadas, c.camada]) : camadas.filter((x) => x !== c.camada));
-                        setPapeis((atual) => {
-                          const { [c.camada]: _antigo, ...resto } = atual;
-                          return novo === 'PAREDE' || novo === '' ? resto : { ...resto, [c.camada]: novo };
-                        });
-                        // Outro papel, outra categoria: a escolha de modelo volta ao palpite.
-                        setEscolhaDeModelo(({ [c.camada]: _escolha, ...resto }) => resto);
-                      }}
-                      aria-label={`Camada ${c.camada}`}
-                      className="h-9 w-32 shrink-0 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400"
-                    >
-                      {(['', 'PAREDE', 'JANELA', 'PORTA', 'GUARDA_CORPO', 'MURO', 'TERRENO'] as const).map((v) => (
-                        <option key={v} value={v}>{ROTULO_DO_PAPEL[v]}</option>
-                      ))}
-                    </select>
-                  </div>
-                  {modelos && papel && papel !== 'TERRENO' && (
-                    <div className="flex items-center justify-end gap-2 pb-1 text-xs text-slate-600">
-                      <span>Modelo</span>
-                      {seletorDeModelo(c.camada, papel)}
-                    </div>
-                  )}
-                  </div>
-                );
-              })}
-            </div>
             <p className="mt-0.5 text-[10px] text-slate-400">
-              Diga o que cada camada vira. Parede: cada uma é lida à parte e todas entram juntas. Janela e porta: os símbolos da camada viram esquadria. Guarda-corpo e muro: a linha (ou o par de linhas) vira o elemento. Lote/Terreno: o contorno fechado vira o terreno do estudo (e os demais, lotes).{modelos ? ' Modelo: o que sai da camada entra com o modelo do cadastro (a largura da esquadria continua a do vão; a parede ganha as camadas do modelo).' : ''}
+              O que cada camada e cada bloco vira (parede, porta, janela, guarda-corpo, muro, lote, móvel ou só fundo), e o modelo, se diz em &quot;Parear camadas e blocos&quot;. O que não for pareado segue o reconhecimento pelo nome.
             </p>
             {daPrancha && onArmarClique && !pelaOpura && (
               <div className="mt-1">
@@ -1356,43 +1558,19 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
             />
           )}
 
-          {/* ── Blocos: o modelo do móvel (12/12/2026) ───────────────────── */}
-          {modelos && blocos.length > 0 && (
-            <div className="mt-2" role="group" aria-label="Blocos do desenho" data-testid="blocos-dxf">
-              <span className="text-[11px] font-semibold text-slate-600">
-                Blocos · {blocos.length} · {pecasNaRegiao.length > 0 ? `${pecasNaRegiao.length} peça(s) com modelo` : 'nenhum com modelo'}
-              </span>
-              <div className="mt-0.5 max-h-40 overflow-y-auto rounded-md border border-gray-300 bg-white px-2 py-1">
-                {blocos.map((b) => {
-                  const atual = modeloDoBloco(b.nome);
-                  return (
-                    <div key={b.nome} className="flex items-center gap-2 py-0.5 text-xs text-slate-800">
-                      <span className="min-w-0 flex-1 truncate" title={`${b.nome} · camada ${b.camadas.join(', ')}`}>{b.nome}</span>
-                      <span className="shrink-0 tabular-nums text-[10px] text-slate-500">× {b.quantas}</span>
-                      {moveis.length > 0 && (
-                        <select
-                          value={atual?.id ?? ''}
-                          onChange={(e) => setEscolhaDoBloco((escolha) => ({ ...escolha, [b.nome]: e.target.value }))}
-                          aria-label={`Modelo do bloco ${b.nome}`}
-                          className="h-9 w-48 shrink-0 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400"
-                        >
-                          <option value="">—</option>
-                          {moveis.map((m) => (
-                            <option key={m.id} value={m.id}>{m.nome}</option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              <p className="mt-0.5 text-[10px] text-slate-400">
-                {moveis.length > 0
-                  ? 'Modelo: cada inserção do bloco entra como peça do cadastro — as medidas do modelo, no centro do bloco e com o giro dele —, e o desenho do bloco sai da importação. "—" deixa o bloco como está.'
-                  : 'Nenhum modelo de móvel ou louça no cadastro — cadastre em Modelos de componentes › Móveis e louças para escolher o modelo de cada bloco aqui.'}
-              </p>
-            </div>
-          )}
+          <PareadorDeCamadas
+            aberto={gavetaAberta}
+            onFechar={() => setGavetaAberta(false)}
+            nomeDoArquivo={preparado.nomeArquivo}
+            nomeDoPavimento={nivel?.name ?? null}
+            camadas={camadasDaGaveta}
+            blocos={blocosDoArquivo}
+            destinos={pareados}
+            automatico={textoDoAutomatico}
+            modelos={modelos ?? []}
+            avisos={avisosDoPareamento}
+            onAplicar={(r) => void aplicarPareamentos(r)}
+          />
 
           {/* ── Relatório de leitura (P2.34) ─────────────────────────────── */}
           <div className="mt-2 rounded-md bg-slate-50 px-2 py-1.5" data-testid="relatorio-dxf">

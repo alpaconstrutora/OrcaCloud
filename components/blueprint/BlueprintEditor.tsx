@@ -3337,11 +3337,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * (Porta: porta e de correr; Janela: janela) e os guarda-corpos e muros do catálogo de tipos. Os de móvel e louça
    * (COMPONENTE, 12/12/2026) vão para a lista de BLOCOS da importação (`dxfMovelDoBloco`); os conjuntos ficam de fora.
    */
+  // PAREADOR (15/12/2026, REGRA #5): só os modelos da organização DONA DO ESTUDO — o pareamento lembrado é dela, e um
+  // modelo de outra organização (a do seletor do topo) não pode entrar no estudo. Topo noutra org = lista vazia.
   const modelosDaImportacao = useMemo((): ModeloDaImportacao[] => {
     const esquadrias: ModeloDaImportacao[] = tiposDeEsquadria
-      .filter((t) => t.active)
+      .filter((t) => t.active && t.organizationId === study.organization_id)
       .map((t) => ({ id: t.id, nome: t.nome, categoria: t.kind === 'window' ? 'JANELA' : 'PORTA', larguraMm: t.widthMm, esquadria: t }));
-    const doCatalogo = tiposDoCatalogo.filter((t) => t.active).flatMap((t): ModeloDaImportacao[] => {
+    const doCatalogo = tiposDoCatalogo.filter((t) => t.active && t.organizationId === study.organization_id).flatMap((t): ModeloDaImportacao[] => {
       if (t.familia === 'GUARDA_CORPO') return [{ id: t.id, nome: t.nome, categoria: 'GUARDA_CORPO', propriedades: t.propriedades as PropriedadesDeGuardaCorpo }];
       if (t.familia === 'MURO') return [{ id: t.id, nome: t.nome, categoria: 'MURO', propriedades: t.propriedades as PropriedadesDeMuro }];
       // Modelos de parede (13/12/2026): a camada de parede do DXF pareia pela soma das camadas.
@@ -3350,7 +3352,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       return [];
     });
     return [...esquadrias, ...doCatalogo].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
-  }, [tiposDeEsquadria, tiposDoCatalogo]);
+  }, [tiposDeEsquadria, tiposDoCatalogo, study.organization_id]);
   /** Modelos de parede (13/12/2026): o IFC pareia pelo nome do conjunto de camadas (`LayerSetName`). */
   const modelosDeParedeDaImportacao = useMemo(
     () => modelosDaImportacao.filter((m): m is ModeloDeParedeDaImportacao => m.categoria === 'PAREDE'),
@@ -23450,6 +23452,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     : null
               }
               modelos={modelosDaImportacao}
+              organizacaoDoEstudo={study.organization_id}
             />
           )}
           {tarefaAberta === 'importar-collada' && (

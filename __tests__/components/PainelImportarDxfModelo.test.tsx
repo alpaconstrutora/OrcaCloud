@@ -7,9 +7,11 @@
  * DXF sintético (o repositório é público).
  */
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PainelImportarDxf from '../../components/blueprint/PainelImportarDxf';
+import { ConfirmProvider } from '../../components/ui/confirm';
+import { naGaveta, parear } from '../apoio/gavetaDoPareador';
 import { applyCommand, emptyModel } from '../../utils/blueprintKernel';
 import { modeloDeParedeDaImportacao, type ModeloDaImportacao } from '../../utils/dxfModeloDaCamada';
 import type { CamadaParede } from '../../utils/blueprintKernel';
@@ -45,7 +47,11 @@ function dxf(): string {
 async function abrir(modelos?: ModeloDaImportacao[]) {
   const onImportar = vi.fn();
   const nivel = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });
-  const { container } = render(<PainelImportarDxf model={nivel.model} levelIdAtivo={nivel.model.levels[0].id} onImportar={onImportar} {...(modelos ? { modelos } : {})} />);
+  const { container } = render(
+    <ConfirmProvider>
+      <PainelImportarDxf model={nivel.model} levelIdAtivo={nivel.model.levels[0].id} onImportar={onImportar} {...(modelos ? { modelos } : {})} />
+    </ConfirmProvider>,
+  );
   const input = container.querySelector('#importar-dxf-arquivo') as HTMLInputElement;
   const texto = dxf();
   const arquivo = new File([texto], 'planta.dxf', { type: 'application/dxf' });
@@ -55,6 +61,13 @@ async function abrir(modelos?: ModeloDaImportacao[]) {
   return { onImportar };
 }
 const seletor = (camada: string) => screen.queryByRole('combobox', { name: `Modelo da camada ${camada}` }) as HTMLSelectElement | null;
+/** Os componentes de um grupo da gaveta (pareador, 15/12/2026), na ordem. */
+function itensDoGrupo(grupo: string): string[] {
+  fireEvent.click(screen.getByRole('button', { name: /Parear camadas e blocos/ }));
+  const nomes = within(screen.getByRole('group', { name: grupo })).getAllByRole('button').map((b) => b.querySelector('span span')?.textContent ?? '');
+  fireEvent.click(screen.getByRole('button', { name: 'Fechar painel' }));
+  return nomes;
+}
 function importar(onImportar: ReturnType<typeof vi.fn>) {
   fireEvent.click(screen.getByRole('radio', { name: 'Manter como no arquivo' }));
   fireEvent.click(screen.getByRole('button', { name: /^Importar/ }));
@@ -64,20 +77,20 @@ function importar(onImportar: ReturnType<typeof vi.fn>) {
 describe('importar DXF · modelo por camada', () => {
   beforeEach(() => localStorage.clear());
 
-  it('sem a lista de modelos, não há seletor — a importação de sempre', async () => {
+  it('sem a lista de modelos, o automático não tem modelo — a importação de sempre', async () => {
     await abrir();
-    expect(seletor('Porta 80')).toBeNull();
+    expect(naGaveta('Porta 80')).toMatch(/Automático: porta$/);
   });
 
-  it('o seletor vem com o palpite pelo nome, e só com os modelos da categoria', async () => {
+  it('a gaveta mostra o palpite pelo nome, e cada grupo só os modelos da categoria', async () => {
     await abrir(MODELOS);
-    expect(seletor('Porta 80')!.value).toBe('p80');
-    expect([...seletor('Porta 80')!.options].map((o) => o.textContent)).toEqual(['—', 'Porta 80 × 210', 'Porta 90 × 215']);
+    expect(naGaveta('Porta 80')).toMatch(/Automático: porta · Porta 80 × 210$/);
+    expect(itensDoGrupo('Portas de abrir')).toEqual(['Qualquer porta de abrir', 'Porta 80 × 210', 'Porta 90 × 215']);
     // "JANELAS" não lembra "J1": sem palpite. "MURO" está contido em "Muro de alvenaria 2,00 m".
-    expect(seletor('JANELAS')!.value).toBe('');
-    expect(seletor('MURO')!.value).toBe('mu');
-    // Camada de parede (13/12/2026): o seletor existe, só com modelos de parede; "PAREDE" é genérica — sem palpite.
-    expect(seletor('PAREDE')!.value).toBe('');
+    expect(naGaveta('JANELAS')).toMatch(/Automático: janela$/);
+    expect(naGaveta('MURO')).toMatch(/Automático: muro · Muro de alvenaria 2,00 m$/);
+    // Camada de parede (13/12/2026): "PAREDE" é genérica — sem palpite.
+    expect(naGaveta('PAREDE')).toMatch(/Automático: parede$/);
   });
 
   it('a porta sai com o modelo (nome, item, altura) e a LARGURA do vão; o resumo aponta o modelo de 80 num vão de 90', async () => {
@@ -91,17 +104,17 @@ describe('importar DXF · modelo por camada', () => {
 
   it('trocar o modelo vale na hora; "—" volta a importar sem modelo', async () => {
     const { onImportar } = await abrir(MODELOS);
-    fireEvent.change(seletor('Porta 80')!, { target: { value: 'p90' } });
+    parear('camada', 'Porta 80', /^Porta 90 × 215/);
     expect(screen.queryByTestId('resumo-modelo-divergente')).toBeNull();
-    fireEvent.change(seletor('JANELAS')!, { target: { value: 'j1' } });
+    parear('camada', 'JANELAS', /^J1/);
     const comandos = importar(onImportar);
     expect(comandos.find((c) => c.kind === 'door')).toMatchObject({ widthMm: 900, heightMm: 2150, esquadria: { nome: 'Porta 90 × 215' } });
     expect(comandos.find((c) => c.kind === 'window')).toMatchObject({ widthMm: 1200, heightMm: 1000, sillMm: 1100, esquadria: { nome: 'J1', itemCode: 'ESQ-J1' }, vidro: VIDRO });
   });
 
-  it('"—" na camada: a porta entra sem modelo', async () => {
+  it('"Qualquer porta de abrir" na camada: a porta entra sem modelo', async () => {
     const { onImportar } = await abrir(MODELOS);
-    fireEvent.change(seletor('Porta 80')!, { target: { value: '' } });
+    parear('camada', 'Porta 80', /^Qualquer porta de abrir/);
     const porta = importar(onImportar).find((c) => c.kind === 'door')!;
     expect(porta.esquadria).toBeUndefined();
     expect(porta.heightMm).toBe(2100);
@@ -109,7 +122,7 @@ describe('importar DXF · modelo por camada', () => {
 
   it('guarda-corpo e muro recebem as propriedades e o nome do modelo', async () => {
     const { onImportar } = await abrir(MODELOS);
-    fireEvent.change(seletor('GUARDA-CORPO VIDRO')!, { target: { value: 'gc' } });
+    parear('camada', 'GUARDA-CORPO VIDRO', /^Guarda-corpo de vidro 1,10 m/);
     const comandos = importar(onImportar);
     expect(comandos.find((c) => c.type === 'AddGuardaCorpo')).toMatchObject({ tipo: 'GUARDA_CORPO', material: 'VIDRO', alturaMm: 1100, itemCode: 'GC-V', modelo: 'Guarda-corpo de vidro 1,10 m' });
     expect(comandos.find((c) => c.type === 'AddMuro')).toMatchObject({ tipo: 'ALVENARIA', alturaMm: 2000, espessuraMm: 150, modelo: 'Muro de alvenaria 2,00 m' });
@@ -122,8 +135,8 @@ describe('importar DXF · modelo por camada', () => {
 
   it('camada de parede: o modelo escolhido dá as camadas e o nome; a medida igual não aponta nada', async () => {
     const { onImportar } = await abrir([...MODELOS, ALV_15, DW_95]);
-    expect([...seletor('PAREDE')!.options].map((o) => o.textContent)).toEqual(['—', 'Alvenaria 15', 'Drywall 95']);
-    fireEvent.change(seletor('PAREDE')!, { target: { value: 'a15' } });
+    expect(itensDoGrupo('Paredes')).toEqual(['Qualquer parede', 'Alvenaria 15', 'Drywall 95']);
+    parear('camada', 'PAREDE', /^Alvenaria 15/);
     expect(screen.queryByTestId('resumo-parede-divergente')).toBeNull();
     const paredes = importar(onImportar).filter((c) => c.type === 'AddWall');
     expect(paredes.length).toBeGreaterThan(0);
@@ -132,7 +145,7 @@ describe('importar DXF · modelo por camada', () => {
 
   it('modelo de largura diferente da medida (> 5 mm): entra o modelo, e o resumo aponta', async () => {
     const { onImportar } = await abrir([...MODELOS, ALV_15, DW_95]);
-    fireEvent.change(seletor('PAREDE')!, { target: { value: 'dw95' } });
+    parear('camada', 'PAREDE', /^Drywall 95/);
     expect(screen.getByTestId('resumo-parede-divergente').textContent).toMatch(/^1 parede com o modelo de largura diferente da medida \(mais de 5 mm\) — ficou o modelo: 'Drywall 95': medida de 150 mm$/);
     const w = importar(onImportar).find((c) => c.type === 'AddWall')!;
     expect(w.modelo).toBe('Drywall 95');

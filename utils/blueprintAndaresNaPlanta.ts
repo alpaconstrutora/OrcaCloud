@@ -112,6 +112,25 @@ export function escolherTorreDosAmbientes(torres: readonly TorreDosVinculos[], e
   return mudou;
 }
 
+/**
+ * As torres com os vínculos gravados, para ESTE estudo: a estrutura de cada torre (os andares do cadastro, com os
+ * nomes) mais o que a coluna `andares_na_planta` diz. Um lugar só para o editor (`useAndaresNaPlanta`) e para o
+ * levantamento da versão (`blueprintSnapshotLevantamentoService`).
+ */
+export function torresDosVinculos(
+  estruturas: readonly { torreId: string; nome: string; garagens: readonly AndarDaTorre[]; acima: readonly AndarDaTorre[] }[],
+  gravadoPorTorre: ReadonlyMap<string, unknown>,
+  estudoId: string,
+): TorreDosVinculos[] {
+  return estruturas.map((t) => ({
+    torreId: t.torreId,
+    nome: t.nome,
+    andaresDoCadastro: [...t.garagens, ...t.acima].sort((a, b) => a.numero - b.numero).map((p) => ({ numero: p.numero, nome: p.nome })),
+    vinculos: lerAndaresNaPlanta(gravadoPorTorre.get(t.torreId), estudoId),
+    ambientes: lerAmbientesNaPlanta(gravadoPorTorre.get(t.torreId), estudoId),
+  }));
+}
+
 export type SituacaoDoPavimento =
   | { tipo: 'SEM_TORRE' }
   | { tipo: 'TORRE'; torreId: string; torre: string; andares: AndarDaTorre[] }

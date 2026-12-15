@@ -180,6 +180,14 @@ vi.mock('../../services/blueprintSnapshotProdutoService', () => ({
     daVersao: vi.fn(async () => null),
   },
 }));
+// F1.2 (levantamento por nível): a publicação congela o levantamento da versão — aqui, sem banco.
+const garantirLevantamento = vi.fn(async (_snapshotId: string) => ({}));
+vi.mock('../../services/blueprintSnapshotLevantamentoService', () => ({
+  blueprintSnapshotLevantamentoService: {
+    garantir: (...a: unknown[]) => garantirLevantamento(...(a as [string])),
+    lido: vi.fn(async () => null),
+  },
+}));
 vi.mock('../../services/blueprintProdutoService', () => ({
   blueprintProdutoService: {
     get: (...a: unknown[]) => getProduto(...(a as [])),
@@ -4158,14 +4166,32 @@ describe('BlueprintEditor · aviso ao publicar', () => {
 
   it('publicou: o aviso diz "Versão publicada."', async () => {
     // Estudo sem quadros da NBR 12721 gravados: nada a congelar, nada falta.
+    garantirLevantamento.mockClear();
     const { blueprintNbr12721Service } = await import('../../services/blueprintNbr12721Service');
     const semQuadros = vi.spyOn(blueprintNbr12721Service, 'get').mockResolvedValue(null as never);
     try {
       await montarComAviso();
       await userEvent.setup().click(botao(/publicar/i));
       expect((await screen.findByText('Versão publicada.')).closest('[role=status]')).toHaveAttribute('aria-live', 'polite');
+      // O levantamento por nível (F1.2) é congelado na versão recém-publicada.
+      expect(garantirLevantamento).toHaveBeenCalledTimes(1);
     } finally {
       semQuadros.mockRestore();
+    }
+  });
+
+  it('publicou, mas o levantamento por nível não foi gravado: o aviso diz isso', async () => {
+    const { blueprintNbr12721Service } = await import('../../services/blueprintNbr12721Service');
+    const semQuadros = vi.spyOn(blueprintNbr12721Service, 'get').mockResolvedValue(null as never);
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    garantirLevantamento.mockRejectedValueOnce(new Error('rede'));
+    try {
+      await montarComAviso();
+      await userEvent.setup().click(botao(/publicar/i));
+      expect(await screen.findByText('Versão publicada, mas sem o levantamento por torre, pavimento, unidade e ambiente congelado(s) junto dela.')).toBeInTheDocument();
+    } finally {
+      semQuadros.mockRestore();
+      aviso.mockRestore();
     }
   });
 

@@ -1337,6 +1337,8 @@ export default function TelaAmbientes({
             // Ajustar: a planta seleciona qualquer coisa; aqui só entra separador deste pavimento.
             // Excluir vão: só vão livre (passagem) deste pavimento entra.
             selectedIds={ferramenta === 'AJUSTAR' ? separadores : ferramenta === 'VAO' ? vaos : SEM_SELECAO}
+            // "Excluir vão" ligado: os vãos livres do pavimento em âmbar — é onde clicar (15/12/2026: "não consigo selecionar o vão").
+            aberturasEmDestaque={ferramenta === 'VAO' ? vaosDoPavimento : undefined}
             onSelecionar={
               ferramenta === 'AJUSTAR'
                 ? (ids) => setSeparadores(ids.filter((id) => separadoresDoPavimento.has(id)))

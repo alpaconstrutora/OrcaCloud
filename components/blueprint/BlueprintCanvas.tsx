@@ -270,6 +270,13 @@ export type PontaSoltaCanvas = {
 
 const COR_PAREDE = '#334155';
 const COR_SELECIONADA = '#dc2626';
+/**
+ * O VÃO SE VÊ (15/12/2026, usuário na tela Ambientes: *"não mostra o vão selecionado"*): a abertura selecionada pinta
+ * o MIOLO, não só os dois batentes — num vão de 1 m na planta inteira, dois risquinhos vermelhos não se viam. O
+ * destaque (âmbar) marca as aberturas que a ferramenta ativa aceita (ex.: os vãos livres do "Excluir vão").
+ */
+export const COR_ABERTURA_SELECIONADA = { fundo: 'rgba(220, 38, 38, 0.3)', contorno: COR_SELECIONADA } as const;
+export const COR_ABERTURA_EM_DESTAQUE = { fundo: 'rgba(245, 158, 11, 0.28)', contorno: '#d97706' } as const;
 
 /**
  * Cor de preenchimento por função construtiva da camada.
@@ -1654,6 +1661,8 @@ interface Props {
    * compara "Manter como no arquivo" com "Esquadrejar" antes de importar.
    */
   paredesPropostas?: { a: Point; b: Point; espessuraMm: number }[] | null;
+  /** As aberturas que a ferramenta ativa aceita, pintadas em âmbar para mostrar onde clicar (ex.: "Excluir vão"). */
+  aberturasEmDestaque?: ReadonlySet<string>;
   onAddQuadra?: (pontos: Point[]) => void;
   onAddLote?: (pontos: Point[]) => void;
   onAddAreaPublica?: (pontos: Point[]) => void;
@@ -1881,6 +1890,7 @@ export default function BlueprintCanvas({
   larguraDaVia = 12000,
   lotesPropostos = null,
   paredesPropostas = null,
+  aberturasEmDestaque,
   onAddQuadra,
   onAddLote,
   onAddAreaPublica,
@@ -4766,7 +4776,8 @@ export default function BlueprintCanvas({
       const t3 = paraTela({ x: fim.x - nx * meia, y: fim.y - ny * meia } as Point);
       const t4 = paraTela({ x: fim.x + nx * meia, y: fim.y + ny * meia } as Point);
 
-      // 1. abrir o vao
+      // 1. abrir o vao — branco; selecionada ou em destaque, o miolo pintado e contornado (o vão SE VÊ).
+      const realce = selecao.has(o.id) ? COR_ABERTURA_SELECIONADA : aberturasEmDestaque?.has(o.id) ? COR_ABERTURA_EM_DESTAQUE : null;
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.moveTo(t1.x, t1.y);
@@ -4775,6 +4786,13 @@ export default function BlueprintCanvas({
       ctx.lineTo(t4.x, t4.y);
       ctx.closePath();
       ctx.fill();
+      if (realce) {
+        ctx.fillStyle = realce.fundo;
+        ctx.fill();
+        ctx.strokeStyle = realce.contorno;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
 
       // 2. batentes
       const faseDaAbertura = fases?.get(o.id) ?? fases?.get(o.wallId);
@@ -10555,6 +10573,7 @@ export default function BlueprintCanvas({
     pontoRede,
     pecaOrigemRede,
     selecao,
+    aberturasEmDestaque,
     unicoSelecionado,
     tool,
     espessuraMm,

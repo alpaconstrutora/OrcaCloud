@@ -54,7 +54,12 @@ import {
   type ResultadoGeracao,
   type ExtrasDaGeracao,
   resumoDasMedidas,
+  medir,
+  MEDIDA_POR_ID,
+  procedenciaDaGeracao,
+  resolverUnidadeDaMedida,
 } from '../utils/blueprintBudget';
+import type { MapeamentoDoEnvio } from '../utils/blueprintEnvioPorNivel';
 import {
   POLITICA_PADRAO,
   computeQuantities,
@@ -247,6 +252,14 @@ export interface PreviaOrcamento extends ResultadoGeracao {
   cobertura: Cobertura;
   /** Os mapeamentos do de-para que a prévia usou — a tela do levantamento casa por eles as linhas `bp:` com a medida. */
   mapeamentos: MapeamentoOrcamento[];
+  /**
+   * F3 dos 5 níveis: os mapeamentos ATIVOS que geram linha nesta versão (item achado, unidade conferida pela MESMA trava
+   * de `gerarLancamentos`, e os elementos que o filtro de ambientes deixa entrar). É com eles que a tela do levantamento
+   * monta as linhas por nível — sem refazer a trava nem o filtro numa segunda regra.
+   */
+  envio: MapeamentoDoEnvio[];
+  /** O texto de procedência das linhas desta versão. */
+  procedencia: string;
 }
 
 /**
@@ -437,7 +450,22 @@ export async function preverLancamentos(
     equivalencias,
   );
 
-  return { ...resultado, contexto, totalEstimado, cobertura, mapeamentos };
+  const envio: MapeamentoDoEnvio[] = [];
+  for (const { mapeamento: m, item } of resolvidos) {
+    const def = MEDIDA_POR_ID.get(m.medida);
+    if (!m.active || !def || !item) continue;
+    const conversao = resolverUnidadeDaMedida(item, [def.dimensao], equivalencias);
+    if (!conversao) continue;
+    const filtro = m.filtro_ambiente ?? [];
+    envio.push({
+      mapeamento: m,
+      item,
+      conversao,
+      refs: filtro.length > 0 ? medir(quant, m.medida, filtro, { ...extras, equivalencias }).map((v) => v.ref) : null,
+    });
+  }
+
+  return { ...resultado, contexto, totalEstimado, cobertura, mapeamentos, envio, procedencia: procedenciaDaGeracao(quant, contexto) };
 }
 
 /**
@@ -621,6 +649,29 @@ export async function linhasQueSaemComVinculo(
   if (error) fail('vinculos/orcamento', error);
 
   const saem = linhasQueSaem((data?.budget ?? []) as BudgetEntry[], novas, studyId, escopo);
+  return vinculosDe(projectId, saem, (data as { s_schedule?: ProjectSchedule | null } | null)?.s_schedule);
+}
+
+/**
+ * Das linhas dadas, as que já têm algo pendurado: item de contrato, plano de compras ou o cronograma (do orçamento e
+ * dos planejamentos pendurados nele). Só leitura; falhar é erro, nunca "nada pendurado" (ver `linhasQueSaemComVinculo`).
+ * A tela do levantamento (F3 dos 5 níveis) chama com as linhas exatas que a ação vai tirar.
+ */
+export async function vinculosDasLinhas(
+  projectId: string,
+  saem: readonly Pick<BudgetEntry, 'id' | 'sinapiItem'>[],
+): Promise<LinhaQueSaiComVinculo[]> {
+  if (saem.length === 0) return [];
+  const { data, error } = await supabase.from('projects').select('s_schedule:settings->schedule').eq('id', projectId).single();
+  if (error) fail('vinculos/cronograma', error);
+  return vinculosDe(projectId, saem, (data as { s_schedule?: ProjectSchedule | null } | null)?.s_schedule);
+}
+
+async function vinculosDe(
+  projectId: string,
+  saem: readonly Pick<BudgetEntry, 'id' | 'sinapiItem'>[],
+  cronograma: ProjectSchedule | null | undefined,
+): Promise<LinhaQueSaiComVinculo[]> {
   if (saem.length === 0) return [];
   const ids = saem.map((e) => String(e.id));
 
@@ -631,7 +682,7 @@ export async function linhasQueSaemComVinculo(
     .not('name', 'in', SYSTEM_PROJECT_NAMES_SQL);
   if (erroFilhos) fail('vinculos/planejamentos', erroFilhos);
 
-  const noCronograma = idsTrabalhadosNoCronograma((data as { s_schedule?: ProjectSchedule | null } | null)?.s_schedule);
+  const noCronograma = idsTrabalhadosNoCronograma(cronograma);
   for (const f of (filhos ?? []) as { s_classification: string | null; s_schedule: ProjectSchedule | null }[]) {
     if (!isPlanejamento({ settings: { classification: f.s_classification } })) continue;
     for (const id of idsTrabalhadosNoCronograma(f.s_schedule)) noCronograma.add(id);

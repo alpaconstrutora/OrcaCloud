@@ -76,6 +76,8 @@ export interface BudgetEntry {
         block?: string;
         tower?: string;
         floor?: string;
+        /** Unidade do predio ("101"): levantamento da Planta por unidade (F3 dos 5 niveis, 15/12/2026). */
+        unit?: string;
         room?: string;
     };
     responsible?: string;

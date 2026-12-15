@@ -227,7 +227,7 @@ describe('PainelOrcamento · o que o painel oferece', () => {
     preverLancamentos.mockResolvedValue({
       entries: [
         {
-          id: 'bp:std_1:map_1:total',
+          id: 'bp:std_1:camada:c1',
           sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 },
           quantity: 10.97,
           phase: '',
@@ -252,7 +252,7 @@ describe('PainelOrcamento · o que o painel oferece', () => {
     preverLancamentos.mockResolvedValue({
       entries: [
         {
-          id: 'bp:std_1:map_1:total',
+          id: 'bp:std_1:camada:c1',
           sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 },
           quantity: 10.97,
           phase: '',
@@ -273,7 +273,7 @@ describe('PainelOrcamento · o que o painel oferece', () => {
     await waitFor(() => expect(aplicar).toBeEnabled());
     await userEvent.click(aplicar);
 
-    await waitFor(() => expect(aplicarNoProjeto).toHaveBeenCalledWith('prj_1', expect.any(Array), CONTEXTO, 'DERIVADO'));
+    await waitFor(() => expect(aplicarNoProjeto).toHaveBeenCalledWith('prj_1', expect.any(Array), CONTEXTO, 'DIRETO'));
     // Substituir 3 linhas é informação que o usuário precisa VER, não deduzir.
     expect(await screen.findByText(/substituindo 3/i)).toBeInTheDocument();
   });
@@ -317,7 +317,7 @@ describe('PainelOrcamento · o que o painel oferece', () => {
     preverLancamentos.mockResolvedValue({
       entries: [
         {
-          id: 'bp:std_1:map_1:total',
+          id: 'bp:std_1:camada:c1',
           sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 },
           quantity: 10.97,
           phase: '',
@@ -366,7 +366,7 @@ describe('PainelOrcamento · vincular a obra', () => {
     preverLancamentos.mockResolvedValue({
       entries: [
         {
-          id: 'bp:std_1:map_1:total',
+          id: 'bp:std_1:camada:c1',
           sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 },
           quantity: 10.97,
           phase: '',
@@ -439,7 +439,7 @@ describe('PainelOrcamento · orçamento fechado', () => {
   const UMA_LINHA = {
     entries: [
       {
-        id: 'bp:std_1:map_1:total',
+        id: 'bp:std_1:camada:c1',
         sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 },
         quantity: 10.97,
         phase: '',
@@ -753,7 +753,7 @@ describe('PainelOrcamento · destino pelo Empreendimento (F1)', () => {
   it('vínculo antigo com a OBRA: avisa e pede confirmar o orçamento — Aplicar não vai para a obra', async () => {
     carregarDestinoDaPlanta.mockResolvedValue({ situacao: 'CONFIRMAR', empreendimento: null, obra: OBRA, orcamentos: [{ id: 'orc_1', name: 'Garden' }], orcamento: { id: 'orc_1', name: 'Garden' }, legadoObra: true });
     preverLancamentos.mockResolvedValue({
-      entries: [{ id: 'bp:std_1:map_1:total', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 1, phase: '', group: 'G' }],
+      entries: [{ id: 'bp:std_1:camada:c1', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 1, phase: '', group: 'G' }],
       divergencias: [], contexto: CONTEXTO, totalEstimado: 50, cobertura: COBERTURA,
     });
     await montar({ project_id: 'obra_1' });
@@ -783,7 +783,7 @@ describe('PainelOrcamento · destino pelo Empreendimento (F1)', () => {
  */
 describe('PainelOrcamento · linhas que saem com vínculo', () => {
   const PREVIA = {
-    entries: [{ id: 'bp:std_1:map_1:total', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 1, phase: '', group: 'G' }],
+    entries: [{ id: 'bp:std_1:camada:c1', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 1, phase: '', group: 'G' }],
     divergencias: [], contexto: CONTEXTO, totalEstimado: 50, cobertura: COBERTURA,
   };
   const SAEM = [
@@ -800,7 +800,7 @@ describe('PainelOrcamento · linhas que saem com vínculo', () => {
 
   it('confere o destino com as linhas da prévia, no escopo do derivado', async () => {
     await comPrevia();
-    await waitFor(() => expect(linhasQueSaemComVinculo).toHaveBeenCalledWith('prj_1', PREVIA.entries, 'std_1', 'DERIVADO'));
+    await waitFor(() => expect(linhasQueSaemComVinculo).toHaveBeenCalledWith('prj_1', PREVIA.entries, 'std_1', 'DIRETO'));
   });
 
   it('lista o que sai com vínculo ANTES do clique, e o clique pede confirmação', async () => {
@@ -1006,7 +1006,7 @@ describe('PainelOrcamento · sugerir e confirmar o de-para (F3)', () => {
  */
 describe('PainelOrcamento · aberto no orçamento (F4)', () => {
   const PREVIA = {
-    entries: [{ id: 'bp:std_1:map_1:total', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 10, phase: '', group: 'Planta Inteligente' }],
+    entries: [{ id: 'bp:std_1:camada:c1', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 10, phase: '', group: 'Planta Inteligente' }],
     divergencias: [],
     contexto: CONTEXTO,
     totalEstimado: 10,
@@ -1037,6 +1037,19 @@ describe('PainelOrcamento · aberto no orçamento (F4)', () => {
     expect(aplicarNoProjeto).not.toHaveBeenCalled();
     expect(recordAudit).toHaveBeenCalledWith(expect.objectContaining({ action: 'ORCAMENTO_ATUALIZADO', targetId: 'prj_1' }));
     expect(await screen.findByText(/no orçamento aberto, substituindo 2/i)).toBeInTheDocument();
+  });
+
+  it('F3 (5 níveis): prévia mista — o drawer lista e aplica só as DIRETAS; o de-para vai pela tela, e o painel diz isso', async () => {
+    const DE_PARA = { id: 'bp:std_1:map_1:total', sinapiItem: { code: '87251', description: 'Piso', unit: 'M2', price: 50 }, quantity: 99, phase: '', group: 'Planta Inteligente' };
+    preverLancamentos.mockResolvedValue({ ...PREVIA, entries: [...PREVIA.entries, DE_PARA], totalEstimado: 10 + 99 * 50 });
+    const aplicar = await montarNoEditor('prj_1');
+    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
+    expect(await screen.findByTestId('de-para-pela-tela')).toHaveTextContent(/1 linha\(s\) das medidas do de-para .*Levantamento da Planta/);
+    const botao = await screen.findByRole('button', { name: /aplicar no orçamento/i });
+    await waitFor(() => expect(linhasQueSaemComVinculo).toHaveBeenCalledWith('prj_1', PREVIA.entries, 'std_1', 'DIRETO'));
+    await waitFor(() => expect(botao).toBeEnabled());
+    await userEvent.click(botao);
+    await waitFor(() => expect(aplicar).toHaveBeenCalledWith(PREVIA.entries, 'std_1'));
   });
 
   it('a planta manda para OUTRO orçamento: Aplicar desligado, dizendo qual', async () => {

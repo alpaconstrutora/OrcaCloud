@@ -241,7 +241,7 @@ export default function BudgetRibbon(p: BudgetRibbonProps) {
                 <button
                   type="button"
                   onClick={p.planta.onAtualizar}
-                  title={p.isLocked ? 'Orçamento fechado: reabra-o para atualizar as linhas da Planta' : 'Abrir o de-para e envio para refazer a prévia e aplicar a versão nova'}
+                  title={p.isLocked ? 'Orçamento fechado: reabra-o para atualizar as linhas da Planta' : 'Abrir o levantamento da planta: as linhas de versão anterior aparecem como "Quantidade mudou" ou "Versão anterior"; marque e use "Atualizar para esta versão"'}
                   className="h-7 px-2 rounded-[6px] text-sm font-medium text-violet-700 hover:bg-violet-100"
                 >
                   Atualizar

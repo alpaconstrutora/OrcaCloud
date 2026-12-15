@@ -65,14 +65,21 @@ export function snapshotDasLinhasDaPlanta(budget: readonly BudgetEntry[], studyI
 }
 
 /**
- * A planta publicou versão depois do último envio? Só afirma quando sabe: sem linha derivada, ou sem
+ * A planta publicou versão depois do envio de ALGUMA linha derivada? Só afirma quando sabe: sem linha derivada, ou sem
  * versão publicada, não há o que comparar (`false`).
+ *
+ * Desde a F3 dos 5 níveis (15/12/2026) a tela do levantamento atualiza linha a linha: o orçamento pode ter linhas de
+ * versões diferentes, e basta uma de versão anterior para haver o que atualizar (a maioria esconderia a minoria).
  */
 export function plantaComVersaoNova(
   budget: readonly BudgetEntry[],
   studyId: string,
   ultimoSnapshotId: string | null | undefined,
 ): boolean {
-  const enviado = snapshotDasLinhasDaPlanta(budget, studyId);
-  return !!enviado && !!ultimoSnapshotId && enviado !== ultimoSnapshotId;
+  if (!ultimoSnapshotId) return false;
+  return budget.some((e) => {
+    if (!linhaDoEscopo(String(e.id), studyId, 'DERIVADO')) return false;
+    const s = e.calculationMemory?.variables?.snapshot;
+    return typeof s === 'string' && !!s && s !== ultimoSnapshotId;
+  });
 }

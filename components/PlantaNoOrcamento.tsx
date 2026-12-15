@@ -4,6 +4,7 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTit
 import PainelOrcamento from './blueprint/PainelOrcamento';
 import { carregarPlantaDoOrcamento, type PlantaDoOrcamento } from '../services/plantaDoOrcamento';
 import { aplicarNoOrcamento } from '../utils/blueprintBudget';
+import { aplicarPorId, type PlanoDoEnvio } from '../utils/blueprintEnvioPorNivel';
 import { garantirCaminhosNaWbs } from '../utils/wbsFromBudget';
 import { estudosNoOrcamento, plantaComVersaoNova } from '../utils/linhaDaPlanta';
 import { TelaLevantamentoDaPlanta } from './TelaLevantamentoDaPlanta';
@@ -15,7 +16,7 @@ export interface PlantaDoRibbon {
   ajuda: string;
   /** Abre a tela "Levantamento da Planta" (F2). */
   onAbrir: () => void;
-  /** O "Atualizar" do aviso de versão nova: direto ao drawer de de-para e envio, onde se aplica. */
+  /** O "Atualizar" do aviso de versão nova: abre a tela, onde se marcam as linhas e se atualiza (F3). */
   onAtualizar: () => void;
   /** A planta publicou versão depois do último envio: o número dela; senão `null`. */
   versaoNova: number | null;
@@ -28,9 +29,9 @@ export interface PlantaDoRibbon {
  * onde grava: no estado do editor aberto, e o auto-save dele leva ao banco. Gravar direto no banco com o
  * orçamento aberto perderia para esse auto-save, que regrava o que está na tela.
  *
- * Desde a F2 dos 5 níveis (14/12/2026) o botão "Planta" abre a tela "Levantamento da Planta"; o drawer vira o
- * "De-para e envio" dela (e o "Atualizar" do aviso de versão nova vai direto a ele) até a F3 trazer o envio por nível
- * para a tela.
+ * Desde a F2 dos 5 níveis (14/12/2026) o botão "Planta" abre a tela "Levantamento da Planta". Desde a F3 (15/12) as
+ * medidas do de-para vão ao orçamento por ela, linha a linha e por nível (`aplicarPorId`); o drawer "De-para e envio"
+ * fica com o de-para e com o envio da família DIRETA (o que o desenho já diz o item), que não toca o de-para.
  */
 export function usePlantaNoOrcamento({
   projectId,
@@ -91,16 +92,28 @@ export function usePlantaNoOrcamento({
 
   if (!projectId) return { ribbon: undefined, paineis: null };
 
+  /** O drawer: só a família DIRETA (o de-para vai pela tela, por nível — um envio dele inteiro apagaria o nível). */
   const aplicar = (novas: BudgetEntry[], studyId: string) => {
     const { budget: b, settings: s } = atual.current;
     if (s.budgetStatus === 'Fechado') throw new Error('O orçamento está fechado: reabra-o para aplicar.');
-    const { budget: aplicado, removidas, adicionadas } = aplicarNoOrcamento(b, novas, studyId, 'DERIVADO');
+    const { budget: aplicado, removidas, adicionadas } = aplicarNoOrcamento(b, novas, studyId, 'DIRETO');
     // Como no envio pelo banco: o caminho (grupo/etapa) da linha nova entra na EAP, senão a linha some da
     // tela e vira "item fantasma".
     const { wbs, budget: final } = garantirCaminhosNaWbs(s.wbs, aplicado);
     onUpdateBudget(final);
     onUpdateSettings({ ...s, wbs });
     return { removidas, adicionadas };
+  };
+
+  /** A tela: as linhas marcadas, por id. */
+  const aplicarLinhas = (plano: Pick<PlanoDoEnvio, 'por' | 'tirar'>, studyId: string) => {
+    const { budget: b, settings: s } = atual.current;
+    if (s.budgetStatus === 'Fechado') throw new Error('O orçamento está fechado: reabra-o para aplicar.');
+    const r = aplicarPorId(b, plano, studyId);
+    const { wbs, budget: final } = garantirCaminhosNaWbs(s.wbs, r.budget);
+    onUpdateBudget(final);
+    onUpdateSettings({ ...s, wbs });
+    return { adicionadas: r.adicionadas, atualizadas: r.atualizadas, removidas: r.removidas };
   };
 
   const fechar = () => {
@@ -119,7 +132,7 @@ export function usePlantaNoOrcamento({
             ? 'Nenhuma planta da Planta Inteligente manda linhas a este orçamento. Vincule pela planta: Analisar › Quantidades › Orçamento.'
             : `Planta "${planta.study.name}": o levantamento por nível (global, torre, pavimento, unidade e ambiente), o de-para e o envio a este orçamento`,
     onAbrir: () => setTelaAberta(true),
-    onAtualizar: () => setAberto(true),
+    onAtualizar: () => setTelaAberta(true),
     versaoNova: planta && plantaComVersaoNova(budget, planta.study.id, planta.ultimoSnapshotId) ? planta.ultimaRevisao : null,
   };
 
@@ -128,7 +141,7 @@ export function usePlantaNoOrcamento({
       <SheetHeader onClose={fechar}>
         <SheetTitle>Planta → Orçamento</SheetTitle>
         <SheetDescription>
-          {`A planta "${planta.study.name}" e este orçamento: o de-para dos itens, a prévia do que a versão publicada gera e o envio. Aplicar muda o orçamento aberto; o salvamento automático grava.`}
+          {`A planta "${planta.study.name}" e este orçamento: o de-para dos itens e o envio do que o desenho já diz o item (camadas, esquadrias, peças, instalações). As medidas do de-para vão pela tela do levantamento, por nível. Aplicar muda o orçamento aberto; o salvamento automático grava.`}
         </SheetDescription>
       </SheetHeader>
       <SheetPanel>
@@ -159,6 +172,8 @@ export function usePlantaNoOrcamento({
       onVoltar={() => setTelaAberta(false)}
       onAbrirDePara={() => setAberto(true)}
       recarga={recarga}
+      fechado={settings.budgetStatus === 'Fechado'}
+      aplicar={aplicarLinhas}
     />
   );
 

@@ -217,9 +217,15 @@ export function BotaoDoRibbon({
   ajuda,
   disabled,
   perigo,
+  nome,
 }: {
   icone: React.ComponentType<{ className?: string }>;
   rotulo: string;
+  /**
+   * Nome acessível quando o rótulo visível é a forma CURTA (15/12/2026, tela Ambientes numa linha só): "Dividir" no
+   * grupo Ambientes se chama "Dividir ambiente". Deve CONTER o rótulo (o que se vê é o que se fala).
+   */
+  nome?: string;
   /** `undefined` = ação pontual (sem `aria-pressed`): excluir, dividir, copiar. */
   ativo?: boolean;
   onClick: () => void;
@@ -234,6 +240,7 @@ export function BotaoDoRibbon({
     <button
       type="button"
       aria-pressed={ativo}
+      aria-label={nome}
       onClick={onClick}
       title={ajuda}
       disabled={disabled}

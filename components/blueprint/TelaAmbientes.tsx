@@ -175,7 +175,6 @@ const MOTIVO_SEM_MARCACAO = 'Marque um ou mais ambientes na planta ou na lista';
 const MOTIVO_DIVIDINDO = 'Termine ou cancele a divisão pelas portas';
 const COR_DA_AREA_COMUM = '#e5e7eb';
 /** O rodapé da planta: aqui o clique MARCA o cômodo (no editor, a mesma ferramenta o nomeia). */
-const DICA_DA_PLANTA = 'Clique num cômodo para marcar ou desmarcar · roda dá zoom';
 const MOTIVO_COPIA_NAS_FERRAMENTAS = 'Este pavimento é cópia do tipo: edite os ambientes no pavimento tipo — os andares copiados vêm de lá';
 const DICA_DO_DIVIDIR = 'Clique as duas pontas da linha que divide o cômodo · Esc sai';
 const DICA_DO_CRIAR = 'Clique dois cantos opostos do cômodo novo · Esc sai';
@@ -1153,15 +1152,15 @@ export default function TelaAmbientes({
           }
         >
           <GrupoDoRibbon rotulo="Ambientes">
-            <BotaoDoRibbon icone={Scissors} rotulo="Dividir ambiente" ativo={ferramenta === 'DIVIDIR'} disabled={motivoDoDividir != null} ajuda={motivoDoDividir ?? 'Trace na planta a linha que divide o cômodo · Esc sai'} onClick={() => usarFerramenta('DIVIDIR')} />
-            <BotaoDoRibbon icone={Combine} rotulo="Unir ambientes" disabled={motivoDoUnir != null} ajuda={motivoDoUnir ?? 'Une os marcados: tira o separador e, havendo parede, só o trecho entre eles'} onClick={unir} />
-            <BotaoDoRibbon icone={SquarePlus} rotulo="Criar ambiente" ativo={ferramenta === 'CRIAR'} disabled={motivoDoCriar != null} ajuda={motivoDoCriar ?? 'Trace na planta o cômodo novo — de paredes ou só de separadores · Esc sai'} onClick={() => usarFerramenta('CRIAR')} />
-            <BotaoDoRibbon icone={Spline} rotulo="Ajustar separadores" ativo={ferramenta === 'AJUSTAR'} disabled={motivoDoAjustar != null} ajuda={motivoDoAjustar ?? 'Selecione um separador na planta para mover a ponta, deslocar ou apagar · Esc sai'} onClick={() => usarFerramenta('AJUSTAR')} />
-            <BotaoDoRibbon icone={Trash2} rotulo="Excluir ambiente" perigo disabled={motivoDoExcluir != null} ajuda={motivoDoExcluir ?? 'Tira nome, uso e unidade dos marcados'} onClick={excluirAmbientes} />
+            <BotaoDoRibbon icone={Scissors} rotulo="Dividir" nome="Dividir ambiente" ativo={ferramenta === 'DIVIDIR'} disabled={motivoDoDividir != null} ajuda={motivoDoDividir ?? 'Trace na planta a linha que divide o cômodo · Esc sai'} onClick={() => usarFerramenta('DIVIDIR')} />
+            <BotaoDoRibbon icone={Combine} rotulo="Unir" nome="Unir ambientes" disabled={motivoDoUnir != null} ajuda={motivoDoUnir ?? 'Une os marcados: tira o separador e, havendo parede, só o trecho entre eles'} onClick={unir} />
+            <BotaoDoRibbon icone={SquarePlus} rotulo="Criar" nome="Criar ambiente" ativo={ferramenta === 'CRIAR'} disabled={motivoDoCriar != null} ajuda={motivoDoCriar ?? 'Trace na planta o cômodo novo — de paredes ou só de separadores · Esc sai'} onClick={() => usarFerramenta('CRIAR')} />
+            <BotaoDoRibbon icone={Spline} rotulo="Separadores" nome="Ajustar separadores" ativo={ferramenta === 'AJUSTAR'} disabled={motivoDoAjustar != null} ajuda={motivoDoAjustar ?? 'Selecione um separador na planta para mover a ponta, deslocar ou apagar · Esc sai'} onClick={() => usarFerramenta('AJUSTAR')} />
+            <BotaoDoRibbon icone={Trash2} rotulo="Excluir" nome="Excluir ambiente" perigo disabled={motivoDoExcluir != null} ajuda={motivoDoExcluir ?? 'Tira nome, uso e unidade dos marcados'} onClick={excluirAmbientes} />
             <BotaoDoRibbon icone={DoorClosed} rotulo="Excluir vão" ativo={ferramenta === 'VAO'} disabled={motivoDoExcluirVao != null} ajuda={motivoDoExcluirVao ?? 'Selecione na planta o vão livre: fechar com parede, trocar por separador ou juntar os ambientes · Esc sai'} onClick={() => usarFerramenta('VAO')} />
           </GrupoDoRibbon>
           <GrupoDoRibbon rotulo="Unidades">
-            <BotaoDoRibbon icone={Building2} rotulo="Trazer unidades do Empreendimento" disabled={motivoDoTrazer != null} ajuda={motivoDoTrazer ?? 'Escolha a torre e o andar do Empreendimento: as unidades entram no estudo já ligadas a ele'} onClick={() => setTrazendo(true)} />
+            <BotaoDoRibbon icone={Building2} rotulo="Trazer" nome="Trazer unidades do Empreendimento" disabled={motivoDoTrazer != null} ajuda={motivoDoTrazer ?? 'Escolha a torre e o andar do Empreendimento: as unidades entram no estudo já ligadas a ele'} onClick={() => setTrazendo(true)} />
             <BotaoDoRibbon icone={DoorOpen} rotulo="Dividir pelas portas" disabled={motivoDaDivisao != null} ajuda={motivoDaDivisao ?? 'Marque na planta a área comum: os outros cômodos se agrupam pelas portas e passagens, um grupo por unidade'} onClick={abrirDivisao} />
             {/* 15/12/2026: a fileira "Unidade:" virou este menu — o mesmo gesto (aplica aos marcados), sem ocupar uma linha. */}
             <MenuDoRibbon rotulo="Unidade" icone={Home} desabilitadoPor={motivoDaFileira} ajuda="A unidade dos marcados">
@@ -1189,7 +1188,7 @@ export default function TelaAmbientes({
                 {A_CLASSIFICAR}
               </button>
             </MenuDoRibbon>
-            <BotaoDoRibbon icone={Settings2} rotulo="Gerenciar usos" ajuda="Os usos da organização: nome, cor e quais aparecem na fileira" onClick={() => setGerenciando(true)} />
+            <BotaoDoRibbon icone={Settings2} rotulo="Gerenciar" nome="Gerenciar usos" ajuda="Os usos da organização: nome, cor e quais aparecem na fileira" onClick={() => setGerenciando(true)} />
           </GrupoDoRibbon>
           <GrupoDoRibbon rotulo="Exibir">
             <MenuExibir
@@ -1344,7 +1343,7 @@ export default function TelaAmbientes({
             rotulosDeAmbiente={rotulosNaPlanta}
             navegacao={navegacao}
             // O contorno escreve a própria dica: ela muda a cada canto clicado.
-            dica={ferramenta === 'DIVIDIR' ? DICA_DO_DIVIDIR : ferramenta === 'CRIAR' ? (formaDoCriar === 'POLIGONO' ? undefined : DICA_DO_CRIAR) : ferramenta === 'AJUSTAR' ? DICA_DO_AJUSTAR : ferramenta === 'VAO' ? DICA_DO_VAO : divisao?.etapa === 'RESUMO' ? DICA_DO_RESUMO : DICA_DA_PLANTA}
+            dica={ferramenta === 'DIVIDIR' ? DICA_DO_DIVIDIR : ferramenta === 'CRIAR' ? (formaDoCriar === 'POLIGONO' ? undefined : DICA_DO_CRIAR) : ferramenta === 'AJUSTAR' ? DICA_DO_AJUSTAR : ferramenta === 'VAO' ? DICA_DO_VAO : divisao?.etapa === 'RESUMO' ? DICA_DO_RESUMO : ''}
           />
         </div>
 

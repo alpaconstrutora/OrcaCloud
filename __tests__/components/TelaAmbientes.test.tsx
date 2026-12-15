@@ -554,9 +554,14 @@ describe('TelaAmbientes · uso na planta, lista ajustável e barra dos marcados 
     expect(onAlternarNomeOriginal).toHaveBeenCalledTimes(1);
   });
 
-  it('o rodapé da planta diz o que o clique faz aqui (marcar), não a dica de parede', () => {
-    montar();
-    expect(canvas.props?.dica).toMatch(/marcar ou desmarcar/);
+  // 15/12/2026, regra "nada de dica fixa": parada, a planta não tem rodapé (nem a dica de parede, nem a de marcar).
+  // A dica só aparece com uma ferramenta ligada (Dividir, Criar…), enquanto ela vale.
+  it('parada, a planta não tem rodapé de dica; com uma ferramenta ligada, a dica dela aparece', async () => {
+    const user = userEvent.setup();
+    montar({ onAddSeparador: vi.fn() });
+    expect(canvas.props?.dica).toBe('');
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    expect(canvas.props?.dica).toMatch(/Clique as duas pontas/);
   });
 
   it('a barra dos marcados fica no fluxo, acima da lista — nada fixo por cima da planta', async () => {
@@ -1869,6 +1874,21 @@ describe('TelaAmbientes · tela enxuta', () => {
     expect(screen.getByRole('button', { name: 'Atribuir à área comum' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Atribuir à unidade 101' }));
     expect(props.onRunBatch).toHaveBeenLastCalledWith(expect.arrayContaining([{ type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u101', nome: 'Cozinha' }]));
+  });
+
+  // Print do app (15/12/2026): os botões quebravam em 2 linhas. O grupo dá o contexto — rótulo CURTO, nome completo.
+  it('linha de botões com rótulos curtos; o nome acessível continua o completo', () => {
+    montar();
+    const curtos: [string, string][] = [
+      ['Dividir ambiente', 'Dividir'],
+      ['Unir ambientes', 'Unir'],
+      ['Criar ambiente', 'Criar'],
+      ['Ajustar separadores', 'Separadores'],
+      ['Excluir ambiente', 'Excluir'],
+      ['Trazer unidades do Empreendimento', 'Trazer'],
+      ['Gerenciar usos', 'Gerenciar'],
+    ];
+    for (const [nome, rotulo] of curtos) expect(within(ribbon()).getByRole('button', { name: nome })).toHaveTextContent(new RegExp(`^${rotulo}$`));
   });
 
   it('"Recolher a lista" fica na barra da lista, não no canto da planta', () => {

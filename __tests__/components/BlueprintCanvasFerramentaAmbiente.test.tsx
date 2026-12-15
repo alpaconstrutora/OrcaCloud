@@ -110,6 +110,12 @@ describe('BlueprintCanvas · ferramenta Ambiente', () => {
     expect(screen.getByText(/Clique num ambiente para escolhê-lo/)).toBeTruthy();
   });
 
+  it('dica vazia (tela Ambientes parada, 15/12/2026): sem rodapé nenhum — nem a dica, nem a grade', () => {
+    montar(cena(), '');
+    expect(screen.queryByText(/Clique num ambiente para escolhê-lo/)).toBeNull();
+    expect(screen.queryByText(/grade/)).toBeNull();
+  });
+
   it('a dica passada por quem usa o canvas vale no lugar da padrão', () => {
     montar(cena(), 'Clique num cômodo para marcar ou desmarcar');
     expect(screen.getByText(/Clique num cômodo para marcar ou desmarcar/)).toBeTruthy();

@@ -1752,3 +1752,68 @@ describe('TelaAmbientes · ferramentas de ambiente', () => {
     expect(lote.filter((c) => c.type === 'DeleteWallStretch')).toHaveLength(4);
   });
 });
+
+// Pedido de 15/12/2026 (itens 3 e 4): "a tela de ambientes está fora do padrão da tela principal com menus e botões.
+// Implemente igual" e "o mesmo botão de recolher planta, também para recolher lista de ambientes".
+describe('TelaAmbientes — ribbon da planta e recolher a lista', () => {
+  beforeEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it('os comandos moram num ribbon como o da planta: Ambientes, Unidades, Usos e Exibir', () => {
+    montar();
+    const ribbon = screen.getByRole('toolbar', { name: 'Ferramentas dos ambientes' });
+    const grupo = (nome: string) => within(ribbon).getByRole('group', { name: nome });
+    for (const b of ['Dividir ambiente', 'Unir ambientes', 'Criar ambiente', 'Excluir ambiente', 'Ajustar separadores']) {
+      expect(within(grupo('Ambientes')).getByRole('button', { name: new RegExp(b) })).toBeInTheDocument();
+    }
+    expect(within(grupo('Unidades')).getByRole('button', { name: /Trazer unidades do Empreendimento/ })).toBeInTheDocument();
+    expect(within(grupo('Unidades')).getByRole('button', { name: /Dividir pelas portas/ })).toBeInTheDocument();
+    expect(within(grupo('Usos')).getByRole('button', { name: /Gerenciar usos/ })).toBeInTheDocument();
+    expect(within(grupo('Exibir')).getByRole('button', { name: /Exibir/ })).toBeInTheDocument();
+    expect(within(ribbon).getByRole('combobox', { name: 'Pavimento' })).toBeInTheDocument();
+  });
+
+  it('o que a ferramenta ativa pergunta (forma, Trava 90°) vai na barra de opções, com o nome dela', async () => {
+    const user = userEvent.setup();
+    montar();
+    expect(screen.queryByRole('region', { name: 'Opções da ferramenta' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Criar ambiente/ }));
+    const opcoes = screen.getByRole('region', { name: 'Opções da ferramenta' });
+    expect(opcoes).toHaveTextContent('Criar ambiente');
+    expect(within(opcoes).getByRole('radiogroup', { name: 'Forma do ambiente novo' })).toBeInTheDocument();
+    expect(within(opcoes).getByRole('button', { name: /Trava 90°/ })).toBeInTheDocument();
+  });
+
+  it('recolher a lista: a planta ocupa a largura toda, a escolha fica guardada e Mostrar devolve', async () => {
+    const user = userEvent.setup();
+    const r = montar();
+    await user.click(screen.getByRole('button', { name: 'Recolher a lista' }));
+    expect(screen.getByTestId('coluna-da-lista')).toHaveClass('hidden');
+    expect(screen.getByTestId('lista-recolhida')).toBeInTheDocument();
+    r.unmount();
+    montar();
+    expect(screen.getByTestId('coluna-da-lista')).toHaveClass('hidden');
+    await user.click(screen.getByRole('button', { name: 'Mostrar a lista' }));
+    expect(screen.getByTestId('coluna-da-lista')).not.toHaveClass('hidden');
+    expect(screen.queryByTestId('lista-recolhida')).toBeNull();
+  });
+
+  it('nunca as duas recolhidas: com a lista recolhida, Recolher a planta fica desligado e diz por quê', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByRole('button', { name: 'Recolher a lista' }));
+    const recolher = screen.getByRole('button', { name: 'Recolher a planta' });
+    expect(recolher).toBeDisabled();
+    expect(recolher.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/lista está recolhida/));
+  });
+
+  it('dividir pelas portas com a lista recolhida mostra a lista (o passo a passo mora nela)', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByRole('button', { name: 'Recolher a lista' }));
+    await user.click(screen.getByRole('button', { name: /Dividir pelas portas/ }));
+    expect(screen.getByTestId('coluna-da-lista')).not.toHaveClass('hidden');
+  });
+});

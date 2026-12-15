@@ -21,6 +21,7 @@ import {
 const CONTAGEM: ContagemDasCamadas = {
   ...(Object.fromEntries(CAMADAS.map((c) => [c, 0])) as Record<(typeof CAMADAS)[number], number>),
   CONSTRUCAO: 34,
+  LOUCAS: 9,
   MOBILIARIO: 6,
   ESTRUTURA: 12,
   ESGOTO: 7,
@@ -68,7 +69,7 @@ describe('PainelCamadas', () => {
   it('lista as sete disciplinas com a contagem; Elétrica soma o comum', () => {
     render(<Controlado />);
     for (const id of ['ARQUITETURA', 'ESTRUTURA', 'TERRENO', 'ELETRICA', 'HIDRAULICA', 'INCENDIO', 'MECANICA']) expect(linha(id)).toBeTruthy();
-    expect(within(linha('ARQUITETURA')).getByText('40')).toBeTruthy();
+    expect(within(linha('ARQUITETURA')).getByText('49')).toBeTruthy();
     expect(within(linha('ELETRICA')).getByText('9')).toBeTruthy();
     expect(within(linha('HIDRAULICA')).getByText('12')).toBeTruthy();
     // Camada vazia avisa no title.
@@ -102,6 +103,15 @@ describe('PainelCamadas', () => {
     expect(within(linha('MOBILIARIO')).getByText('6')).toBeTruthy();
     await userEvent.click(within(linha('MOBILIARIO')).getByRole('button', { name: 'Ocultar Mobiliário' }));
     expect([ultimo.CONSTRUCAO, ultimo.MOBILIARIO]).toEqual(['VISIVEL', 'OCULTA']);
+    expect(linha('ARQUITETURA').dataset.estado).toBe('MISTO');
+  });
+
+  it('15/12/2026: Louças e bancadas é subcamada da Arquitetura; ocultá-la deixa paredes e móveis', async () => {
+    render(<Controlado />);
+    await userEvent.click(screen.getByRole('button', { name: 'Expandir Arquitetura' }));
+    expect(within(linha('LOUCAS')).getByText('9')).toBeTruthy();
+    await userEvent.click(within(linha('LOUCAS')).getByRole('button', { name: 'Ocultar Louças e bancadas' }));
+    expect([ultimo.CONSTRUCAO, ultimo.LOUCAS, ultimo.MOBILIARIO]).toEqual(['VISIVEL', 'OCULTA', 'VISIVEL']);
     expect(linha('ARQUITETURA').dataset.estado).toBe('MISTO');
   });
 

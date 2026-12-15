@@ -1165,7 +1165,7 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
           onClose={() => setTrocandoEtapa(null)}
         />
         <ModalBody>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5" htmlFor="etapa-nova">
+          <label className="block text-xs font-semibold text-slate-500 mb-1" htmlFor="etapa-nova">
             Etapa
           </label>
           <select

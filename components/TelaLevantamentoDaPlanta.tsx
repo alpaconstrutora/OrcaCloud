@@ -95,7 +95,8 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'local', label: 'Local', sortable: true, width: 200 },
   { key: 'quantidade', label: 'Quantidade', sortable: true, width: 150, align: 'right' },
   { key: 'elementos', label: 'Elementos', sortable: true, width: 110, align: 'right' },
-  { key: 'situacao', label: 'Situação no orçamento', sortable: true, width: 190 },
+  // Largura para "Quantidade mudou" + "trocado" (F3c) sem cortar a situação (conferência de tela, 15/12).
+  { key: 'situacao', label: 'Situação no orçamento', sortable: true, width: 240 },
   { key: 'itens', label: 'Itens do de-para', sortable: true, width: 200 },
   { key: 'torre', label: 'Torre', sortable: true, width: 150, defaultHidden: true },
   { key: 'pavimento', label: 'Pavimento', sortable: true, width: 160, defaultHidden: true },
@@ -107,7 +108,7 @@ const COLUNAS_DO_DESENHO: StandardTableColumn[] = [
   { key: 'familia', label: 'Família', sortable: true, width: 190 },
   { key: 'quantidade', label: 'Quantidade', sortable: true, width: 150, align: 'right' },
   { key: 'situacao', label: 'Situação no orçamento', sortable: true, width: 190 },
-  { key: 'etapa', label: 'Etapa', sortable: true, width: 220 },
+  { key: 'etapa', label: 'Etapa', sortable: true, width: 240 },
   { key: 'local', label: 'Ambiente', sortable: true, width: 170, defaultHidden: true },
 ];
 
@@ -1154,7 +1155,8 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
         onClose={() => setTrocandoItem(null)}
         title={trocandoItem ? `Trocar ${trocandoItem.code} — ${trocandoItem.description}` : 'Trocar item'}
         subtitle={`Só nas linhas marcadas deste orçamento; o de-para da organização não muda. O item novo tem de ser cotado em ${trocandoItem?.unit ?? 'a mesma unidade'}, como a linha.`}
-        termoInicial={trocandoItem?.description.split(/\s+/).slice(0, 2).join(' ')}
+        // As duas primeiras palavras, sem a pontuação ("MASSA ÚNICA," buscava a vírgula junto — conferência, 15/12).
+        termoInicial={trocandoItem?.description.replace(/[^\p{L}\p{N}\s]+/gu, ' ').trim().split(/\s+/).slice(0, 2).join(' ')}
         onSelect={(item) => void escolherItemNovo(item)}
       />
 

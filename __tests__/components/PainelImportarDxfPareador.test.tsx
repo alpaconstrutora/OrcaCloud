@@ -81,6 +81,23 @@ const CORRER_70 = {
   esquadria: { kind: 'sliding' as const, widthMm: 700, heightMm: 2100, sillMm: 0, embutida: false, itemCode: 'ESQ-PC70', descricao: 'Descrição ESQ-PC70', vidro: null, configuracao: null },
 };
 
+/** ARC do DXF (graus). */
+const A = (cx: number, cy: number, r: number, a0: number, a1: number, camada: string): string[] => ['0', 'ARC', '8', camada, '10', String(cx), '20', String(cy), '40', String(r), '50', String(a0), '51', String(a1)];
+/** Uma parede de 150 com DOIS buracos na mesma camada ESQ-PM: 0–700 com a folha de correr; 2000–2800 com o arco de abrir. */
+const comPortaMista = () =>
+  dxf(
+    L(-3000, -75, 0, -75, 'PAREDE'), L(-3000, 75, 0, 75, 'PAREDE'), L(700, -75, 2000, -75, 'PAREDE'), L(700, 75, 2000, 75, 'PAREDE'),
+    L(2800, -75, 5000, -75, 'PAREDE'), L(2800, 75, 5000, 75, 'PAREDE'),
+    L(0, -75, 0, 75, 'PAREDE'), L(700, -75, 700, 75, 'PAREDE'), L(2000, -75, 2000, 75, 'PAREDE'), L(2800, -75, 2800, 75, 'PAREDE'),
+    L(0, -121, 700, -121, 'ESQ-PM'), L(700, -121, 700, -71, 'ESQ-PM'), L(700, -71, 0, -71, 'ESQ-PM'), L(0, -71, 0, -121, 'ESQ-PM'),
+    A(2000, 75, 800, 0, 90, 'ESQ-PM'), L(2000, 75, 2000, 875, 'ESQ-PM'),
+    L(0, -3000, 5000, -3000, 'ESQ-PX'),
+  );
+const ABRIR_80 = {
+  id: 'pa80', nome: 'PA-80 Abrir', categoria: 'PORTA' as const, larguraMm: 800,
+  esquadria: { kind: 'door' as const, widthMm: 800, heightMm: 2100, sillMm: 0, embutida: false, itemCode: 'ESQ-PA80', descricao: 'Descrição ESQ-PA80', vidro: null, configuracao: null },
+};
+
 describe('importar DXF · o pareador', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -194,5 +211,17 @@ describe('importar DXF · o pareador', () => {
     expect(screen.queryByText(/o modelo lembrado para "ESQ-PC"/)).toBeNull();
     const correr = importar(onImportar).filter((c) => c.kind === 'sliding');
     expect(correr[0]).toMatchObject({ esquadria: { nome: 'PC-70 Correr' } });
+  });
+  it('camada mista pareada a "Porta (abrir e correr)" com modelo de abrir: a de abrir pega o modelo, a de correr segue sem', async () => {
+    const { onImportar } = await abrir(comPortaMista(), { modelos: [ABRIR_80] });
+    fireEvent.click(botaoDoPareador());
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Marcar a camada ESQ-PM' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Portas de abrir e de correr' })).getByRole('button', { name: /PA-80 Abrir/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar e reconhecer' }));
+    const comandos = importar(onImportar);
+    expect(comandos.filter((c) => c.kind === 'door')).toEqual([expect.objectContaining({ esquadria: expect.objectContaining({ nome: 'PA-80 Abrir' }) })]);
+    const correr = comandos.filter((c) => c.kind === 'sliding');
+    expect(correr).toHaveLength(1);
+    expect(correr[0].esquadria).toBeUndefined();
   });
 });

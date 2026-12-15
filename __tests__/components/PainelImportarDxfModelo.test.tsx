@@ -104,7 +104,8 @@ describe('importar DXF · modelo por camada', () => {
 
   it('trocar o modelo vale na hora; "—" volta a importar sem modelo', async () => {
     const { onImportar } = await abrir(MODELOS);
-    parear('camada', 'Porta 80', /^Porta 90 × 215/);
+    // O mesmo modelo também está em "Portas de abrir e de correr" (15/12/2026): aqui, o do grupo das de abrir.
+    parear('camada', 'Porta 80', /^Porta 90 × 215(?!.*só nas de abrir)/);
     expect(screen.queryByTestId('resumo-modelo-divergente')).toBeNull();
     parear('camada', 'JANELAS', /^J1/);
     const comandos = importar(onImportar);

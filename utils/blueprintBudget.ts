@@ -785,7 +785,7 @@ function memoriaComFator<M extends { formula: string; variables: Record<string, 
 
 const DICA_EQUIVALENCIA = ' Se o item puder ser medido nesta grandeza, cadastre a equivalência em Engenharia › Composições.';
 
-interface ValorMedido {
+export interface ValorMedido {
   /**
    * Identificador ESTÁVEL do elemento — entra no id da linha.
    *
@@ -835,8 +835,11 @@ export interface TerraplenagemDoOrcamento {
   muros: { aresta: number; comprimentoM: number; alturaMaxM: number; areaDeFaceM2: number }[];
 }
 
-/** Extrai da leitura do quantitativo os valores de uma medida, elemento a elemento. */
-function medir(quant: Quantitativos, medidaId: string, filtro: string[], extras: ExtrasDaGeracao = {}): ValorMedido[] {
+/**
+ * Extrai da leitura do quantitativo os valores de uma medida, elemento a elemento. Exportada para o levantamento por
+ * nível (`utils/blueprintLevantamento.ts`): a mesma conta do envio ao orçamento, nunca uma segunda.
+ */
+export function medir(quant: Quantitativos, medidaId: string, filtro: string[], extras: ExtrasDaGeracao = {}): ValorMedido[] {
   const combina = (nome: string | undefined) => {
     if (filtro.length === 0) return true;
     const n = (nome ?? '').toLowerCase();

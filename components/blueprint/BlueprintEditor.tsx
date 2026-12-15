@@ -1049,6 +1049,7 @@ import type { TelaDoLinkDireto } from './telasDoLinkDireto';
 import { blueprintNbr12721Service } from '../../services/blueprintNbr12721Service';
 import { congelamentoNbr12721, entradaDoEstudo, HIPOTESES_NBR12721_PADRAO, type HipotesesNbr12721 } from '../../utils/blueprintNbr12721';
 import { blueprintSnapshotNbr12721Service } from '../../services/blueprintSnapshotNbr12721Service';
+import { blueprintSnapshotLevantamentoService } from '../../services/blueprintSnapshotLevantamentoService';
 import { calcularNbr12721 } from '../../utils/nbr12721/quadros';
 import TelaLegislacao from './TelaLegislacao';
 import TelaPrograma from './TelaPrograma';
@@ -6599,6 +6600,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         console.warn('[topografia] versão publicada sem o vínculo com a topografia:', e);
         faltou.push('o vínculo com a topografia');
       }
+    }
+    // LEVANTAMENTO POR NÍVEL (F1.2, docs/planos/2026-12-14-levantamento-da-planta-5-niveis.md): torre, pavimento,
+    // unidade e ambiente de cada medida, com as ligações com o Empreendimento de AGORA — é o que a tela do orçamento lê.
+    try {
+      await blueprintSnapshotLevantamentoService.garantir(snapshotId);
+    } catch (e) {
+      console.warn('[levantamento] versão publicada sem o levantamento por nível:', e);
+      faltou.push('o levantamento por torre, pavimento, unidade e ambiente');
     }
     if (faltou.length === 0) showToast('Versão publicada.', 'success');
     else showToast(`Versão publicada, mas sem ${faltou.join(', ')} congelado(s) junto dela.`, 'error');

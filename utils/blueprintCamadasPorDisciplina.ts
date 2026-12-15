@@ -22,6 +22,7 @@ import { categoriaDoPonto, categoriaDoTrecho, categoriasDosCircuitos } from './b
 
 export type Camada =
   | 'CONSTRUCAO'
+  | 'LOUCAS'
   | 'MOBILIARIO'
   | 'ESTRUTURA'
   | 'TERRENO'
@@ -55,7 +56,9 @@ export interface DefinicaoDoGrupo {
  */
 export const GRUPOS_DE_CAMADAS: readonly DefinicaoDoGrupo[] = [
   // 25/10/2026: *"crie uma subcamada em arquitetura para mobiliario"*.
-  { id: 'ARQUITETURA', rotulo: 'Arquitetura', camadas: ['CONSTRUCAO', 'MOBILIARIO'], cor: '#475569' },
+  // 15/12/2026: *"como ocultar mobiliarios gerados na importacao?"* — louças e bancadas (e o aviso "sem ponto"
+  // delas) ganharam subcamada própria: escondê-las não pode levar as paredes junto.
+  { id: 'ARQUITETURA', rotulo: 'Arquitetura', camadas: ['CONSTRUCAO', 'LOUCAS', 'MOBILIARIO'], cor: '#475569' },
   { id: 'ESTRUTURA', rotulo: 'Estrutura', camadas: ['ESTRUTURA'], cor: '#78716c' },
   { id: 'TERRENO', rotulo: 'Terreno', camadas: ['TERRENO'], cor: '#65a30d' },
   { id: 'ELETRICA', rotulo: 'Elétrica', camadas: ['ELETRICA_ILUMINACAO', 'ELETRICA_FORCA'], cor: '#d97706' },
@@ -68,6 +71,7 @@ export const CAMADAS: readonly Camada[] = GRUPOS_DE_CAMADAS.flatMap((g) => g.cam
 
 export const ROTULO_DA_CAMADA: Record<Camada, string> = {
   CONSTRUCAO: 'Construção',
+  LOUCAS: 'Louças e bancadas',
   MOBILIARIO: 'Mobiliário',
   ESTRUTURA: 'Estrutura',
   TERRENO: 'Terreno',
@@ -83,7 +87,8 @@ export const ROTULO_DA_CAMADA: Record<Camada, string> = {
 
 /** O que cada camada abrange — o `title` da linha no painel. */
 export const AJUDA_DA_CAMADA: Record<Camada, string> = {
-  CONSTRUCAO: 'Paredes, esquadrias, ambientes, cobertura, escadas, guarda-corpos, rodapés, vagas, louças e bancadas, elevador e shaft geral.',
+  CONSTRUCAO: 'Paredes, esquadrias, ambientes, cobertura, escadas, guarda-corpos, rodapés, vagas, elevador e shaft geral.',
+  LOUCAS: 'Vasos, pias, lavatórios, chuveiros, banheiras e bancadas — com o aviso "sem ponto" de cada uma. Continuam no quantitativo.',
   MOBILIARIO: 'Móveis, armários e eletrodomésticos (geladeira, fogão, máquina de lavar) — e o mobiliário de estudo do ambiente.',
   ESTRUTURA: 'Pilares, vigas, lajes e fundações (estacas, blocos, vigas baldrame) — e a armadura no 3D.',
   TERRENO: 'Lote e divisas, loteamento (quadras, lotes, vias, áreas públicas), massa, pisos externos, curvas de nível, terraplenagem e envelope.',
@@ -119,8 +124,8 @@ const CAMADA_DA_FAMILIA: Record<FamiliaDeComponente, Camada> = {
   MOBILIARIO: 'MOBILIARIO',
   ARMARIO: 'MOBILIARIO',
   EQUIPAMENTO: 'MOBILIARIO',
-  LOUCA: 'CONSTRUCAO',
-  BANCADA: 'CONSTRUCAO',
+  LOUCA: 'LOUCAS',
+  BANCADA: 'LOUCAS',
   CLIMATIZACAO: 'MECANICA',
 };
 
@@ -153,8 +158,8 @@ export function classificarPecas(model: BlueprintModel): Map<ObjectId, Pertenca>
   por(model.vagas, 'CONSTRUCAO');
   // A reserva de climatização é o LUGAR do equipamento mecânico (E11.1) — o
   // mesmo critério de `ehReservaDeEquipamento`. Móvel, armário e eletrodoméstico
-  // são MOBILIÁRIO (25/10/2026); louça e bancada ficam na construção: são fixas e
-  // ligadas aos pontos de água.
+  // são MOBILIÁRIO (25/10/2026); louça e bancada, LOUÇAS (15/12/2026) — no grupo
+  // Arquitetura, fixas e ligadas aos pontos de água.
   for (const c of model.componentes ?? []) m.set(c.id, CAMADA_DA_FAMILIA[c.familia]);
   // Shaft com disciplina vai para ela; sem disciplina (geral) e elevador são arquitetura.
   for (const n of model.nucleos ?? []) {
@@ -358,7 +363,10 @@ export function sanearEstados(raw: unknown, padrao: EstadosDasCamadas = ESTADOS_
   // gravado antes (navegador, template de vista) vale para as duas — quem tinha
   // ocultado a arquitetura continua sem os móveis, que moravam nela.
   const antiga = cru.ARQUITETURA;
-  const o = antiga === undefined ? cru : { CONSTRUCAO: antiga, MOBILIARIO: antiga, ...cru };
+  const comGrupo = antiga === undefined ? cru : { CONSTRUCAO: antiga, MOBILIARIO: antiga, ...cru };
+  // 15/12/2026: Louças e bancadas saíram da Construção. Estado gravado sem a chave nova segue a Construção —
+  // quem a tinha oculta ou em meio-tom continua vendo as louças do mesmo jeito.
+  const o = comGrupo.LOUCAS === undefined && comGrupo.CONSTRUCAO !== undefined ? { ...comGrupo, LOUCAS: comGrupo.CONSTRUCAO } : comGrupo;
   return Object.fromEntries(
     CAMADAS.map((c) => [c, ESTADOS_DA_CAMADA.includes(o[c] as EstadoDaCamada) ? (o[c] as EstadoDaCamada) : padrao[c]]),
   ) as EstadosDasCamadas;

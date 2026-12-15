@@ -92,8 +92,8 @@ describe('classificação peça → camada', () => {
     ['cama', 'MOBILIARIO'],
     ['armario', 'MOBILIARIO'],
     ['geladeira', 'MOBILIARIO'],
-    ['vaso', 'CONSTRUCAO'],
-    ['bancada', 'CONSTRUCAO'],
+    ['vaso', 'LOUCAS'],
+    ['bancada', 'LOUCAS'],
     ['elevador', 'CONSTRUCAO'],
     ['shaftGeral', 'CONSTRUCAO'],
     ['structures', 'ESTRUTURA'],
@@ -210,13 +210,13 @@ describe('isolar', () => {
     const e = isolar('ESGOTO', { baseAtenuada: true });
     expect(CAMADAS.filter((c) => e[c] === 'VISIVEL')).toEqual(['ESGOTO']);
     // A base é o grupo inteiro, como antes do Mobiliário existir.
-    expect([e.CONSTRUCAO, e.MOBILIARIO]).toEqual(['ATENUADA', 'ATENUADA']);
+    expect([e.CONSTRUCAO, e.LOUCAS, e.MOBILIARIO]).toEqual(['ATENUADA', 'ATENUADA', 'ATENUADA']);
     expect(isolar('ESGOTO', { baseAtenuada: false }).CONSTRUCAO).toBe('OCULTA');
   });
 
-  it('isolar a própria arquitetura a deixa visível — as duas subcamadas', () => {
+  it('isolar a própria arquitetura a deixa visível — as três subcamadas', () => {
     const e = isolar('ARQUITETURA', { baseAtenuada: true });
-    expect([e.CONSTRUCAO, e.MOBILIARIO]).toEqual(['VISIVEL', 'VISIVEL']);
+    expect([e.CONSTRUCAO, e.LOUCAS, e.MOBILIARIO]).toEqual(['VISIVEL', 'VISIVEL', 'VISIVEL']);
   });
 
   it('isolar o Mobiliário: ele visível e a construção em meio-tom (base); o alvo é reconhecido', () => {
@@ -228,11 +228,15 @@ describe('isolar', () => {
     expect(alvoIsolado(isolar('CONSTRUCAO', op), op)).toBe('CONSTRUCAO');
   });
 
-  it('o olho da subcamada só mexe nela; o do grupo, nas duas', () => {
+  it('o olho da subcamada só mexe nela; o do grupo, nas três', () => {
     const soMoveis = alternarVisibilidade(ESTADOS_PADRAO, 'MOBILIARIO');
-    expect([soMoveis.CONSTRUCAO, soMoveis.MOBILIARIO]).toEqual(['VISIVEL', 'OCULTA']);
+    expect([soMoveis.CONSTRUCAO, soMoveis.LOUCAS, soMoveis.MOBILIARIO]).toEqual(['VISIVEL', 'VISIVEL', 'OCULTA']);
+    // 15/12/2026: *"como ocultar mobiliarios gerados na importacao?"* — louças e bancadas (e o aviso
+    // "sem ponto" delas) somem sem levar as paredes junto.
+    const soLoucas = alternarVisibilidade(ESTADOS_PADRAO, 'LOUCAS');
+    expect([soLoucas.CONSTRUCAO, soLoucas.LOUCAS, soLoucas.MOBILIARIO]).toEqual(['VISIVEL', 'OCULTA', 'VISIVEL']);
     const grupo = alternarVisibilidade(ESTADOS_PADRAO, 'ARQUITETURA');
-    expect([grupo.CONSTRUCAO, grupo.MOBILIARIO]).toEqual(['OCULTA', 'OCULTA']);
+    expect([grupo.CONSTRUCAO, grupo.LOUCAS, grupo.MOBILIARIO]).toEqual(['OCULTA', 'OCULTA', 'OCULTA']);
   });
 
   it('isolar um grupo mostra todas as subcamadas dele', () => {
@@ -258,7 +262,8 @@ describe('contagem', () => {
     expect(l1.ESGOTO).toBe(1); // ralo (o tubo é do L2)
     expect(l1.ELETRICA_FORCA).toBe(0); // tug e soTug no L2
     expect(l1.ELETRICA_COMUM).toBe(5); // cp + tronco + qdc + 2 circuitos (sem pavimento)
-    expect(l1.CONSTRUCAO).toBe(14); // + o muro (0.104.0); louça e bancada (a cama foi para o mobiliário)
+    expect(l1.CONSTRUCAO).toBe(12); // + o muro (0.104.0); a cama foi para o mobiliário, louça e bancada para Louças
+    expect(l1.LOUCAS).toBe(2);
     expect(l1.MOBILIARIO).toBe(3);
     expect(contagemDoGrupo('ARQUITETURA', l1)).toBe(17);
     const tudo = contagemPorCamada(m, c, null);
@@ -280,10 +285,18 @@ describe('persistência', () => {
 
   it('⚠️ estado gravado antes do Mobiliário (chave ARQUITETURA) vale para as duas subcamadas', () => {
     const e = sanearEstados({ ARQUITETURA: 'OCULTA', ESGOTO: 'ATENUADA' });
-    expect([e.CONSTRUCAO, e.MOBILIARIO, e.ESGOTO]).toEqual(['OCULTA', 'OCULTA', 'ATENUADA']);
+    expect([e.CONSTRUCAO, e.LOUCAS, e.MOBILIARIO, e.ESGOTO]).toEqual(['OCULTA', 'OCULTA', 'OCULTA', 'ATENUADA']);
     expect('ARQUITETURA' in e).toBe(false);
     // Sem a chave antiga, o Mobiliário que falta abre visível.
     expect(sanearEstados({ CONSTRUCAO: 'ATENUADA' }).MOBILIARIO).toBe('VISIVEL');
+  });
+
+  it('⚠️ estado gravado antes de Louças e bancadas: a camada nova segue a Construção (louça morava nela)', () => {
+    expect(sanearEstados({ CONSTRUCAO: 'OCULTA' }).LOUCAS).toBe('OCULTA');
+    expect(sanearEstados({ CONSTRUCAO: 'ATENUADA', MOBILIARIO: 'OCULTA' }).LOUCAS).toBe('ATENUADA');
+    // Gravada, vale a dela; nada gravado, visível.
+    expect(sanearEstados({ CONSTRUCAO: 'OCULTA', LOUCAS: 'VISIVEL' }).LOUCAS).toBe('VISIVEL');
+    expect(sanearEstados({}).LOUCAS).toBe('VISIVEL');
   });
 
   it('as três chaves antigas do Exibir viram o estado inicial', () => {

@@ -67,7 +67,7 @@ repositório (render e dados de cliente) e tinha tudo como constante: pixels das
 
 ### F1 — gravação e editor no Empreendimento
 
-- [ ] Migration `aplicar_20271215700000_pagina_de_venda.sql`: `empreendimentos.pagina_de_venda jsonb`.
+- [x] Migration `aplicar_20271215700000_pagina_de_venda.sql`: `empreendimentos.pagina_de_venda jsonb`.
   - Ensaiada com ROLLBACK e aplicada por `db query -f`, com autorização.
   - **Pronto quando** a coluna existe no banco e o teste da migration passa.
 - [x] `utils/imagemParaWebp.ts` e `services/paginaDeVendaService.ts`: enviar, gravar, reler, e apagar o arquivo que
@@ -100,11 +100,12 @@ repositório (render e dados de cliente) e tinha tudo como constante: pixels das
   - 23 testes passam (`paginaDeVendaFachada`, `components/FachadaQueAcende`) e o `tsc` completo também.
   - O harness rodou com o primeiro caso real, no computador e no celular emulado: 6 paradas, o fecho e o toque numa
     unidade. Deu 0 erro e 0 falha de rede, e os vídeos foram enviados ao usuário.
-- F1: 2 de 3 (15/12).
+- F1: 3 de 3 (15/12).
   - Serviço, redução de imagem e aba escritos; 15 testes novos passam (`paginaDeVendaService`, `imagemParaWebp`,
     `components/PaginaDeVendaTab`, `paginaDeVendaMigration`) e a aba entrou em `EmpreendimentoDetailAbasObjetivo`.
   - `check-ui-standard.sh` limpo na aba, no `EmpreendimentoDetail` e na cena.
-  - Falta: ensaiar e aplicar a migration da coluna (com autorização do usuário).
+  - Migration ensaiada com ROLLBACK e aplicada com autorização do usuário (15/12): coluna jsonb e CHECK no banco,
+    0 linhas preenchidas.
 
 ## Verificação
 

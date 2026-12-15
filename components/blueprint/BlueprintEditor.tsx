@@ -17641,7 +17641,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 rotulo="Edição"
                 ativo={secaoDasPreferencias === 'desenho'}
                 onClick={() => setSecaoDasPreferencias((s) => (s === 'desenho' ? null : 'desenho'))}
-                ajuda="Como a planta muda o desenho quando você edita: ao juntar ambientes pelo vão, tirar a parede inteira entre eles (padrão) ou manter as pontas de parede. Vale para você em qualquer computador"
+                ajuda="Como a planta muda o desenho quando você edita: ao juntar ambientes pelo vão, manter as pontas de parede (padrão) ou tirar a parede inteira entre eles. Vale para você em qualquer computador"
               />
             </GrupoDoRibbon>
             <GrupoDoRibbon rotulo="Elétrica">

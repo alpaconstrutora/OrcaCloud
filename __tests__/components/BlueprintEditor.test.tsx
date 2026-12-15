@@ -9868,9 +9868,10 @@ describe('BlueprintEditor · excluir vão livre pergunta se fecha com parede', (
   }
   const paredesNaLista = () => screen.getAllByRole('button', { name: /^Excluir Parede/ }).length;
 
-  // 07/12/2026: *"ao escolher juntar ambientes o app está criando colunete. Coloque como opção em preferências e por
-  // padrão desabilitado"* — padrão: a parede do meio sai inteira; a preferência devolve as duas pontas.
-  it('Juntar os ambientes (padrão): a parede do meio sai inteira — nenhuma ponta fica (colunete)', async () => {
+  // 07/12/2026 a parede saía inteira por padrão; 15/12/2026 o usuário inverteu: *"Manter as pontas, mas inserir em
+  // preferências as duas opções para o usuário decidir"* (um trecho de 40 cm da Torre B sumiu num Juntar).
+  it('Juntar os ambientes com a opção "tirar a parede inteira": a parede do meio sai inteira — nenhuma ponta fica', async () => {
+    localStorage.setItem('blueprint:lancamento:pontasAoJuntar', 'false');
     loadBranchModel.mockResolvedValue(await duasSalasComVao());
     await montar();
     const user = userEvent.setup();
@@ -9885,8 +9886,7 @@ describe('BlueprintEditor · excluir vão livre pergunta se fecha com parede', (
     expect(paredesNaLista()).toBe(4);
   });
 
-  it('Juntar os ambientes com a preferência "manter as pontas" ligada: só o trecho do vão sai (a parede do meio vira dois pedaços)', async () => {
-    localStorage.setItem('blueprint:lancamento:pontasAoJuntar', 'true');
+  it('Juntar os ambientes (padrão, 15/12/2026): só o trecho do vão sai — as pontas ficam (a parede do meio vira dois pedaços)', async () => {
     loadBranchModel.mockResolvedValue(await duasSalasComVao());
     await montar();
     const user = userEvent.setup();

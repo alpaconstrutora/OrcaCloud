@@ -4,7 +4,7 @@
  * criando colunete. Coloque como opção em preferências e por padrão desabilitado"*.
  *
  * HOOK REAL (`usePreferenciaDaPlanta` com o catálogo do lançamento) e `preferenciasService` simulado, como a seção
- * Lançamento: o interruptor nasce DESLIGADO e ligar grava `planta.lancamento.pontasAoJuntar` no escopo USUARIO.
+ * Lançamento: as duas opções (15/12/2026: padrão = manter as pontas) e a escolha grava `planta.lancamento.pontasAoJuntar` no escopo USUARIO.
  */
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -30,7 +30,9 @@ vi.mock('../../services/preferenciasService', () => ({
 import SecaoDesenhoDaPlanta from '../../components/preferencias/SecaoDesenhoDaPlanta';
 import { useStore } from '../../store/useStore';
 
-const ROTULO = 'Juntar ambientes: manter as pontas de parede do vão';
+const MANTER = 'Manter as pontas de parede: sai só o trecho do vão';
+const INTEIRA = 'Tirar a parede inteira entre os dois ambientes';
+const opcao = (nome: string) => screen.getByRole('radio', { name: nome }) as HTMLInputElement;
 
 let cliente: QueryClient;
 
@@ -41,8 +43,6 @@ function montar() {
     </QueryClientProvider>,
   );
 }
-
-const interruptor = () => screen.getByRole('checkbox', { name: ROTULO }) as HTMLInputElement;
 
 beforeEach(() => {
   localStorage.clear();
@@ -63,27 +63,29 @@ afterEach(() => {
 });
 
 describe('SecaoDesenhoDaPlanta', () => {
-  it('é a região "Desenho"; sem escolha, manter as pontas vem DESLIGADO (padrão)', async () => {
+  // 15/12/2026: *"Manter as pontas, mas inserir em preferências as duas opções para o usuário decidir"*.
+  it('é a região "Desenho"; "Juntar os ambientes" tem as duas opções e, sem escolha, MANTER AS PONTAS vem marcada', async () => {
     montar();
     expect(screen.getByRole('region', { name: 'Desenho' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Juntar os ambientes' })).toBeInTheDocument();
     await waitFor(() => expect(m.listar).toHaveBeenCalled());
-    expect(interruptor()).not.toBeChecked();
-    expect(screen.getByText('Desligado')).toBeInTheDocument();
+    expect(opcao(MANTER)).toBeChecked();
+    expect(opcao(INTEIRA)).not.toBeChecked();
   });
 
-  it('ligar grava planta.lancamento.pontasAoJuntar = true no escopo USUARIO e troca na hora', async () => {
+  it('escolher "tirar a parede inteira" grava planta.lancamento.pontasAoJuntar = false no escopo USUARIO e troca na hora', async () => {
     montar();
     await waitFor(() => expect(m.listar).toHaveBeenCalled());
-    fireEvent.click(interruptor());
-    await waitFor(() => expect(m.gravar).toHaveBeenCalledWith('USUARIO', {}, 'planta.lancamento.pontasAoJuntar', true));
-    expect(interruptor()).toBeChecked();
-    expect(screen.getByText('Ligado')).toBeInTheDocument();
+    fireEvent.click(opcao(INTEIRA));
+    await waitFor(() => expect(m.gravar).toHaveBeenCalledWith('USUARIO', {}, 'planta.lancamento.pontasAoJuntar', false));
+    expect(opcao(INTEIRA)).toBeChecked();
+    expect(opcao(MANTER)).not.toBeChecked();
   });
 
-  it('o valor já gravado no banco aparece ligado', async () => {
-    m.banco = [{ escopo: 'USUARIO', chave: 'planta.lancamento.pontasAoJuntar', valor: true }];
+  it('o valor já gravado no banco (parede inteira) aparece marcado', async () => {
+    m.banco = [{ escopo: 'USUARIO', chave: 'planta.lancamento.pontasAoJuntar', valor: false }];
     montar();
-    await waitFor(() => expect(interruptor()).toBeChecked());
+    await waitFor(() => expect(opcao(INTEIRA)).toBeChecked());
     expect(m.gravar).not.toHaveBeenCalled();
   });
 });

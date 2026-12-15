@@ -93,7 +93,7 @@ function trechosPorParede(lista: { wallId: ObjectId; deMm: number; ateMm: number
 
 export interface OpcoesDeExcluirVaos {
   /**
-   * Preferência "Juntar ambientes: manter as pontas de parede" (`planta.lancamento.pontasAoJuntar`, padrão desligada):
+   * Preferência "Juntar ambientes: manter as pontas de parede" (`planta.lancamento.pontasAoJuntar`; no app o padrão é LIGADA desde 15/12/2026 — quem chama passa o valor):
    * ligada, o Juntar tira só o trecho do vão, como até 07/12/2026.
    */
   manterPontas?: boolean;

@@ -39,9 +39,11 @@ vi.mock('../../components/TelaLevantamentoDaPlanta', () => ({
     onVoltar,
     onAbrirDePara,
     aplicar,
+    trocar,
     fechado,
     recarga,
   }: {
+    trocar: (t: { tipo: 'ETAPA'; group: string; phase: string }, ids: Set<string>, versao: Map<string, BudgetEntry>, s: string) => { trocadas: number };
     recarga: number;
     onVoltar: () => void;
     onAbrirDePara: () => void;
@@ -65,6 +67,19 @@ vi.mock('../../components/TelaLevantamentoDaPlanta', () => ({
           }}
         >
           enviar-por-nível-dublê
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            try {
+              const r = trocar({ tipo: 'ETAPA', group: 'Alvenaria', phase: 'Reboco' }, new Set(['bp:std-1:map-1:total', 'manual']), new Map(), 'std-1');
+              setSaida(`trocadas ${r.trocadas}`);
+            } catch (e) {
+              setSaida((e as Error).message);
+            }
+          }}
+        >
+          trocar-etapa-dublê
         </button>
         {saida && <p>{saida}</p>}
         <button type="button" onClick={onAbrirDePara}>
@@ -225,6 +240,16 @@ describe('usePlantaNoOrcamento — o botão "Planta" do orçamento', () => {
       'bp:std-1:map-1:torre~comum',
     ]);
     expect(screen.getByTestId('eap').textContent).toContain('["Planta Inteligente",["6 Revestimento"]]');
+  });
+
+  it('F3c: a troca da tela muda só a linha da planta deste orçamento (a manual não), e a etapa nova entra na EAP', async () => {
+    render(<Editor budgetInicial={[linha('manual'), linha('bp:std-1:map-1:total')]} settingsIniciais={SETTINGS} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Planta' }));
+    await userEvent.click(screen.getByRole('button', { name: 'trocar-etapa-dublê' }));
+    expect(await screen.findByText('trocadas 1')).toBeInTheDocument();
+    // A manual fica em G › F; a da planta foi para Alvenaria › Reboco, que entrou na EAP.
+    expect(screen.getByTestId('eap').textContent).toBe('[["G",["F"]],["Alvenaria",["Reboco"]]]');
   });
 
   it('F3: orçamento fechado — a tela recebe "fechado" e o envio dela recusa, nada muda', async () => {

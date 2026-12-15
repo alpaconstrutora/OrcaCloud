@@ -25,6 +25,7 @@
  * vínculos antes).
  */
 import type { BudgetEntry, SinapiItem } from '../types';
+import { mesmaUnidade } from './blueprintTrocaNoOrcamento';
 import { comFator, familiaDaLinha, prefixoDoEstudo, type MapeamentoOrcamento, type UnidadeResolvida } from './blueprintBudget';
 import type { LinhaDoLevantamento, NivelDoLevantamento } from './blueprintLevantamento';
 
@@ -220,17 +221,19 @@ export function situacaoDaLinha(
       const o = noOrcamento.get(String(g.id));
       return !o || !igual(o.quantity, g.quantity);
     }).length + presentes.filter((p) => !geradas.some((g) => g.id === p.id)).length;
+  const trocadas = presentes.filter((p) => p.trocadoNoOrcamento).length;
+  const daTroca = trocadas > 0 ? ` ${trocadas} com item ou etapa trocados neste orçamento: "Atualizar para esta versão" mantém o trocado.` : '';
   if (diferem > 0)
     return {
       situacao: 'QUANTIDADE_MUDOU',
-      detalhe: `${diferem} linha(s) do orçamento diferem do que esta versão gera (versão nova da planta, de-para mudado ou linha mexida à mão). "Atualizar para esta versão" regrava.`,
+      detalhe: `${diferem} linha(s) do orçamento diferem do que esta versão gera (versão nova da planta, de-para mudado ou linha mexida à mão). "Atualizar para esta versão" regrava.${daTroca}`,
     };
   if (presentes.some((p) => p.calculationMemory?.variables?.snapshot !== ctx.snapshotId))
     return {
       situacao: 'VERSAO_ANTERIOR',
-      detalhe: 'A quantidade é a mesma, mas a linha veio de uma versão anterior da planta. "Atualizar para esta versão" só troca a procedência.',
+      detalhe: `A quantidade é a mesma, mas a linha veio de uma versão anterior da planta. "Atualizar para esta versão" só troca a procedência.${daTroca}`,
     };
-  return { situacao: 'NO_ORCAMENTO', detalhe: `${presentes.length} linha(s) no orçamento, iguais às desta versão.` };
+  return { situacao: 'NO_ORCAMENTO', detalhe: `${presentes.length} linha(s) no orçamento, iguais às desta versão.${daTroca}` };
 }
 
 export type AcaoDoEnvio = 'ADICIONAR' | 'ATUALIZAR' | 'RETIRAR';
@@ -305,7 +308,9 @@ export function planoDoEnvio(acao: AcaoDoEnvio, linhas: readonly LinhaDoEnvio[],
 /**
  * Aplica o plano ao orçamento: tira os ids de `tirar`, regrava NO LUGAR a linha que volta com o mesmo id (o que a
  * pessoa pôs nela à mão — BDI, centro de custo, responsável, anexos — fica; quantidade, item, etapa e memória vêm da
- * versão) e acrescenta as novas no fim. Só toca linhas DESTA planta que a tela envia — o de-para (por nível) e os itens
+ * versão) e acrescenta as novas no fim. A linha com item ou etapa TROCADOS no orçamento (F3c, `trocadoNoOrcamento`)
+ * mantém o trocado e recebe só o resto (quantidade, memória, procedência); o item trocado só cai quando a versão passa a
+ * cotar a linha noutra unidade — a quantidade não serviria a ele (`trocasDesfeitas`). Só toca linhas DESTA planta que a tela envia — o de-para (por nível) e os itens
  * do desenho (família direta, F3b): o resto do orçamento (à mão, outra planta, as medidas à mão) não é tocado, e pedir
  * para tocá-lo é erro.
  */
@@ -313,7 +318,7 @@ export function aplicarPorId(
   orcamento: readonly BudgetEntry[],
   plano: Pick<PlanoDoEnvio, 'por' | 'tirar'>,
   studyId: string,
-): { budget: BudgetEntry[]; adicionadas: number; atualizadas: number; removidas: number } {
+): { budget: BudgetEntry[]; adicionadas: number; atualizadas: number; removidas: number; trocasDesfeitas: number } {
   const fora = [...plano.por.map((e) => String(e.id)), ...plano.tirar].find((id) => {
     const f = familiaDaLinha(id, studyId);
     return f !== 'DE_PARA' && f !== 'DIRETO';
@@ -323,18 +328,28 @@ export function aplicarPorId(
   const tirar = new Set(plano.tirar);
   let atualizadas = 0;
   let removidas = 0;
+  let trocasDesfeitas = 0;
   const budget: BudgetEntry[] = [];
   for (const e of orcamento) {
     const id = String(e.id);
     const nova = novas.get(id);
     if (nova) {
-      const { location: _l, unidadeInformada: _u, ...daPessoa } = e;
-      budget.push({ ...daPessoa, ...nova });
+      const { location: _l, unidadeInformada: _u, trocadoNoOrcamento: t, ...daPessoa } = e;
+      const item = !!t?.item && mesmaUnidade(e.sinapiItem?.unit, nova.sinapiItem?.unit);
+      if (t?.item && !item) trocasDesfeitas++;
+      const trocado = { ...(item ? { item: true } : {}), ...(t?.etapa ? { etapa: true } : {}) };
+      budget.push({
+        ...daPessoa,
+        ...nova,
+        ...(item ? { sinapiItem: e.sinapiItem } : {}),
+        ...(t?.etapa ? { group: e.group, phase: e.phase, ...(e.subPhase ? { subPhase: e.subPhase } : {}) } : {}),
+        ...(Object.keys(trocado).length > 0 ? { trocadoNoOrcamento: trocado } : {}),
+      });
       novas.delete(id);
       atualizadas++;
     } else if (tirar.has(id)) removidas++;
     else budget.push(e);
   }
   budget.push(...novas.values());
-  return { budget, adicionadas: novas.size, atualizadas, removidas };
+  return { budget, adicionadas: novas.size, atualizadas, removidas, trocasDesfeitas };
 }

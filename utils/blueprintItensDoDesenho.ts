@@ -13,6 +13,7 @@
 import type { BudgetEntry } from '../types';
 import { familiaDaLinha, prefixoDoEstudo } from './blueprintBudget';
 import type { AcaoDoEnvio, PlanoDoEnvio, SituacaoDoEnvio } from './blueprintEnvioPorNivel';
+import { mesmaUnidade, rotuloDaTroca } from './blueprintTrocaNoOrcamento';
 
 export const ROTULO_DA_FAMILIA: Record<string, string> = {
   camada: 'Camadas de parede',
@@ -40,6 +41,10 @@ export interface LinhaDoDesenho {
   rotuloDaFamilia: string;
   situacao: SituacaoDoEnvio;
   detalhe: string;
+  /** A linha como está no orçamento (item e etapa podem ter sido trocados ali, F3c); `null` = fora dele. */
+  noOrcamento: BudgetEntry | null;
+  /** "item trocado", "etapa trocada"… neste orçamento; `null` = como a planta gera. */
+  troca: string | null;
 }
 
 const igual = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -60,17 +65,21 @@ export function linhasDoDesenho(
       const id = String(g.id);
       const familia = familiaDoDesenho(id, studyId);
       const o = noOrcamento.get(id);
+      // Item trocado no orçamento (F3c) não é diferença — a não ser que a versão cote a linha noutra unidade.
+      const itemConfere = o?.trocadoNoOrcamento?.item ? mesmaUnidade(o.sinapiItem?.unit, g.sinapiItem?.unit) : o?.sinapiItem?.code === g.sinapiItem?.code;
+      const troca = rotuloDaTroca(o?.trocadoNoOrcamento);
+      const daTroca = troca ? ` ${troca[0].toUpperCase()}${troca.slice(1)} neste orçamento: "Atualizar para esta versão" mantém.` : '';
       const { situacao, detalhe } = !o
         ? { situacao: 'FORA' as const, detalhe: 'Fora do orçamento.' }
-        : !igual(o.quantity, g.quantity) || o.sinapiItem?.code !== g.sinapiItem?.code
+        : !igual(o.quantity, g.quantity) || !itemConfere
           ? {
               situacao: 'QUANTIDADE_MUDOU' as const,
-              detalhe: `No orçamento: ${o.quantity.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ${o.sinapiItem?.unit ?? ''}${o.sinapiItem?.code !== g.sinapiItem?.code ? ` do item ${o.sinapiItem?.code ?? '—'}` : ''}. "Atualizar para esta versão" regrava.`,
+              detalhe: `No orçamento: ${o.quantity.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ${o.sinapiItem?.unit ?? ''}${!itemConfere ? ` do item ${o.sinapiItem?.code ?? '—'}` : ''}. "Atualizar para esta versão" regrava${o.trocadoNoOrcamento?.item && !itemConfere ? ' com o item da planta (a unidade mudou)' : ''}.${o.trocadoNoOrcamento?.item && !itemConfere ? '' : daTroca}`,
             }
           : o.calculationMemory?.variables?.snapshot !== snapshotId
-            ? { situacao: 'VERSAO_ANTERIOR' as const, detalhe: 'A quantidade é a mesma, mas a linha veio de uma versão anterior da planta. "Atualizar para esta versão" só troca a procedência.' }
-            : { situacao: 'NO_ORCAMENTO' as const, detalhe: 'No orçamento, igual a esta versão.' };
-      return { id, entrada: g, familia, rotuloDaFamilia: ROTULO_DA_FAMILIA[familia] ?? familia, situacao, detalhe };
+            ? { situacao: 'VERSAO_ANTERIOR' as const, detalhe: `A quantidade é a mesma, mas a linha veio de uma versão anterior da planta. "Atualizar para esta versão" só troca a procedência.${daTroca}` }
+            : { situacao: 'NO_ORCAMENTO' as const, detalhe: `No orçamento, igual a esta versão.${daTroca}` };
+      return { id, entrada: g, familia, rotuloDaFamilia: ROTULO_DA_FAMILIA[familia] ?? familia, situacao, detalhe, noOrcamento: o ?? null, troca };
     });
 }
 
@@ -96,20 +105,27 @@ export function planoDoDesenho(acao: AcaoDoEnvio, linhas: readonly LinhaDoDesenh
   return { por, tirar, trocas: [], ignoradas };
 }
 
+/** Item e etapa como a tela mostra: os do orçamento quando foram trocados lá (F3c), senão os desta versão. */
+export const comoNaTela = (l: LinhaDoDesenho): BudgetEntry => (l.troca && l.noOrcamento ? l.noOrcamento : l.entrada);
+
 /** O Excel da aba: o que está na tela, uma linha por item. */
 export function planilhaDoDesenho(linhas: readonly LinhaDoDesenho[], rotuloDaSituacao: Record<SituacaoDoEnvio, string>): (string | number)[][] {
   return [
-    ['Família', 'Código', 'Item', 'Quantidade', 'Unidade', 'Grupo', 'Etapa', 'Situação no orçamento', 'Detalhe'],
-    ...linhas.map((l) => [
-      l.rotuloDaFamilia,
-      l.entrada.sinapiItem?.code ?? '',
-      l.entrada.sinapiItem?.description ?? '',
-      Math.round(l.entrada.quantity * 1e4) / 1e4,
-      l.entrada.sinapiItem?.unit ?? '',
-      l.entrada.group ?? '',
-      l.entrada.phase ?? '',
-      rotuloDaSituacao[l.situacao],
-      l.detalhe,
-    ]),
+    ['Família', 'Código', 'Item', 'Quantidade', 'Unidade', 'Grupo', 'Etapa', 'Situação no orçamento', 'Trocado no orçamento', 'Detalhe'],
+    ...linhas.map((l) => {
+      const e = comoNaTela(l);
+      return [
+        l.rotuloDaFamilia,
+        e.sinapiItem?.code ?? '',
+        e.sinapiItem?.description ?? '',
+        Math.round(l.entrada.quantity * 1e4) / 1e4,
+        e.sinapiItem?.unit ?? '',
+        e.group ?? '',
+        e.phase ?? '',
+        rotuloDaSituacao[l.situacao],
+        l.troca ?? '',
+        l.detalhe,
+      ];
+    }),
   ];
 }

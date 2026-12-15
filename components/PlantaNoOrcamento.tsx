@@ -4,6 +4,7 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTit
 import PainelOrcamento from './blueprint/PainelOrcamento';
 import { carregarPlantaDoOrcamento, type PlantaDoOrcamento } from '../services/plantaDoOrcamento';
 import { aplicarPorId, type PlanoDoEnvio } from '../utils/blueprintEnvioPorNivel';
+import { trocarNoOrcamento, type TrocaNaLinha } from '../utils/blueprintTrocaNoOrcamento';
 import { consumirAberturaDoLevantamento } from '../utils/aberturaDoLevantamento';
 import { garantirCaminhosNaWbs } from '../utils/wbsFromBudget';
 import { estudosNoOrcamento, plantaComVersaoNova } from '../utils/linhaDaPlanta';
@@ -99,16 +100,21 @@ export function usePlantaNoOrcamento({
 
   if (!projectId) return { ribbon: undefined, paineis: null };
 
-  /** A tela: as linhas marcadas, por id. O caminho (grupo/etapa) da linha nova entra na EAP, senão ela vira "item fantasma". */
-  const aplicarLinhas = (plano: Pick<PlanoDoEnvio, 'por' | 'tirar'>, studyId: string) => {
+  /** Grava no estado do editor. O caminho (grupo/etapa) de cada linha entra na EAP, senão ela vira "item fantasma". */
+  const gravar = <R extends { budget: BudgetEntry[] }>(mudar: (b: BudgetEntry[]) => R): Omit<R, 'budget'> => {
     const { budget: b, settings: s } = atual.current;
     if (s.budgetStatus === 'Fechado') throw new Error('O orçamento está fechado: reabra-o para aplicar.');
-    const r = aplicarPorId(b, plano, studyId);
-    const { wbs, budget: final } = garantirCaminhosNaWbs(s.wbs, r.budget);
+    const { budget: novo, ...resto } = mudar(b);
+    const { wbs, budget: final } = garantirCaminhosNaWbs(s.wbs, novo);
     onUpdateBudget(final);
     onUpdateSettings({ ...s, wbs });
-    return { adicionadas: r.adicionadas, atualizadas: r.atualizadas, removidas: r.removidas };
+    return resto;
   };
+  /** A tela: as linhas marcadas, por id. */
+  const aplicarLinhas = (plano: Pick<PlanoDoEnvio, 'por' | 'tirar'>, studyId: string) => gravar((b) => aplicarPorId(b, plano, studyId));
+  /** F3c: troca item ou etapa só nas linhas deste orçamento (o de-para da organização não muda). */
+  const trocarLinhas = (troca: TrocaNaLinha, ids: ReadonlySet<string>, versao: ReadonlyMap<string, BudgetEntry>, studyId: string) =>
+    gravar((b) => trocarNoOrcamento(b, ids, troca, versao, studyId));
 
   const fechar = () => {
     setAberto(false);
@@ -162,7 +168,9 @@ export function usePlantaNoOrcamento({
       onAbrirDePara={() => setAberto(true)}
       recarga={recarga}
       fechado={settings.budgetStatus === 'Fechado'}
+      wbs={settings.wbs ?? []}
       aplicar={aplicarLinhas}
+      trocar={trocarLinhas}
     />
   );
 

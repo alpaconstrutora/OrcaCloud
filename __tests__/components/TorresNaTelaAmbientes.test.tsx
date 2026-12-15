@@ -7,7 +7,7 @@
  * encostando nas duas. Dados sintéticos.
  */
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmProvider } from '../../components/ui/confirm';
@@ -123,8 +123,11 @@ describe('Tela Ambientes — a torre de cada ambiente', () => {
     expect(screen.getByText('já no estudo e ligada (101)')).toBeInTheDocument();
   });
 
-  it('os botões de unidade e as opções de Unidade dizem a torre', () => {
+  it('o menu Unidade e as opções de Unidade dizem a torre', async () => {
+    const user = userEvent.setup();
     montar();
+    await user.click(screen.getByLabelText('Selecionar Corredor'));
+    await user.click(within(screen.getByRole('toolbar', { name: 'Ferramentas dos ambientes' })).getByRole('button', { name: 'Unidade' }));
     expect(screen.getByRole('button', { name: 'Atribuir à unidade 101' })).toHaveTextContent('101 · Torre A');
     const seletor = screen.getByLabelText('Unidade do ambiente Corredor');
     expect([...(seletor as HTMLSelectElement).options].map((o) => o.text)).toEqual(['Área comum / sem unidade', '101 · Torre A', '201 · Torre B']);

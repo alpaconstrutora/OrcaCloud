@@ -368,6 +368,7 @@ export function MenuDoRibbon({
   icone: Icone,
   contagem,
   ajuda,
+  desabilitadoPor,
   children,
 }: {
   rotulo: string;
@@ -375,6 +376,8 @@ export function MenuDoRibbon({
   /** Pendência do grupo — some quando é zero. */
   contagem?: number;
   ajuda?: string;
+  /** O menu inteiro desligado, e POR QUÊ (vira o `title`): ex. "Marque um ou mais ambientes" (15/12/2026). */
+  desabilitadoPor?: string | null;
   children: React.ReactNode;
 }) {
   const [aberto, setAberto] = React.useState(false);
@@ -407,8 +410,9 @@ export function MenuDoRibbon({
         aria-haspopup="true"
         aria-expanded={aberto}
         onClick={() => setAberto((v) => !v)}
-        title={ajuda}
-        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium pointer-coarse:min-h-8 transition-colors ${
+        title={desabilitadoPor ?? ajuda}
+        disabled={desabilitadoPor != null}
+        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium pointer-coarse:min-h-8 transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
           aberto ? 'bg-slate-100 text-slate-900' : 'text-slate-600 hover:bg-slate-100'
         }`}
       >
@@ -429,7 +433,7 @@ export function MenuDoRibbon({
           onClick={(e) => {
             if ((e.target as HTMLElement).closest('button')) setAberto(false);
           }}
-          className="z-[70] flex min-w-[16rem] flex-col items-stretch gap-0.5 rounded-lg border border-slate-200 bg-white p-1 shadow-lg"
+          className="z-[70] flex max-h-[60vh] min-w-[16rem] flex-col items-stretch gap-0.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg"
         >
           {children}
         </div>

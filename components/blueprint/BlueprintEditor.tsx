@@ -475,6 +475,7 @@ import { consequenciasDaEscolha } from '../../utils/preferencias/catalogoExibir'
 import { CATALOGO_DE_LANCAMENTO, type CaixasDePassagem } from '../../utils/preferencias/catalogoLancamento';
 import ControlesDeFundo, { ResumoDaAfericao } from './ControlesDeFundo';
 import Ribbon, { BarraDeOpcoes, BotaoDoRibbon, GrupoDoRibbon, MenuDoRibbon, abaEfetiva } from './Ribbon';
+import CabecalhoDaTela from './CabecalhoDaTela';
 import DockDeRelatorios, { useAlturaDoDock } from './DockDeRelatorios';
 import PainelDeTarefa from './PainelDeTarefa';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from '../ui/sheet';
@@ -13714,48 +13715,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * Áreas NBR 12721 aberta pelo Empreendimento volta para ele, e a trilha diz "‹Empreendimento› ›").
    * A trilha "Planta Inteligente · …" era `text-gray-400` (2,5:1): agora `text-gray-500`.
    */
-  const cabecalhoDaTela = (titulo: string, subtitulo: string, Icone: React.ElementType, secao = 'Elétrica', voltar?: { rotulo: string; onClick: () => void }) => (
-    <div className="flex items-center gap-4">
-      <button
-        type="button"
-        onClick={voltar?.onClick ?? (() => setTelaAberta(null))}
-        className="p-2.5 bg-white border border-gray-200 rounded-[6px] text-gray-500 hover:text-blue-600 hover:border-blue-200 transition-all shadow-sm active:scale-95 group"
-        title={voltar ? `Voltar a ${voltar.rotulo}` : 'Voltar ao editor'}
-        aria-label={voltar ? `Voltar a ${voltar.rotulo}` : 'Voltar ao editor'}
-      >
-        <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-      </button>
-      <div className="min-w-0">
-        <div className="flex items-center gap-2 mb-1">
-          {voltar ? (
-            <nav aria-label="Trilha de navegação" className="flex items-center gap-1.5 text-xs font-medium">
-              <button type="button" onClick={voltar.onClick} className="text-blue-600 hover:underline">
-                {voltar.rotulo}
-              </button>
-              <ChevronRight className="w-3.5 h-3.5 text-gray-400" aria-hidden="true" />
-              <span className="text-gray-600" aria-current="page">
-                {titulo}
-              </span>
-              <span className="w-1 h-1 bg-gray-300 rounded-full ml-1" aria-hidden="true" />
-              <span className="text-gray-500">
-                {study.name} · Planta Inteligente
-              </span>
-            </nav>
-          ) : (
-            <>
-              <span className="text-xs font-medium text-blue-600">{study.name}</span>
-              <span className="w-1 h-1 bg-gray-300 rounded-full" />
-              <span className="text-xs font-medium text-gray-500">Planta Inteligente · {secao}</span>
-            </>
-          )}
-        </div>
-        <h1 className="flex items-center gap-2 text-2xl font-black text-gray-900 tracking-tight">
-          <Icone className="h-6 w-6 text-blue-700" />
-          {titulo}
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">{subtitulo}</p>
-      </div>
-    </div>
+  // 15/12/2026 (regra do usuário): o texto sob o título mora no botão Ajuda — `CabecalhoDaTela`.
+  const cabecalhoDaTela = (titulo: string, ajuda: string, Icone: React.ElementType, secao = 'Elétrica', voltar?: { rotulo: string; onClick: () => void }) => (
+    <CabecalhoDaTela titulo={titulo} ajuda={ajuda} icone={Icone} secao={secao} nomeDoEstudo={study.name} onVoltar={() => setTelaAberta(null)} voltar={voltar} />
   );
 
   /**
@@ -15404,6 +15366,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             // Ajustar separadores (07/12/2026): os MESMOS comandos da planta; a tela confere se o gesto junta cômodos e roda.
             comandosDaPontaDoSeparador={loteDaPontaDoLimite}
             comandosDeDeslocarSeparadores={(ids, delta) => [comandoDeTranslacao([], ids, [], [], delta)]}
+            // Excluir vão (15/12/2026): a MESMA pergunta do editor — parede, separador ou juntar os ambientes.
+            onPlanoDeExcluirVaos={loteDeExcluirAberturas}
             espessuraMm={espessuraDaFerramenta}
             ortogonal={ortogonal}
             onAlternarOrtogonal={() => setOrtogonal((v) => !v)}

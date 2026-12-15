@@ -16,7 +16,7 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, Combine, DoorOpen, Grid3x3, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Scissors, Settings2, Shapes, Spline, SquarePlus, Tag, Trash2 } from 'lucide-react';
+import { Building2, Combine, DoorClosed, DoorOpen, Grid3x3, Home, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Scissors, Settings2, Shapes, Spline, SquarePlus, Tag, Trash2 } from 'lucide-react';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
 import { areasComParedesDoPavimento, dentroDoAmbiente } from '../../utils/blueprintUnidades';
@@ -55,7 +55,7 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTit
 import BlueprintCanvas from './BlueprintCanvas';
 import { usePainelRedimensionavel } from './LarguraDoPainel';
 import MenuExibir from './MenuExibir';
-import Ribbon, { BarraDeOpcoes, BotaoDoRibbon, GrupoDoRibbon, type AbaDoRibbon } from './Ribbon';
+import Ribbon, { BarraDeOpcoes, BotaoDoRibbon, GrupoDoRibbon, MenuDoRibbon, type AbaDoRibbon } from './Ribbon';
 import SeletorDeUso, { ROTULO_A_CLASSIFICAR, ROTULO_USO_EXCLUIDO } from './SeletorDeUso';
 
 /**
@@ -128,6 +128,12 @@ export interface PropsDaTelaAmbientes {
   comandosDaPontaDoSeparador?: (boundaryId: string, end: 'a' | 'b', to: Point) => Command[];
   /** O lote de deslocar a LINHA inteira — o `TranslateEntities` do `moverSelecao` do editor, só com separadores. */
   comandosDeDeslocarSeparadores?: (boundaryIds: string[], delta: Point) => Command[];
+  /**
+   * "Excluir vão" (15/12/2026, pedido: "a ferramenta de excluir vão deve estar disponível também na tela de ambientes"):
+   * a MESMA pergunta do editor (Fechar com parede · Trocar por separador · Juntar os ambientes) — o
+   * `loteDeExcluirAberturas`. Devolve o lote, ou `null` (Cancelar). Sem isto, o botão fica desligado.
+   */
+  onPlanoDeExcluirVaos?: (openingIds: string[]) => Promise<Command[] | null>;
 }
 
 /** Cabem nos 620 px (largura padrão) da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
@@ -221,13 +227,9 @@ const NOTA_DESENHO_MUDOU = 'O desenho mudou com o resumo aberto: confira a área
 /** A coluna da lista à direita, com o puxador do editor — *"Painel lateral com ajuste de largura"*. 628 = 620 de tabela + 8 do puxador (`pl-2`). */
 const PAINEL_DA_LISTA = { chave: 'blueprint:larguraDaListaDeAmbientes', padrao: 628, min: 420, max: 1000, rotulo: 'Largura da lista de ambientes' } as const;
 const MOTIVO_SEM_EMPREENDIMENTO = 'Vincule o estudo a um empreendimento (no cadastro do Empreendimento ou em Editar o estudo) para trazer as unidades dele';
-/** Acima disto a fileira "Unidade:" vira um seletor — botões em várias linhas empurrariam a planta para fora da tela. */
-const MAX_BOTOES_DE_UNIDADE = 12;
-const AREA_COMUM = '__area_comum__';
-const BOTAO_DE_UNIDADE =
-  'h-8 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-800 enabled:hover:border-gray-500 disabled:cursor-not-allowed disabled:opacity-50';
-const BOTAO_DE_USO =
-  'h-8 rounded-[6px] border border-gray-300 px-2.5 text-sm font-medium text-gray-800 enabled:hover:border-gray-500 disabled:cursor-not-allowed disabled:opacity-50';
+/** Item dos menus Uso ▾ e Unidade ▾ do ribbon (15/12/2026: as fileiras de botões viraram menus). */
+const ITEM_DO_MENU = 'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100';
+const DICA_DO_VAO = 'Clique num vão livre (passagem sem porta) · Delete exclui · Esc sai';
 
 
 const OPCOES_DO_FILTRO: { value: FiltroDosAmbientes; label: string }[] = [
@@ -291,6 +293,7 @@ export default function TelaAmbientes({
   encaixesAtivos,
   comandosDaPontaDoSeparador,
   comandosDeDeslocarSeparadores,
+  onPlanoDeExcluirVaos,
 }: PropsDaTelaAmbientes) {
   const catalogo = usos.catalogo;
   const confirmar = useConfirm();
@@ -624,9 +627,11 @@ export default function TelaAmbientes({
   const motivoDaFileira = divisao ? MOTIVO_DIVIDINDO : selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : null;
 
   // ── Ferramentas de ambiente (07/12/2026): Dividir · Unir · Criar · Excluir ─────────────────────────────────
-  const [ferramenta, setFerramenta] = useState<'DIVIDIR' | 'CRIAR' | 'AJUSTAR' | null>(null);
+  const [ferramenta, setFerramenta] = useState<'DIVIDIR' | 'CRIAR' | 'AJUSTAR' | 'VAO' | null>(null);
   /** Os separadores selecionados no modo Ajustar — só `DIVISA` deste pavimento entra (a planta seleciona qualquer coisa). */
   const [separadores, setSeparadores] = useState<string[]>([]);
+  /** Os vãos livres selecionados no modo Excluir vão — só `passage` deste pavimento entra. */
+  const [vaos, setVaos] = useState<string[]>([]);
   /** O retângulo recém-traçado: o ambiente novo é o que contém este ponto no PRÓXIMO desenho. */
   const [criando, setCriando] = useState<{ em: Point; modeloAntes: BlueprintModel } | null>(null);
   const [formaEscolhida, setFormaDoCriar] = usePersistedState<FormaDoCriar>('blueprint:tela-ambientes:formaDoCriar', 'PAREDES');
@@ -652,6 +657,7 @@ export default function TelaAmbientes({
       setFerramenta(null);
       setCriando(null);
       setSeparadores([]);
+      setVaos([]);
     };
     window.addEventListener('keydown', aoTeclar, true);
     return () => window.removeEventListener('keydown', aoTeclar, true);
@@ -660,6 +666,7 @@ export default function TelaAmbientes({
   useEffect(() => {
     setCriando(null);
     setSeparadores([]);
+    setVaos([]);
   }, [levelId]);
   useEffect(() => {
     if (!criando || model === criando.modeloAntes) return;
@@ -691,6 +698,11 @@ export default function TelaAmbientes({
   const motivoDoAjustar =
     motivoDoTraco(!!comandosDaPontaDoSeparador) ??
     (separadoresDoPavimento.size === 0 ? 'Não há separador neste pavimento — trace um com Dividir ambiente' : null);
+  const vaosDoPavimento = useMemo(() => {
+    const paredes = new Set(model.walls.filter((w) => w.levelId === levelId).map((w) => w.id));
+    return new Set(model.openings.filter((o) => o.kind === 'passage' && paredes.has(o.wallId)).map((o) => o.id));
+  }, [model.walls, model.openings, levelId]);
+  const motivoDoExcluirVao = motivoDoTraco(!!onPlanoDeExcluirVaos) ?? (vaosDoPavimento.size === 0 ? 'Não há vão livre neste pavimento' : null);
   const uniao = useMemo(() => (selecionados.size < 2 ? null : planoDeUniao(model, [...selecionados])), [model, selecionados]);
   const motivoDoUnir = motivoDaEdicao ? motivoDaEdicao : !uniao ? 'Marque dois ou mais ambientes vizinhos para unir' : 'motivo' in uniao ? uniao.motivo : null;
   const exclusao = useMemo(() => planoDeExclusao(model, [...selecionados]), [model, selecionados]);
@@ -703,18 +715,28 @@ export default function TelaAmbientes({
         : null);
   // A ferramenta que deixa de valer (pavimento cópia do tipo, o último separador apagado) desliga — senão o botão ficava
   // aceso e desligado, e a planta seguia editando onde não pode (revisão de 07/12/2026).
-  const motivoDaFerramenta = ferramenta === 'DIVIDIR' ? motivoDoDividir : ferramenta === 'CRIAR' ? motivoDoCriar : ferramenta === 'AJUSTAR' ? motivoDoAjustar : null;
+  const motivoDaFerramenta =
+    ferramenta === 'DIVIDIR' ? motivoDoDividir : ferramenta === 'CRIAR' ? motivoDoCriar : ferramenta === 'AJUSTAR' ? motivoDoAjustar : ferramenta === 'VAO' ? motivoDoExcluirVao : null;
   useEffect(() => {
     if (!motivoDaFerramenta) return;
     setFerramenta(null);
     setCriando(null);
     setSeparadores([]);
+    setVaos([]);
   }, [motivoDaFerramenta]);
-  const usarFerramenta = (f: 'DIVIDIR' | 'CRIAR' | 'AJUSTAR') => {
+  const usarFerramenta = (f: 'DIVIDIR' | 'CRIAR' | 'AJUSTAR' | 'VAO') => {
     setFerramenta((atual) => (atual === f ? null : f));
     setSeparadores([]);
+    setVaos([]);
     setPlantaRecolhida(false);
   };
+  /** Excluir vão: a pergunta do editor decide o que fica no lugar; o lote dela roda aqui (um Ctrl+Z). */
+  async function excluirVaos() {
+    if (vaos.length === 0 || !onPlanoDeExcluirVaos) return;
+    const lote = await onPlanoDeExcluirVaos(vaos);
+    if (lote == null) return;
+    if (aplicar(() => onRunBatch(lote))) setVaos([]);
+  }
   const rotuloDe = (id: string) => linhas.find((l) => l.id === id)?.rotulo ?? 'ambiente';
 
   /** Decisão do usuário: com PAREDE entre os cômodos, pergunta e tira só o trecho comum. Um lote = um Ctrl+Z. */
@@ -1071,6 +1093,52 @@ export default function TelaAmbientes({
           recolhido={ribbonRecolhido}
           onRecolher={setRibbonRecolhido}
           ariaLabel="Ferramentas dos ambientes"
+          // UMA linha de menu (15/12/2026, regra do usuário): o resumo do pavimento mora aqui, à direita das abas.
+          direita={
+                <p className="ml-auto whitespace-nowrap text-xs text-gray-600" aria-live="polite">
+                  {linhas.length} {linhas.length === 1 ? 'ambiente' : 'ambientes'} · <strong className="font-medium text-gray-800">{m2(areaTotal)} m²</strong>{' '}
+                  <span title="Soma das áreas úteis, medidas pela face interna">úteis</span>
+                  {areaComParedes > 0 && (
+                    <>
+                      {' · '}
+                      <strong className="font-medium text-gray-800">{m2(areaComParedes)} m²</strong>{' '}
+                      <span title={`Área útil mais paredes e soleiras (${m2(Math.max(0, areaComParedes - areaTotal))} m²): o contorno do pavimento, medido pela face externa das paredes`}>total</span>
+                    </>
+                  )}
+                  {pequenos > 0 && (
+                    <>
+                      {' · '}
+                      <span title={`Área menor que ${AREA_PEQUENA_M2} m² — costuma ser sobra de importação, shaft ou vão entre paredes`}>
+                        {pequenos} {pequenos === 1 ? 'pequeno' : 'pequenos'} (&lt; {AREA_PEQUENA_M2} m²)
+                      </span>
+                    </>
+                  )}
+                  {torresNaTela && contagemDasTorres.semTorre > 0 && (
+                    <>
+                      {' · '}
+                      <span
+                        data-testid="ambientes-sem-torre"
+                        className="text-amber-800"
+                        title="Sem unidade ligada ao Empreendimento, sem escolha e sem vizinho ou andar de cima/baixo com torre. Para dar a torre: traga ou ligue as unidades (Trazer unidades do Empreendimento) ou escolha em Editar em lote › Torre."
+                      >
+                        {contagemDasTorres.semTorre} sem torre
+                      </span>
+                    </>
+                  )}
+                  {torresNaTela && contagemDasTorres.divididos > 0 && (
+                    <>
+                      {' · '}
+                      <span data-testid="ambientes-divididos" className="text-violet-700" title="Encostam em ambientes de torres diferentes: a quantidade se divide entre elas até você escolher a torre em Editar em lote › Torre.">
+                        {contagemDasTorres.divididos} {contagemDasTorres.divididos === 1 ? 'dividido' : 'divididos'} entre torres
+                      </span>
+                    </>
+                  )}
+                  {' · '}
+                  <span>
+                    {classificados} de {linhas.length} classificados
+                  </span>
+                </p>
+          }
           esquerda={
             <label className="flex items-center gap-2 text-sm text-gray-700">
               Pavimento
@@ -1090,12 +1158,37 @@ export default function TelaAmbientes({
             <BotaoDoRibbon icone={SquarePlus} rotulo="Criar ambiente" ativo={ferramenta === 'CRIAR'} disabled={motivoDoCriar != null} ajuda={motivoDoCriar ?? 'Trace na planta o cômodo novo — de paredes ou só de separadores · Esc sai'} onClick={() => usarFerramenta('CRIAR')} />
             <BotaoDoRibbon icone={Spline} rotulo="Ajustar separadores" ativo={ferramenta === 'AJUSTAR'} disabled={motivoDoAjustar != null} ajuda={motivoDoAjustar ?? 'Selecione um separador na planta para mover a ponta, deslocar ou apagar · Esc sai'} onClick={() => usarFerramenta('AJUSTAR')} />
             <BotaoDoRibbon icone={Trash2} rotulo="Excluir ambiente" perigo disabled={motivoDoExcluir != null} ajuda={motivoDoExcluir ?? 'Tira nome, uso e unidade dos marcados'} onClick={excluirAmbientes} />
+            <BotaoDoRibbon icone={DoorClosed} rotulo="Excluir vão" ativo={ferramenta === 'VAO'} disabled={motivoDoExcluirVao != null} ajuda={motivoDoExcluirVao ?? 'Selecione na planta o vão livre: fechar com parede, trocar por separador ou juntar os ambientes · Esc sai'} onClick={() => usarFerramenta('VAO')} />
           </GrupoDoRibbon>
           <GrupoDoRibbon rotulo="Unidades">
             <BotaoDoRibbon icone={Building2} rotulo="Trazer unidades do Empreendimento" disabled={motivoDoTrazer != null} ajuda={motivoDoTrazer ?? 'Escolha a torre e o andar do Empreendimento: as unidades entram no estudo já ligadas a ele'} onClick={() => setTrazendo(true)} />
             <BotaoDoRibbon icone={DoorOpen} rotulo="Dividir pelas portas" disabled={motivoDaDivisao != null} ajuda={motivoDaDivisao ?? 'Marque na planta a área comum: os outros cômodos se agrupam pelas portas e passagens, um grupo por unidade'} onClick={abrirDivisao} />
+            {/* 15/12/2026: a fileira "Unidade:" virou este menu — o mesmo gesto (aplica aos marcados), sem ocupar uma linha. */}
+            <MenuDoRibbon rotulo="Unidade" icone={Home} desabilitadoPor={motivoDaFileira} ajuda="A unidade dos marcados">
+              {unidadesDaFileira.map((u) => (
+                <button key={u.id} type="button" onClick={() => atribuirUnidade(u.id)} aria-label={`Atribuir à unidade ${u.rotulo}`} className={ITEM_DO_MENU}>
+                  {comTorre(u.id, u.rotulo)}
+                </button>
+              ))}
+              <button type="button" onClick={() => atribuirUnidade(null)} aria-label="Atribuir à área comum" className={ITEM_DO_MENU}>
+                Área comum
+              </button>
+            </MenuDoRibbon>
           </GrupoDoRibbon>
           <GrupoDoRibbon rotulo="Usos">
+            {/* 15/12/2026: a fileira "Uso:" virou este menu — cada uso com a cor dele; aplica aos marcados. */}
+            <MenuDoRibbon rotulo="Uso" icone={Tag} desabilitadoPor={motivoDaFileira} ajuda="O uso dos marcados">
+              {catalogo.visiveis.map((o) => (
+                <button key={o.chave} type="button" onClick={() => classificar(o)} aria-label={`Classificar como ${o.rotulo}`} className={ITEM_DO_MENU}>
+                  <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full border border-gray-300" style={{ backgroundColor: o.cor }} />
+                  {o.rotulo}
+                </button>
+              ))}
+              <button type="button" onClick={() => classificar(null)} aria-label="Voltar para a classificar" className={ITEM_DO_MENU}>
+                <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full border border-gray-300" style={{ backgroundColor: COR_A_CLASSIFICAR }} />
+                {A_CLASSIFICAR}
+              </button>
+            </MenuDoRibbon>
             <BotaoDoRibbon icone={Settings2} rotulo="Gerenciar usos" ajuda="Os usos da organização: nome, cor e quais aparecem na fileira" onClick={() => setGerenciando(true)} />
           </GrupoDoRibbon>
           <GrupoDoRibbon rotulo="Exibir">
@@ -1117,7 +1210,14 @@ export default function TelaAmbientes({
           </GrupoDoRibbon>
         </Ribbon>
         {ferramenta != null && (
-          <BarraDeOpcoes rotulo={ferramenta === 'DIVIDIR' ? 'Dividir ambiente' : ferramenta === 'CRIAR' ? 'Criar ambiente' : 'Ajustar separadores'}>
+          <BarraDeOpcoes rotulo={ferramenta === 'DIVIDIR' ? 'Dividir ambiente' : ferramenta === 'CRIAR' ? 'Criar ambiente' : ferramenta === 'VAO' ? 'Excluir vão' : 'Ajustar separadores'}>
+            {ferramenta === 'VAO' && (
+              <span title={vaos.length === 0 ? 'Clique num vão livre na planta para selecioná-lo' : 'Pergunta o que fica no lugar: parede, separador ou os ambientes juntos'}>
+                <button type="button" disabled={vaos.length === 0} onClick={() => void excluirVaos()} className={BOTAO_DA_BARRA}>
+                  <DoorClosed className="h-4 w-4" aria-hidden="true" /> Excluir vão ({vaos.length})
+                </button>
+              </span>
+            )}
             {ferramenta === 'CRIAR' && (
               <div role="radiogroup" aria-label="Forma do ambiente novo" className="inline-flex h-8 items-center gap-0.5 rounded-[6px] border border-gray-300 bg-white p-0.5">
                 {FORMAS_DO_CRIAR.map((f) => {
@@ -1149,130 +1249,17 @@ export default function TelaAmbientes({
                 </button>
               </span>
             )}
-            <span title={onAlternarOrtogonal ? (ortogonal ? 'Trava 90° ligada: o traço trava em 90° · Shift libera · F8 alterna' : 'Trava 90° desligada: o traço segue o cursor · Shift trava · F8 alterna') : 'Indisponível nesta tela'}>
-              <button type="button" aria-pressed={ortogonal} disabled={!onAlternarOrtogonal} onClick={() => onAlternarOrtogonal?.()} className={BOTAO_DA_BARRA}>
-                <Grid3x3 className="h-4 w-4" aria-hidden="true" /> Trava 90°
-              </button>
-            </span>
+            {ferramenta !== 'VAO' && (
+              <span title={onAlternarOrtogonal ? (ortogonal ? 'Trava 90° ligada: o traço trava em 90° · Shift libera · F8 alterna' : 'Trava 90° desligada: o traço segue o cursor · Shift trava · F8 alterna') : 'Indisponível nesta tela'}>
+                <button type="button" aria-pressed={ortogonal} disabled={!onAlternarOrtogonal} onClick={() => onAlternarOrtogonal?.()} className={BOTAO_DA_BARRA}>
+                  <Grid3x3 className="h-4 w-4" aria-hidden="true" /> Trava 90°
+                </button>
+              </span>
+            )}
           </BarraDeOpcoes>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <p className="text-sm text-gray-600" aria-live="polite">
-          {linhas.length} {linhas.length === 1 ? 'ambiente' : 'ambientes'} · <strong className="font-medium text-gray-800">{m2(areaTotal)} m²</strong>{' '}
-          <span title="Soma das áreas úteis, medidas pela face interna">úteis</span>
-          {areaComParedes > 0 && (
-            <>
-              {' · '}
-              <strong className="font-medium text-gray-800">{m2(areaComParedes)} m²</strong>{' '}
-              <span title={`Área útil mais paredes e soleiras (${m2(Math.max(0, areaComParedes - areaTotal))} m²): o contorno do pavimento, medido pela face externa das paredes`}>total</span>
-            </>
-          )}
-          {pequenos > 0 && (
-            <>
-              {' · '}
-              <span title={`Área menor que ${AREA_PEQUENA_M2} m² — costuma ser sobra de importação, shaft ou vão entre paredes`}>
-                {pequenos} {pequenos === 1 ? 'pequeno' : 'pequenos'} (&lt; {AREA_PEQUENA_M2} m²)
-              </span>
-            </>
-          )}
-          {torresNaTela && contagemDasTorres.semTorre > 0 && (
-            <>
-              {' · '}
-              <span
-                data-testid="ambientes-sem-torre"
-                className="text-amber-800"
-                title="Sem unidade ligada ao Empreendimento, sem escolha e sem vizinho ou andar de cima/baixo com torre. Para dar a torre: traga ou ligue as unidades (Trazer unidades do Empreendimento) ou escolha em Editar em lote › Torre."
-              >
-                {contagemDasTorres.semTorre} sem torre
-              </span>
-            </>
-          )}
-          {torresNaTela && contagemDasTorres.divididos > 0 && (
-            <>
-              {' · '}
-              <span data-testid="ambientes-divididos" className="text-violet-700" title="Encostam em ambientes de torres diferentes: a quantidade se divide entre elas até você escolher a torre em Editar em lote › Torre.">
-                {contagemDasTorres.divididos} {contagemDasTorres.divididos === 1 ? 'dividido' : 'divididos'} entre torres
-              </span>
-            </>
-          )}
-        </p>
-        <p className="text-xs text-gray-600">Clique num cômodo na planta para marcar ou desmarcar a linha dele.</p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Classificar o uso dos marcados">
-        <span className="text-sm font-medium text-gray-700">Uso:</span>
-        <span className="flex flex-wrap gap-1.5" title={motivoDaFileira ?? undefined}>
-          {catalogo.visiveis.map((o) => (
-            <button
-              key={o.chave}
-              type="button"
-              disabled={motivoDaFileira != null}
-              onClick={() => classificar(o)}
-              aria-label={`Classificar como ${o.rotulo}`}
-              className={BOTAO_DE_USO}
-              style={{ backgroundColor: o.cor }}
-            >
-              {o.rotulo}
-            </button>
-          ))}
-          <button
-            type="button"
-            disabled={motivoDaFileira != null}
-            onClick={() => classificar(null)}
-            aria-label="Voltar para a classificar"
-            className={BOTAO_DE_USO}
-            style={{ backgroundColor: COR_A_CLASSIFICAR }}
-          >
-            {A_CLASSIFICAR}
-          </button>
-        </span>
-        <span className="ml-auto text-sm text-gray-600">
-          {classificados} de {linhas.length} classificados
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Atribuir a unidade dos marcados">
-        <span className="text-sm font-medium text-gray-700">Unidade:</span>
-        {unidadesDaFileira.length > MAX_BOTOES_DE_UNIDADE ? (
-          <span title={motivoDaFileira ?? undefined}>
-            <select
-              aria-label="Unidade dos marcados"
-              value=""
-              disabled={motivoDaFileira != null}
-              onChange={(e) => e.target.value && atribuirUnidade(e.target.value === AREA_COMUM ? null : e.target.value)}
-              className={`${CAMPO} w-56`}
-            >
-              <option value="">Escolha a unidade…</option>
-              {unidadesDaFileira.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {comTorre(u.id, u.rotulo)}
-                </option>
-              ))}
-              <option value={AREA_COMUM}>Área comum</option>
-            </select>
-          </span>
-        ) : (
-          <span className="flex flex-wrap gap-1.5" title={motivoDaFileira ?? undefined}>
-            {unidadesDaFileira.map((u) => (
-              <button
-                key={u.id}
-                type="button"
-                disabled={motivoDaFileira != null}
-                onClick={() => atribuirUnidade(u.id)}
-                aria-label={`Atribuir à unidade ${u.rotulo}`}
-                className={BOTAO_DE_UNIDADE}
-              >
-                {comTorre(u.id, u.rotulo)}
-              </button>
-            ))}
-            <button type="button" disabled={motivoDaFileira != null} onClick={() => atribuirUnidade(null)} aria-label="Atribuir à área comum" className={BOTAO_DE_UNIDADE}>
-              Área comum
-            </button>
-          </span>
-        )}
-      </div>
 
       <div className="flex items-stretch gap-4">
         {plantaRecolhida && (
@@ -1321,39 +1308,30 @@ export default function TelaAmbientes({
               <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
             </button>
           </span>
-          {!listaRecolhida && (
-            <span
-              className="absolute right-2 top-2 z-10"
-              title={divisao ? 'A divisão pelas portas acontece na lista — termine ou cancele antes de recolher' : 'Recolher a lista — a planta ocupa a tela'}
-            >
-              <button
-                type="button"
-                disabled={divisao != null}
-                onClick={() => setListaRecolhida(true)}
-                aria-label="Recolher a lista"
-                className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-gray-200 bg-white/95 text-gray-600 shadow-sm enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <PanelRightClose className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </span>
-          )}
           <BlueprintCanvas
             {...camadas}
             model={model}
-            tool={ferramenta === 'DIVIDIR' ? 'separador' : ferramenta === 'CRIAR' ? (formaDoCriar === 'POLIGONO' ? 'contorno' : 'retangulo') : ferramenta === 'AJUSTAR' ? 'selecionar' : 'ambiente'}
+            tool={ferramenta === 'DIVIDIR' ? 'separador' : ferramenta === 'CRIAR' ? (formaDoCriar === 'POLIGONO' ? 'contorno' : 'retangulo') : ferramenta === 'AJUSTAR' || ferramenta === 'VAO' ? 'selecionar' : 'ambiente'}
             levelId={levelId}
             onAddLimite={(a, b) => separar(a, b)}
             onAddPoligono={criar}
             onContornoDesenhado={criarPeloContorno}
             onContornoRecusado={setErroLocal}
             // Ajustar: a planta seleciona qualquer coisa; aqui só entra separador deste pavimento.
-            selectedIds={ferramenta === 'AJUSTAR' ? separadores : SEM_SELECAO}
-            onSelecionar={ferramenta === 'AJUSTAR' ? (ids) => setSeparadores(ids.filter((id) => separadoresDoPavimento.has(id))) : nada}
+            // Excluir vão: só vão livre (passagem) deste pavimento entra.
+            selectedIds={ferramenta === 'AJUSTAR' ? separadores : ferramenta === 'VAO' ? vaos : SEM_SELECAO}
+            onSelecionar={
+              ferramenta === 'AJUSTAR'
+                ? (ids) => setSeparadores(ids.filter((id) => separadoresDoPavimento.has(id)))
+                : ferramenta === 'VAO'
+                  ? (ids) => setVaos(ids.filter((id) => vaosDoPavimento.has(id)))
+                  : nada
+            }
             onMoveBoundaryVertex={ferramenta === 'AJUSTAR' ? moverPontaDoSeparador : undefined}
             onMoverSelecao={ferramenta === 'AJUSTAR' ? (_w, boundaryIds, _s, _a, delta) => moverSeparadores(boundaryIds, delta) : undefined}
             onAddWall={nada}
             onAddOpening={nada}
-            onDelete={ferramenta === 'AJUSTAR' ? () => void apagarSeparadores() : nada}
+            onDelete={ferramenta === 'AJUSTAR' ? () => void apagarSeparadores() : ferramenta === 'VAO' ? () => void excluirVaos() : nada}
             larguraAberturaMm={900}
             // Separador não tem espessura: a prévia é a linha fina.
             espessuraMm={ferramenta === 'CRIAR' && formaDoCriar !== 'PAREDES' ? 0 : espessuraMm}
@@ -1366,7 +1344,7 @@ export default function TelaAmbientes({
             rotulosDeAmbiente={rotulosNaPlanta}
             navegacao={navegacao}
             // O contorno escreve a própria dica: ela muda a cada canto clicado.
-            dica={ferramenta === 'DIVIDIR' ? DICA_DO_DIVIDIR : ferramenta === 'CRIAR' ? (formaDoCriar === 'POLIGONO' ? undefined : DICA_DO_CRIAR) : ferramenta === 'AJUSTAR' ? DICA_DO_AJUSTAR : divisao?.etapa === 'RESUMO' ? DICA_DO_RESUMO : DICA_DA_PLANTA}
+            dica={ferramenta === 'DIVIDIR' ? DICA_DO_DIVIDIR : ferramenta === 'CRIAR' ? (formaDoCriar === 'POLIGONO' ? undefined : DICA_DO_CRIAR) : ferramenta === 'AJUSTAR' ? DICA_DO_AJUSTAR : ferramenta === 'VAO' ? DICA_DO_VAO : divisao?.etapa === 'RESUMO' ? DICA_DO_RESUMO : DICA_DA_PLANTA}
           />
         </div>
 
@@ -1418,6 +1396,20 @@ export default function TelaAmbientes({
             searchText={textoDeBusca}
             searchPlaceholder="Buscar ambiente, uso ou unidade…"
             filters={<FilterPopover<FiltroDosAmbientes> label="Situação" value={filtro} onChange={setFiltro} options={OPCOES_DO_FILTRO} allValue="TODOS" />}
+            // 15/12/2026: "o botão de recolher a tabela ficou na seção da planta e pode confundir" — mora na lista.
+            toolbarRight={
+              <span title={divisao ? 'A divisão pelas portas acontece na lista — termine ou cancele antes de recolher' : 'Recolher a lista — a planta ocupa a tela'}>
+                <button
+                  type="button"
+                  disabled={divisao != null}
+                  onClick={() => setListaRecolhida(true)}
+                  aria-label="Recolher a lista"
+                  className="flex h-9 w-9 items-center justify-center rounded-[6px] border border-gray-300 bg-white text-gray-600 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <PanelRightClose className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </span>
+            }
             selection={{ selected: selecionados, onChange: marcarPelaLista, label: (l) => `Selecionar ${l.rotulo}` }}
             onRowClick={(l) => setDetalheId(l.id)}
             rowLabel={(l) => `Ver detalhes de ${l.rotulo}`}

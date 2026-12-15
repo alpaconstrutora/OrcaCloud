@@ -16,7 +16,7 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, Combine, DoorOpen, Grid3x3, PanelLeftClose, PanelLeftOpen, Pencil, Scissors, Settings2, Shapes, Spline, SquarePlus, Tag, Trash2 } from 'lucide-react';
+import { Building2, Combine, DoorOpen, Grid3x3, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Scissors, Settings2, Shapes, Spline, SquarePlus, Tag, Trash2 } from 'lucide-react';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
 import { areasComParedesDoPavimento, dentroDoAmbiente } from '../../utils/blueprintUnidades';
@@ -55,6 +55,7 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTit
 import BlueprintCanvas from './BlueprintCanvas';
 import { usePainelRedimensionavel } from './LarguraDoPainel';
 import MenuExibir from './MenuExibir';
+import Ribbon, { BarraDeOpcoes, BotaoDoRibbon, GrupoDoRibbon, type AbaDoRibbon } from './Ribbon';
 import SeletorDeUso, { ROTULO_A_CLASSIFICAR, ROTULO_USO_EXCLUIDO } from './SeletorDeUso';
 
 /**
@@ -151,6 +152,11 @@ const COLUNAS_COM_TORRE: StandardTableColumn[] = [
 /** Planta e lista com a mesma altura: o que sobra da janela abaixo do cabeçalho da tela. */
 const ALTURA_DO_CORPO = { height: 'calc(100vh - 240px)', minHeight: 480 } as const;
 const nada = () => {};
+/** A tela tem UMA aba: o ribbon é o da planta (15/12/2026), e os comandos dela cabem num painel só. */
+const ABAS_DA_TELA: readonly AbaDoRibbon<'ambientes'>[] = [{ id: 'ambientes', rotulo: 'Ambientes' }];
+/** Botão da barra de opções da ferramenta — mesma roupa dos botões que estavam na fileira "Ambientes:". */
+const BOTAO_DA_BARRA =
+  'inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary';
 /** Constante de módulo: um `[]` novo a cada render redesenharia o canvas inteiro a cada render do editor. */
 const SEM_SELECAO: string[] = [];
 /** Folga em volta do cômodo do duplo clique: ele aparece com os vizinhos, não sozinho na tela. */
@@ -297,6 +303,10 @@ export default function TelaAmbientes({
   const [filtro, setFiltro] = usePersistedState<FiltroDosAmbientes>('blueprint:tela-ambientes:filtro', 'TODOS');
   /** Pedido de 07/12/2026: recolher a planta para a esquerda e a lista ocupar a tela. Guardado entre aberturas. */
   const [plantaRecolhida, setPlantaRecolhida] = usePersistedState<boolean>('blueprint:tela-ambientes:plantaRecolhida', false);
+  // Pedido de 15/12/2026: "o mesmo botão de recolher planta, também para recolher lista de ambientes". Nunca as duas.
+  const [listaRecolhidaSalva, setListaRecolhida] = usePersistedState<boolean>('blueprint:tela-ambientes:listaRecolhida', false);
+  const listaRecolhida = listaRecolhidaSalva && !plantaRecolhida;
+  const [ribbonRecolhido, setRibbonRecolhido] = usePersistedState<boolean>('blueprint:tela-ambientes:ribbonRecolhido', false);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [renomeando, setRenomeando] = useState<string | null>(null);
   const [detalheId, setDetalheId] = useState<string | null>(null);
@@ -882,6 +892,7 @@ export default function TelaAmbientes({
   const abrirDivisao = () => {
     if (!levelId) return;
     setPlantaRecolhida(false); // a área comum se marca NA planta
+    setListaRecolhida(false); // e o passo a passo da divisão mora na coluna da lista
     setAviso(null);
     setLoteAberto(false);
     const sugeridos = sugestaoDeAreaComum(model, levelId, catalogo);
@@ -1049,17 +1060,105 @@ export default function TelaAmbientes({
         </p>
       )}
 
+      {/* O RIBBON DA PLANTA (15/12/2026, pedido do usuário: "a tela de ambientes está fora do padrão da tela principal
+          com menus e botões. Implemente igual"): o mesmo componente do editor — o pavimento no lugar do seletor de vista,
+          os comandos em grupos com rótulo embaixo, e o que a ferramenta ativa pergunta na barra de opções logo abaixo. */}
+      <div className="overflow-hidden rounded-[10px] border border-gray-200 bg-white [&>[role=toolbar]:last-child]:border-b-0">
+        <Ribbon
+          abas={ABAS_DA_TELA}
+          ativa="ambientes"
+          onEscolher={nada}
+          recolhido={ribbonRecolhido}
+          onRecolher={setRibbonRecolhido}
+          ariaLabel="Ferramentas dos ambientes"
+          esquerda={
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              Pavimento
+              <select aria-label="Pavimento" value={levelId ?? ''} onChange={(e) => trocarPavimento(e.target.value)} className={`${CAMPO} w-56`}>
+                {pavimentos.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          }
+        >
+          <GrupoDoRibbon rotulo="Ambientes">
+            <BotaoDoRibbon icone={Scissors} rotulo="Dividir ambiente" ativo={ferramenta === 'DIVIDIR'} disabled={motivoDoDividir != null} ajuda={motivoDoDividir ?? 'Trace na planta a linha que divide o cômodo · Esc sai'} onClick={() => usarFerramenta('DIVIDIR')} />
+            <BotaoDoRibbon icone={Combine} rotulo="Unir ambientes" disabled={motivoDoUnir != null} ajuda={motivoDoUnir ?? 'Une os marcados: tira o separador e, havendo parede, só o trecho entre eles'} onClick={unir} />
+            <BotaoDoRibbon icone={SquarePlus} rotulo="Criar ambiente" ativo={ferramenta === 'CRIAR'} disabled={motivoDoCriar != null} ajuda={motivoDoCriar ?? 'Trace na planta o cômodo novo — de paredes ou só de separadores · Esc sai'} onClick={() => usarFerramenta('CRIAR')} />
+            <BotaoDoRibbon icone={Spline} rotulo="Ajustar separadores" ativo={ferramenta === 'AJUSTAR'} disabled={motivoDoAjustar != null} ajuda={motivoDoAjustar ?? 'Selecione um separador na planta para mover a ponta, deslocar ou apagar · Esc sai'} onClick={() => usarFerramenta('AJUSTAR')} />
+            <BotaoDoRibbon icone={Trash2} rotulo="Excluir ambiente" perigo disabled={motivoDoExcluir != null} ajuda={motivoDoExcluir ?? 'Tira nome, uso e unidade dos marcados'} onClick={excluirAmbientes} />
+          </GrupoDoRibbon>
+          <GrupoDoRibbon rotulo="Unidades">
+            <BotaoDoRibbon icone={Building2} rotulo="Trazer unidades do Empreendimento" disabled={motivoDoTrazer != null} ajuda={motivoDoTrazer ?? 'Escolha a torre e o andar do Empreendimento: as unidades entram no estudo já ligadas a ele'} onClick={() => setTrazendo(true)} />
+            <BotaoDoRibbon icone={DoorOpen} rotulo="Dividir pelas portas" disabled={motivoDaDivisao != null} ajuda={motivoDaDivisao ?? 'Marque na planta a área comum: os outros cômodos se agrupam pelas portas e passagens, um grupo por unidade'} onClick={abrirDivisao} />
+          </GrupoDoRibbon>
+          <GrupoDoRibbon rotulo="Usos">
+            <BotaoDoRibbon icone={Settings2} rotulo="Gerenciar usos" ajuda="Os usos da organização: nome, cor e quais aparecem na fileira" onClick={() => setGerenciando(true)} />
+          </GrupoDoRibbon>
+          <GrupoDoRibbon rotulo="Exibir">
+            <MenuExibir
+              grupos={[
+                [
+                  {
+                    chave: 'nomeOriginal',
+                    rotulo: 'Nome original do ambiente',
+                    icone: Tag,
+                    ligado: nomeOriginal,
+                    alternar: () => onAlternarNomeOriginal?.(),
+                    desabilitado: !onAlternarNomeOriginal,
+                    ajuda: 'Escreve na planta, abaixo do uso, o nome que o ambiente tem ("Ambiente 6", "Suíte master") — a mesma opção do Exibir da planta.',
+                  },
+                ],
+              ]}
+            />
+          </GrupoDoRibbon>
+        </Ribbon>
+        {ferramenta != null && (
+          <BarraDeOpcoes rotulo={ferramenta === 'DIVIDIR' ? 'Dividir ambiente' : ferramenta === 'CRIAR' ? 'Criar ambiente' : 'Ajustar separadores'}>
+            {ferramenta === 'CRIAR' && (
+              <div role="radiogroup" aria-label="Forma do ambiente novo" className="inline-flex h-8 items-center gap-0.5 rounded-[6px] border border-gray-300 bg-white p-0.5">
+                {FORMAS_DO_CRIAR.map((f) => {
+                  const motivo = f.id === 'PAREDES' && !onCriarRetangulo ? 'Indisponível nesta tela' : null;
+                  return (
+                    <span key={f.id} title={motivo ?? f.dica}>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={formaDoCriar === f.id}
+                        disabled={motivo != null}
+                        onClick={() => {
+                          setFormaDoCriar(f.id);
+                          setCriando(null);
+                        }}
+                        className="h-7 rounded-[4px] px-2 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-checked:bg-primary/10 aria-checked:text-primary"
+                      >
+                        {f.rotulo}
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+            {ferramenta === 'AJUSTAR' && (
+              <span title={separadores.length === 0 ? 'Clique num separador na planta para selecioná-lo' : 'Apaga os separadores selecionados (o mesmo que Delete na planta)'}>
+                <button type="button" disabled={separadores.length === 0} onClick={() => void apagarSeparadores()} className={BOTAO_DA_BARRA}>
+                  <Trash2 className="h-4 w-4" aria-hidden="true" /> Apagar separador
+                </button>
+              </span>
+            )}
+            <span title={onAlternarOrtogonal ? (ortogonal ? 'Trava 90° ligada: o traço trava em 90° · Shift libera · F8 alterna' : 'Trava 90° desligada: o traço segue o cursor · Shift trava · F8 alterna') : 'Indisponível nesta tela'}>
+              <button type="button" aria-pressed={ortogonal} disabled={!onAlternarOrtogonal} onClick={() => onAlternarOrtogonal?.()} className={BOTAO_DA_BARRA}>
+                <Grid3x3 className="h-4 w-4" aria-hidden="true" /> Trava 90°
+              </button>
+            </span>
+          </BarraDeOpcoes>
+        )}
+      </div>
+
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <label className="flex items-center gap-2 text-sm text-gray-700">
-          Pavimento
-          <select aria-label="Pavimento" value={levelId ?? ''} onChange={(e) => trocarPavimento(e.target.value)} className={`${CAMPO} w-56`}>
-            {pavimentos.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.nome}
-              </option>
-            ))}
-          </select>
-        </label>
         <p className="text-sm text-gray-600" aria-live="polite">
           {linhas.length} {linhas.length === 1 ? 'ambiente' : 'ambientes'} · <strong className="font-medium text-gray-800">{m2(areaTotal)} m²</strong>{' '}
           <span title="Soma das áreas úteis, medidas pela face interna">úteis</span>
@@ -1100,23 +1199,6 @@ export default function TelaAmbientes({
           )}
         </p>
         <p className="text-xs text-gray-600">Clique num cômodo na planta para marcar ou desmarcar a linha dele.</p>
-        <div className="ml-auto">
-          <MenuExibir
-            grupos={[
-              [
-                {
-                  chave: 'nomeOriginal',
-                  rotulo: 'Nome original do ambiente',
-                  icone: Tag,
-                  ligado: nomeOriginal,
-                  alternar: () => onAlternarNomeOriginal?.(),
-                  desabilitado: !onAlternarNomeOriginal,
-                  ajuda: 'Escreve na planta, abaixo do uso, o nome que o ambiente tem ("Ambiente 6", "Suíte master") — a mesma opção do Exibir da planta.',
-                },
-              ],
-            ]}
-          />
-        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Classificar o uso dos marcados">
@@ -1146,13 +1228,6 @@ export default function TelaAmbientes({
             {A_CLASSIFICAR}
           </button>
         </span>
-        <button
-          type="button"
-          onClick={() => setGerenciando(true)}
-          className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-        >
-          <Settings2 className="h-4 w-4" aria-hidden="true" /> Gerenciar usos
-        </button>
         <span className="ml-auto text-sm text-gray-600">
           {classificados} de {linhas.length} classificados
         </span>
@@ -1197,93 +1272,6 @@ export default function TelaAmbientes({
             </button>
           </span>
         )}
-        <span title={motivoDoTrazer ?? undefined}>
-          <button
-            type="button"
-            disabled={motivoDoTrazer != null}
-            onClick={() => setTrazendo(true)}
-            className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Building2 className="h-4 w-4" aria-hidden="true" /> Trazer unidades do Empreendimento
-          </button>
-        </span>
-        <span title={motivoDaDivisao ?? undefined}>
-          <button
-            type="button"
-            disabled={motivoDaDivisao != null}
-            onClick={abrirDivisao}
-            className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <DoorOpen className="h-4 w-4" aria-hidden="true" /> Dividir pelas portas
-          </button>
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Editar os ambientes">
-        <span className="text-sm font-medium text-gray-700">Ambientes:</span>
-        <span title={motivoDoDividir ?? 'Trace na planta a linha que divide o cômodo · Esc sai'}>
-          <button type="button" aria-pressed={ferramenta === 'DIVIDIR'} disabled={motivoDoDividir != null} onClick={() => usarFerramenta('DIVIDIR')} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
-            <Scissors className="h-4 w-4" aria-hidden="true" /> Dividir ambiente
-          </button>
-        </span>
-        <span title={motivoDoUnir ?? 'Une os marcados: tira o separador e, havendo parede, só o trecho entre eles'}>
-          <button type="button" disabled={motivoDoUnir != null} onClick={unir} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
-            <Combine className="h-4 w-4" aria-hidden="true" /> Unir ambientes
-          </button>
-        </span>
-        <span title={motivoDoCriar ?? 'Trace na planta o cômodo novo — de paredes ou só de separadores · Esc sai'}>
-          <button type="button" aria-pressed={ferramenta === 'CRIAR'} disabled={motivoDoCriar != null} onClick={() => usarFerramenta('CRIAR')} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
-            <SquarePlus className="h-4 w-4" aria-hidden="true" /> Criar ambiente
-          </button>
-        </span>
-        {ferramenta === 'CRIAR' && (
-          <div role="radiogroup" aria-label="Forma do ambiente novo" className="inline-flex h-8 items-center gap-0.5 rounded-[6px] border border-gray-300 bg-white p-0.5">
-            {FORMAS_DO_CRIAR.map((f) => {
-              const motivo = f.id === 'PAREDES' && !onCriarRetangulo ? 'Indisponível nesta tela' : null;
-              return (
-                <span key={f.id} title={motivo ?? f.dica}>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={formaDoCriar === f.id}
-                    disabled={motivo != null}
-                    onClick={() => {
-                      setFormaDoCriar(f.id);
-                      setCriando(null);
-                    }}
-                    className="h-7 rounded-[4px] px-2 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-checked:bg-primary/10 aria-checked:text-primary"
-                  >
-                    {f.rotulo}
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-        )}
-        <span title={motivoDoExcluir ?? 'Tira nome, uso e unidade dos marcados'}>
-          <button type="button" disabled={motivoDoExcluir != null} onClick={excluirAmbientes} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
-            <Trash2 className="h-4 w-4" aria-hidden="true" /> Excluir ambiente
-          </button>
-        </span>
-        <span title={motivoDoAjustar ?? 'Selecione um separador na planta para mover a ponta, deslocar ou apagar · Esc sai'}>
-          <button type="button" aria-pressed={ferramenta === 'AJUSTAR'} disabled={motivoDoAjustar != null} onClick={() => usarFerramenta('AJUSTAR')} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
-            <Spline className="h-4 w-4" aria-hidden="true" /> Ajustar separadores
-          </button>
-        </span>
-        {ferramenta === 'AJUSTAR' && (
-          <span title={separadores.length === 0 ? 'Clique num separador na planta para selecioná-lo' : 'Apaga os separadores selecionados (o mesmo que Delete na planta)'}>
-            <button type="button" disabled={separadores.length === 0} onClick={() => void apagarSeparadores()} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
-              <Trash2 className="h-4 w-4" aria-hidden="true" /> Apagar separador
-            </button>
-          </span>
-        )}
-        {ferramenta != null && (
-          <span title={onAlternarOrtogonal ? (ortogonal ? 'Trava 90° ligada: o traço trava em 90° · Shift libera · F8 alterna' : 'Trava 90° desligada: o traço segue o cursor · Shift trava · F8 alterna') : 'Indisponível nesta tela'}>
-            <button type="button" aria-pressed={ortogonal} disabled={!onAlternarOrtogonal} onClick={() => onAlternarOrtogonal?.()} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
-              <Grid3x3 className="h-4 w-4" aria-hidden="true" /> Trava 90°
-            </button>
-          </span>
-        )}
       </div>
 
       <div className="flex items-stretch gap-4">
@@ -1307,10 +1295,19 @@ export default function TelaAmbientes({
           className={`relative min-w-0 flex-1 overflow-hidden rounded-[10px] border border-gray-200 bg-white ${plantaRecolhida ? 'hidden' : ''}`}
           style={ALTURA_DO_CORPO}
         >
-          <span className="absolute left-2 top-2 z-10" title={divisao ? 'A divisão pelas portas marca a área comum na planta — termine ou cancele antes de recolher' : 'Recolher a planta — a lista ocupa a tela'}>
+          <span
+            className="absolute left-2 top-2 z-10"
+            title={
+              divisao
+                ? 'A divisão pelas portas marca a área comum na planta — termine ou cancele antes de recolher'
+                : listaRecolhida
+                  ? 'A lista está recolhida — mostre a lista antes de recolher a planta'
+                  : 'Recolher a planta — a lista ocupa a tela'
+            }
+          >
             <button
               type="button"
-              disabled={divisao != null}
+              disabled={divisao != null || listaRecolhida}
               onClick={() => {
                 // Não se traça sem ver a planta: recolher sai da ferramenta.
                 setPlantaRecolhida(true);
@@ -1324,6 +1321,22 @@ export default function TelaAmbientes({
               <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
             </button>
           </span>
+          {!listaRecolhida && (
+            <span
+              className="absolute right-2 top-2 z-10"
+              title={divisao ? 'A divisão pelas portas acontece na lista — termine ou cancele antes de recolher' : 'Recolher a lista — a planta ocupa a tela'}
+            >
+              <button
+                type="button"
+                disabled={divisao != null}
+                onClick={() => setListaRecolhida(true)}
+                aria-label="Recolher a lista"
+                className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-gray-200 bg-white/95 text-gray-600 shadow-sm enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <PanelRightClose className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </span>
+          )}
           <BlueprintCanvas
             {...camadas}
             model={model}
@@ -1360,7 +1373,7 @@ export default function TelaAmbientes({
         <div
           ref={colunaDaListaRef}
           data-testid="coluna-da-lista"
-          className={`relative flex flex-col gap-2 pl-2 ${plantaRecolhida ? 'min-w-0 flex-1' : 'shrink-0'}`}
+          className={`relative flex flex-col gap-2 pl-2 ${plantaRecolhida ? 'min-w-0 flex-1' : 'shrink-0'} ${listaRecolhida ? 'hidden' : ''}`}
           style={plantaRecolhida ? ALTURA_DO_CORPO : { ...ALTURA_DO_CORPO, width: larguraDaLista }}
         >
           {!plantaRecolhida && <Puxador />}
@@ -1489,6 +1502,20 @@ export default function TelaAmbientes({
           />
         </div>
         </div>
+        {/* Recolhida, a lista fica MONTADA (escondida): a busca, o filtro e a rolagem voltam como estavam. */}
+        {listaRecolhida && (
+          <div data-testid="lista-recolhida" className="flex w-10 shrink-0 flex-col items-center rounded-[10px] border border-gray-200 bg-white py-2" style={ALTURA_DO_CORPO}>
+            <button
+              type="button"
+              onClick={() => setListaRecolhida(false)}
+              aria-label="Mostrar a lista"
+              title="Mostrar a lista"
+              className="flex h-8 w-8 items-center justify-center rounded-[6px] text-gray-600 hover:bg-gray-100"
+            >
+              <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
 
       {trazendo && empreendimento && (

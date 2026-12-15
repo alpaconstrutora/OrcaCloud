@@ -127,8 +127,11 @@ function montar(o: Opcoes = {}) {
   return spies;
 }
 
-const expandir = async (nome: string) =>
-  userEvent.click(screen.getByRole('button', { name: `Expandir as plantas de fundo de ${nome}` }));
+/** Abre os detalhes do pavimento (14/12/2026: a seta é a dos detalhes; o ativo já nasce aberto). */
+const expandir = async (nome: string) => {
+  const seta = screen.getByRole('button', { name: new RegExp(`^(Expandir|Recolher) detalhes de ${nome}$`) });
+  if (seta.getAttribute('aria-expanded') !== 'true') await userEvent.click(seta);
+};
 
 beforeEach(() => {
   confirmar.mockReset();
@@ -136,16 +139,15 @@ beforeEach(() => {
 });
 
 describe('PainelPavimentos · seta e ícone de quem tem fundo', () => {
-  it('pavimento COM prancha tem seta e ícone; SEM prancha, nenhum dos dois', () => {
+  it('pavimento COM prancha tem o ícone; SEM prancha, não (a seta dos detalhes todos têm)', () => {
     montar();
-    expect(screen.getByRole('button', { name: 'Expandir as plantas de fundo de Térreo' })).toBeInTheDocument();
     expect(screen.getByTestId('tem-fundo-L0')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /plantas de fundo de Superior/ })).toBeNull();
     expect(screen.queryByTestId('tem-fundo-L1')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Expandir detalhes de Superior' })).toBeInTheDocument();
   });
 
-  it('fechado por padrão; a seta abre as pranchas daquele pavimento', async () => {
-    montar();
+  it('fechado, o pavimento não mostra as pranchas; a seta abre as daquele pavimento', async () => {
+    montar({ nivelAtivoId: 'L1' });
     expect(screen.queryByText('Térreo aprovado')).toBeNull();
     await expandir('Térreo');
     const lista = screen.getByRole('list', { name: 'Plantas de fundo de Térreo' });
@@ -307,12 +309,12 @@ describe('PainelPavimentos · remover pede confirmação', () => {
 });
 
 describe('PainelPavimentos · pavimento tipo e sem pavimento', () => {
-  it('CÓPIA sem prancha própria não repete as sublinhas: diz que usa a do tipo', () => {
+  it('CÓPIA sem prancha própria não repete as sublinhas: diz que usa a do tipo', async () => {
     const tipo = nivel('T', 'Tipo', 2800);
     const copia = nivel('C', 'Tipo 2', 5600, { tipoDeId: 'T' });
     montar({ levels: [TERREO, tipo, copia], pranchas: [prancha('pt', 'T', { nome: 'Planta tipo' })] });
-    expect(screen.getByRole('button', { name: 'Expandir as plantas de fundo de Tipo' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Expandir as plantas de fundo de Tipo 2' })).toBeNull();
+    await expandir('Tipo 2');
+    expect(screen.queryByRole('list', { name: 'Plantas de fundo de Tipo 2' })).toBeNull();
     expect(screen.getByTestId('fundo-do-tipo-C')).toHaveTextContent('planta de fundo do tipo Tipo');
   });
 

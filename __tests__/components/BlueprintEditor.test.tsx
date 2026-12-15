@@ -583,10 +583,11 @@ describe('BlueprintEditor · ações oferecidas', () => {
     expect(botao(/^selecionar$/i)).toBeInTheDocument();
     // Nasce com a Parede ativa — o editor abre pronto para desenhar.
     expect(botaoComponentes()).toHaveTextContent('Parede');
-    // O painel lateral é navegador + propriedades desde 13/09/2026; a seção
-    // "Ambientes" nasce aberta dentro do navegador.
+    // O painel lateral é navegador + propriedades desde 13/09/2026. Desde 14/12/2026 os ambientes moram nos
+    // detalhes do pavimento ativo (que nasce aberto) — a seção "Ambientes" saiu.
     expect(screen.getByRole('region', { name: /navegador/i })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: /^ambientes$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /^ambientes$/i })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Abrir tela Ambientes' })).toBeInTheDocument();
   });
 
   it('⚠️ 23/10/2026 — aba "Preferências" da Planta: "O que exibir" abre a gaveta com a Elétrica (Tela | Prancha)', async () => {
@@ -1139,8 +1140,8 @@ describe('BlueprintEditor · quantitativos', () => {
     // tela). O que continua valendo é a tese — ver o quantitativo não pode
     // custar a lista de ambientes.
     await montar();
-    const secAmb = cabecalhoDaSecao(/ambientes/i);
-    expect(secAmb).toHaveAttribute('aria-expanded', 'true');
+    // 14/12/2026: Ambientes mora nos detalhes do pavimento ativo (a seção saiu do painel).
+    await screen.findByRole('button', { name: 'Abrir tela Ambientes' });
 
     const tela = await abrirTelaDeQuantitativos();
     // A tela toma o lugar do editor (ribbon inclusive): nada de dialog nem dock.
@@ -1150,7 +1151,7 @@ describe('BlueprintEditor · quantitativos', () => {
     await userEvent.setup().click(within(tela).getByRole('button', { name: /voltar ao editor/i }));
     expect(document.querySelector('[data-tela="quantitativos"]')).toBeNull();
     expect(botao(/^quantitativos$/i)).toHaveAttribute('aria-pressed', 'false');
-    expect(cabecalhoDaSecao(/ambientes/i)).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Abrir tela Ambientes' })).toBeInTheDocument();
 
     await userEvent.setup().click(botao(/^conflitos/i));
     expect(screen.getByRole('dialog')).toHaveTextContent(/conflitos/i);
@@ -1400,6 +1401,8 @@ describe('BlueprintEditor · quantitativos', () => {
     await user.click(screen.getByRole('button', { name: /^repetir$/i }));
     expect(await screen.findByRole('radio', { name: 'Editar Térreo 1' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Editar Térreo 2' })).toBeInTheDocument();
+    // 14/12/2026: uma linha por pavimento — "cópia de" mora nos detalhes (a seta).
+    for (const n of ['Térreo 1', 'Térreo 2']) await user.click(screen.getByRole('button', { name: `Expandir detalhes de ${n}` }));
     expect(screen.getAllByText(/cópia de/)).toHaveLength(2);
     expect(screen.getByText(/pavimento tipo de 2 pavimento/)).toBeInTheDocument();
     // A cópia tem as 2 paredes; a faixa aparece ao ativá-la; "desvincular" a tira.
@@ -1408,7 +1411,7 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(faixa).toHaveTextContent(/Térreo 1.*cópia viva do pavimento tipo.*Térreo/);
     // 07/12/2026: o separador também vem do tipo (antes não propagava e se editava na cópia).
     expect(faixa).toHaveTextContent(/separadores/);
-    expect(screen.getByText(/Térreo 1/, { selector: 'p' }).parentElement).toHaveTextContent(/2 parede\(s\)/);
+    expect(screen.getByRole('button', { name: /detalhes de Térreo 1$/ }).closest('li')).toHaveTextContent(/2 parede\(s\)/);
     await user.click(within(faixa).getByRole('button', { name: /^desvincular$/i }));
     expect(screen.queryByTestId('faixa-pavimento-vinculado')).toBeNull();
     expect(screen.getAllByText(/cópia de/)).toHaveLength(1);
@@ -4035,7 +4038,7 @@ describe('BlueprintEditor · caminho para o orçamento (RF-122)', () => {
     const drawer = await abrirRelatorio(/^orçamento$/i);
     expect(drawer).toHaveTextContent(/orçamento/i);
     expect(botao(/^orçamento$/i)).toHaveAttribute('aria-pressed', 'true');
-    expect(cabecalhoDaSecao(/ambientes/i)).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Abrir tela Ambientes' })).toBeInTheDocument();
   });
 
   it('estudo sem obra vinculada avisa antes de o usuário montar o de-para', async () => {
@@ -7151,13 +7154,15 @@ describe('BlueprintEditor · armadura no painel do grupo', () => {
 describe('BlueprintEditor · seções do painel ordenáveis', () => {
   const ordem = () => [...document.querySelectorAll('[data-secao-ordenavel]')].map((el) => el.getAttribute('data-secao-ordenavel'));
 
-  it('nasce Pavimentos · Camadas · Componentes · Ambientes, respeita a ordem salva e ignora id desconhecido', async () => {
-    localStorage.setItem('blueprint:ordemDasSecoes', JSON.stringify(['ambientes', 'nada', 'pavimentos']));
+  it('nasce Pavimentos · Camadas · Componentes · Biblioteca, respeita a ordem salva e ignora id desconhecido', async () => {
+    // 'ambientes' guardado por quem usou o painel antes de 14/12/2026 (a seção foi para dentro do pavimento) é
+    // um id desconhecido como outro qualquer.
+    localStorage.setItem('blueprint:ordemDasSecoes', JSON.stringify(['camadas', 'ambientes', 'nada', 'pavimentos']));
     await montar();
     // Seção que a ordem salva não conhece entra no fim, na ordem de fábrica (Camadas, 04/10/2026;
     // Biblioteca, F9 de 11/10/2026).
-    expect(ordem()).toEqual(['ambientes', 'pavimentos', 'camadas', 'componentes', 'biblioteca']);
-    expect(screen.getAllByRole('button', { name: /arrastar a seção/i })).toHaveLength(5);
+    expect(ordem()).toEqual(['camadas', 'pavimentos', 'componentes', 'biblioteca']);
+    expect(screen.getAllByRole('button', { name: /arrastar a seção/i })).toHaveLength(4);
   });
 
   // O arrasto em si não se prova em jsdom (o dnd-kit precisa de geometria
@@ -8656,11 +8661,9 @@ describe('BlueprintEditor · guarda-corpo que não encosta', () => {
     await montar();
     const user = userEvent.setup();
 
-    const secao = document.querySelector<HTMLButtonElement>('button[aria-controls="secao-ambientes-corpo"]')!;
-    expect(secao).toBeTruthy();
-    if (secao.getAttribute('aria-expanded') === 'false') await user.click(secao);
-
+    // 14/12/2026: o aviso mora nos detalhes do pavimento ativo (que nasce aberto); a linha fechada mostra ⚠ N.
     const aviso = await screen.findByTestId('guarda-corpos-soltos');
+    expect(within(screen.getByTestId('ambientes-' + t)).getByTestId('guarda-corpos-soltos')).toBe(aviso);
     expect(aviso).toHaveTextContent('1 ponta(s) de guarda-corpo sem encostar');
     // A folga medida, em milímetro — o número que o usuário não via.
     expect(aviso).toHaveTextContent('163 mm');

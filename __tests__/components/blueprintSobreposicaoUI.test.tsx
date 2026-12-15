@@ -94,6 +94,15 @@ vi.mock('../../services/preferenciasService', () => ({
   },
 }));
 
+// Regras e tabelas da organização: sem dublê, iam ao banco de verdade e respondiam DEPOIS do fim do teste — o
+// `setState` caía num jsdom já desmontado ("window is not defined") e o CI saía vermelho com todos os testes verdes.
+vi.mock('../../services/blueprintRuleSetService', () => ({
+  blueprintRuleSetService: { list: vi.fn(async () => []), save: vi.fn(async () => ({})) },
+}));
+vi.mock('../../services/blueprintTabelaService', () => ({
+  blueprintTabelaService: { list: vi.fn(async () => []), create: vi.fn(async () => ({})), update: vi.fn(async () => ({})), remove: vi.fn(async () => {}) },
+}));
+
 vi.mock('../../services/blueprintKitService', () => ({
   listarKits: vi.fn(async () => []),
   salvarKit: vi.fn(),

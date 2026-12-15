@@ -34,10 +34,11 @@ const DO_CATALOGO = [
   { code: 'VID-KG', description: 'Vidro a granel', unit: 'KG', price: 1 },
 ];
 vi.mock('../../components/DatabasePickerModal', () => ({
-  default: ({ isOpen, title, onSelect }: { isOpen: boolean; title?: string; onSelect: (i: unknown) => void }) =>
+  default: ({ isOpen, title, termoInicial, onSelect }: { isOpen: boolean; title?: string; termoInicial?: string; onSelect: (i: unknown) => void }) =>
     isOpen ? (
       <div data-testid="catalogo-dublê">
         <p>{title}</p>
+        <p>{`busca: ${termoInicial}`}</p>
         {DO_CATALOGO.map((i) => (
           <button key={i.code} type="button" onClick={() => onSelect(i)}>{`escolher ${i.code}`}</button>
         ))}
@@ -495,7 +496,7 @@ describe('TelaLevantamentoDaPlanta', () => {
   });
 
   it('F3c — medida com dois itens no de-para: pergunta qual item trocar, e o catálogo abre para ele', async () => {
-    const CONTRAPISO = { code: 'CPISO', description: 'Contrapiso', unit: 'M2', price: 1 };
+    const CONTRAPISO = { code: 'CPISO', description: 'Contrapiso, argamassa traço 1:4', unit: 'M2', price: 1 };
     preverLancamentos.mockResolvedValue({
       ...PREVIA,
       mapeamentos: [...PREVIA.mapeamentos, { id: 'm2', medida: 'PISO', active: true, item_code: 'CPISO' }],
@@ -511,6 +512,8 @@ describe('TelaLevantamentoDaPlanta', () => {
     expect(dialogo).toHaveTextContent('Qual item trocar?');
     await userEvent.click(within(dialogo).getByRole('button', { name: /CPISO — Contrapiso/ }));
     expect(await screen.findByTestId('catalogo-dublê')).toHaveTextContent('Trocar CPISO — Contrapiso');
+    // A busca começa pelas duas primeiras palavras, sem a pontuação (achado da conferência de tela, 15/12).
+    expect(screen.getByTestId('catalogo-dublê')).toHaveTextContent('busca: Contrapiso argamassa');
     await userEvent.click(screen.getByRole('button', { name: 'escolher VID-8' }));
     await waitFor(() => expect(trocar).toHaveBeenCalledTimes(1));
     const [troca, ids] = trocar.mock.calls[0] as unknown as [{ tipo: string; de: string; para: { code: string } }, Set<string>];

@@ -772,6 +772,20 @@ const JANELA_MAX_MM = 4000;
 const PORTA_ABRIR_MAX_MM = 1600;
 /** A folha de correr é desenhada FORA do corpo da parede, paralela a ela: a que distância procurar. */
 const CORRER_FORA_MAX_MM = 500;
+/**
+ * PORTA DE CORRER COM A FOLHA ESTACIONADA (15/12/2026, caso real Garden — camadas "Porta de Deslizar" e "PORTA DE
+ * CORRER"): a porta desenhada ABERTA, a folha (retângulo de 5 cm) parada rente à parede, sobre ela, ao lado do vão —
+ * cobre pouco ou nada do buraco, e a regra dos ≥ 60% não a via. `t0..t1` é o traço medido ao longo do eixo, com o vão
+ * em `0..largura`: a folha começa sobre a parede (atrás de uma ponta), chega até essa ponta e entra no máximo metade
+ * do vão, com o comprimento de uma folha para ESTE vão (80% a 150% da largura). `nasDuasPontas`: o buraco entre dois
+ * trechos alinhados tem parede dos dois lados, e a folha pode estar parada em qualquer um.
+ */
+function folhaEstacionadaNoVao(t0: number, t1: number, largura: number, nasDuasPontas: boolean): boolean {
+  const L = t1 - t0;
+  if (L < 0.8 * largura || L > 1.5 * largura) return false;
+  if (t0 < 0 && t1 >= -NA_FACE_MM && t1 <= largura / 2) return true;
+  return nasDuasPontas && t1 > largura && t0 <= largura + NA_FACE_MM && t0 >= largura / 2;
+}
 
 export interface ParedeComAberturas extends ParedeDoDxf {
   aberturas: AberturaLida[];
@@ -1281,6 +1295,7 @@ export function aberturasDoDxf(
         // real em portas de correr. A folha de correr é desenhada na camada da esquadria; é isso que a
         // separa de uma linha de piso que passa ali por acaso.
         let cobertura = 0;
+        let estacionada = false;
         for (const s of tracos) {
           if (!camadaDePorta(s.camada) && !(s.bloco && NOME_DE_PORTA.test(s.bloco))) continue;
           if (Math.abs(s.ux * v.ux + s.uy * v.uy) < 0.99985) continue;
@@ -1288,11 +1303,12 @@ export function aberturasDoDxf(
           const lb = local(s.b);
           const nMed = (la.n + lb.n) / 2;
           if (Math.abs(nMed) < meiaEsp - 20 || Math.abs(nMed) > meiaEsp + CORRER_FORA_MAX_MM) continue;
+          if (folhaEstacionadaNoVao(Math.min(la.t, lb.t), Math.max(la.t, lb.t), v.larguraMm, true)) estacionada = true;
           const t0 = Math.max(0, Math.min(la.t, lb.t));
           const t1 = Math.min(v.larguraMm, Math.max(la.t, lb.t));
           if (t1 - t0 > cobertura) cobertura = t1 - t0;
         }
-        if (cobertura < 0.6 * v.larguraMm) return false;
+        if (cobertura < 0.6 * v.larguraMm && !estacionada) return false;
         // Arco de folha por perto (mesmo sem casar com este vão) = porta de abrir mal lida, não correr.
         const meioDoVao = { x: (v.inicio.x + v.fim.x) / 2, y: (v.inicio.y + v.fim.y) / 2 };
         return !arcos.some((a) => dist(a.c, meioDoVao) < v.larguraMm);
@@ -1948,6 +1964,7 @@ export function aberturasDoDxf(
     alturaPorta,
     tampas,
     vaoLivreMaxMm: hip.vaoLivreMaxMm,
+    linhas: hip.reconhecerSimbolos ? leitura.segmentos.map((q) => ({ a: { x: q.a.x * mmPorUnidade, y: q.a.y * mmPorUnidade }, b: { x: q.b.x * mmPorUnidade, y: q.b.y * mmPorUnidade } })) : [],
   });
   // As paredes que `vaosNoCanto` cria (a da janela até a parede, 04/12/2026: J67 do tipo v3) chegam DEPOIS do
   // fechamento de cantos: as pontas que param na face delas ficavam soltas. Segunda passada, depois de cortar
@@ -2156,6 +2173,8 @@ function cobertura(intervalos: readonly [number, number][]): number {
 /** Janela até a parede que passa: até a largura de uma esquadria de varanda (2,98 m na prancha do tipo). */
 const JANELA_ATE_A_PAREDE_MAX_MM = 3000;
 const NA_FACE_MM = 25;
+/** A frente de bancada que fecha entre duas paredes (ver `frenteDeBancada` em `vaosNoCanto`). */
+const FRENTE_DE_BANCADA_MAX_MM = 1500;
 
 export function vaosNoCanto(
   paredes: ParedeComAberturas[],
@@ -2176,6 +2195,8 @@ export function vaosNoCanto(
     tampas?: readonly { a: Ponto; b: Ponto; ux: number; uy: number }[];
     /** O teto de vão livre das hipóteses (0 = não cria vão livre nenhum). */
     vaoLivreMaxMm?: number;
+    /** Todos os traços do desenho, de qualquer camada, em mm (ver `frenteDeBancada`). */
+    linhas?: readonly { a: Ponto; b: Ponto }[];
   },
 ): ParedeComAberturas[] {
   const saida = paredes.map((p) => ({ ...p, a: { ...p.a }, b: { ...p.b }, aberturas: p.aberturas.map((ab) => ({ ...ab })) }));
@@ -2200,6 +2221,46 @@ export function vaosNoCanto(
       const nb = -(s.b.x - E.x) * uy + (s.b.y - E.y) * ux;
       return Math.abs(t) <= 10 && Math.max(Math.abs(na), Math.abs(nb)) <= espessura / 2 + 5 && Math.abs(na - nb) >= 0.8 * espessura;
     });
+  /**
+   * A ponta `E` de `p` é o canto da FRENTE DE UMA BANCADA (15/12/2026, caso real Garden): da tampa sai, na mesma reta,
+   * um traço para fora da parede que FECHA noutra parede em até 1,5 m — a bancada entre duas laterais. A lateral não é
+   * batente de vão nenhum. A frente de um balcão comprido que só passa pela ponta (a lavanderia do tipo, 3,7 m) não conta.
+   */
+  const frenteDeBancada = (i: number, E: Ponto, ux: number, uy: number, espessura: number) =>
+    (simbolo?.linhas ?? []).some((s) => {
+      const t = (q: Ponto) => (q.x - E.x) * ux + (q.y - E.y) * uy;
+      if (Math.max(Math.abs(t(s.a)), Math.abs(t(s.b))) > 10) return false;
+      const n = (q: Ponto) => -(q.x - E.x) * uy + (q.y - E.y) * ux;
+      const [perto, longe] = Math.abs(n(s.a)) <= Math.abs(n(s.b)) ? [s.a, s.b] : [s.b, s.a];
+      if (Math.abs(n(perto)) > espessura / 2 + 10 || Math.abs(n(longe)) <= espessura / 2 + 50) return false;
+      if (dist(perto, longe) > FRENTE_DE_BANCADA_MAX_MM) return false;
+      // Medido até o CORPO da outra parede (o eixo estendido de meia espessura nas pontas): a frente costuma fechar
+      // no canto de fora de um L — a caixa ao lado da bancada da varanda do Garden.
+      return saida.some((o, k) => {
+        if (k === i) return false;
+        const eo = eixo(o);
+        const m = o.espessuraMm / 2;
+        return distSeg(longe, { x: o.a.x - eo.ux * m, y: o.a.y - eo.uy * m }, { x: o.b.x + eo.ux * m, y: o.b.y + eo.uy * m }) <= m + 10;
+      });
+    });
+  /**
+   * A folha de correr ESTACIONADA atrás da ponta `E` (ver `folhaEstacionadaNoVao`): traço de CORRER paralelo, dentro
+   * da faixa da parede. Devolve os nomes (camada/bloco) ou null.
+   */
+  const folhaEstacionada = (E: Ponto, ux: number, uy: number, espessura: number, largura: number): { camada: string; bloco?: string }[] | null => {
+    const faixa = espessura / 2 + 50 + NA_FACE_MM;
+    const nomes: { camada: string; bloco?: string }[] = [];
+    for (const s of simbolo?.tracos ?? []) {
+      if (s.esq !== 'correr' || Math.abs(s.ux * ux + s.uy * uy) < 0.99985) continue;
+      const n = (q: Ponto) => -(q.x - E.x) * uy + (q.y - E.y) * ux;
+      if (Math.abs(n(s.a)) > faixa || Math.abs(n(s.b)) > faixa) continue;
+      const ta = (s.a.x - E.x) * ux + (s.a.y - E.y) * uy;
+      const tb = (s.b.x - E.x) * ux + (s.b.y - E.y) * uy;
+      if (!folhaEstacionadaNoVao(Math.min(ta, tb), Math.max(ta, tb), largura, false)) continue;
+      nomes.push({ camada: s.camada, ...(s.bloco ? { bloco: s.bloco } : {}) });
+    }
+    return nomes.length > 0 ? nomes : null;
+  };
   const usadas = new Set<string>();
   /** A ponta `lado` de `p` vai para `alvo`, ao longo do próprio eixo; aberturas acompanham a ponta `a`. */
   const moverPonta = (p: ParedeComAberturas, lado: 'a' | 'b', alvo: Ponto) => {
@@ -2333,10 +2394,17 @@ export function vaosNoCanto(
             // deixa um vão livre. Sem a tampa a ponta não é fim de parede desenhado, e nada se inventa.
             // Vale também com a ALINHADA de outra espessura à frente (05/12, conferido na prefeitura: a linha de parede
             // que muda de 20 para 15 cm com o buraco da porta no meio — 3 vãos de 900 e 2 de 1260, planta sem porta).
-            if (pontaDeQ === null && pontaSolta && paredeDeVerdade && largura >= VAO_LIVRE_NA_FACE_MIN_MM && largura <= Math.min(VAO_NO_CANTO_MAX_MM, simbolo.vaoLivreMaxMm ?? Infinity) && tampada(E, ux, uy, p.espessuraMm)) melhor = { j, ladoQ: null, C, tc, largura };
+            // 15/12/2026 (Garden): e nunca da lateral de uma bancada (`frenteDeBancada`) — a de 60 cm da varanda virava
+            // parede esticada até a fachada com um vão livre de 1 m.
+            if (pontaDeQ === null && pontaSolta && paredeDeVerdade && largura >= VAO_LIVRE_NA_FACE_MIN_MM && largura <= Math.min(VAO_NO_CANTO_MAX_MM, simbolo.vaoLivreMaxMm ?? Infinity) && tampada(E, ux, uy, p.espessuraMm) && !frenteDeBancada(i, E, ux, uy, p.espessuraMm)) melhor = { j, ladoQ: null, C, tc, largura };
             continue;
           }
-          if (intervalos.length < 2 || cobertura(intervalos) < 0.6 * largura) continue;
+          if (intervalos.length < 2 || cobertura(intervalos) < 0.6 * largura) {
+            // A folha de correr estacionada ao lado do vão cobre pouco dele (15/12/2026): é porta de correr mesmo assim.
+            const folha = pontaDeQ === null && pontaSolta ? folhaEstacionada(E, ux, uy, p.espessuraMm, largura) : null;
+            if (folha) melhor = { j, ladoQ: null, C, tc, largura, tipo: 'correr', nomesDeCorrer: folha };
+            continue;
+          }
           // A HIERARQUIA (ver `esquadriaDoTraco` em `aberturasDoDxf`): o nome escrito vence a camada.
           // "PORTA - P4" (2 m, camada PORTAS) virava janela neste caso, na prancha do tipo.
           const pelo = (k: string) => declarados.has(`nome:${k}`) || (!['nome:correr', 'nome:porta', 'nome:janela'].some((x) => declarados.has(x)) && declarados.has(`camada:${k}`));
@@ -2345,6 +2413,11 @@ export function vaosNoCanto(
         }
       }
       if (!melhor) continue;
+      // Vão livre (no canto ou na face) com a folha de correr estacionada ao lado: é a porta de correr dele.
+      if (!melhor.tipo && simbolo) {
+        const folha = folhaEstacionada(E, ux, uy, p.espessuraMm, melhor.largura);
+        if (folha) melhor = { ...melhor, tipo: 'correr', nomesDeCorrer: folha };
+      }
       const achado = melhor;
       // Nada atravessando o caminho da ponta até a face de `q` (o próprio vão).
       const fimLivre = { x: E.x + ux * (melhor.largura - 1), y: E.y + uy * (melhor.largura - 1) };

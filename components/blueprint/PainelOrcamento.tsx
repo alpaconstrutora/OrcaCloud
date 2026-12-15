@@ -1,59 +1,44 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ExternalLink, Trash2 } from 'lucide-react';
 import type { BlueprintStudy } from '../../types/blueprint';
-import { GRUPO_DAS_PARTES_DA_ESCADA, GRUPO_DAS_PARTES_DA_ESQUADRIA, GRUPO_DAS_PECAS_DO_GUARDA_CORPO, MEDIDAS, MEDIDA_POR_ID, familiaDaLinha, type MapeamentoOrcamento } from '../../utils/blueprintBudget';
+import { MEDIDAS, MEDIDA_POR_ID, type MapeamentoOrcamento } from '../../utils/blueprintBudget';
 import { ROTULO_DO_ESTADO, termoDeBuscaDaMedida } from '../../utils/blueprintCoberturaOrcamento';
 import DatabasePickerModal from '../DatabasePickerModal';
 import PainelComposicoesDePeca from './PainelComposicoesDePeca';
+import { listOrcamentosDaOrganizacao, listSnapshots, setStudyProject } from '../../services/blueprintService';
 import {
-  listOrcamentosDaOrganizacao,
-  listSnapshots,
-  recordAudit,
-  setStudyProject,
-} from '../../services/blueprintService';
-import {
-  aplicarNoProjeto,
   confirmarSugestoes,
   deleteMapping,
   eapDoOrcamento,
-  linhasQueSaemComVinculo,
   listMappings,
-  orcamentoFechado,
   preverLancamentos,
   referenciaDoOrcamento,
   saveMapping,
   sugerirDePara,
-  type LinhaQueSaiComVinculo,
   type SugestaoConfirmada,
   type PreviaOrcamento,
-  type VinculoDaLinha,
 } from '../../services/blueprintBudgetService';
-import { useConfirm } from '../ui/confirm';
 import SugestoesDoDePara from './SugestoesDoDePara';
 import { etapaNaEap, type ResultadoDaSugestao } from '../../utils/blueprintSugestaoDeItem';
-import type { BudgetEntry, WBSGroup } from '../../types';
+import type { WBSGroup } from '../../types';
 import { carregarDestinoDaPlanta, type DestinoDaPlanta } from '../../services/blueprintDestinoDoOrcamento';
 import { criarOrcamentoDaObra } from '../../services/orcamentoDaObraService';
 
-/** Os grupos que SOMAM a outra linha (partes, peças) saem em blocos próprios, nesta ordem, depois das linhas comuns —
- * o bloco separado deixa uma contagem dobrada visível antes de aplicar. */
-const GRUPOS_EM_BLOCO_PROPRIO: readonly string[] = [GRUPO_DAS_PARTES_DA_ESQUADRIA, GRUPO_DAS_PECAS_DO_GUARDA_CORPO, GRUPO_DAS_PARTES_DA_ESCADA];
-
 /**
- * RF-122 — de-para e envio para o orçamento da obra.
+ * RF-122 — o destino da planta e o de-para dos itens.
  *
- * Duas etapas separadas de propósito: PREVER e depois APLICAR. Mandar linha para
- * o orçamento de uma obra não se desfaz com um clique, e a divergência que mais
- * importa — unidade do item incompatível com a dimensão da medida — precisa
- * aparecer ANTES, não depois. Por isso a prévia dá às recusas o mesmo destaque
- * que dá às linhas geradas.
+ * F3b dos 5 níveis (15/12/2026): o ENVIO saiu daqui. As linhas vão ao orçamento pela tela "Levantamento da Planta",
+ * dentro do orçamento — marcadas uma a uma, as medidas por nível e os itens do desenho (camadas, esquadrias, peças) —,
+ * e este painel fica com o que é da planta: para qual orçamento ela manda, o de-para (medida → item do catálogo), a
+ * sugestão de itens, as composições por peça e a prévia (recusas e cobertura; na Planta, o custo da peça selecionada).
+ * Na Planta, "Abrir no orçamento" leva à tela.
  */
 export default function PainelOrcamento({
   study,
   revisao,
   dirty,
   onPrevia,
-  noEditor,
+  onAbrirNoOrcamento,
 }: {
   study: BlueprintStudy;
   revisao: number;
@@ -66,25 +51,13 @@ export default function PainelOrcamento({
    */
   onPrevia?: (p: PreviaOrcamento | null) => void;
   /**
-   * F4: aberto pelo botão "Planta" do orçamento (BudgetEditor). "Aplicar" grava no ESTADO do editor, e o
-   * salvamento dele leva ao banco — gravar direto no banco com o editor aberto perderia para o auto-save,
-   * que regrava o orçamento que está na tela. Só aplica no orçamento aberto (`orcamentoId`).
+   * Na Planta: abre o orçamento de destino já na tela "Levantamento da Planta" (é lá que as linhas vão ao orçamento).
+   * Ausente quando o painel já está dentro do orçamento.
    */
-  noEditor?: {
-    orcamentoId: string;
-    aplicar: (novas: BudgetEntry[], studyId: string) => { removidas: number; adicionadas: number };
-  };
+  onAbrirNoOrcamento?: (orcamentoId: string) => void;
 }) {
   const [mapeamentos, setMapeamentos] = useState<MapeamentoOrcamento[]>([]);
   const [previa, setPrevia] = useState<PreviaOrcamento | null>(null);
-  /**
-   * F3 dos 5 níveis (15/12/2026): daqui só vai a família DIRETA — o que o desenho já diz o item (camadas, esquadrias,
-   * peças, componentes, instalações). As medidas do DE-PARA vão pela tela "Levantamento da Planta" do orçamento, linha a
-   * linha e por nível; enviá-las daqui, inteiras, apagaria o nível escolhido lá.
-   */
-  const diretas = useMemo(() => previa?.entries.filter((e) => familiaDaLinha(String(e.id), study.id) === 'DIRETO') ?? [], [previa, study.id]);
-  const doDePara = (previa?.entries.length ?? 0) - diretas.length;
-  const totalDasDiretas = diretas.reduce((s, e) => s + e.quantity * (e.sinapiItem?.price ?? 0), 0);
   // Recusa = nenhuma linha gerada; parcial = a linha saiu com parte da medida fora (a rampa). Contadas à parte.
   const recusadas = previa?.divergencias.filter((d) => !d.parcial) ?? [];
   const parciais = previa?.divergencias.filter((d) => d.parcial) ?? [];
@@ -107,27 +80,9 @@ export default function PainelOrcamento({
    */
   const [destino, setDestino] = useState<DestinoDaPlanta | null>(null);
   const orcamentoId = destino?.situacao === 'VINCULADO' ? destino.orcamento?.id ?? null : null;
-  /** Aberto no orçamento, mas a planta manda para OUTRO: aplicar aqui gravaria no orçamento errado. */
-  const destinoEhOutro = !!noEditor && !!orcamentoId && orcamentoId !== noEditor.orcamentoId;
   /** Só para a planta solta (sem Empreendimento): os orçamentos da organização. */
   const [orcamentosDaOrg, setOrcamentosDaOrg] = useState<{ id: string; name: string }[]>([]);
   const [nomeDoNovo, setNomeDoNovo] = useState('');
-  /**
-   * O destino está com o orçamento FECHADO?
-   *
-   * `null` = ainda não se sabe (sem obra, ou consulta em curso). A trava de
-   * verdade é do serviço; isto existe para AVISAR ANTES, em vez de deixar a
-   * pessoa montar o de-para, conferir a prévia, clicar e só então descobrir.
-   */
-  const [destinoFechado, setDestinoFechado] = useState<boolean | null>(null);
-  /**
-   * As linhas que este envio TIRA do orçamento e já têm contrato, compra ou cronograma pendurados.
-   * `null` = conferindo. Se a conferência cair, `erroVinculos` — e aplicar passa a pedir confirmação,
-   * em vez de afirmar "nada pendurado" com base numa leitura que não aconteceu.
-   */
-  const [saemComVinculo, setSaemComVinculo] = useState<LinhaQueSaiComVinculo[] | null>(null);
-  const [erroVinculos, setErroVinculos] = useState<string | null>(null);
-  const confirmar = useConfirm();
   const [escolhida, setEscolhida] = useState('');
   /** E9.2: quantas composições por peça a organização tem — elas também geram linhas sem de-para. */
   const [composicoes, setComposicoes] = useState(0);
@@ -360,93 +315,6 @@ export default function PainelOrcamento({
     setAviso(`${n} de-para gravado(s); a prévia foi refeita com eles.`);
   }
 
-  async function aplicar() {
-    if (!previa || !orcamentoId || destinoEhOutro) return;
-    if (erroVinculos || (saemComVinculo && saemComVinculo.length > 0)) {
-      const ok = await confirmar({
-        title: 'Aplicar no orçamento?',
-        message: erroVinculos
-          ? 'Não foi possível conferir se as linhas que saem do orçamento têm contrato, compra ou cronograma. Aplicar mesmo assim?'
-          : `${saemComVinculo!.length} linha(s) que este envio tira do orçamento já têm vínculo: ${resumoDosVinculos(saemComVinculo!)}. ` +
-            'A linha sai e o vínculo fica apontando para ela.',
-        variant: 'warning',
-        confirmLabel: 'Aplicar no orçamento',
-      });
-      if (!ok) return;
-    }
-    setOcupado(true);
-    setErro(null);
-    try {
-      const r = noEditor
-        ? noEditor.aplicar(diretas, previa.contexto.studyId)
-        : await aplicarNoProjeto(orcamentoId, diretas, previa.contexto, 'DIRETO');
-      if (noEditor) {
-        // Mesma trilha do envio pelo banco. Já aplicou na tela: a auditoria que falhar não desfaz nada.
-        await recordAudit({
-          organizationId: study.organization_id,
-          studyId: study.id,
-          action: 'ORCAMENTO_ATUALIZADO',
-          targetType: 'PROJECT',
-          targetId: orcamentoId,
-          metadata: {
-            snapshot_id: previa.contexto.snapshotId,
-            revision: previa.contexto.revision,
-            removidas: r.removidas,
-            adicionadas: r.adicionadas,
-            escopo: 'DIRETO',
-            no_editor: true,
-          },
-        }).catch((e) => console.warn('auditoria do envio da planta:', e));
-      }
-      // As que saíram já saíram: reaplicar esta mesma prévia não tira mais nada.
-      setSaemComVinculo([]);
-      setErroVinculos(null);
-      setAviso(
-        `${r.adicionadas} linha(s) no orçamento${noEditor ? ' aberto' : ''}` +
-          (r.removidas > 0
-            ? `, substituindo ${r.removidas} que esta planta havia gerado antes.`
-            : '.'),
-      );
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : 'falha ao aplicar');
-    } finally {
-      setOcupado(false);
-    }
-  }
-
-  // Reconsultado a cada troca de obra: a pessoa pode fechar o orçamento noutra
-  // aba enquanto este painel está aberto, e um valor guardado da montagem
-  // mentiria justamente no caso que interessa.
-  useEffect(() => {
-    if (!orcamentoId) {
-      setDestinoFechado(null);
-      return;
-    }
-    let vivo = true;
-    orcamentoFechado(orcamentoId)
-      .then((f) => vivo && setDestinoFechado(f))
-      // Falhar a consulta NÃO pode bloquear: a trava do serviço continua de pé,
-      // e travar a tela por uma leitura que caiu seria pior que deixar seguir.
-      .catch(() => vivo && setDestinoFechado(null));
-    return () => {
-      vivo = false;
-    };
-  }, [orcamentoId]);
-
-  // A cada prévia (ou troca de destino), conferir o que sai com vínculo — antes do clique em Aplicar.
-  useEffect(() => {
-    setSaemComVinculo(null);
-    setErroVinculos(null);
-    if (!previa || !orcamentoId) return;
-    let vivo = true;
-    linhasQueSaemComVinculo(orcamentoId, diretas, study.id, 'DIRETO')
-      .then((l) => vivo && setSaemComVinculo(l))
-      .catch((e) => vivo && setErroVinculos(e instanceof Error ? e.message : 'falha ao conferir os vínculos'));
-    return () => {
-      vivo = false;
-    };
-  }, [previa, diretas, orcamentoId, study.id]);
-  const conferindoVinculos = !!previa && !!orcamentoId && saemComVinculo === null && !erroVinculos;
 
   const definicao = MEDIDA_POR_ID.get(novaMedida);
 
@@ -471,6 +339,35 @@ export default function PainelOrcamento({
         onVincular={(alvo) => void vincular(alvo)}
         onCriar={() => void criarOrcamento()}
       />
+
+      {onAbrirNoOrcamento && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-6 py-3" data-testid="abrir-no-orcamento">
+          <p className="min-w-0 flex-[1_1_16rem] text-xs text-slate-600">
+            As linhas vão ao orçamento pela tela &quot;Levantamento da Planta&quot;, dentro dele: lá se marcam as medidas (por
+            global, torre, pavimento, unidade ou ambiente) e os itens do desenho, e se adiciona, atualiza ou retira.
+          </p>
+          <span
+            className="shrink-0"
+            title={
+              !orcamentoId
+                ? 'Escolha antes o orçamento de destino (acima)'
+                : revisao === 0
+                  ? 'Publique uma versão antes: o orçamento não cita rascunho'
+                  : `Abre o orçamento "${destino?.orcamento?.name ?? ''}" na tela do levantamento desta planta`
+            }
+          >
+            <button
+              type="button"
+              onClick={() => orcamentoId && onAbrirNoOrcamento(orcamentoId)}
+              disabled={!orcamentoId || revisao === 0}
+              className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ExternalLink className="h-4 w-4" />
+              Abrir no orçamento
+            </button>
+          </span>
+        </div>
+      )}
 
       {/* Revisão 0 não é "a versão 0": é a ausência de qualquer versão. Dizer
           "a prévia usa a versão 0" mandaria o usuário procurar um snapshot que
@@ -638,7 +535,7 @@ export default function PainelOrcamento({
                 isto: com zero linhas geradas o painel dizia só "Nenhuma linha
                 gerada" — e é exatamente aí que a cobertura importa, porque é
                 quando a planta inteira está fora do orçamento.
-                ⚠️ O total acima soma o que TEM item. O que a planta mede e
+                ⚠️ O custo soma só o que TEM item. O que a planta mede e
                 ninguém mapeou não aparece nem como divergência — divergência é
                 mapeamento que falhou; aqui nem há mapeamento —, e sem este
                 bloco o total pareceria completo. */}
@@ -646,8 +543,7 @@ export default function PainelOrcamento({
               <p className="text-xs text-slate-700">
                 <strong>
                   {previa.cobertura.comPreco} de {previa.cobertura.medidasComQuantidade} medida(s) da planta têm preço.
-                </strong>{' '}
-                O total acima é só dessas.
+                </strong>
               </p>
               {semMapeamento > 0 && !sugestao && (
                 <span
@@ -717,131 +613,6 @@ export default function PainelOrcamento({
               )}
             </div>
 
-            {doDePara > 0 && (
-              <p className="mt-3 text-xs text-slate-600" data-testid="de-para-pela-tela">
-                {`${doDePara} linha(s) das medidas do de-para vão ao orçamento pela tela "Levantamento da Planta" (botão Planta do orçamento): lá se escolhe o nível — global, torre, pavimento, unidade ou ambiente — e o que entra.`}
-              </p>
-            )}
-            {diretas.length === 0 ? (
-              <p className="mt-3 text-xs text-slate-500">Nenhuma linha do que o desenho já diz o item (camadas, esquadrias, peças, instalações).</p>
-            ) : (
-              <>
-                <table className="mt-3 w-full text-[11px]">
-                  <caption className="sr-only">
-                    Linhas que serão enviadas ao orçamento
-                  </caption>
-                  <thead>
-                    <tr className="text-left text-slate-500">
-                      <th scope="col" className="pb-1 font-medium">
-                        Item
-                      </th>
-                      <th scope="col" className="pb-1 text-right font-medium">
-                        Qtd.
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {/* Partes da esquadria (3a), peças do guarda-corpo e partes da escada (3c) — ver GRUPOS_EM_BLOCO_PROPRIO. */}
-                    {[
-                      ...diretas.filter((e) => !GRUPOS_EM_BLOCO_PROPRIO.includes(e.group)),
-                      ...GRUPOS_EM_BLOCO_PROPRIO.flatMap((g) => diretas.filter((e) => e.group === g)),
-                    ].map((e, i, todas) => (
-                      <React.Fragment key={e.id}>
-                        {GRUPOS_EM_BLOCO_PROPRIO.includes(e.group) && todas[i - 1]?.group !== e.group && (
-                          <tr>
-                            <th scope="row" colSpan={2} className="pb-1 pt-2 text-left font-medium text-slate-700">
-                              {e.group}
-                            </th>
-                          </tr>
-                        )}
-                        <tr>
-                          <td className="py-1 pr-2 text-slate-700">
-                            {e.sinapiItem.code}
-                            {e.location?.room ? ` · ${e.location.room}` : ''}
-                          </td>
-                          <td className="py-1 text-right tabular-nums text-slate-700">
-                            {e.quantity.toFixed(2)} {e.sinapiItem.unit}
-                          </td>
-                        </tr>
-                      </React.Fragment>
-                    ))}
-                  </tbody>
-                </table>
-
-                <p className="mt-2 text-xs text-slate-600">
-                  Total estimado{' '}
-                  <span className="font-semibold text-slate-800">
-                    {totalDasDiretas.toLocaleString('pt-BR', {
-                      style: 'currency',
-                      currency: 'BRL',
-                    })}
-                  </span>
-                </p>
-
-
-                {destinoFechado && (
-                  <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">
-                    O orçamento está <strong>fechado</strong>. Para aplicar,
-                    reabra-o na tela de Orçamento (&quot;Em Andamento&quot;). Nada daqui o
-                    altera enquanto estiver assim.
-                  </p>
-                )}
-
-                {saemComVinculo && saemComVinculo.length > 0 && (
-                  <div className="mt-2 rounded-[6px] border border-amber-200 bg-amber-50 p-2" data-testid="saem-com-vinculo">
-                    <p className="text-xs font-semibold text-amber-800">
-                      {saemComVinculo.length} linha(s) saem do orçamento com vínculo: {resumoDosVinculos(saemComVinculo)}
-                    </p>
-                    <ul className="mt-1 space-y-0.5">
-                      {saemComVinculo.slice(0, 8).map((l) => (
-                        <li key={l.id} className="text-[11px] text-amber-800">
-                          {l.descricao} · {l.vinculos.map((v) => ROTULO_CURTO_DO_VINCULO[v]).join(', ')}
-                        </li>
-                      ))}
-                    </ul>
-                    {saemComVinculo.length > 8 && (
-                      <p className="mt-1 text-[11px] text-amber-800">e mais {saemComVinculo.length - 8} linha(s).</p>
-                    )}
-                    <p className="mt-1 text-[11px] text-amber-800">
-                      Esta planta as gerou antes e esta versão não as gera mais. Aplicar pede confirmação.
-                    </p>
-                  </div>
-                )}
-                {erroVinculos && (
-                  <p className="mt-2 text-[11px] text-amber-800">
-                    Não deu para conferir o que sai do orçamento ({erroVinculos}). Aplicar pede confirmação.
-                  </p>
-                )}
-
-                <span
-                  className="mt-2 block"
-                  title={
-                    destinoFechado
-                      ? 'O orçamento está fechado'
-                      : destinoEhOutro
-                        ? `A planta está vinculada ao orçamento "${destino?.orcamento?.name ?? ''}", não a este: abra-o para aplicar`
-                      : !orcamentoId
-                        ? 'A planta precisa estar vinculada a um orçamento'
-                        : conferindoVinculos
-                          ? 'Aguarde: conferindo o que sai do orçamento'
-                          : 'Substitui as linhas de camadas, esquadrias, peças e instalações que esta planta já havia gerado'
-                  }
-                >
-                  <button
-                    type="button"
-                    onClick={() => void aplicar()}
-                    disabled={ocupado || !orcamentoId || destinoEhOutro || destinoFechado === true || conferindoVinculos}
-                    className="h-9 w-full rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40"
-                  >
-                    Aplicar no orçamento
-                  </button>
-                </span>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Substitui as linhas destas famílias que esta planta já havia gerado. Linha digitada à mão e as
-                  das medidas do de-para (tela do levantamento) não são tocadas.
-                </p>
-              </>
-            )}
           </>
         )}
       </div>
@@ -862,26 +633,6 @@ export default function PainelOrcamento({
       />
     </div>
   );
-}
-
-const ROTULO_DO_VINCULO: Record<VinculoDaLinha, string> = {
-  contrato: 'em contrato',
-  compras: 'no plano de compras',
-  cronograma: 'no cronograma',
-};
-const ROTULO_CURTO_DO_VINCULO: Record<VinculoDaLinha, string> = {
-  contrato: 'contrato',
-  compras: 'compras',
-  cronograma: 'cronograma',
-};
-
-/** "2 em contrato, 1 no cronograma" — uma linha pode contar em mais de um. */
-function resumoDosVinculos(linhas: LinhaQueSaiComVinculo[]): string {
-  return (Object.keys(ROTULO_DO_VINCULO) as VinculoDaLinha[])
-    .map((v) => [v, linhas.filter((l) => l.vinculos.includes(v)).length] as const)
-    .filter(([, n]) => n > 0)
-    .map(([v, n]) => `${n} ${ROTULO_DO_VINCULO[v]}`)
-    .join(', ');
 }
 
 const CAMPO = 'h-9 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400';

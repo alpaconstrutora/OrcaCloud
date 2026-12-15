@@ -3,8 +3,8 @@ import type { BudgetEntry, ProjectSettings } from '../types';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from './ui/sheet';
 import PainelOrcamento from './blueprint/PainelOrcamento';
 import { carregarPlantaDoOrcamento, type PlantaDoOrcamento } from '../services/plantaDoOrcamento';
-import { aplicarNoOrcamento } from '../utils/blueprintBudget';
 import { aplicarPorId, type PlanoDoEnvio } from '../utils/blueprintEnvioPorNivel';
+import { consumirAberturaDoLevantamento } from '../utils/aberturaDoLevantamento';
 import { garantirCaminhosNaWbs } from '../utils/wbsFromBudget';
 import { estudosNoOrcamento, plantaComVersaoNova } from '../utils/linhaDaPlanta';
 import { TelaLevantamentoDaPlanta } from './TelaLevantamentoDaPlanta';
@@ -30,8 +30,9 @@ export interface PlantaDoRibbon {
  * orçamento aberto perderia para esse auto-save, que regrava o que está na tela.
  *
  * Desde a F2 dos 5 níveis (14/12/2026) o botão "Planta" abre a tela "Levantamento da Planta". Desde a F3 (15/12) as
- * medidas do de-para vão ao orçamento por ela, linha a linha e por nível (`aplicarPorId`); o drawer "De-para e envio"
- * fica com o de-para e com o envio da família DIRETA (o que o desenho já diz o item), que não toca o de-para.
+ * linhas vão ao orçamento só por ela, marcadas uma a uma (`aplicarPorId`): as medidas do de-para por nível e, desde a
+ * F3b, os itens do desenho. O drawer virou o "De-para" (cadastro, sugestão, composições) — nenhum envio sai dele. A
+ * Planta abre esta tela pelo "Abrir no orçamento" (`utils/aberturaDoLevantamento.ts`).
  */
 export function usePlantaNoOrcamento({
   projectId,
@@ -90,22 +91,15 @@ export function usePlantaNoOrcamento({
     };
   }, [projectId, linkedProjectId, estudosCitados, recarga]);
 
+  // A Planta pediu "Abrir no orçamento" para ESTE orçamento: achada a planta, a tela abre sozinha (uma vez).
+  const temPlanta = !!planta;
+  useEffect(() => {
+    if (temPlanta && projectId && consumirAberturaDoLevantamento(projectId)) setTelaAberta(true);
+  }, [temPlanta, projectId]);
+
   if (!projectId) return { ribbon: undefined, paineis: null };
 
-  /** O drawer: só a família DIRETA (o de-para vai pela tela, por nível — um envio dele inteiro apagaria o nível). */
-  const aplicar = (novas: BudgetEntry[], studyId: string) => {
-    const { budget: b, settings: s } = atual.current;
-    if (s.budgetStatus === 'Fechado') throw new Error('O orçamento está fechado: reabra-o para aplicar.');
-    const { budget: aplicado, removidas, adicionadas } = aplicarNoOrcamento(b, novas, studyId, 'DIRETO');
-    // Como no envio pelo banco: o caminho (grupo/etapa) da linha nova entra na EAP, senão a linha some da
-    // tela e vira "item fantasma".
-    const { wbs, budget: final } = garantirCaminhosNaWbs(s.wbs, aplicado);
-    onUpdateBudget(final);
-    onUpdateSettings({ ...s, wbs });
-    return { removidas, adicionadas };
-  };
-
-  /** A tela: as linhas marcadas, por id. */
+  /** A tela: as linhas marcadas, por id. O caminho (grupo/etapa) da linha nova entra na EAP, senão ela vira "item fantasma". */
   const aplicarLinhas = (plano: Pick<PlanoDoEnvio, 'por' | 'tirar'>, studyId: string) => {
     const { budget: b, settings: s } = atual.current;
     if (s.budgetStatus === 'Fechado') throw new Error('O orçamento está fechado: reabra-o para aplicar.');
@@ -130,7 +124,7 @@ export function usePlantaNoOrcamento({
           ? `Não deu para procurar a planta deste orçamento (${erro})`
           : !planta
             ? 'Nenhuma planta da Planta Inteligente manda linhas a este orçamento. Vincule pela planta: Analisar › Quantidades › Orçamento.'
-            : `Planta "${planta.study.name}": o levantamento por nível (global, torre, pavimento, unidade e ambiente), o de-para e o envio a este orçamento`,
+            : `Planta "${planta.study.name}": o levantamento por nível (global, torre, pavimento, unidade e ambiente) e os itens do desenho, para marcar e enviar a este orçamento`,
     onAbrir: () => setTelaAberta(true),
     onAtualizar: () => setTelaAberta(true),
     versaoNova: planta && plantaComVersaoNova(budget, planta.study.id, planta.ultimoSnapshotId) ? planta.ultimaRevisao : null,
@@ -139,18 +133,13 @@ export function usePlantaNoOrcamento({
   const drawer = planta && aberto && (
     <Sheet open onClose={fechar} size="2xl">
       <SheetHeader onClose={fechar}>
-        <SheetTitle>Planta → Orçamento</SheetTitle>
+        <SheetTitle>De-para da planta</SheetTitle>
         <SheetDescription>
-          {`A planta "${planta.study.name}" e este orçamento: o de-para dos itens e o envio do que o desenho já diz o item (camadas, esquadrias, peças, instalações). As medidas do de-para vão pela tela do levantamento, por nível. Aplicar muda o orçamento aberto; o salvamento automático grava.`}
+          {`A planta "${planta.study.name}": o de-para (medida → item do catálogo), a sugestão de itens e as composições por peça. O envio ao orçamento é pela tela do levantamento; ao fechar, ela refaz a prévia com o de-para novo.`}
         </SheetDescription>
       </SheetHeader>
       <SheetPanel>
-        <PainelOrcamento
-          study={planta.study}
-          revisao={planta.ultimaRevisao}
-          dirty={false}
-          noEditor={{ orcamentoId: projectId, aplicar }}
-        />
+        <PainelOrcamento study={planta.study} revisao={planta.ultimaRevisao} dirty={false} />
       </SheetPanel>
       <SheetFooter>
         <button

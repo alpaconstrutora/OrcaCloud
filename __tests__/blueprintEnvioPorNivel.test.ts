@@ -215,9 +215,9 @@ describe('aplicarPorId', () => {
     expect(r.budget.slice(1).reduce((s, e) => s + e.quantity, 0)).toBeCloseTo(50);
   });
 
-  it('pedir para tocar o que não é do de-para desta planta é erro (medida à mão, família direta, outra planta)', () => {
-    for (const id of ['bp:std:med:forma-1', 'bp:std:camada:123:REVESTIMENTO', 'bp:outro:m1:total', 'manual']) {
-      expect(() => aplicarPorId(RESTO, { por: [], tirar: [id] }, 'std')).toThrow(/não é do de-para da planta std/);
+  it('pedir para tocar o que a tela não envia é erro (medida à mão, outra planta, linha à mão)', () => {
+    for (const id of ['bp:std:med:forma-1', 'bp:outro:m1:total', 'manual']) {
+      expect(() => aplicarPorId(RESTO, { por: [], tirar: [id] }, 'std')).toThrow(/não é do de-para nem dos itens do desenho da planta std/);
       expect(() => aplicarPorId(RESTO, { por: [entrada(id, 1)], tirar: [] }, 'std')).toThrow(/não é do de-para/);
     }
   });

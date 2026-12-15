@@ -190,7 +190,8 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
   // Tela cheia (21/11/2026), a mesma mecânica da Planta e do Planejamento — o botão mora no
   // acesso rápido do ribbon; a raiz vira `fixed inset-0 z-40` enquanto vale.
   const { telaCheia, alternarTelaCheia } = useTelaCheia();
-  // F4 (13/12/2026): botão "Planta" do ribbon e o drawer Planta → Orçamento, que aplica neste editor.
+  // F4 (13/12/2026): botão "Planta" do ribbon. Desde a F3b dos 5 níveis abre a tela do levantamento, que aplica neste
+  // editor (o drawer ficou só com o de-para).
   const plantaNoOrcamento = usePlantaNoOrcamento({ projectId, budget, settings, onUpdateBudget, onUpdateSettings });
   // Redimensionamento por arraste + autofit sob comando (§6.1/§6.1.2).
   const cols = useResizableColumns(DEFAULT_COL_WIDTHS, 'budgetEditorColWidths');

@@ -54,8 +54,17 @@ const StatusBadge = ({ status }: { status: BlueprintStudy['status'] }) => (
  * (painel de zona, recuos e limites). Morava num item de menu próprio até
  * 10/10/2026 — ver docs/planos/2026-10-10-mapa-regulatorio-dentro-da-planta.md.
  * `podeVerMapaRegulatorio` vem do AppRouter, com a mesma trava que a rota tinha.
+ *
+ * `onAbrirOrcamento` (F3b dos 5 níveis): o "Abrir no orçamento" do painel Orçamento — o AppRouter carrega o orçamento
+ * de destino e troca a vista para ele.
  */
-export default function BlueprintModule({ podeVerMapaRegulatorio = true }: { podeVerMapaRegulatorio?: boolean }) {
+export default function BlueprintModule({
+  podeVerMapaRegulatorio = true,
+  onAbrirOrcamento,
+}: {
+  podeVerMapaRegulatorio?: boolean;
+  onAbrirOrcamento?: (orcamentoId: string) => void;
+}) {
   const { orgId } = useOrgContext();
   const [aba, setAba] = usePersistedState<Aba>('blueprintModule:aba', 'plantas');
   // Aba persistida que o usuário deixou de poder ver cai na primeira (§19.5).
@@ -337,6 +346,7 @@ export default function BlueprintModule({ podeVerMapaRegulatorio = true }: { pod
         telaInicial={telaPedida}
         origemDaTela={origemPedida}
         onTrocarRamo={(branchId) => setAberto((a) => (a ? { ...a, branchId } : a))}
+        onAbrirOrcamento={onAbrirOrcamento}
         onAbrirMapaRegulatorio={
           podeVerMapaRegulatorio
             ? (mapaId) => {

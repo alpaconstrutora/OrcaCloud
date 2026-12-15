@@ -142,6 +142,7 @@ import MenuExibir, { type ItemDeExibicao } from './MenuExibir';
 import MenuEncaixe from './MenuEncaixe';
 import { TIPOS_DE_ENCAIXE, ROTULO_DO_ENCAIXE } from '../../utils/blueprintEncaixe';
 import { casasEmCm, cmParaMm, mmParaCm, textoEmCm } from '../../utils/blueprintMedidaCm';
+import { pedirAberturaDoLevantamento } from '../../utils/aberturaDoLevantamento';
 import {
   alvosDeEncosto,
   encostoDaPonta,
@@ -1556,6 +1557,8 @@ interface Props {
    * painel não oferece o atalho. Quem monta decide para onde ir e como voltar.
    */
   onAbrirMapaRegulatorio?: (mapaId: string | null) => void;
+  /** "Abrir no orçamento" (F3b dos 5 níveis): quem monta carrega o orçamento de destino; ausente, o painel não oferece. */
+  onAbrirOrcamento?: (orcamentoId: string) => void;
 }
 
 /**
@@ -1618,7 +1621,7 @@ const pecaDoComponente = (c: Pick<PecaDeComponente, 'id' | 'tipoId'>): PecaDeCom
 
 
 
-export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo, onAbrirMapaRegulatorio, telaInicial, origemDaTela = null }: Props) {
+export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo, onAbrirMapaRegulatorio, onAbrirOrcamento, telaInicial, origemDaTela = null }: Props) {
   // MULTIUSUÁRIO (E10.1): o editor pergunta aos ganchos ANTES de aplicar (trava de
   // outra pessoa, somente leitura) e difunde DEPOIS. Os ganchos leem refs porque o
   // canal e as permissões nascem mais abaixo, depois do próprio editor.
@@ -17247,7 +17250,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     rotulo="Orçamento"
                     ativo={relatorioAberto === 'orcamento'}
                     onClick={() => alternarRelatorio('orcamento')}
-                    ajuda="A ponte com Engenharia › Orçamentos: destino, prévia e aplicação por elemento"
+                    ajuda="A ponte com Engenharia › Orçamentos: destino, de-para, prévia e o atalho para a tela do levantamento no orçamento"
                   />
                 )}
                 <BotaoDoRibbon
@@ -24123,7 +24126,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             {relatorioNoDrawer === 'restricoes' &&
               'As intenções declaradas — sobre o eixo, distância ao eixo, comprimento travado, mesmo comprimento, paralela — conferidas contra o desenho. A restrição não trava o gesto: a violada mostra o desvio e oferece Ajustar (um comando, Ctrl+Z desfaz).'}
             {relatorioNoDrawer === 'orcamento' &&
-              'A ponte com Engenharia › Orçamentos: o destino (Empreendimento › Obra › Orçamento), o de-para dos itens e a prévia do que a versão publicada gera.'}
+              'A ponte com Engenharia › Orçamentos: o destino (Empreendimento › Obra › Orçamento), o de-para dos itens e a prévia do que a versão publicada gera. As linhas vão ao orçamento pela tela do levantamento, dentro dele ("Abrir no orçamento").'}
             {relatorioNoDrawer === 'loteamento' &&
               'Área e testada mínimas, lote encravado, número repetido na quadra e o percentual de áreas públicas. Os mínimos vêm da zona do estudo quando informados; senão, do piso da Lei 6.766/79. Só acusa — nada trava o desenho.'}
             {relatorioNoDrawer === 'sigef' &&
@@ -24455,6 +24458,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               revisao={editor.baseRevision}
               dirty={editor.dirtySincePublish}
               onPrevia={setPreviaOrcamento}
+              onAbrirNoOrcamento={
+                onAbrirOrcamento
+                  ? (orcamentoId) =>
+                      void sairDoEditor(() => {
+                        pedirAberturaDoLevantamento(orcamentoId);
+                        onAbrirOrcamento(orcamentoId);
+                      })
+                  : undefined
+              }
             />
           )}
 

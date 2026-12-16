@@ -60,8 +60,13 @@ const TESTES_PESADOS = [
   '__tests__/predioAutomaticoMarcoR8.test.ts',
   '__tests__/predioAutomaticoMarcoR12.test.ts',
   '__tests__/predioAutomaticoMarcoRL.test.ts',
+  // A casa e o prédio automáticos, cada um em partes (16/12/2026): inteiros, 8–16 min e 8–11 min num runner — o caminho
+  // crítico de todo PR da planta. O lote/pedido comuns em `casaAutomaticaComum.ts` e `predioAutomaticoComum.ts`.
   '__tests__/blueprintCasaAutomatica.test.ts',
+  '__tests__/blueprintCasaAutomaticaSobrado.test.ts',
+  '__tests__/blueprintCasaAutomaticaLotes.test.ts',
   '__tests__/predioAutomatico.test.ts',
+  '__tests__/predioAutomaticoInstalacoes.test.ts',
   '__tests__/components/BlueprintEditor.test.tsx',
   '__tests__/casaAutomaticaMarco.test.ts',
   '__tests__/predioDuasTorres.test.ts',

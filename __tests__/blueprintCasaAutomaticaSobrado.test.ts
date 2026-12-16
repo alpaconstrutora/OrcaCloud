@@ -1,0 +1,1064 @@
+/**
+ * Casa automática — o sobrado e a casa de 3 pavimentos (F12, F27-D), a pressão (F13) e as faixas e o forro (F14).
+ * Parte de `blueprintCasaAutomatica.test.ts` (dividido em 16/12/2026 para a CI; o lote e a entrada comuns em
+ * `casaAutomaticaComum.ts`). Plano: `docs/planos/2026-10-14-casa-automatica.md`.
+ */
+import { describe, expect, it } from 'vitest';
+import { applyBatch, applyCommand, conflitosDoModelo, emptyModel, furosDaEscada, point, pointInPolygon, snapshotHash, type BlueprintModel, type Command, type Point } from '../utils/blueprintKernel';
+import { medirTerreno } from '../utils/blueprintTerreno';
+import { SUBIDA_DO_ALIMENTADOR_DA_CASA, esgotoDaCasaNoModelo, faixaDaAguaQuenteDaCasa, faixaDaAguaQuenteDaCasaNoModelo, forroDaAguaDaCasa, forroEletricoDaCasa, conferirPlanoDaCasa, HIPOTESES_DO_FORRO_DA_CASA_PADRAO, rebaixoDoForroMm, HIPOTESES_DA_ELETRICA_DA_CASA_PADRAO, HIPOTESES_DA_PRESSAO_DA_CASA_PADRAO, HIPOTESES_DA_ESTRUTURA_DA_CASA_PADRAO, planejarCasa } from '../utils/blueprintCasaAutomatica';
+import { prumadasPeloMeioDoComodo } from '../utils/blueprintSobrado';
+import { pressoesDoModelo } from '../utils/blueprintPressaoDaRede';
+import { PROGRAMA_CURTO_PADRAO } from '../utils/blueprintPrograma';
+import { HIPOTESES_HIDRO_PADRAO } from '../utils/blueprintMemorialHidro';
+import { HIPOTESES_PLUVIAIS_PADRAO } from '../utils/blueprintPluvial';
+import { modelosDoCatalogo } from '../utils/blueprintSelecaoClimatizacao';
+import { SEMENTES_DE_TIPOS } from '../utils/blueprintCatalogoDeTipos';
+import { HIPOTESES_CLIMATIZACAO_PADRAO } from '../utils/blueprintClimatizacao';
+import { HIPOTESES_CIRCUITOS_PADRAO, planejarCircuitos, pontosElegiveis } from '../utils/blueprintCircuitosAutomaticos';
+import { furosPrevistos } from '../utils/blueprintFurosPrevistos';
+import { registroDe } from '../utils/blueprintRegistroDeLancamento';
+import { MOTIVO_REDE_NO_FORRO_SEM_REGISTRO, botaoDeLancarEletrodutos, comandosDeLancarEletrodutos, comandosDeRefazerEletrodutos, hipotesesDoQuadro, motivoParaNaoRelancar, planejarEletrodutosPorQuadro, redesARefazer } from '../utils/blueprintEscolhasDoEletroduto';
+import { PREMISSAS_DA_CASA_PADRAO, hipotesesDasPremissas } from '../utils/blueprintPremissasDaCasa';
+import { HIPOTESES_ELETRODUTO_PADRAO } from '../utils/blueprintEletrodutos';
+import { REGRA_DE_CAIXAS_PADRAO } from '../utils/blueprintCaixasDePassagem';
+import { HIPOTESES_PADRAO as HIPOTESES_ELETRICAS_PADRAO } from '../utils/blueprintEletricaDimensionamento';
+import { comandosDeRefazerEsgoto, diferencasDoEsgoto, lancamentoDoEsgoto } from '../utils/blueprintEscolhasDoEsgoto';
+import { MOTIVO_AGUA_NO_FORRO_SEM_REGISTRO, comandosDeRefazerAgua, diferencasDaAgua, diferencasDoPluvial, lancamentoDaAgua, motivoParaNaoRelancarAgua } from '../utils/blueprintEscolhasDaAguaEPluvial';
+import { planejarAguaCompleta } from '../utils/blueprintAguaCompleta';
+import { botaoDosCircuitos, circuitosARefazer, comandosDeRefazerCircuitos, textoDaConfirmacaoDosCircuitos } from '../utils/blueprintEscolhasDosCircuitos';
+import { lote, ZONA, entrada } from './casaAutomaticaComum';
+
+// Cada teste aqui gera a CASA INTEIRA (arquitetura → estrutura → telhado → louças → água, esgoto e pluvial):
+// ~0,5–0,8 s nesta máquina, e a CI, disputando CPU com a suíte toda, chegou a passar dos 5 s do padrão
+// (15/10/2026, run 38725612771). O limite é do arquivo, não um teste lento escondido.
+// 18/10/2026: com as redes, a climatização e o forro, uma dúzia de casas leva 15–30 s na CI, e um runner lento (run
+// 39102863222: transform, import e setup 1,8× mais lentos que no run anterior, em código não tocado) passou o F9 de
+// 30 s — antes, 15,6 s. Os mais pesados seguem com prazo próprio (240 s).
+vi.setConfig({ testTimeout: 120_000 });
+
+describe('planejarCasa — F12a: o sobrado (arquitetura dos dois pavimentos e a escada)', () => {
+  const m = lote();
+  const plano = planejarCasa(m, entrada(m), { pavimentos: 2 });
+  const T = m.levels[0].id;
+  const r = plano.resultado;
+  const S = plano.sobrado?.nivelSuperiorId ?? '';
+
+  it('o pavimento superior nasce no mesmo lote, um andar acima (pé-direito + laje)', () => {
+    expect(plano.sobrado).not.toBeNull();
+    expect(r.levels).toHaveLength(2);
+    expect(r.levels.find((l) => l.id === S)?.elevationMm).toBe(2800 + 100);
+    expect(r.walls.filter((w) => w.levelId === T).length).toBeGreaterThan(10);
+    expect(r.walls.filter((w) => w.levelId === S).length).toBeGreaterThan(10);
+  });
+
+  it('a escada em U liga os dois: degraus confortáveis (Blondel), sem aviso', () => {
+    expect(r.stairs).toHaveLength(1);
+    const e = plano.sobrado!.escada;
+    expect(e.degraus).toBeGreaterThanOrEqual(16);
+    expect(e.espelhoMm).toBeLessThanOrEqual(185);
+    expect(e.pisoMm).toBeGreaterThanOrEqual(280);
+    expect(e.blondelMm).toBeGreaterThanOrEqual(630);
+    expect(e.blondelMm).toBeLessThanOrEqual(650);
+    expect(plano.pendencias.filter((p) => p.texto.startsWith('Escada:') && p.grupo === 'SEM_SOLUCAO')).toEqual([]);
+  });
+
+  it('o núcleo abre para um ambiente no térreo e para o corredor em cima', () => {
+    expect(plano.sobrado!.portas.terreo).not.toBeNull();
+    expect(plano.sobrado!.portas.superior).toMatch(/circula/i);
+    for (const L of [T, S]) expect(r.spaces.some((s) => s.levelId === L && s.name === 'Escada')).toBe(true);
+  });
+
+  it('o programa inteiro atendido nos dois pavimentos: social e serviço embaixo, íntimo em cima', () => {
+    expect(plano.resumo.ambientesAtendidos).toBe(plano.resumo.ambientesPedidos);
+    const nomes = (L: string) => r.spaces.filter((s) => s.levelId === L).map((s) => s.name ?? '');
+    expect(nomes(T).some((n) => /sala/i.test(n))).toBe(true);
+    expect(nomes(T).some((n) => /dormit|su[ií]te/i.test(n))).toBe(false);
+    expect(nomes(S).filter((n) => /dormit|su[ií]te/i.test(n)).length).toBeGreaterThanOrEqual(3);
+    expect(plano.resumo.regrasVioladas).toBe(0);
+  });
+
+  it('o superior não tem porta para a rua', () => {
+    const anel = plano.implantacao!.anelNoMundo;
+    const naFachada = (a: Point, b: Point) => anel.some((p, i) => {
+      const q = anel[(i + 1) % anel.length];
+      const col = (x: Point) => Math.abs((q.x - p.x) * (x.y - p.y) - (q.y - p.y) * (x.x - p.x)) / Math.hypot(q.x - p.x, q.y - p.y) < 5;
+      return col(a) && col(b);
+    });
+    const externas = new Set(r.walls.filter((w) => w.levelId === S && naFachada(w.a, w.b)).map((w) => w.id));
+    expect(externas.size).toBeGreaterThan(0);
+    expect(r.openings.filter((o) => externas.has(o.wallId) && (o.kind === 'door' || o.kind === 'sliding'))).toEqual([]);
+  });
+
+  it('TO pela projeção, CA pela soma dos pavimentos — dentro da zona', () => {
+    const i = plano.implantacao!;
+    expect(i.pavimentos).toBe(2);
+    expect(i.medidas.toPct).toBeLessThanOrEqual(60);
+    expect(i.medidas.coeficiente).toBeCloseTo((2 * i.medidas.projecaoM2) / i.medidas.loteM2, 1);
+    expect(i.medidas.coeficiente).toBeLessThanOrEqual(1.2);
+    expect(plano.etapas.find((e) => e.id === 'IMPLANTACAO')!.nota).toMatch(/2 pavimentos/);
+  });
+
+  it('todas as etapas rodam como na térrea do mesmo lote (F12c: as instalações também)', () => {
+    const terrea = planejarCasa(m, entrada(m));
+    expect(plano.etapas.map((e) => [e.id, e.situacao])).toEqual(terrea.etapas.map((e) => [e.id, e.situacao]));
+    expect(plano.pendencias.some((p) => /^Sobrado:/.test(p.texto))).toBe(false);
+  });
+
+  it('a trava: reaplicado no original dá os mesmos ids e o mesmo modelo — o pavimento de cima incluso', () => {
+    expect(conferirPlanoDaCasa(m, plano)).toEqual({ ok: true });
+    expect(snapshotHash(applyBatch(m, plano.comandos).model)).toBe(snapshotHash(r));
+  });
+
+  it('lote GIRADO 30°: o sobrado sai igual (dois pavimentos, escada, trava ok)', () => {
+    const g = lote(30);
+    const p = planejarCasa(g, entrada(g), { pavimentos: 2 });
+    expect(p.sobrado).not.toBeNull();
+    expect(p.resultado.stairs).toHaveLength(1);
+    expect(p.resumo.ambientesAtendidos).toBe(p.resumo.ambientesPedidos);
+    expect(conferirPlanoDaCasa(g, p)).toEqual({ ok: true });
+  });
+
+  it('zona que só permite um pavimento: a implantação diz por quê e nada é lançado', () => {
+    const p = planejarCasa(m, entrada(m, { ctx: { ...entrada(m).ctx, zona: { ...ZONA, gabaritoPavimentos: 1 } } }), { pavimentos: 2 });
+    expect(p.comandos).toEqual([]);
+    expect(p.etapas[0]).toMatchObject({ id: 'IMPLANTACAO', situacao: 'NAO_RODOU' });
+    expect(p.etapas[0].nota).toMatch(/1 pavimento.*térrea/);
+  });
+});
+
+describe('planejarCasa — F27-D: a casa de 3 pavimentos (implantação, arquitetura, estrutura e instalações)', () => {
+  const m = lote();
+  const z3 = (gabaritoPavimentos: number | null, gabaritoAlturaMaxM: number | null = null) => entrada(m, { ctx: { ...entrada(m).ctx, zona: { ...ZONA, gabaritoPavimentos, gabaritoAlturaMaxM, coeficienteMax: null } } });
+  const alto = { ...PROGRAMA_CURTO_PADRAO, dormitorios: 4, suites: 2, banheiros: 3, padrao: 'R1-A' as const };
+  // F27-D5: com o terraço, a projeção passa de 100 m² — a intensidade da chuva tem de ser informada (NBR 10844, 5.1.4).
+  const chuva = { ...HIPOTESES_HIDRO_PADRAO, pluvial: { ...HIPOTESES_HIDRO_PADRAO.pluvial, intensidadeMmH: 150 } };
+  const plano = planejarCasa(m, { ...z3(3), curto: alto, hidro: chuva }, { pavimentos: 3 });
+  const r = plano.resultado;
+
+  it('se implanta em 3 (o CA contando três andares)', () => {
+    expect(plano.etapas[0]).toMatchObject({ id: 'IMPLANTACAO', situacao: 'CALCULOU' });
+    expect(plano.implantacao?.pavimentos).toBe(3);
+    const md = plano.implantacao!.medidas;
+    expect(md.coeficiente).toBeCloseTo(Math.round(((md.projecaoM2 * 3) / md.loteM2) * 100) / 100, 2);
+  });
+
+  it('a arquitetura sai em três níveis empilhados, com duas escadas no mesmo núcleo', () => {
+    expect(plano.etapas.find((e) => e.id === 'ARQUITETURA')).toMatchObject({ situacao: 'LANCOU' });
+    expect(r.levels).toHaveLength(3);
+    const [t, p1, p2] = [...r.levels].sort((a, b) => a.elevationMm - b.elevationMm);
+    expect(p2.elevationMm - p1.elevationMm).toBe(p1.elevationMm - t.elevationMm);
+    expect(r.stairs.map((e) => e.levelId).sort()).toEqual([t.id, p1.id].sort());
+    expect(r.stairs[0].pontos).toEqual(r.stairs[1].pontos);
+
+  });
+
+  it('o 2º recuado dentro do 1º (recuado ou não — F27 item 5.3), com o terraço; o núcleo abre para o corredor nos três', () => {
+    const seg = plano.sobrado!.segundo!;
+    const rl = plano.implantacao!.retanguloLocal;
+    const casa = plano.sobrado!.primeiro?.retangulo ?? rl;
+    type R = { x0: number; y0: number; x1: number; y1: number };
+    const dentro = (a: R, b: R) => a.x0 >= b.x0 && a.x1 <= b.x1 && a.y0 >= b.y0 && a.y1 <= b.y1;
+    expect(dentro(casa, rl)).toBe(true);
+    // O 2º anda até o corredor cair no patamar da escada (nunca encolhe): dentro do 1º, não necessariamente nos fundos.
+    expect(dentro(seg.retangulo, casa)).toBe(true);
+    expect(seg.retangulo.y0).toBeGreaterThan(casa.y0);
+    expect(seg.terracoM2).toBeGreaterThan(0);
+    expect(plano.sobrado!.portas.superior).toMatch(/Circula/);
+    expect(seg.porta).toMatch(/Circula/);
+    const s2 = r.spaces.filter((x) => x.levelId === seg.nivelId).map((x) => x.name);
+    expect(s2).toEqual(expect.arrayContaining(['Escritório']));
+    expect(s2.some((n) => /^Suíte/.test(n))).toBe(true);
+  });
+
+  it('a estrutura em prumada: todo pilar do 2º desce ao 1º e ao térreo (ou nasce em viga de transição); vigas, lajes e telhado no 2º', () => {
+    for (const id of ['PILARES', 'VIGAS', 'LAJES', 'FUNDACOES', 'TELHADO']) expect(plano.etapas.find((e) => e.id === id)?.situacao).toBe('LANCOU');
+    const [t, p1, p2] = [...r.levels].sort((a, b) => a.elevationMm - b.elevationMm);
+    const pilares = (l: string) => r.structures.filter((x) => x.levelId === l && x.kind === 'PILAR');
+    const vigaEm = (l: string, at: { x: number; y: number }) =>
+      r.structures.some((v) => v.levelId === l && v.kind === 'VIGA' && v.pontos.length === 2 && Math.abs((v.pontos[1].x - v.pontos[0].x) * (at.y - v.pontos[0].y) - (v.pontos[1].y - v.pontos[0].y) * (at.x - v.pontos[0].x)) / (Math.hypot(v.pontos[1].x - v.pontos[0].x, v.pontos[1].y - v.pontos[0].y) || 1) < v.larguraMm);
+    const embaixo = (l: string, at: { x: number; y: number }) => pilares(l).some((x) => Math.hypot(x.pontos[0].x - at.x, x.pontos[0].y - at.y) < 300);
+    expect(pilares(p2.id).length).toBeGreaterThan(0);
+    for (const x of pilares(p2.id)) {
+      const at = x.pontos[0];
+      expect(embaixo(p1.id, at) || vigaEm(p1.id, at)).toBe(true);
+      if (embaixo(p1.id, at)) expect(embaixo(t.id, at) || vigaEm(t.id, at)).toBe(true);
+    }
+    for (const k of ['VIGA', 'LAJE'] as const) expect(r.structures.some((x) => x.levelId === p2.id && x.kind === k)).toBe(true);
+    expect((r.roofs ?? []).every((x) => x.levelId === p2.id)).toBe(true);
+    expect((r.roofs ?? []).length).toBeGreaterThan(0);
+  });
+
+  it('o guarda-corpo do furo da escada só no 2º — no 1º o lance que sobe sai da borda do furo de baixo', () => {
+    const [, p1, p2] = [...r.levels].sort((a, b) => a.elevationMm - b.elevationMm);
+    const doFuro = (r.guardaCorpos ?? []).filter((g) => /guarda-corpo do furo/.test(g.rotulo ?? ''));
+    expect(doFuro.map((g) => g.levelId)).toEqual([p2.id]);
+    expect(doFuro.some((g) => g.levelId === p1.id)).toBe(false);
+  });
+
+  it('as instalações nos três: todas as etapas rodam; o banheiro do 2º com shaft que desce ao térreo atravessando o 1º; a laje do 1º rebaixada sob ele', () => {
+    const [t, p1, p2] = [...r.levels].sort((a, b) => a.elevationMm - b.elevationMm);
+    // Sem catálogo de evaporadoras no lote de teste, a climatização não roda (dito); o resto, todo.
+    expect(plano.etapas.filter((e) => e.situacao === 'NAO_RODOU' && e.id !== 'CLIMATIZACAO').map((e) => `${e.id}: ${e.nota}`)).toEqual([]);
+    const ate2 = (r.nucleos ?? []).filter((n) => n.tipo === 'SHAFT' && n.levelId === t.id && n.ateLevelId === p2.id);
+    expect(ate2.length).toBeGreaterThan(0);
+    const banheirosDo2 = r.spaces.filter((sp) => sp.levelId === p2.id && /^Banheiro/.test(sp.name ?? ''));
+    for (const b of banheirosDo2) expect((r.terminais ?? []).some((x) => x.levelId === p2.id && x.disciplina === 'ESGOTO' && pointInPolygon(b.ring, x.at))).toBe(true);
+    expect(plano.etapas.find((e) => e.id === 'LAJES')?.nota).toMatch(/a do 1º sob [1-9]/);
+    expect(new Set(r.structures.filter((x) => x.levelId === p1.id && x.kind === 'LAJE').map((x) => x.baseMm)).size).toBeGreaterThan(1);
+    for (const L of [t.id, p1.id, p2.id]) expect((r.terminais ?? []).some((x) => x.levelId === L && x.disciplina === 'ELETRICA')).toBe(true);
+  });
+
+  it('F27-D5: o terraço — guarda-corpo no contorno dele, no piso do 2º; o 2º com porta para o terraço', () => {
+    const [, , p2] = [...r.levels].sort((a, b) => a.elevationMm - b.elevationMm);
+    // F27 item 5.3: "Terraço do 1º · …" é o do terraço do 1º (no piso do 1º); o do 2º é "Terraço · …".
+    const doTerraco = (r.guardaCorpos ?? []).filter((g) => /^Terraço ·/.test(g.rotulo ?? ''));
+    expect(doTerraco.length).toBeGreaterThan(0);
+    expect(doTerraco.every((g) => g.levelId === p2.id && g.pontos.length >= 2)).toBe(true);
+    // Uma porta (ou de correr) do 2º em parede que não fica na borda da casa: a que dá para o terraço.
+    const seg = plano.sobrado!.segundo!;
+    const rl = plano.implantacao!.retanguloLocal;
+    expect(seg.terracoM2).toBeGreaterThan(0);
+    // As externas do 2º (200 mm) na borda da casa perdem a porta (`semPortaDeEntrada`): a porta que sobra numa externa
+    // dá para o terraço. A do núcleo é de parede de 150 mm.
+    const externasDo2 = new Set(r.walls.filter((w) => w.levelId === p2.id && w.thicknessMm >= 200).map((w) => w.id));
+    const portas = r.openings.filter((o) => externasDo2.has(o.wallId) && (o.kind === 'door' || o.kind === 'sliding'));
+    expect(portas.length).toBeGreaterThan(0);
+    expect(rl.x1 - rl.x0).toBeGreaterThan(seg.retangulo.x1 - seg.retangulo.x0 - 1);
+  });
+
+  /** O maior dormitório (ou suíte) do 1º, m² livres. */
+  const maiorDormitorioDoPrimeiro = (x: BlueprintModel) => {
+    const [, p1] = [...x.levels].sort((a, b) => a.elevationMm - b.elevationMm);
+    return Math.max(...x.spaces.filter((s) => s.levelId === p1.id && /Dormit|Suíte/.test(s.name ?? '')).map((s) => s.areaMm2 / 1e6));
+  };
+
+  it('F27 item 5.3 ("recuar o 1º também"): o 1º recuado, com o terraço dele — guarda-corpo no piso do 1º; os dormitórios do tamanho do programa', () => {
+    expect(plano.decisoes.some((d) => /o 1º recuado em/.test(d))).toBe(true);
+    const [, p1] = [...r.levels].sort((a, b) => a.elevationMm - b.elevationMm);
+    const doTerraco = (r.guardaCorpos ?? []).filter((g) => /^Terraço do 1º/.test(g.rotulo ?? ''));
+    expect(doTerraco.length).toBeGreaterThan(0);
+    expect(doTerraco.every((g) => g.levelId === p1.id)).toBe(true);
+    // Com a pegada do térreo, 27 a 28 m².
+    expect(maiorDormitorioDoPrimeiro(r)).toBeLessThan(25);
+  });
+
+  it('S4: no 2º do R1-A, o escritório vai ao lado da suíte (acima da largura mínima) — e as redes sem encontro nem ponta aberta', () => {
+    // Sozinho na faixa da frente, o escritório tinha a largura toda e a profundidade da área: 7,40 × 1,70 m (mín. 2,20).
+    const p2 = [...r.levels].sort((a, b) => a.elevationMm - b.elevationMm)[2];
+    const esc = r.spaces.find((x) => x.levelId === p2.id && x.name === 'Escritório')!;
+    const [xs, ys] = [esc.ring.map((q) => q.x), esc.ring.map((q) => q.y)];
+    expect(Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))).toBeGreaterThanOrEqual(2200);
+    // A planta nova expunha: o shaft de baixo (térreo → 1º) reaproveitado sem chegar ao 2º — o esgoto descia por outro,
+    // fora da laje rebaixada, e cruzava o eletroduto do forro do 1º (agora o shaft sobe até o 2º); e o toco da quente que
+    // ia e voltava pelo barrilete (agora podado).
+    const porId = new Map((r.trechos ?? []).map((t) => [t.id, t]));
+    const encontros = conflitosDoModelo(r).filter((c) => c.classe === 'REDE' && porId.has(c.trechoId) && porId.has(c.outroId)).map((c) => `${porId.get(c.trechoId)!.disciplina} × ${porId.get(c.outroId)!.disciplina}`);
+    expect(encontros).toEqual([]);
+    expect(plano.pendencias.filter((x) => /ponta\(s\) aberta/.test(x.texto)).map((x) => x.texto)).toEqual([]);
+  });
+
+  it('F27 item 5.3: 12 × 30 com o programa padrão — os dormitórios do 1º deixam de ter 41 m²', () => {
+    const p = planejarCasa(m, { ...z3(3), hidro: chuva }, { pavimentos: 3 });
+    expect(p.etapas.find((x) => x.id === 'ARQUITETURA')?.situacao).toBe('LANCOU');
+    expect(conferirPlanoDaCasa(m, p)).toEqual({ ok: true });
+    expect(maiorDormitorioDoPrimeiro(p.resultado)).toBeLessThan(25);
+  });
+
+  it('o programa inteiro no desenho e a trava: reaplicado no original, o mesmo modelo', () => {
+    expect(plano.resumo.ambientesAtendidos).toBe(plano.resumo.ambientesPedidos);
+    expect(conferirPlanoDaCasa(m, plano)).toEqual({ ok: true });
+    expect(snapshotHash(applyBatch(m, plano.comandos).model)).toBe(snapshotHash(r));
+  });
+
+  /** As redes que atravessam pilar: `disciplina × rótulo do pilar`. */
+  const redesNoPilar = (x: BlueprintModel) => {
+    const est = new Map(x.structures.map((s) => [s.id, s]));
+    const porId = new Map((x.trechos ?? []).map((t) => [t.id, t]));
+    return conflitosDoModelo(x)
+      .filter((c) => c.classe === 'ESTRUTURA' && porId.has(c.trechoId) && est.get(c.outroId)?.kind === 'PILAR' && ((c as { comprimentoDentroMm?: number }).comprimentoDentroMm ?? 0) > 0)
+      .map((c) => `${porId.get(c.trechoId)!.disciplina} × ${est.get(c.outroId)!.rotulo}`);
+  };
+
+  it('F27 item 5: nenhuma rede atravessa pilar — o interruptor não nasce na face dele; a fria que sai do shaft não corre na parede por ele', () => {
+    expect(redesNoPilar(r)).toEqual([]);
+  });
+
+  /** A casa de 3 no lote 10 × 30 com o programa `curto`. */
+  const tresNoLote10 = (curto: Partial<typeof PROGRAMA_CURTO_PADRAO>) => {
+    const base = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const L = base.levels[0].id;
+    const d = (a: Point, b: Point, papel: Papel): Command => ({ type: 'AddBoundary', levelId: L, a, b, kind: 'TERRENO', papel });
+    const m10 = applyBatch(base, [d(point(0, 0), point(10000, 0), 'FRENTE'), d(point(10000, 0), point(10000, 30000), 'LATERAL_DIREITA'), d(point(10000, 30000), point(0, 30000), 'FUNDOS'), d(point(0, 30000), point(0, 0), 'LATERAL_ESQUERDA')]).model;
+    const e = entrada(m10, { ctx: { ...entrada(m10).ctx, zona: { ...ZONA, gabaritoPavimentos: 3, coeficienteMax: null } } });
+    return planejarCasa(m10, { ...e, curto: { ...PROGRAMA_CURTO_PADRAO, ...curto }, hidro: chuva }, { pavimentos: 3 });
+  };
+
+  it('F27 item 5: 10 × 30, 4 dorm. — nem o eletroduto do 2º (o nó do forro do outro lado da parede) nem o condutor do terraço (o pé no afastamento)', () => {
+    const p = tresNoLote10({ dormitorios: 4, suites: 1, banheiros: 3, vagas: 2 });
+    expect(p.etapas.find((x) => x.id === 'ARQUITETURA')?.situacao).toBe('LANCOU');
+    expect(redesNoPilar(p.resultado)).toEqual([]);
+    // F27 item 5 ("mover o lavabo"): o núcleo espremia o lavabo do térreo (0,65 m, 1,33 m²) — ele vai para a outra ponta.
+    const T = [...p.resultado.levels].sort((a, b) => a.elevationMm - b.elevationMm)[0].id;
+    const lavabo = p.resultado.spaces.find((x) => x.levelId === T && x.name === 'Lavabo')!;
+    expect(lavabo.areaMm2 / 1e6).toBeGreaterThanOrEqual(1.5);
+    expect(p.decisoes.some((d) => /o lavabo foi para a outra ponta/.test(d))).toBe(true);
+    // S5 (20/10/2026): e a porta dele abre para a cozinha, não para a área de serviço (trocado de ponta com o serviço, o
+    // lado dele na cozinha tinha 1,05 m — a porta não cabia — e a busca o abria pelo serviço).
+    const ladosDaPorta = (o: (typeof p.resultado.openings)[number]) => {
+      const w = p.resultado.walls.find((x) => x.id === o.wallId)!;
+      const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+      const u = { x: (w.b.x - w.a.x) / L, y: (w.b.y - w.a.y) / L };
+      const c = { x: w.a.x + u.x * (o.offsetMm + o.widthMm / 2), y: w.a.y + u.y * (o.offsetMm + o.widthMm / 2) };
+      return [1, -1].map((sg) => p.resultado.spaces.find((x) => x.levelId === w.levelId && pointInPolygon(x.ring, point(c.x - u.y * 300 * sg, c.y + u.x * 300 * sg)))?.name ?? null);
+    };
+    const portasDoLavabo = p.resultado.openings.filter((o) => o.kind === 'door').map(ladosDaPorta).filter((l) => l.includes('Lavabo'));
+    expect(portasDoLavabo.map((l) => l.find((n) => n !== 'Lavabo'))).toEqual(['Cozinha']);
+    // Pendência antiga (21/10/2026): a porta cozinha ↔ serviço caía na parede que vira a lateral do núcleo da escada e
+    // passava a abrir para ela — a relação obrigatória ficava sem porta direta (SEM_SOLUCAO). Ela anda para além do núcleo.
+    const portas = p.resultado.openings.filter((o) => o.kind === 'door').map(ladosDaPorta);
+    expect(portas.some((l) => l.includes('Cozinha') && l.includes('Área de serviço'))).toBe(true);
+    expect(p.pendencias.filter((x) => /sem porta|porta direta/i.test(x.texto)).map((x) => x.texto)).toEqual([]);
+    // E nenhum encontro de rede: com o lavabo mais fundo, a caixa de inspeção (na reta do vaso dele até a frente) caía a
+    // 2 cm do alimentador, e o coletor corria colado nele até a rua — a caixa se afasta da água enterrada.
+    const porIdS5 = new Map((p.resultado.trechos ?? []).map((t) => [t.id, t]));
+    const encontrosS5 = conflitosDoModelo(p.resultado).filter((c) => c.classe === 'REDE' && porIdS5.has(c.trechoId) && porIdS5.has(c.outroId)).map((c) => `${porIdS5.get(c.trechoId)!.disciplina} × ${porIdS5.get(c.outroId)!.disciplina}`);
+    expect(encontrosS5).toEqual([]);
+    // F27 item 5.3b: o 1º recua também no lote de 10 m (com 4 voltas atrás do patamar não alinhava: dormitórios de 26,6 m²).
+    expect(p.decisoes.some((d) => /o 1º recuado em/.test(d))).toBe(true);
+    expect(maiorDormitorioDoPrimeiro(p.resultado)).toBeLessThan(25);
+  });
+
+  it('F27 item 5: 10 × 30, 2 dorm. — o ramal sob o piso contorna a coluna que atravessa o piso (a quente que sobe do térreo, o alimentador): nenhum encontro de rede', () => {
+    const p = tresNoLote10({ dormitorios: 2, suites: 1, banheiros: 2, vagas: 1 });
+    expect(p.etapas.find((x) => x.id === 'ARQUITETURA')?.situacao).toBe('LANCOU');
+    const porId = new Map((p.resultado.trechos ?? []).map((t) => [t.id, t]));
+    const encontros = conflitosDoModelo(p.resultado)
+      .filter((c) => c.classe === 'REDE' && porId.has(c.trechoId) && porId.has(c.outroId))
+      .map((c) => `${porId.get(c.trechoId)!.disciplina} × ${porId.get(c.outroId)!.disciplina}`);
+    expect(encontros).toEqual([]);
+    // S3 (20/10/2026): o 2º (a suíte, maior que o programa do 1º) enchia o 1º recuado e não alinhava ao patamar — o 1º
+    // ficava com a pegada do térreo e o dormitório com 52,9 m². Agora o 1º recua em volta do 2º.
+    expect(p.decisoes.some((d) => /o 1º recuado em .* em volta do 2º/.test(d))).toBe(true);
+    expect(maiorDormitorioDoPrimeiro(p.resultado)).toBeLessThan(25);
+    // E o quadro não nasce no cruzamento com a fachada do 1º recuado (dentro da porta do térreo, a prumada pela janela de cima).
+    const noVao = conflitosDoModelo(p.resultado).filter((c) => c.classe === 'ABERTURA' && porId.has(c.trechoId) && ((c as { comprimentoDentroMm?: number }).comprimentoDentroMm ?? 0) > 0);
+    expect(noVao.map((c) => porId.get(c.trechoId)!.disciplina)).toEqual([]);
+  });
+
+  it('a zona que só deixa 2 pavimentos (ou a altura de 2) recusa a de 3 e aponta o sobrado', () => {
+    for (const e of [z3(2), z3(null, 6)]) {
+      const p = planejarCasa(m, e, { pavimentos: 3 });
+      expect(p.etapas[0]).toMatchObject({ id: 'IMPLANTACAO', situacao: 'NAO_RODOU' });
+      expect(p.etapas[0].nota).toMatch(/3 pavimentos.*gere o sobrado/);
+    }
+  });
+});
+
+describe('planejarCasa — F12b: a estrutura e o telhado do sobrado', () => {
+  const m = lote();
+  const plano = planejarCasa(m, entrada(m), { pavimentos: 2 });
+  const T = m.levels[0].id;
+  const r = plano.resultado;
+  const S = plano.sobrado!.nivelSuperiorId;
+  const pecas = (L: string, kind: string) => (r.structures ?? []).filter((x) => x.levelId === L && x.kind === kind);
+  const dist = (p: Point, a: Point, b: Point) => {
+    const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L;
+    return { t, L, d: Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / L };
+  };
+  const noCorpo = (p: Point, a: Point, b: Point, meia: number) => {
+    const x = dist(p, a, b);
+    return x.t >= -meia && x.t <= x.L + meia && x.d <= meia + 5;
+  };
+
+  it('todo pilar sobre uma parede do próprio pavimento', () => {
+    for (const L of [T, S]) {
+      for (const pil of pecas(L, 'PILAR')) expect(r.walls.some((w) => w.levelId === L && noCorpo(pil.pontos[0], w.a, w.b, w.thicknessMm / 2))).toBe(true);
+    }
+  });
+
+  it('pilar do superior é PRUMADA: tem pilar embaixo no mesmo ponto, ou nasce numa viga do térreo', () => {
+    const vigasT = pecas(T, 'VIGA');
+    for (const pil of pecas(S, 'PILAR')) {
+      const at = pil.pontos[0];
+      const emPrumada = pecas(T, 'PILAR').some((x) => Math.hypot(x.pontos[0].x - at.x, x.pontos[0].y - at.y) <= Math.max(pil.larguraMm, pil.profundidadeMm) / 2);
+      const naViga = vigasT.some((v) => noCorpo(at, v.pontos[0], v.pontos[1], v.larguraMm / 2 + Math.max(pil.larguraMm, pil.profundidadeMm) / 2));
+      expect(emPrumada || naViga).toBe(true);
+    }
+    expect(pecas(S, 'PILAR').length).toBeGreaterThan(10);
+  });
+
+  it('toda parede do superior tem embaixo uma parede ou uma viga do térreo (as vigas de transição)', () => {
+    const apoios = [...r.walls.filter((w) => w.levelId === T).map((w) => ({ a: w.a, b: w.b, meia: w.thicknessMm / 2 })), ...pecas(T, 'VIGA').map((v) => ({ a: v.pontos[0], b: v.pontos[1], meia: v.larguraMm / 2 }))];
+    let soltoMm = 0;
+    for (const w of r.walls.filter((x) => x.levelId === S)) {
+      const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+      const n = Math.max(1, Math.round(L / 100));
+      for (let k = 0; k < n; k++) {
+        const p = { x: w.a.x + ((w.b.x - w.a.x) * (k + 0.5)) / n, y: w.a.y + ((w.b.y - w.a.y) * (k + 0.5)) / n };
+        if (!apoios.some((x) => noCorpo(p, x.a, x.b, x.meia))) soltoMm += L / n;
+      }
+    }
+    // Só as pontas: a viga de transição para na face da parede do térreo que a apoia.
+    expect(soltoMm).toBeLessThan(1500);
+    expect(plano.pendencias.some((p) => p.grupo === 'CONFERIR' && /viga\(s\) de transição/.test(p.texto))).toBe(true);
+  });
+
+  it('a laje do térreo é o piso de cima e tem o FURO da escada; fundação só no térreo, e uma por pilar do térreo', () => {
+    expect(pecas(T, 'LAJE').length).toBeGreaterThan(0);
+    expect(pecas(S, 'LAJE').length).toBeGreaterThan(0);
+    const furos = furosDaEscada(r);
+    expect(furos).toHaveLength(1);
+    expect(pecas(T, 'LAJE').some((l) => l.id === furos[0].structuralId)).toBe(true);
+    expect(furos[0].areaMm2 / 1e6).toBeGreaterThan(4);
+    const fundacoes = (r.structures ?? []).filter((x) => ['BLOCO', 'SAPATA', 'ESTACA', 'BALDRAME'].includes(x.kind));
+    expect(fundacoes.length).toBeGreaterThan(0);
+    expect(fundacoes.every((x) => x.levelId === T)).toBe(true);
+    expect(plano.resumo.estrutura.blocos).toBe(pecas(T, 'PILAR').length);
+  });
+
+  it('o telhado fica sobre o superior; corrimãos nos lances e guarda-corpo na borda do furo', () => {
+    expect(r.roofs.filter((x) => x.levelId === S).length).toBeGreaterThan(0);
+    expect(r.roofs.filter((x) => x.levelId === T)).toEqual([]);
+    const g = r.guardaCorpos ?? [];
+    expect(g.filter((x) => x.levelId === T && x.tipo === 'CORRIMAO')).toHaveLength(4);
+    expect(g.filter((x) => x.levelId === S && x.tipo === 'GUARDA_CORPO')).toHaveLength(1);
+  });
+
+  it('pilar do superior que fica fora cai sobre porta ou janela do térreo — nunca no meio de um cômodo (há viga de transição)', () => {
+    expect(plano.pendencias.filter((p) => /meio de um cômodo/.test(p.texto))).toEqual([]);
+    const fora = plano.pendencias.filter((p) => /Pilares: .*porta ou janela/.test(p.texto));
+    expect(fora.length).toBeLessThanOrEqual(1);
+  });
+
+  it('a estrutura e a arquitetura sozinhas: nenhum conflito; a trava confere o lote inteiro', () => {
+    const so = planejarCasa(m, entrada(m), { pavimentos: 2, hidraulica: { lancar: false }, eletrica: { ...HIPOTESES_DA_ELETRICA_DA_CASA_PADRAO, lancar: false } });
+    expect(conflitosDoModelo(so.resultado)).toEqual([]);
+    expect(conferirPlanoDaCasa(m, plano)).toEqual({ ok: true });
+  });
+
+  it('estrutura desligada: só a arquitetura e o telhado (sem laje, direto na parede)', () => {
+    const p = planejarCasa(m, entrada(m), { pavimentos: 2, estrutura: { ...HIPOTESES_DA_ESTRUTURA_DA_CASA_PADRAO, lancar: false } });
+    expect(p.etapas.filter((e) => ['PILARES', 'VIGAS', 'LAJES', 'FUNDACOES', 'EIXOS'].includes(e.id)).every((e) => e.situacao === 'NAO_EXIGIDA')).toBe(true);
+    expect(p.resultado.structures ?? []).toEqual([]);
+    expect(p.etapas.find((e) => e.id === 'TELHADO')!.situacao).toBe('LANCOU');
+  });
+});
+
+describe('planejarCasa — F12c: as instalações do sobrado', () => {
+  const m = lote();
+  const comChuva = { hidro: { ...HIPOTESES_HIDRO_PADRAO, pluvial: { ...HIPOTESES_PLUVIAIS_PADRAO, intensidadeMmH: 150 } } };
+  const plano = planejarCasa(m, entrada(m, comChuva), { pavimentos: 2 });
+  const T = m.levels[0].id;
+  const r = plano.resultado;
+  const S = plano.sobrado!.nivelSuperiorId;
+  const ts = (L: string) => (r.terminais ?? []).filter((t) => t.levelId === L);
+
+  it("a caixa d'água fica em cima, acima da laje do superior; aquecedor, caixa de gordura e vagas, embaixo", () => {
+    const caixa = (r.terminais ?? []).filter((t) => t.tipoHidraulico === 'RESERVATORIO');
+    expect(caixa).toHaveLength(1);
+    expect(caixa[0].levelId).toBe(S);
+    expect(caixa[0].cotaMm).toBeGreaterThan(2800 + 100);
+    expect(ts(T).some((t) => t.tipoHidraulico === 'AQUECEDOR')).toBe(true);
+    expect(ts(T).some((t) => t.tipoHidraulico === 'CAIXA_GORDURA')).toBe(true);
+    expect((r.vagas ?? []).every((v) => v.levelId === T)).toBe(true);
+    expect((r.vagas ?? []).length).toBe(2);
+  });
+
+  it('louças e pontos nos dois pavimentos; água, esgoto e pluvial lançados, nenhuma ponta aberta', () => {
+    for (const L of [T, S]) expect(ts(L).filter((t) => t.disciplina === 'ESGOTO').length).toBeGreaterThan(0);
+    for (const id of ['AGUA', 'ESGOTO', 'PLUVIAL']) expect(plano.etapas.find((e) => e.id === id)!.situacao).toBe('LANCOU');
+    expect(plano.resumo.hidraulica.verificacao.erros).toBe(0);
+  });
+
+  it('o SHAFT junto do banheiro de cima leva o tubo de queda: ele não desce pelo meio de um cômodo do térreo', () => {
+    const shafts = (r.nucleos ?? []).filter((n) => n.tipo === 'SHAFT');
+    expect(shafts.length).toBeGreaterThan(0);
+    for (const n of shafts) expect([n.levelId, n.ateLevelId]).toEqual([T, S]);
+    const tq = (r.trechos ?? []).filter((t) => t.levelId === T && t.rotulo === 'TQ' && t.a.x === t.b.x && t.a.y === t.b.y);
+    expect(tq.length).toBeGreaterThan(0);
+    for (const t of tq) expect(shafts.some((n) => pointInPolygon(n.ring, t.a))).toBe(true);
+    expect(plano.etapas.find((e) => e.id === 'ANCORAS')!.nota).toMatch(/shaft/);
+  });
+
+  it('nenhuma prumada pelo meio de cômodo de outro pavimento — nem a ventilação, que agora sobe na parede', () => {
+    expect(prumadasPeloMeioDoComodo(r)).toEqual([]);
+    expect(plano.pendencias.some((p) => /^Prumada pelo meio do cômodo/.test(p.texto))).toBe(false);
+  });
+
+  it('um quadro, no térreo, numa parede com parede em cima; circuitos nos dois pavimentos e todo ponto com potência ligado', () => {
+    expect(r.quadros ?? []).toHaveLength(1);
+    const q = r.quadros![0];
+    expect(q.levelId).toBe(T);
+    const naParede = (L: string) => r.walls.some((w) => {
+      if (w.levelId !== L) return false;
+      const L2 = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+      const t = ((q.at.x - w.a.x) * (w.b.x - w.a.x) + (q.at.y - w.a.y) * (w.b.y - w.a.y)) / L2;
+      return t >= -1 && t <= L2 + 1 && Math.abs((q.at.x - w.a.x) * (w.b.y - w.a.y) - (q.at.y - w.a.y) * (w.b.x - w.a.x)) / L2 <= w.thicknessMm / 2 + 5;
+    });
+    expect(naParede(T) && naParede(S)).toBe(true);
+    expect(plano.etapas.find((e) => e.id === 'CIRCUITOS')!.nota).toMatch(/no térreo, \d+ no superior/);
+    const comPotencia = (r.terminais ?? []).filter((t) => t.disciplina === 'ELETRICA' && (t.potenciaW ?? 0) > 0);
+    expect(comPotencia.some((t) => t.levelId === S)).toBe(true);
+    expect(comPotencia.every((t) => t.circuitoId)).toBe(true);
+  });
+
+  it('R1-B: os chuveiros elétricos dos banheiros de cima são ligação direta, com circuito', () => {
+    const p = planejarCasa(m, entrada(m, { curto: { ...PROGRAMA_CURTO_PADRAO, padrao: 'R1-B' } }), { pavimentos: 2 });
+    const lig = (p.resultado.terminais ?? []).filter((t) => t.tipoEletrico === 'LIGACAO_DIRETA');
+    const chuveiros = (p.resultado.terminais ?? []).filter((t) => t.tipoHidraulico === 'CHUVEIRO' && t.disciplina === 'AGUA_FRIA');
+    expect(lig.length).toBe(chuveiros.length);
+    expect(lig.length).toBeGreaterThan(0);
+    expect(lig.every((t) => t.levelId === S && t.circuitoId)).toBe(true);
+  });
+
+  it('a trava confere o lote inteiro (dois pavimentos, estrutura e instalações)', () => {
+    expect(conferirPlanoDaCasa(m, plano)).toEqual({ ok: true });
+  });
+});
+
+describe('planejarCasa — F12c: a climatização do sobrado', () => {
+  const modelos = modelosDoCatalogo(SEMENTES_DE_TIPOS.map((s, i) => ({ id: `t${i}`, nome: s.nome, familia: s.propriedades.familia, active: true, propriedades: s.propriedades })));
+  const m = lote();
+  const p = planejarCasa(
+    m,
+    entrada(m, {
+      hidro: { ...HIPOTESES_HIDRO_PADRAO, pluvial: { ...HIPOTESES_HIDRO_PADRAO.pluvial, intensidadeMmH: 150 } },
+      modelosDeClimatizacao: modelos,
+      climatizacao: { ...HIPOTESES_CLIMATIZACAO_PADRAO, clima: { cidade: null, tbsExternaC: 34, tbuExternaC: 25, altitudeM: 0 } },
+    }),
+    { pavimentos: 2 },
+  );
+  const r = p.resultado;
+  const T = m.levels[0].id;
+  const S = p.sobrado!.nivelSuperiorId;
+
+  it('as seis etapas elétricas lançadas, a NBR 5410 sem falta e nenhum ponto solto em nenhum pavimento', () => {
+    expect(['PONTOS_ELETRICOS', 'QUADRO', 'CIRCUITOS', 'CLIMATIZACAO', 'DR_DPS', 'ELETRODUTOS'].map((id) => p.etapas.find((e) => e.id === id)?.situacao)).toEqual(Array(6).fill('LANCOU'));
+    expect(p.resumo.eletrica.conferencia.faltas).toBe(0);
+    expect(pontosElegiveis(r, T)).toEqual([]);
+    expect(pontosElegiveis(r, S)).toEqual([]);
+  });
+
+  it('um split por ambiente climatizável — a sala embaixo; a suíte e os dois dormitórios em cima — e a rede de ar sem erro', () => {
+    expect(p.resumo.climatizacao.equipamentos).toBe(4);
+    const splits = (r.terminais ?? []).filter((t) => t.tipoEletrico === 'AR_CONDICIONADO');
+    expect(splits.filter((t) => t.levelId === T)).toHaveLength(1);
+    expect(splits.filter((t) => t.levelId === S)).toHaveLength(3);
+    expect(p.resumo.climatizacao.verificacao.erros).toBe(0);
+    expect(conferirPlanoDaCasa(m, p)).toEqual({ ok: true });
+  });
+});
+
+describe('planejarCasa — a pressão nos pontos fica DITA (15/10/2026)', () => {
+  it.each([1, 2] as const)('%i pavimento(s): cada rede com ponto abaixo do mínimo vira uma pendência, com a contagem do cálculo do app', (pavimentos) => {
+    const m = lote();
+    const p = planejarCasa(m, entrada(m), { pavimentos });
+    const porRede = pressoesDoModelo(p.resultado).map((r) => ({ d: r.disciplina, n: r.pontos.filter((x) => x.estado === 'INSUFICIENTE' && x.disponivelKpa != null).length }));
+    for (const { d, n } of porRede) {
+      const rotulo = d === 'AGUA_QUENTE' ? 'água quente' : 'água fria';
+      const pend = p.pendencias.filter((x) => x.texto.startsWith(`Pressão da ${rotulo}:`));
+      expect(pend).toHaveLength(n > 0 ? 1 : 0);
+      if (n > 0) {
+        expect(pend[0].grupo).toBe('VERIFICACAO');
+        expect(pend[0].texto.startsWith(`Pressão da ${rotulo}: ${n} ponto(s) abaixo do mínimo`)).toBe(true);
+        expect(pend[0].texto).toMatch(/eleve a caixa .* ou preveja um pressurizador/);
+      }
+      expect(p.resumo.hidraulica.pressaoInsuficiente[d === 'AGUA_QUENTE' ? 'quente' : 'fria']).toBe(n);
+    }
+  });
+});
+
+describe('planejarCasa — F13: a pressão por caso (caixa elevada ou pressurizador)', () => {
+  const m = lote();
+  const pressoesOk = (r: BlueprintModel) => pressoesDoModelo(r).every((x) => x.pontos.every((p) => p.estado !== 'INSUFICIENTE'));
+
+  it.each([1, 2] as const)('%i pavimento(s), padrão (até 2 m): o déficit passa do limite — pressurizador na saída da caixa, com ponto elétrico e circuito; nenhum ponto abaixo do mínimo', (pavimentos) => {
+    const p = planejarCasa(m, entrada(m), { pavimentos });
+    const r = p.resultado;
+    const caixa = r.terminais.find((t) => t.tipoHidraulico === 'RESERVATORIO')!;
+    const bombas = r.terminais.filter((t) => t.tipoHidraulico === 'BOMBA');
+    expect(bombas).toHaveLength(1);
+    expect(bombas[0].levelId).toBe(caixa.levelId);
+    expect(Math.hypot(bombas[0].at.x - caixa.at.x, bombas[0].at.y - caixa.at.y)).toBeLessThanOrEqual(600);
+    const lig = r.terminais.filter((t) => t.disciplina === 'ELETRICA' && t.rotulo === 'Pressurizador');
+    expect(lig).toHaveLength(1);
+    expect(lig[0]).toMatchObject({ tipoEletrico: 'LIGACAO_DIRETA', potenciaW: HIPOTESES_DA_PRESSAO_DA_CASA_PADRAO.potenciaDoPressurizadorW });
+    expect(lig[0].circuitoId).toBeTruthy();
+    expect(pressoesOk(r)).toBe(true);
+    expect(p.resumo.hidraulica.pressaoInsuficiente).toEqual({ fria: 0, quente: 0 });
+    expect(p.pendencias.some((x) => x.grupo === 'CONFERIR' && /^Pressão: faltavam .* pressurizador na saída da caixa/.test(x.texto))).toBe(true);
+    expect(p.etapas.find((e) => e.id === 'AGUA')!.nota).toMatch(/pressurizador/);
+    expect(conferirPlanoDaCasa(m, p)).toEqual({ ok: true });
+  });
+
+  it('com espaço para a torre (até 10 m): a caixa sobe o que precisa, sem bomba; nenhum ponto abaixo do mínimo', () => {
+    const p = planejarCasa(m, entrada(m), { pressao: { ...HIPOTESES_DA_PRESSAO_DA_CASA_PADRAO, caixaElevadaAteMm: 10000 } });
+    const r = p.resultado;
+    expect(r.terminais.filter((t) => t.tipoHidraulico === 'BOMBA')).toEqual([]);
+    const caixa = r.terminais.find((t) => t.tipoHidraulico === 'RESERVATORIO')!;
+    expect(caixa.cotaMm).toBeGreaterThan(3200);
+    expect(caixa.cotaMm).toBeLessThanOrEqual(3200 + 10000);
+    expect(pressoesOk(r)).toBe(true);
+    expect(p.pendencias.some((x) => x.grupo === 'CONFERIR' && /^Pressão: a caixa d'água subiu/.test(x.texto))).toBe(true);
+    expect(conferirPlanoDaCasa(m, p)).toEqual({ ok: true });
+  });
+
+  it('desligado: nada muda na caixa, sem bomba — e a pendência de pressão diz o que falta', () => {
+    const p = planejarCasa(m, entrada(m), { pressao: { ...HIPOTESES_DA_PRESSAO_DA_CASA_PADRAO, resolver: false } });
+    expect(p.resultado.terminais.filter((t) => t.tipoHidraulico === 'BOMBA')).toEqual([]);
+    expect(p.pendencias.some((x) => x.grupo === 'VERIFICACAO' && /^Pressão da água quente: \d+ ponto/.test(x.texto))).toBe(true);
+  });
+});
+
+describe('planejarCasa — F14a: as faixas das redes na parede e no shaft', () => {
+  const verticais = (r: BlueprintModel) => (r.trechos ?? []).filter((t) => t.a.x === t.b.x && t.a.y === t.b.y && Math.abs(t.cotaAMm - t.cotaBMm) > 0);
+  it.each([1, 2] as const)('%i pavimento(s): nenhuma prumada de disciplinas diferentes no mesmo ponto; a fria e a quente de cada louça lado a lado', (pavimentos) => {
+    const m = lote();
+    const r = planejarCasa(m, entrada(m), { pavimentos }).resultado;
+    // no mesmo ponto em planta E sobrepostas em altura (a caixa sobre a laje e a luz do teto embaixo dela não contam)
+    const vs = verticais(r);
+    const juntas = vs.flatMap((t, i) =>
+      vs.slice(i + 1).filter((u) => u.disciplina !== t.disciplina && u.levelId === t.levelId && u.a.x === t.a.x && u.a.y === t.a.y && Math.min(Math.max(t.cotaAMm, t.cotaBMm), Math.max(u.cotaAMm, u.cotaBMm)) > Math.max(Math.min(t.cotaAMm, t.cotaBMm), Math.min(u.cotaAMm, u.cotaBMm))).map((u) => `${t.disciplina}×${u.disciplina}@${t.a.x},${t.a.y}`),
+    );
+    expect(juntas).toEqual([]);
+    // as louças com fria e quente: os dois pontos a 15 cm
+    const quentes = (r.terminais ?? []).filter((t) => t.disciplina === 'AGUA_QUENTE' && t.tipoHidraulico !== 'AQUECEDOR');
+    expect(quentes.length).toBeGreaterThan(0);
+    for (const q of quentes) {
+      const fria = (r.terminais ?? []).filter((t) => t.disciplina === 'AGUA_FRIA' && t.tipoHidraulico === q.tipoHidraulico && t.levelId === q.levelId).sort((a, b) => Math.hypot(a.at.x - q.at.x, a.at.y - q.at.y) - Math.hypot(b.at.x - q.at.x, b.at.y - q.at.y))[0];
+      expect(Math.hypot(fria.at.x - q.at.x, fria.at.y - q.at.y)).toBeGreaterThan(100);
+    }
+  });
+
+  it('térrea: nenhum encontro entre a água e o esgoto vertical (a ventilação e o tubo de queda na faixa do esgoto)', () => {
+    const m = lote();
+    const r = planejarCasa(m, entrada(m)).resultado;
+    const porId = new Map((r.trechos ?? []).map((t) => [t.id, t]));
+    const agua = new Set(['AGUA_FRIA', 'AGUA_QUENTE']);
+    const encontros = conflitosDoModelo(r).filter((c) => {
+      if (c.classe !== 'REDE') return false;
+      const a = porId.get(c.trechoId)!;
+      const b = porId.get(c.outroId)!;
+      const esg = a.disciplina === 'ESGOTO' ? a : b.disciplina === 'ESGOTO' ? b : null;
+      const ag = agua.has(a.disciplina) ? a : agua.has(b.disciplina) ? b : null;
+      return !!esg && !!ag && esg.a.x === esg.b.x && esg.a.y === esg.b.y;
+    });
+    expect(encontros).toEqual([]);
+  });
+});
+
+describe('planejarCasa — F14b: o forro e as redes nas faixas do plenum ("forro com faixas", "manter 2,80 m, furar vigas")', () => {
+  const modelos = modelosDoCatalogo(SEMENTES_DE_TIPOS.map((s, i) => ({ id: `t${i}`, nome: s.nome, familia: s.propriedades.familia, active: true, propriedades: s.propriedades })));
+  const comAr = (m: BlueprintModel) =>
+    entrada(m, {
+      hidro: { ...HIPOTESES_HIDRO_PADRAO, pluvial: { ...HIPOTESES_HIDRO_PADRAO.pluvial, intensidadeMmH: 150 } },
+      modelosDeClimatizacao: modelos,
+      climatizacao: { ...HIPOTESES_CLIMATIZACAO_PADRAO, clima: { cidade: null, tbsExternaC: 34, tbuExternaC: 25, altitudeM: 0 } },
+    });
+  const planos = new Map<number, ReturnType<typeof planejarCasa>>();
+  const casa = (pavimentos: 1 | 2) => {
+    if (!planos.has(pavimentos)) {
+      const m = lote();
+      planos.set(pavimentos, planejarCasa(m, comAr(m), { pavimentos }));
+    }
+    return planos.get(pavimentos)!;
+  };
+  /** As quatro redes que correm no forro, cada uma na sua faixa (o esgoto suspenso do sobrado fica para a F14c). */
+  const REDES_DO_FORRO = new Set(['AGUA_FRIA', 'AGUA_QUENTE', 'ELETRICA', 'FRIGORIGENA']);
+  const F = HIPOTESES_DO_FORRO_DA_CASA_PADRAO;
+  const FAIXA: Record<string, number> = { ELETRICA: F.eletrica.abaixoDoTetoMm, FRIGORIGENA: F.frigorigena.abaixoDoTetoMm, AGUA_QUENTE: F.aguaQuente.abaixoDoTetoMm, AGUA_FRIA: F.aguaFria.abaixoDoTetoMm };
+  const comNome = (r: BlueprintModel) => r.spaces.filter((s) => (s.name ?? '').trim() && !/escada/i.test(s.name ?? ''));
+  const etiqueta = (r: BlueprintModel, s: BlueprintModel['spaces'][number]) => r.labels.find((l) => l.levelId === s.levelId && pointInPolygon(s.ring, l.at));
+
+  it.each([1, 2] as const)('%i pavimento(s): forro em todo cômodo com nome (menos a escada), no rebaixo das faixas, com o pé-direito livre do uso; a luz na face dele', (pavimentos) => {
+    const p = casa(pavimentos);
+    const r = p.resultado;
+    expect(p.etapas.find((e) => e.id === 'FORRO')?.situacao).toBe('LANCOU');
+    const rebaixo = rebaixoDoForroMm(F);
+    for (const s of comNome(r)) expect(etiqueta(r, s)?.acabamentos?.forro?.rebaixoMm, s.name).toBe(rebaixo);
+    expect(p.resumo.forro?.comodos).toBe(comNome(r).length);
+    expect(p.resumo.forro!.peDireitoLivreMinimoMm!).toBeGreaterThanOrEqual(F.peDireitoLivrePermanenciaMm);
+    expect(p.pendencias.some((x) => /pé-direito livre abaixo do mínimo/.test(x.texto))).toBe(false);
+    const luzes = (r.terminais ?? []).filter((t) => t.tipoEletrico === 'ILUMINACAO_TETO');
+    expect(luzes.length).toBeGreaterThan(0);
+    for (const t of luzes) {
+      const s = comNome(r).find((x) => x.levelId === t.levelId && pointInPolygon(x.ring, t.at));
+      if (!s) continue;
+      const forro = etiqueta(r, s)!.acabamentos!.forro!;
+      const teto = r.levels.find((l) => l.id === t.levelId)!.defaultHeightMm;
+      expect(t.cotaMm, s.name).toBe(teto - forro.rebaixoMm - forro.camadas.reduce((n, c) => n + c.espessuraMm, 0));
+    }
+  });
+
+  it.each([1, 2] as const)('%i pavimento(s): nenhum encontro entre eletroduto, linha do ar, água quente e fria — e o horizontal de cada uma, no forro, na cota da faixa dela', (pavimentos) => {
+    const r = casa(pavimentos).resultado;
+    const porId = new Map((r.trechos ?? []).map((t) => [t.id, t]));
+    const encontros = conflitosDoModelo(r)
+      .filter((c) => c.classe === 'REDE' && REDES_DO_FORRO.has(porId.get(c.trechoId)!.disciplina) && REDES_DO_FORRO.has(porId.get(c.outroId)!.disciplina))
+      .map((c) => `${porId.get(c.trechoId)!.disciplina}×${porId.get(c.outroId)!.disciplina}`);
+    expect(encontros).toEqual([]);
+    // Acima da face do forro e abaixo da laje, o horizontal de cada rede só corre na faixa dela.
+    const foraDaFaixa = (r.trechos ?? []).filter((t) => {
+      if (!REDES_DO_FORRO.has(t.disciplina) || t.cotaAMm !== t.cotaBMm || (t.a.x === t.b.x && t.a.y === t.b.y)) return false;
+      const teto = r.levels.find((l) => l.id === t.levelId)!.defaultHeightMm;
+      const faceDoForro = teto - rebaixoDoForroMm(F) - 14;
+      return t.cotaAMm > faceDoForro && t.cotaAMm < teto && t.cotaAMm !== teto - FAIXA[t.disciplina];
+    });
+    expect(foraDaFaixa.map((t) => `${t.disciplina}@${t.cotaAMm}`)).toEqual([]);
+    const temNaFaixa = (d: string) => (r.trechos ?? []).some((t) => t.disciplina === d && t.cotaAMm === t.cotaBMm && t.cotaAMm === 2800 - FAIXA[d]);
+    // F14d: a linha do ar sai direto pela parede externa, na cota da evaporadora — só a que não tem essa saída corre no forro.
+    const evaporadoras = (r.terminais ?? []).filter((t) => (t.tipoHidraulico ?? '').startsWith('EVAPORADORA'));
+    const saiPelaParede = evaporadoras.length > 0 && evaporadoras.every((e) => (r.trechos ?? []).some((t) => t.disciplina === 'FRIGORIGENA' && t.cotaAMm === e.cotaMm && t.cotaBMm === e.cotaMm && [t.a, t.b].some((q) => q.x === e.at.x && q.y === e.at.y)));
+    for (const d of REDES_DO_FORRO) expect(temNaFaixa(d) || (d === 'FRIGORIGENA' && saiPelaParede), d).toBe(true);
+  });
+
+  // Forro, luz × luz pelas travessias (24/10/2026, correções 1 e 2 — `docs/planos/2026-10-24-forro-luz-pelas-travessias.md`):
+  // a elétrica sem anel, todo trecho com circuito, e os furos elétricos "verificar" no máximo os medidos depois da régua
+  // única do apoio (térrea 7, sobrado 39; antes, 10 e 44).
+  it.each([[1, 7], [2, 39]] as const)('%i pavimento(s): eletroduto sem anel, todo trecho com circuito, e no máximo %i furos elétricos a verificar', (pavimentos, maxVerificar) => {
+    const r = casa(pavimentos).resultado;
+    const el = (r.trechos ?? []).filter((t) => t.disciplina === 'ELETRICA');
+    expect(el.filter((t) => (t.circuitoIds ?? []).length === 0).map((t) => t.id)).toEqual([]);
+    const no = (t: (typeof el)[number], q: Point, z: number) => `${t.levelId}|${q.x},${q.y},${z}`;
+    const pai = new Map<string, string>();
+    const raiz = (k: string): string => {
+      let x = k;
+      while (pai.get(x) !== x) x = pai.get(x)!;
+      return x;
+    };
+    let aneis = 0;
+    // 25/10/2026 ("eletrodutos conduite nao bifurca"): os eletrodutos repetidos (correm juntos, as mesmas pontas) são um
+    // caminho só para esta conta — um anel é um caminho FECHADO, não dois tubos lado a lado.
+    const vistos = new Set<string>();
+    for (const t of el) {
+      const [ka, kb] = [no(t, t.a, t.cotaAMm), no(t, t.b, t.cotaBMm)];
+      const par = [ka, kb].sort().join('~');
+      if (vistos.has(par)) continue;
+      vistos.add(par);
+      for (const k of [ka, kb]) if (!pai.has(k)) pai.set(k, k);
+      if (raiz(ka) === raiz(kb)) aneis++;
+      else pai.set(raiz(ka), raiz(kb));
+    }
+    expect(aneis).toBe(0);
+    const verificar = furosPrevistos(r).filter((f) => f.disciplina === 'ELETRICA' && f.dispensa === false).length;
+    expect(verificar).toBeLessThanOrEqual(maxVerificar);
+  });
+
+  // F2, correção 1 (24/10/2026): relançar os eletrodutos pelo painel (que não conhece o forro) refazia a rede da casa
+  // na cota do teto/sob a viga — abaixo da face do forro. A faixa vem agora do registro do lançamento.
+  it('⚠️ F2 correção 1: trocar as caixas e refazer pelo painel mantém a elétrica NA FAIXA do forro, sem conflito novo; sem registro, não relança', () => {
+    const r = casa(1).resultado;
+    const q = (r.quadros ?? [])[0].id;
+    expect(registroDe(r, 'ELETRODUTOS', q)?.escolhas).toMatchObject({ forroAbaixoDoTetoMm: F.eletrica.abaixoDoTetoMm });
+    const horizontais = (m: BlueprintModel) =>
+      (m.trechos ?? []).filter((t) => t.disciplina === 'ELETRICA' && t.cotaAMm === t.cotaBMm && !(t.a.x === t.b.x && t.a.y === t.b.y));
+    const conflitosDaEletrica = (m: BlueprintModel) => {
+      const porId = new Map((m.trechos ?? []).map((t) => [t.id, t]));
+      return conflitosDoModelo(m)
+        .filter((c) => c.classe === 'REDE')
+        .map((c) => [porId.get(c.trechoId)!.disciplina, porId.get(c.outroId)!.disciplina].sort().join('×'))
+        .filter((par) => par.includes('ELETRICA') && /AGUA|FRIGORIGENA/.test(par));
+    };
+    // O usuário liga as caixas; o painel não tem `noForro`.
+    const painel = { ...HIPOTESES_ELETRODUTO_PADRAO, caixas: REGRA_DE_CAIXAS_PADRAO };
+    const lote = comandosDeRefazerEletrodutos(r, [q], painel, HIPOTESES_ELETRICAS_PADRAO);
+    expect(lote.some((c) => c.type === 'AddTrecho')).toBe(true);
+    const depois = applyBatch(r, lote).model;
+    expect(registroDe(depois, 'ELETRODUTOS', q)?.escolhas).toMatchObject({ caixasDePassagem: 'CAIXAS', forroAbaixoDoTetoMm: F.eletrica.abaixoDoTetoMm });
+    const faixa = 2800 - F.eletrica.abaixoDoTetoMm;
+    const cotasAntes = new Set(horizontais(r).map((t) => t.cotaAMm));
+    expect(horizontais(depois).filter((t) => t.cotaAMm === faixa).length).toBeGreaterThan(0);
+    // Nenhum horizontal elétrico numa cota que a rede da casa não tinha (a do painel: o teto, ou sob a viga).
+    expect([...new Set(horizontais(depois).map((t) => t.cotaAMm))].filter((c) => !cotasAntes.has(c))).toEqual([]);
+    const faceDoForro = 2800 - rebaixoDoForroMm(F) - 14;
+    expect(horizontais(depois).filter((t) => t.cotaAMm > faceDoForro && t.cotaAMm < 2800 && t.cotaAMm !== faixa).map((t) => t.cotaAMm)).toEqual([]);
+    expect(conflitosDaEletrica(depois)).toEqual(conflitosDaEletrica(r));
+
+    // A rede no forro SEM registro (a casa de antes): não relança pelo painel.
+    const antiga = applyCommand(r, { type: 'ApagarRegistroDeLancamento', motor: 'ELETRODUTOS', alvoId: q }).model;
+    expect(motivoParaNaoRelancar(antiga, q)).toBe(MOTIVO_REDE_NO_FORRO_SEM_REGISTRO);
+    expect(comandosDeRefazerEletrodutos(antiga, [q], painel, HIPOTESES_ELETRICAS_PADRAO)).toEqual([]);
+    // Correção 1 da F5 (M6): o motivo diz qual dos três casos das premissas — o mesmo texto do esgoto.
+    expect(motivoParaNaoRelancar(antiga, q, 'CARREGANDO')).toBe('Carregando as premissas da Casa Automática…');
+    expect(motivoParaNaoRelancar(antiga, q, 'ERRO')).toBe(`${MOTIVO_REDE_NO_FORRO_SEM_REGISTRO} Não foi possível ler as premissas da casa.`);
+    expect(motivoParaNaoRelancar(antiga, q, 'DESLIGADO')).toBe(`${MOTIVO_REDE_NO_FORRO_SEM_REGISTRO} O forro está desligado nas premissas da casa.`);
+  });
+
+  // Correção 1 da F5 (I1, 25/10/2026) — o caso da planta Garden: casa gerada ANTES do registro (sem registro dos
+  // eletrodutos nem dos circuitos). "Refazer todos os circuitos deste pavimento" apaga os eletrodutos com os circuitos; sem
+  // gravar o forro, o relançar seguinte descia para a cota do painel, por cima dos órfãos. O lote grava o registro dos
+  // eletrodutos COM o forro da casa — o relançar continua no forro. Sem as premissas, o Refazer fica bloqueado.
+  it('⚠️ F5 correção 1: casa antiga — refazer todos os circuitos grava o forro dos eletrodutos; o relançar sai no forro; sem premissas, bloqueado', () => {
+    const r = casa(1).resultado;
+    const q = (r.quadros ?? [])[0].id;
+    const L = r.levels.find((l) => (r.terminais ?? []).some((t) => t.levelId === l.id && t.circuitoId))!.id;
+    const antiga = applyBatch(r, [
+      { type: 'ApagarRegistroDeLancamento', motor: 'ELETRODUTOS', alvoId: q },
+      { type: 'ApagarRegistroDeLancamento', motor: 'CIRCUITOS', alvoId: L },
+    ]).model;
+    const horizontais = (m: BlueprintModel) =>
+      (m.trechos ?? []).filter((t) => t.disciplina === 'ELETRICA' && t.cotaAMm === t.cotaBMm && !(t.a.x === t.b.x && t.a.y === t.b.y));
+    const painel = { ...HIPOTESES_ELETRODUTO_PADRAO, caixas: null };
+    const forroDaCasa = forroEletricoDaCasa(hipotesesDasPremissas(PREMISSAS_DA_CASA_PADRAO));
+    const eletrodutos = { hip: painel, hipEletricas: HIPOTESES_ELETRICAS_PADRAO, forroDaCasa };
+    const porFuncao = { ...HIPOTESES_CIRCUITOS_PADRAO, criterio: 'funcao' as const };
+    const plano = planejarCircuitos(antiga, L, q, HIPOTESES_CIRCUITOS_PADRAO, HIPOTESES_ELETRICAS_PADRAO);
+    expect(botaoDosCircuitos(antiga, L, plano, eletrodutos)).toMatchObject({ modo: 'RELANCAR', rotulo: 'Refazer todos os circuitos deste pavimento', motivo: null });
+    const alvo = circuitosARefazer(antiga, L, { eletrodutos });
+    expect(alvo.circuitos).toHaveLength((antiga.circuitos ?? []).length);
+    expect(alvo.quadrosNoForro).toEqual([(r.quadros ?? [])[0].nome]);
+    expect(textoDaConfirmacaoDosCircuitos(alvo, { novos: 1, quadro: 'QDC', diferencas: [] })).toContain('está no forro: o registro dos eletrodutos guarda o forro da casa');
+
+    const depois = applyBatch(antiga, comandosDeRefazerCircuitos(antiga, L, q, porFuncao, HIPOTESES_ELETRICAS_PADRAO, eletrodutos).comandos).model;
+    expect(registroDe(depois, 'ELETRODUTOS', q)?.escolhas).toMatchObject({ forroAbaixoDoTetoMm: F.eletrica.abaixoDoTetoMm });
+    expect((depois.trechos ?? []).filter((t) => t.disciplina === 'ELETRICA' && !(t.circuitoIds ?? []).length)).toEqual([]);
+    expect((depois.quadros ?? [])[0].drs?.filter((d) => d.circuitoIds.length === 0) ?? []).toEqual([]);
+    // O relançar dos eletrodutos (o "Lançar em todos" do painel, que lê o forro do registro): no forro, na faixa da casa.
+    const planos = planejarEletrodutosPorQuadro(depois, painel, HIPOTESES_ELETRICAS_PADRAO, forroDaCasa);
+    expect(botaoDeLancarEletrodutos(depois, planos, forroDaCasa)).toMatchObject({ modo: 'LANCAR', motivo: null });
+    const relancado = applyBatch(depois, comandosDeLancarEletrodutos(depois, planos, painel, HIPOTESES_ELETRICAS_PADRAO, forroDaCasa)).model;
+    const faixa = 2800 - F.eletrica.abaixoDoTetoMm;
+    expect(horizontais(relancado).filter((t) => t.cotaAMm === faixa).length).toBeGreaterThan(0);
+    const cotasDaCasa = new Set(horizontais(r).map((t) => t.cotaAMm));
+    expect([...new Set(horizontais(relancado).map((t) => t.cotaAMm))].filter((c) => !cotasDaCasa.has(c))).toEqual([]);
+
+    // Sem as premissas (erro de leitura): o Refazer fica bloqueado, com o motivo dos eletrodutos.
+    const semPremissas = { ...eletrodutos, forroDaCasa: 'ERRO' as const };
+    const bloqueado = botaoDosCircuitos(antiga, L, plano, semPremissas);
+    expect(bloqueado.motivo).toContain('Não foi possível ler as premissas da casa.');
+    expect(comandosDeRefazerCircuitos(antiga, L, q, porFuncao, HIPOTESES_ELETRICAS_PADRAO, semPremissas).comandos).toEqual([]);
+  });
+
+  // Correção 3 (24/10/2026, pedido literal: "então verifique pois alterei e não ficou disponível para relançamento"):
+  // a rede antiga no forro (sem registro) relança pelas PREMISSAS da casa do estudo — o forro elétrico vem de
+  // `forroEletricoDaCasa`, a mesma conta com que a casa lança. Sem as premissas, o bloqueio continua, com o motivo.
+  it('⚠️ correção 3: rede antiga no forro (registro apagado) relança pelas premissas da casa — botão ligado, horizontais na faixa, registro com o forro', () => {
+    const r = casa(1).resultado;
+    const q = (r.quadros ?? [])[0].id;
+    const antiga = applyCommand(r, { type: 'ApagarRegistroDeLancamento', motor: 'ELETRODUTOS', alvoId: q }).model;
+    const horizontais = (m: BlueprintModel) =>
+      (m.trechos ?? []).filter((t) => t.disciplina === 'ELETRICA' && t.cotaAMm === t.cotaBMm && !(t.a.x === t.b.x && t.a.y === t.b.y));
+    const forroDaCasa = forroEletricoDaCasa(hipotesesDasPremissas(PREMISSAS_DA_CASA_PADRAO));
+    // Correção 2 da F3: com o rebaixo do forro da casa (a assinatura).
+    expect(forroDaCasa).toEqual({ faixa: F.eletrica, folgaSobAVigaMm: F.folgaSobAVigaMm, rebaixoMm: rebaixoDoForroMm(F) });
+    // Forro desligado nas premissas: nada a usar.
+    expect(forroEletricoDaCasa(hipotesesDasPremissas({ ...PREMISSAS_DA_CASA_PADRAO, forro: { ...PREMISSAS_DA_CASA_PADRAO.forro, lancar: false } }))).toBeNull();
+    const painel = { ...HIPOTESES_ELETRODUTO_PADRAO, caixas: REGRA_DE_CAIXAS_PADRAO };
+
+    // Sem as premissas: bloqueado como antes.
+    const planosSem = planejarEletrodutosPorQuadro(antiga, painel, HIPOTESES_ELETRICAS_PADRAO);
+    expect(botaoDeLancarEletrodutos(antiga, planosSem)).toMatchObject({ motivo: MOTIVO_REDE_NO_FORRO_SEM_REGISTRO, quadros: [] });
+
+    // Com as premissas: relança, ligado e sem motivo.
+    expect(motivoParaNaoRelancar(antiga, q, forroDaCasa)).toBeNull();
+    expect(hipotesesDoQuadro(antiga, q, painel, forroDaCasa).noForro).toEqual({ faixa: F.eletrica, folgaSobAVigaMm: F.folgaSobAVigaMm });
+    const planos = planejarEletrodutosPorQuadro(antiga, painel, HIPOTESES_ELETRICAS_PADRAO, forroDaCasa);
+    const botao = botaoDeLancarEletrodutos(antiga, planos, forroDaCasa);
+    expect(botao).toMatchObject({ modo: 'RELANCAR', motivo: null, quadros: [q] });
+    expect(redesARefazer(antiga, [q], { hip: painel, hipEletricas: HIPOTESES_ELETRICAS_PADRAO, forroDaCasa }).map((x) => x.quadroId)).toEqual([q]);
+
+    const lote = comandosDeRefazerEletrodutos(antiga, botao.quadros, painel, HIPOTESES_ELETRICAS_PADRAO, forroDaCasa);
+    expect(lote.some((c) => c.type === 'AddTrecho')).toBe(true);
+    const depois = applyBatch(antiga, lote).model;
+    const faixa = 2800 - F.eletrica.abaixoDoTetoMm;
+    expect(horizontais(depois).filter((t) => t.cotaAMm === faixa).length).toBeGreaterThan(0);
+    // Todo horizontal elétrico no PLENO (acima da face do forro) fica na faixa — nenhum desce para a cota do painel. Os
+    // que correm na parede abaixo do forro (até o ponto, `saidaDoRebaixoPelaParede`) são os mesmos da casa de origem.
+    const faceDoForro = 2800 - rebaixoDoForroMm(F) - 14;
+    expect(horizontais(depois).filter((t) => t.cotaAMm > faceDoForro && t.cotaAMm !== faixa).map((t) => t.cotaAMm)).toEqual([]);
+    const cotasDaCasa = new Set(horizontais(r).map((t) => t.cotaAMm));
+    expect([...new Set(horizontais(depois).map((t) => t.cotaAMm))].filter((c) => !cotasDaCasa.has(c))).toEqual([]);
+    // O lote grava o registro COM o forro — a partir daí vale o registro, sem precisar das premissas.
+    expect(registroDe(depois, 'ELETRODUTOS', q)?.escolhas).toMatchObject({
+      caixasDePassagem: 'CAIXAS',
+      forroAbaixoDoTetoMm: F.eletrica.abaixoDoTetoMm,
+      forroAfastamentoDaFaceMm: F.eletrica.afastamentoDaFaceMm,
+      forroFolgaSobAVigaMm: F.folgaSobAVigaMm,
+    });
+    expect(motivoParaNaoRelancar(depois, q)).toBeNull();
+    expect(hipotesesDoQuadro(depois, q, painel).noForro).toEqual({ faixa: F.eletrica, folgaSobAVigaMm: F.folgaSobAVigaMm });
+  });
+
+  // F3 do relançar (24/10/2026): a água da casa corre no forro (`agua.noForro`), que a gaveta da água não conhece. O
+  // registro guarda as faixas (sem rótulo) e o Refazer pelo editor as devolve — a água continua no forro.
+  it('⚠️ F3: trocar uma premissa da água e refazer pelo editor mantém a água NA FAIXA do forro; sem registro, não relança', () => {
+    const r = casa(1).resultado;
+    const estudo = { ...HIPOTESES_HIDRO_PADRAO, pluvial: { ...HIPOTESES_HIDRO_PADRAO.pluvial, intensidadeMmH: 150 } };
+    expect(registroDe(r, 'AGUA', null)?.escolhas).toMatchObject({ forroFriaAbaixoDoTetoMm: F.aguaFria.abaixoDoTetoMm, forroQuenteAbaixoDoTetoMm: F.aguaQuente.abaixoDoTetoMm, subidaDoAlimentador: 'FACHADA' });
+    expect(registroDe(r, 'PLUVIAL', null)).not.toBeNull();
+    // Com o estudo de sempre, nada mudou: sem aviso em nenhum dos dois.
+    expect(diferencasDaAgua(r, estudo)).toEqual([]);
+    expect(diferencasDoPluvial(r, estudo.pluvial)).toEqual([]);
+
+    const faceDoForro = 2800 - rebaixoDoForroMm(F) - 14;
+    const horizontaisNoForro = (m: BlueprintModel) =>
+      (m.trechos ?? []).filter(
+        (t) => (t.disciplina === 'AGUA_FRIA' || t.disciplina === 'AGUA_QUENTE') && t.cotaAMm === t.cotaBMm && !(t.a.x === t.b.x && t.a.y === t.b.y) && t.cotaAMm > faceDoForro && t.cotaAMm < 2800,
+      );
+    const naFaixa = (t: { disciplina: string; cotaAMm: number }) => t.cotaAMm === 2800 - FAIXA[t.disciplina];
+    expect(horizontaisNoForro(r).length).toBeGreaterThan(0);
+
+    // O usuário muda a velocidade no estudo e refaz pela gaveta.
+    const outra = { ...estudo, agua: { ...estudo.agua, velocidadeMaxMs: 2.5 } };
+    const { comandos } = comandosDeRefazerAgua(r, outra, null);
+    expect(comandos.some((c) => c.type === 'AddTrecho')).toBe(true);
+    const depois = applyBatch(r, comandos).model;
+    expect(registroDe(depois, 'AGUA', null)?.escolhas).toMatchObject({ velocidadeMaxMs: 2.5, forroFriaAbaixoDoTetoMm: F.aguaFria.abaixoDoTetoMm });
+    expect(diferencasDaAgua(depois, outra)).toEqual([]);
+    expect(horizontaisNoForro(depois).filter(naFaixa).length).toBeGreaterThan(0);
+    expect(horizontaisNoForro(depois).filter((t) => !naFaixa(t)).map((t) => `${t.disciplina}@${t.cotaAMm}`)).toEqual([]);
+    // Prova de sensibilidade: com as premissas do estudo PURAS (sem o forro do registro), a água sairia da faixa.
+    const apagar = comandos.filter((c) => c.type === 'DeleteTrecho' || c.type === 'DeleteTerminal');
+    const semForro = applyBatch(applyBatch(r, apagar).model, planejarAguaCompleta(applyBatch(r, apagar).model, outra, null).comandos).model;
+    expect(horizontaisNoForro(semForro).filter(naFaixa).length).toBe(0);
+
+    // A água no forro SEM registro (a casa de antes), sem o forro da casa: não relança pela gaveta.
+    const antiga = applyCommand(r, { type: 'ApagarRegistroDeLancamento', motor: 'AGUA', alvoId: null }).model;
+    expect(motivoParaNaoRelancarAgua(antiga, outra)).toBe(MOTIVO_AGUA_NO_FORRO_SEM_REGISTRO);
+    // Correção 1 da F5 (M6): o motivo diz qual dos três casos das premissas — o mesmo texto do esgoto.
+    expect(motivoParaNaoRelancarAgua(antiga, { ...outra, forroDaCasa: 'CARREGANDO' })).toBe('Carregando as premissas da Casa Automática…');
+    expect(motivoParaNaoRelancarAgua(antiga, { ...outra, forroDaCasa: 'ERRO' })).toBe(`${MOTIVO_AGUA_NO_FORRO_SEM_REGISTRO} Não foi possível ler as premissas da casa.`);
+    expect(motivoParaNaoRelancarAgua(antiga, { ...outra, forroDaCasa: 'DESLIGADO' })).toBe(`${MOTIVO_AGUA_NO_FORRO_SEM_REGISTRO} O forro está desligado nas premissas da casa.`);
+    expect(comandosDeRefazerAgua(antiga, outra, null).comandos).toEqual([]);
+
+    // Correção 1 (relato na planta "Garden"): COM o forro da casa (as premissas do estudo, pela mesma função da casa), relança
+    // — e a água refeita volta à faixa do forro, com o forro no registro.
+    // A MESMA conta do forro elétrico (#154): as premissas do estudo, completadas pelo padrão da casa.
+    const forroDaCasa = forroDaAguaDaCasa(hipotesesDasPremissas(PREMISSAS_DA_CASA_PADRAO));
+    expect(forroDaCasa).toEqual({ aguaFria: F.aguaFria, aguaQuente: F.aguaQuente, folgaSobAVigaMm: F.folgaSobAVigaMm, rebaixoMm: rebaixoDoForroMm(F) });
+    expect(forroDaAguaDaCasa(hipotesesDasPremissas({ ...PREMISSAS_DA_CASA_PADRAO, forro: { ...PREMISSAS_DA_CASA_PADRAO.forro, lancar: false } }))).toBeNull();
+    const comCasa = { ...outra, forroDaCasa };
+    expect(motivoParaNaoRelancarAgua(antiga, comCasa)).toBeNull();
+    const refeita = applyBatch(antiga, comandosDeRefazerAgua(antiga, comCasa, null).comandos).model;
+    expect(registroDe(refeita, 'AGUA', null)?.escolhas).toMatchObject({ velocidadeMaxMs: 2.5, forroFriaAbaixoDoTetoMm: F.aguaFria.abaixoDoTetoMm });
+    expect(horizontaisNoForro(refeita).filter(naFaixa).length).toBeGreaterThan(0);
+    expect(horizontaisNoForro(refeita).filter((t) => !naFaixa(t)).map((t) => `${t.disciplina}@${t.cotaAMm}`)).toEqual([]);
+
+    // Correção 2 (I4): a FAIXA DA QUENTE da casa (o quadro da frente do lote) e a SUBIDA do alimentador pela fachada vão
+    // junto. Sem elas, a revisão mediu +3 conflitos com a estrutura e +1 de rede (a fria a 1 mm). Medido aqui: original
+    // {ESTRUTURA: 15}; sem as duas {ESTRUTURA: 18, REDE: 1}; com as duas {ESTRUTURA: 15} — por classe, nunca acima da casa.
+    const faixa = faixaDaAguaQuenteDaCasa(hipotesesDasPremissas(PREMISSAS_DA_CASA_PADRAO), r.boundaries, medirTerreno(r.boundaries).anel);
+    expect(faixa).not.toBeNull();
+    const daCasa = { ...outra, forroDaCasa: { ...forroDaCasa!, faixaDaAguaQuente: faixa, subidaDoAlimentador: SUBIDA_DO_ALIMENTADOR_DA_CASA } };
+    const comFaixa = applyBatch(antiga, comandosDeRefazerAgua(antiga, daCasa, null).comandos).model;
+    expect(lancamentoDaAgua(antiga, daCasa).hip.agua.faixaDaAguaQuente).toEqual(faixa);
+    expect(lancamentoDaAgua(antiga, daCasa).hip.alimentacao.subida).toBe('FACHADA');
+    const conflitosDaAgua = (m: BlueprintModel) => {
+      const ids = new Set((m.trechos ?? []).filter((t) => t.disciplina === 'AGUA_FRIA' || t.disciplina === 'AGUA_QUENTE').map((t) => t.id));
+      return conflitosDoModelo(m).filter((c) => ids.has(c.trechoId)).reduce((o: Record<string, number>, c) => ((o[c.classe] = (o[c.classe] ?? 0) + 1), o), {});
+    };
+    const original = conflitosDaAgua(r);
+    const semFaixa = conflitosDaAgua(refeita);
+    const medidos = conflitosDaAgua(comFaixa);
+    // Sensibilidade: sem a faixa e a subida, mais conflitos que a casa (o que a revisão mediu).
+    expect((semFaixa.ESTRUTURA ?? 0) + (semFaixa.REDE ?? 0)).toBeGreaterThan((original.ESTRUTURA ?? 0) + (original.REDE ?? 0));
+    for (const [classe, n] of Object.entries(medidos)) expect(n, classe).toBeLessThanOrEqual(original[classe] ?? 0);
+  });
+
+  // Correção 3 (24/10/2026, re-revisão): a faixa da quente vem do LOTE do modelo (o pavimento da frente), nunca do
+  // pavimento ativo no editor. No sobrado o lote só existe no térreo: pelos limites do pavimento de cima a faixa saía
+  // `null` e a quente refeita cruzava a fria (medido pela revisão: ESTRUTURA 53 e REDE 18, contra 55/0).
+  it('⚠️ correção 3: sobrado, água antiga sem registro — a faixa da quente pelo lote inteiro; refeita, os conflitos da água não passam dos da casa', () => {
+    const r = casa(2).resultado;
+    const estudo = { ...HIPOTESES_HIDRO_PADRAO, pluvial: { ...HIPOTESES_HIDRO_PADRAO.pluvial, intensidadeMmH: 150 } };
+    const antiga = applyCommand(r, { type: 'ApagarRegistroDeLancamento', motor: 'AGUA', alvoId: null }).model;
+    const hipCasa = hipotesesDasPremissas(PREMISSAS_DA_CASA_PADRAO);
+    const doLote = faixaDaAguaQuenteDaCasaNoModelo(hipCasa, antiga);
+    expect(doLote).not.toBeNull();
+    expect(doLote).toEqual({ x: registroDe(r, 'AGUA', null)!.escolhas.faixaDaAguaQuenteX, y: registroDe(r, 'AGUA', null)!.escolhas.faixaDaAguaQuenteY });
+    // O que o editor fazia com o pavimento de cima ativo: os limites DELE — nenhum —, e a faixa sumia.
+    const superior = [...antiga.levels].sort((a, b) => b.elevationMm - a.elevationMm)[0];
+    const limitesDeCima = antiga.boundaries.filter((b) => b.levelId === superior.id);
+    expect(limitesDeCima).toHaveLength(0);
+    const daCasa = { ...estudo, forroDaCasa: { ...forroDaAguaDaCasa(hipCasa)!, faixaDaAguaQuente: doLote, subidaDoAlimentador: SUBIDA_DO_ALIMENTADOR_DA_CASA } };
+    expect(motivoParaNaoRelancarAgua(antiga, daCasa)).toBeNull();
+    const refeita = applyBatch(antiga, comandosDeRefazerAgua(antiga, daCasa, null).comandos).model;
+    expect(registroDe(refeita, 'AGUA', null)?.escolhas).toMatchObject({ faixaDaAguaQuenteX: doLote!.x, faixaDaAguaQuenteY: doLote!.y });
+    const conflitosDaAgua = (m: BlueprintModel) => {
+      const ids = new Set((m.trechos ?? []).filter((t) => t.disciplina === 'AGUA_FRIA' || t.disciplina === 'AGUA_QUENTE').map((t) => t.id));
+      return conflitosDoModelo(m).filter((c) => ids.has(c.trechoId)).reduce((o: Record<string, number>, c) => ((o[c.classe] = (o[c.classe] ?? 0) + 1), o), {});
+    };
+    const original = conflitosDaAgua(r);
+    const medidos = conflitosDaAgua(refeita);
+    for (const [classe, n] of Object.entries(medidos)) expect(n, classe).toBeLessThanOrEqual(original[classe] ?? 0);
+    expect(medidos.REDE ?? 0).toBe(original.REDE ?? 0);
+  });
+
+  // F4 do relançar (24/10/2026): a casa lança o esgoto com a FAIXA dele e, no sobrado, um tubo de queda por banheiro no
+  // shaft perto (raio da casa). Medido (sonda da F4): na térrea a faixa não muda nada; no sobrado, relançar SEM esses
+  // extras deixava só 3 das 15 colunas (TQ e ventilação) no lugar e somava 18 conflitos de rede (ESTRUTURA 47 contra 32).
+  it.each([1, 2] as const)('⚠️ F4: %i pavimento(s) — refazer o esgoto pelo editor (registro, ou premissas da casa sem registro) mantém o tubo de queda e a ventilação no lugar; sem eles, não', (pav) => {
+    const r = casa(pav).resultado;
+    const estudo = { ...HIPOTESES_HIDRO_PADRAO, pluvial: { ...HIPOTESES_HIDRO_PADRAO.pluvial, intensidadeMmH: 150 } };
+    const P = { esgoto: estudo.esgoto, tratamento: estudo.tratamento, reservatorio: estudo.reservatorio, agua: estudo.agua };
+    const reg = registroDe(r, 'ESGOTO', null);
+    expect(reg?.escolhas).toMatchObject({ destino: 'REDE_PUBLICA', faixaX: -60, faixaY: -60, raioDoShaftMm: 3000 });
+    if (pav === 2) expect(reg?.escolhas).toMatchObject({ tuboDeQuedaPorGrupoMm: expect.any(Number), raioDoShaftDaCasaMm: expect.any(Number) });
+    // Com o estudo de sempre, nada mudou: sem aviso.
+    expect(diferencasDoEsgoto(r, P)).toEqual([]);
+    const colunas = (m: BlueprintModel) =>
+      (m.trechos ?? []).filter((t) => t.disciplina === 'ESGOTO' && t.a.x === t.b.x && t.a.y === t.b.y && (t.rotulo === 'TQ' || t.rotulo === 'Ventilação')).map((t) => `${t.levelId}:${t.a.x},${t.a.y}:${t.rotulo}`).sort();
+    const conflitosDoEsgoto = (m: BlueprintModel) => {
+      const ids = new Set((m.trechos ?? []).filter((t) => t.disciplina === 'ESGOTO').map((t) => t.id));
+      return conflitosDoModelo(m).filter((c) => ids.has(c.trechoId) || ids.has(c.outroId)).reduce((o: Record<string, number>, c) => ((o[c.classe] = (o[c.classe] ?? 0) + 1), o), {});
+    };
+    const original = { colunas: colunas(r), conflitos: conflitosDoEsgoto(r) };
+    expect(original.colunas.length).toBeGreaterThan(0);
+
+    // Com o registro: refeito com as mesmas escolhas, igual à casa; o usuário troca o caimento e refaz — as colunas no
+    // mesmo lugar e nenhum conflito de rede a mais (o ramal mais fundo pode tocar outra peça da estrutura: é a premissa).
+    const igual = applyBatch(r, comandosDeRefazerEsgoto(r, P, null).comandos).model;
+    expect(colunas(igual)).toEqual(original.colunas);
+    expect(conflitosDoEsgoto(igual)).toEqual(original.conflitos);
+    const outro = { ...P, esgoto: { ...P.esgoto, caimentoPctAte75: 3 } };
+    const refeita = applyBatch(r, comandosDeRefazerEsgoto(r, outro, null).comandos).model;
+    expect(registroDe(refeita, 'ESGOTO', null)?.escolhas).toMatchObject({ caimentoPctAte75: 3, faixaX: -60 });
+    expect(colunas(refeita)).toEqual(original.colunas);
+    expect(conflitosDoEsgoto(refeita).REDE ?? 0).toBe(original.conflitos.REDE ?? 0);
+
+    // Sem registro (a casa de antes): com as premissas da casa (a água tem a assinatura dela), relança com a faixa.
+    const antiga = applyCommand(r, { type: 'ApagarRegistroDeLancamento', motor: 'ESGOTO', alvoId: null }).model;
+    const hipCasa = hipotesesDasPremissas(PREMISSAS_DA_CASA_PADRAO);
+    const esgotoDaCasa = { ...esgotoDaCasaNoModelo(hipCasa, antiga), forroDaAgua: forroDaAguaDaCasa(hipCasa) };
+    expect(esgotoDaCasa.faixa).toEqual({ x: reg!.escolhas.faixaX, y: reg!.escolhas.faixaY });
+    if (pav === 2) expect(esgotoDaCasa).toMatchObject({ tuboDeQuedaPorGrupoMm: reg!.escolhas.tuboDeQuedaPorGrupoMm, raioDoShaftMm: reg!.escolhas.raioDoShaftDaCasaMm });
+    const comCasa = applyBatch(antiga, comandosDeRefazerEsgoto(antiga, { ...P, esgotoDaCasa }, null).comandos).model;
+    expect(colunas(comCasa)).toEqual(original.colunas);
+    expect(conflitosDoEsgoto(comCasa)).toEqual(original.conflitos);
+    expect(registroDe(comCasa, 'ESGOTO', null)?.escolhas).toMatchObject({ faixaX: -60, faixaY: -60 });
+    // Sem as premissas da casa (erro de leitura): bloqueado, com o motivo.
+    expect(lancamentoDoEsgoto(antiga, { ...P, esgotoDaCasa: null }).motivo).toMatch(/^Esgoto lançado antes do registro, e a água está no forro como a da Casa Automática/);
+
+    // Sensibilidade: só com o estudo (sem os extras), o sobrado tira as colunas do lugar e cruza as redes.
+    if (pav === 2) {
+      const semExtras = applyBatch(antiga, comandosDeRefazerEsgoto(antiga, P, null).comandos).model;
+      expect(colunas(semExtras).filter((c) => original.colunas.includes(c)).length).toBeLessThan(original.colunas.length);
+      expect(conflitosDoEsgoto(semExtras).REDE ?? 0).toBeGreaterThan(original.conflitos.REDE ?? 0);
+    }
+  });
+
+  it('térrea: nenhuma dessas redes em vão de porta ou janela (o aquecedor ao lado da janela; o dreno do ar é a F14d)', () => {
+    const r = casa(1).resultado;
+    const porId = new Map((r.trechos ?? []).map((t) => [t.id, t]));
+    const noVao = conflitosDoModelo(r).filter((c) => c.classe === 'ABERTURA' && REDES_DO_FORRO.has(porId.get(c.trechoId)!.disciplina));
+    expect(noVao.map((c) => porId.get(c.trechoId)!.disciplina)).toEqual([]);
+  });
+
+  it('desligado (`forro.lancar: false`): como até a F14a — sem forro, a luz no teto, o ramal 10 cm sob a viga', () => {
+    const m = lote();
+    const p = planejarCasa(m, comAr(m), { forro: { ...F, lancar: false } });
+    const r = p.resultado;
+    expect(p.etapas.find((e) => e.id === 'FORRO')?.situacao).toBe('NAO_EXIGIDA');
+    expect(p.resumo.forro).toBeNull();
+    expect(r.labels.some((l) => l.acabamentos?.forro)).toBe(false);
+    expect((r.terminais ?? []).filter((t) => t.tipoEletrico === 'ILUMINACAO_TETO').every((t) => t.cotaMm === 2800)).toBe(true);
+    expect((r.trechos ?? []).some((t) => t.disciplina === 'AGUA_FRIA' && t.cotaAMm === 2200 && t.cotaBMm === 2200)).toBe(true);
+  });
+});
+
+/**
+ * F21 (17/10/2026): a casa no lote 14 × 28 R1-A tinha um "Ambiente N" de 5 cm² — duas paredes desalinhadas em 5 cm, uma
+ * de cada lado de uma terceira (luz sem interruptor, laje < 0,5 m², luz dentro do pilar). O gerador alinha as bordas.
+ */

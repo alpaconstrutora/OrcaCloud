@@ -1,23 +1,18 @@
 /**
- * BIBLIOTECA DE MATERIAIS (19/09/2026, roadmap E7.4) — a tela: `StandardTable`
- * dos materiais da organização (código, nome, fonte, unidade, custo,
- * fabricante, densidade, condutividade, cor, função, espessura padrão), com
- * uso no desenho aberto (m², m³, m, massa e custo estimado), formulário
- * in-flow para criar/editar, importar do catálogo SINAPI (o código entra como
- * está) e "Semear biblioteca padrão" (12 materiais internos com densidade e
- * condutividade, custo zero para a org preencher). Desativar não apaga: o
- * código continua resolvível para as plantas que o citam.
+ * MATERIAIS DA PLANTA (19/09/2026, E7.4; só leitura desde a C5 de materiais-em-composicoes, 16/12/2026).
+ *
+ * O material é o INSUMO de Engenharia › Composições (base própria): criar, editar preço e dar aparência (cor, hachura,
+ * λ, densidade) é lá — uma operação, um lugar. Aqui a `StandardTable` mostra os insumos que a organização vê, com o uso
+ * no desenho aberto (m², m³, m, massa e custo estimado), o atalho para Composições, "Recarregar" (para trazer o que
+ * mudou lá) e "Criar padrões", que cria na base própria os insumos padrão que faltam.
  */
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Download, Plus, Sprout } from 'lucide-react';
+import { BookOpen, ExternalLink, RefreshCw, Sprout } from 'lucide-react';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
-import ActionIconButton from '../ui/ActionIconButton';
-import DatabasePickerModal from '../DatabasePickerModal';
-import { useConfirm } from '../ui/confirm';
 import type { NovoMaterial } from '../../services/blueprintMaterialService';
-import CamposDeDesenhoDoMaterial, { ROTULO_DA_FUNCAO as ROTULO_FUNCAO } from './CamposDeDesenhoDoMaterial';
-import { MATERIAIS_SEMENTE, UNIDADES_DE_MATERIAL, resumirUso, validarMaterial, type Material, type UsoDeMaterial } from '../../utils/blueprintMateriais';
-import MoneyCentsInput from '../ui/MoneyCentsInput';
+import { ROTULO_DA_FUNCAO as ROTULO_FUNCAO } from './CamposDeDesenhoDoMaterial';
+import { MATERIAIS_SEMENTE, resumirUso, type Material, type UsoDeMaterial } from '../../utils/blueprintMateriais';
+import { viewUrl } from '../../lib/tabRouter';
 
 interface Props {
   materiais: Material[];
@@ -25,141 +20,62 @@ interface Props {
   indisponivel: string | null;
   /** Uso de cada código no desenho aberto (paredes, pisos, forros, rodapés, guarda-corpos). */
   usosPorCodigo: Map<string, UsoDeMaterial[]>;
-  onCriar: (m: NovoMaterial) => Promise<void>;
-  onAtualizar: (id: string, m: Partial<NovoMaterial> & { active?: boolean }) => Promise<void>;
-  onDesativar: (id: string) => Promise<void>;
-  /** Semeia os que ainda não existem (por código). */
-  onSemear: (lista: NovoMaterial[]) => Promise<void>;
+  onRecarregar: () => void;
+  /** Cria na base própria os insumos padrão que faltam (por código). */
+  onCriarPadroes: (lista: NovoMaterial[]) => Promise<void>;
 }
 
 const COLUNAS: StandardTableColumn[] = [
-  { key: 'codigo', label: 'Código', width: 130 },
-  { key: 'nome', label: 'Material', width: 240 },
-  { key: 'fonte', label: 'Fonte', width: 90 },
+  { key: 'codigo', label: 'Código', width: 150 },
+  { key: 'nome', label: 'Insumo', width: 260 },
   { key: 'unidade', label: 'Un.', width: 70 },
-  { key: 'custo', label: 'Custo (R$)', width: 110, align: 'right' },
+  { key: 'custo', label: 'Preço (R$)', width: 110, align: 'right' },
   { key: 'fabricante', label: 'Fabricante', width: 150 },
   { key: 'densidadeKgM3', label: 'ρ (kg/m³)', width: 100, align: 'right' },
   { key: 'condutividadeWmK', label: 'λ (W/m·K)', width: 100, align: 'right' },
   { key: 'funcao', label: 'Função', width: 120 },
   { key: 'espessuraPadraoMm', label: 'e (mm)', width: 80, align: 'right' },
   { key: 'uso', label: 'Uso no desenho', width: 260, sortable: false },
-  { key: 'active', label: 'Ativo', width: 70 },
 ];
 const fmt = (n: number, casas = 2) => n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+const botao = 'inline-flex h-9 items-center gap-1 rounded-[6px] border border-slate-300 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50';
 
-type Form = NovoMaterial & { id?: string };
-const FORM_VAZIO: Form = { codigo: '', nome: '', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: null, funcao: null, espessuraPadraoMm: null, propriedades: {} };
-
-export default function TelaMateriais({ materiais, carregando, indisponivel, usosPorCodigo, onCriar, onAtualizar, onDesativar, onSemear }: Props) {
-  const confirm = useConfirm();
-  const [form, setForm] = useState<Form | null>(null);
-  const [erros, setErros] = useState<string[]>([]);
-  const [salvando, setSalvando] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const [importando, setImportando] = useState(false);
+export default function TelaMateriais({ materiais, carregando, indisponivel, usosPorCodigo, onRecarregar, onCriarPadroes }: Props) {
+  const [criando, setCriando] = useState(false);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const porCodigo = useMemo(() => new Map(materiais.map((m) => [m.codigo, m])), [materiais]);
-  const faltamSementes = MATERIAIS_SEMENTE.filter((s) => !porCodigo.has(s.codigo));
+  const faltamPadroes = MATERIAIS_SEMENTE.filter((s) => !porCodigo.has(s.codigo));
 
   const usados = [...usosPorCodigo.keys()].filter((c) => c);
-  const semMaterial = usados.filter((c) => !porCodigo.has(c));
+  const foraDoCatalogo = usados.filter((c) => !porCodigo.has(c));
 
-  async function salvar() {
-    if (!form) return;
-    const e = validarMaterial(form);
-    if (e.length) {
-      setErros(e);
-      return;
-    }
-    if (!form.id && porCodigo.has(form.codigo.trim())) {
-      setErros([`já existe um material com o código ${form.codigo.trim()}`]);
-      return;
-    }
-    setSalvando(true);
-    setErros([]);
+  async function criarPadroes() {
+    setCriando(true);
+    setAviso(null);
     try {
-      const { id, ...dados } = form;
-      if (id) await onAtualizar(id, dados);
-      else await onCriar(dados);
-      setForm(null);
-      setAviso(id ? 'Material atualizado.' : 'Material criado.');
-    } catch (err) {
-      setErros([err instanceof Error ? err.message : String(err)]);
+      await onCriarPadroes([...faltamPadroes]);
+      setAviso({ ok: true, texto: `${faltamPadroes.length} insumo(s) padrão criado(s) na base própria.` });
+    } catch (e) {
+      setAviso({ ok: false, texto: e instanceof Error ? e.message : String(e) });
     } finally {
-      setSalvando(false);
+      setCriando(false);
     }
   }
-
-  const campo = 'h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400';
-  // Fabricante, densidade, λ, função, espessura, cor, hachuras e opacidade: `CamposDeDesenhoDoMaterial` (o mesmo de
-  // Engenharia › Composições › insumo, 16/12/2026).
 
   return (
     <div className="space-y-4" data-testid="tela-materiais">
       {indisponivel && (
         <p className="rounded-[6px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="materiais-indisponivel">
-          Biblioteca sem persistência (migration ausente ou sem permissão): {indisponivel}
+          Catálogo indisponível: {indisponivel}
         </p>
       )}
       <div className="rounded-[10px] border border-slate-200 bg-white p-4 text-sm text-slate-700" data-testid="resumo-dos-materiais">
-        <strong>{materiais.length} material(is)</strong> na biblioteca · {usados.length} código(s) em uso no desenho
-        {semMaterial.length > 0 && (
-          <span className="text-amber-800"> · {semMaterial.length} código(s) do desenho fora da biblioteca: {semMaterial.slice(0, 6).join(', ')}{semMaterial.length > 6 ? '…' : ''}</span>
+        <strong>{materiais.length} insumo(s)</strong> no catálogo · {usados.length} código(s) em uso no desenho
+        {foraDoCatalogo.length > 0 && (
+          <span className="text-amber-800"> · {foraDoCatalogo.length} código(s) do desenho fora do catálogo: {foraDoCatalogo.slice(0, 6).join(', ')}{foraDoCatalogo.length > 6 ? '…' : ''}</span>
         )}
-        <p className="mt-1 text-xs text-slate-500">
-          O código do material é o mesmo `itemCode` que a camada, o piso, o rodapé e o guarda-corpo carregam no desenho — SINAPI ou interno. A biblioteca resolve o código (nome, custo, densidade, condutividade) na tela e no orçamento; desativar um material não mexe em planta nenhuma. Massa = volume × densidade; resistência térmica = Σ e/λ (NBR 15220).
-        </p>
-        {aviso && <p className="mt-1 text-xs text-emerald-700">{aviso}</p>}
+        {aviso && <p className={`mt-1 text-xs ${aviso.ok ? 'text-emerald-700' : 'text-red-700'}`} data-testid="aviso-dos-materiais">{aviso.texto}</p>}
       </div>
-
-      {form && (
-        <div className="rounded-[10px] border border-blue-200 bg-blue-50/40 p-4" data-testid="form-material">
-          <h3 className="mb-2 text-sm font-semibold text-slate-800">{form.id ? `Editar ${form.codigo}` : 'Novo material'}</h3>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-              Código
-              <input value={form.codigo} disabled={!!form.id} onChange={(e) => setForm({ ...form, codigo: e.target.value })} aria-label="Código do material" placeholder="87879 ou INT-PORC-60" className={`${campo} disabled:bg-gray-50`} />
-            </label>
-            <label className="col-span-2 flex flex-col gap-1 text-xs font-medium text-slate-600">
-              Nome
-              <input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} aria-label="Nome do material" className={campo} />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-              Fonte
-              <select value={form.fonte} onChange={(e) => setForm({ ...form, fonte: e.target.value as Material['fonte'] })} aria-label="Fonte do material" className={campo}>
-                <option value="INTERNA">Interna</option>
-                <option value="SINAPI">SINAPI</option>
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-              Unidade
-              <select value={form.unidade} onChange={(e) => setForm({ ...form, unidade: e.target.value })} aria-label="Unidade do material" className={campo}>
-                {[...new Set([...UNIDADES_DE_MATERIAL, form.unidade])].map((u) => (
-                  <option key={u} value={u}>{u}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex text-xs font-semibold text-slate-500 flex-col gap-1">
-              Custo (R$ / unidade)
-              <MoneyCentsInput value={form.custo} onChange={(v) => setForm({ ...form, custo: v === '' ? 0 : Number(v) })} aria-label="Custo do material" className={campo} />
-            </label>
-            <CamposDeDesenhoDoMaterial valor={form} onMudar={(d) => setForm({ ...form, ...d })} />
-          </div>
-          {erros.length > 0 && (
-            <ul className="mt-2 list-disc pl-5 text-xs text-red-700" data-testid="erros-do-material">
-              {erros.map((e) => <li key={e}>{e}</li>)}
-            </ul>
-          )}
-          <div className="mt-3 flex items-center gap-2">
-            <button type="button" onClick={salvar} disabled={salvando} className="inline-flex h-9 items-center rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:bg-slate-300" data-testid="salvar-material">
-              {salvando ? 'Salvando…' : 'Salvar'}
-            </button>
-            <button type="button" onClick={() => { setForm(null); setErros([]); }} className="inline-flex h-9 items-center rounded-[6px] border border-slate-300 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50">
-              Cancelar
-            </button>
-          </div>
-        </div>
-      )}
 
       <StandardTable<Material>
         columns={COLUNAS}
@@ -169,14 +85,27 @@ export default function TelaMateriais({ materiais, carregando, indisponivel, uso
         loading={carregando}
         toolbarRight={
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setImportando(true)} className="inline-flex h-9 items-center gap-1 rounded-[6px] border border-slate-300 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50" data-testid="importar-sinapi">
-              <Download className="h-4 w-4" /> Importar do catálogo
+            <a href={viewUrl('explorer')} target="_blank" rel="noopener noreferrer" className={botao} data-testid="abrir-composicoes" title="Criar e editar insumos (preço, cor, hachura, densidade, λ) em Engenharia › Composições, numa aba nova">
+              <ExternalLink className="h-4 w-4" /> Abrir Composições
+            </a>
+            <button type="button" onClick={onRecarregar} disabled={carregando} className={botao} data-testid="recarregar-materiais" title={carregando ? 'Carregando o catálogo…' : 'Traz o que mudou em Composições'}>
+              <RefreshCw className="h-4 w-4" /> Recarregar
             </button>
-            <button type="button" disabled={faltamSementes.length === 0} onClick={() => onSemear([...faltamSementes])} className="inline-flex h-9 items-center gap-1 rounded-[6px] border border-slate-300 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50" data-testid="semear-materiais" title="Cria os materiais internos padrão que ainda não existem (bloco, concreto, reboco, contrapiso, porcelanato, cerâmica, gesso, EPS, lã de rocha, rodapé, guarda-corpos) com densidade e condutividade; custo zero para preencher">
-              <Sprout className="h-4 w-4" /> Semear padrão ({faltamSementes.length})
-            </button>
-            <button type="button" onClick={() => { setForm({ ...FORM_VAZIO }); setErros([]); setAviso(null); }} className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700" data-testid="novo-material">
-              <Plus className="h-4 w-4" /> Novo material
+            <button
+              type="button"
+              disabled={faltamPadroes.length === 0 || criando}
+              onClick={criarPadroes}
+              className={botao}
+              data-testid="semear-materiais"
+              title={
+                faltamPadroes.length === 0
+                  ? `Os ${MATERIAIS_SEMENTE.length} insumos padrão já estão no catálogo`
+                  : criando
+                    ? 'Criando…'
+                    : `Cria na base própria os ${faltamPadroes.length} insumos padrão que faltam (bloco, argamassas, concreto, placas, isolantes, telhas…), sem preço`
+              }
+            >
+              <Sprout className="h-4 w-4" /> Criar padrões ({faltamPadroes.length})
             </button>
           </div>
         }
@@ -191,12 +120,10 @@ export default function TelaMateriais({ materiais, carregando, indisponivel, uso
                   {m.nome}
                 </span>
               );
-            case 'fonte':
-              return <span className="text-xs text-gray-600">{m.fonte === 'SINAPI' ? 'SINAPI' : 'Interna'}</span>;
             case 'unidade':
               return <span className="text-sm text-gray-700">{m.unidade}</span>;
             case 'custo':
-              return <span className="block text-right text-sm tabular-nums text-gray-900">{m.custo ? fmt(m.custo) : <span className="text-amber-700">—</span>}</span>;
+              return <span className="block text-right text-sm tabular-nums text-gray-900">{m.custo ? fmt(m.custo) : <span className="text-amber-700">sem preço</span>}</span>;
             case 'fabricante':
               return <span className="text-sm text-gray-600">{m.fabricante ?? '—'}</span>;
             case 'densidadeKgM3':
@@ -219,48 +146,14 @@ export default function TelaMateriais({ materiais, carregando, indisponivel, uso
               if (r.custo != null && r.custo > 0) partes.push(`R$ ${fmt(r.custo)}`);
               return <span className="text-xs text-gray-700" title={[...new Set(usos.map((u) => u.origem))].join(', ')}>{partes.join(' · ')}</span>;
             }
-            case 'active':
-              return <span className={`text-xs ${m.active ? 'text-emerald-700' : 'text-gray-400'}`}>{m.active ? 'sim' : 'não'}</span>;
             default:
               return null;
           }
         }}
         sortValue={(key, m) => (key === 'uso' ? null : (m as unknown as Record<string, string | number | boolean | null>)[key])}
         searchText={(m) => `${m.codigo} ${m.nome} ${m.fabricante ?? ''} ${m.funcao ?? ''}`}
-        searchPlaceholder="Buscar material..."
-        empty={{ icon: <BookOpen className="h-8 w-8 text-slate-300" />, title: 'Biblioteca vazia', subtitle: 'Semeie a biblioteca padrão, importe do catálogo SINAPI ou crie um material interno.' }}
-        actions={{
-          render: (m) => (
-            <span className="flex items-center gap-1">
-              <ActionIconButton kind="edit" title="Editar material" onClick={() => { setForm({ ...m }); setErros([]); setAviso(null); }} />
-              {m.active ? (
-                <ActionIconButton
-                  kind="delete"
-                  title="Desativar material (o código continua valendo nas plantas)"
-                  onClick={async () => {
-                    const ok = await confirm({ title: `Desativar ${m.nome}?`, message: 'Ele some da lista de escolha; as plantas que já usam o código continuam iguais.', confirmLabel: 'Desativar', variant: 'warning' });
-                    if (ok) await onDesativar(m.id);
-                  }}
-                />
-              ) : (
-                <button type="button" onClick={() => onAtualizar(m.id, { active: true })} className="text-xs text-blue-700 hover:underline">reativar</button>
-              )}
-            </span>
-          ),
-        }}
-      />
-
-      <DatabasePickerModal
-        isOpen={importando}
-        onClose={() => setImportando(false)}
-        title="Importar material do catálogo"
-        subtitle="O código SINAPI (ou da base própria) entra como está; ajuste densidade, condutividade e função antes de salvar."
-        onSelect={(item) => {
-          setImportando(false);
-          setForm({ ...FORM_VAZIO, codigo: item.code, nome: item.description, fonte: 'SINAPI', unidade: item.unit || 'm²', custo: Number(item.price ?? 0) });
-          setErros([]);
-          setAviso(null);
-        }}
+        searchPlaceholder="Buscar insumo..."
+        empty={{ icon: <BookOpen className="h-8 w-8 text-slate-300" />, title: 'Nenhum insumo no catálogo', subtitle: 'Crie os padrões ou cadastre insumos em Engenharia › Composições.' }}
       />
     </div>
   );

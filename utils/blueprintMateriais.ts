@@ -75,6 +75,54 @@ export function materialDaLinha(r: BlueprintMaterialRow): Material {
   };
 }
 
+/*
+ * A PLANTA LÊ O CATÁLOGO (16/12/2026, materiais-em-composicoes C5): o material é o INSUMO de Engenharia › Composições
+ * (`custom_items`, base própria): código, nome, unidade e preço do item; o resto vem de `propriedades_desenho`
+ * (`dadosDeDesenhoDoJson`). O catálogo não desativa item — todo insumo visível está ativo.
+ */
+export interface ItemDoCatalogoDaPlanta {
+  id: string;
+  code: string;
+  description: string;
+  unit: string;
+  price: number | string | null;
+  organization_id: string | null;
+  propriedades_desenho: unknown;
+  created_at: string | null;
+}
+
+export function materialDoItem(r: ItemDoCatalogoDaPlanta): Material {
+  const preco = Number(r.price ?? 0);
+  return {
+    id: r.id,
+    organizationId: r.organization_id ?? '',
+    codigo: r.code,
+    nome: r.description,
+    fonte: 'INTERNA',
+    unidade: r.unit,
+    custo: Number.isFinite(preco) && preco > 0 ? preco : 0,
+    ...dadosDeDesenhoDoJson(r.propriedades_desenho),
+    active: true,
+    createdAt: r.created_at ?? '',
+    updatedAt: r.created_at ?? '',
+  };
+}
+
+/** O insumo a gravar na base própria para uma semente: preço zero ("sem preço"), categoria da Planta. */
+export function insumoDaSemente(m: Pick<Material, 'codigo' | 'nome' | 'unidade'> & DadosDeDesenho, databaseId: string) {
+  return {
+    code: m.codigo,
+    description: m.nome,
+    unit: m.unidade,
+    price: 0,
+    type: 'INPUT' as const,
+    category: 'Planta Inteligente',
+    composition: null,
+    database_id: databaseId,
+    propriedades_desenho: jsonDosDadosDeDesenho(m),
+  };
+}
+
 /** Erros legíveis antes de gravar; vazio = pode gravar. */
 export function validarMaterial(m: { codigo: string; nome: string; unidade: string; custo: number; densidadeKgM3?: number | null; condutividadeWmK?: number | null; cor?: string | null; espessuraPadraoMm?: number | null; propriedades?: Record<string, unknown> }): string[] {
   const erros: string[] = [];
@@ -259,40 +307,44 @@ export function custoDe(m: Material, grandezas: { areaM2?: number; volumeM3?: nu
   return q == null ? null : q * m.custo;
 }
 
-/** Sementes para a biblioteca nascer útil — código INTERNO, custo zero (a org preenche). */
+/**
+ * Sementes para a biblioteca nascer útil — código INTERNO, custo zero (a org preenche). Desde a C5
+ * (materiais-em-composicoes) "semear" cria INSUMOS na base própria: nome e unidade são os do insumo (o que se compra),
+ * os mesmos que a C2 gravou em "Base: ALPA" (`aplicar_20271216200000_materiais_da_planta_na_base_propria.sql`).
+ */
 export const MATERIAIS_SEMENTE: ReadonlyArray<Omit<Material, 'id' | 'organizationId' | 'active' | 'createdAt' | 'updatedAt'>> = [
-  { codigo: 'INT-BLOCO-CER-14', nome: 'Bloco cerâmico 14 cm', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 1300, condutividadeWmK: 0.9, cor: '#c4a484', funcao: 'VEDACAO', espessuraPadraoMm: 140, propriedades: {} },
-  { codigo: 'INT-CONCRETO', nome: 'Concreto armado', fonte: 'INTERNA', unidade: 'm³', custo: 0, fabricante: null, densidadeKgM3: 2500, condutividadeWmK: 1.75, cor: '#94a3b8', funcao: 'ESTRUTURAL', espessuraPadraoMm: 150, propriedades: {} },
-  { codigo: 'INT-REBOCO', nome: 'Reboco / emboço', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 1900, condutividadeWmK: 1.15, cor: '#e2e8f0', funcao: 'REVESTIMENTO', espessuraPadraoMm: 25, propriedades: {} },
-  { codigo: 'INT-CONTRAPISO', nome: 'Contrapiso', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 2000, condutividadeWmK: 1.15, cor: '#cbd5e1', funcao: 'REVESTIMENTO', espessuraPadraoMm: 40, propriedades: {} },
-  { codigo: 'INT-PORCELANATO', nome: 'Porcelanato', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 2300, condutividadeWmK: 1.05, cor: '#f1f5f9', funcao: 'ACABAMENTO', espessuraPadraoMm: 10, propriedades: {} },
-  { codigo: 'INT-CERAMICA', nome: 'Cerâmica', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 2000, condutividadeWmK: 0.9, cor: '#fde68a', funcao: 'ACABAMENTO', espessuraPadraoMm: 8, propriedades: {} },
-  { codigo: 'INT-GESSO', nome: 'Placa de gesso acartonado', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 750, condutividadeWmK: 0.35, cor: '#f8fafc', funcao: 'ACABAMENTO', espessuraPadraoMm: 13, propriedades: {} },
-  { codigo: 'INT-EPS', nome: 'EPS (isopor)', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 20, condutividadeWmK: 0.04, cor: '#fef3c7', funcao: 'ISOLAMENTO', espessuraPadraoMm: 50, propriedades: {} },
-  { codigo: 'INT-LA-ROCHA', nome: 'Lã de rocha', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 32, condutividadeWmK: 0.045, cor: '#fde68a', funcao: 'ISOLAMENTO', espessuraPadraoMm: 50, propriedades: {} },
-  { codigo: 'INT-RODAPE-PORC', nome: 'Rodapé de porcelanato', fonte: 'INTERNA', unidade: 'm', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: null, funcao: 'ACABAMENTO', espessuraPadraoMm: null, propriedades: {} },
-  { codigo: 'INT-GC-VIDRO', nome: 'Guarda-corpo de vidro laminado', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 2500, condutividadeWmK: null, cor: '#bae6fd', funcao: null, espessuraPadraoMm: null, propriedades: {} },
-  { codigo: 'INT-GC-INOX', nome: 'Corrimão de aço inox', fonte: 'INTERNA', unidade: 'm', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: null, funcao: null, espessuraPadraoMm: null, propriedades: {} },
+  { codigo: 'INT-BLOCO-CER-14', nome: 'Bloco cerâmico de vedação 14 cm', fonte: 'INTERNA', unidade: 'UN', custo: 0, fabricante: null, densidadeKgM3: 1300, condutividadeWmK: 0.9, cor: '#c4a484', funcao: 'VEDACAO', espessuraPadraoMm: 140, propriedades: {} },
+  { codigo: 'INT-CONCRETO', nome: 'Concreto usinado (estrutura)', fonte: 'INTERNA', unidade: 'M3', custo: 0, fabricante: null, densidadeKgM3: 2500, condutividadeWmK: 1.75, cor: '#94a3b8', funcao: 'ESTRUTURAL', espessuraPadraoMm: 150, propriedades: {} },
+  { codigo: 'INT-REBOCO', nome: 'Argamassa de reboco/emboço', fonte: 'INTERNA', unidade: 'M3', custo: 0, fabricante: null, densidadeKgM3: 1900, condutividadeWmK: 1.15, cor: '#e2e8f0', funcao: 'REVESTIMENTO', espessuraPadraoMm: 25, propriedades: {} },
+  { codigo: 'INT-CONTRAPISO', nome: 'Argamassa de contrapiso', fonte: 'INTERNA', unidade: 'M3', custo: 0, fabricante: null, densidadeKgM3: 2000, condutividadeWmK: 1.15, cor: '#cbd5e1', funcao: 'REVESTIMENTO', espessuraPadraoMm: 40, propriedades: {} },
+  { codigo: 'INT-PORCELANATO', nome: 'Porcelanato', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 2300, condutividadeWmK: 1.05, cor: '#f1f5f9', funcao: 'ACABAMENTO', espessuraPadraoMm: 10, propriedades: {} },
+  { codigo: 'INT-CERAMICA', nome: 'Cerâmica', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 2000, condutividadeWmK: 0.9, cor: '#fde68a', funcao: 'ACABAMENTO', espessuraPadraoMm: 8, propriedades: {} },
+  { codigo: 'INT-GESSO', nome: 'Placa de gesso acartonado', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 750, condutividadeWmK: 0.35, cor: '#f8fafc', funcao: 'ACABAMENTO', espessuraPadraoMm: 13, propriedades: {} },
+  { codigo: 'INT-EPS', nome: 'EPS (isopor)', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 20, condutividadeWmK: 0.04, cor: '#fef3c7', funcao: 'ISOLAMENTO', espessuraPadraoMm: 50, propriedades: {} },
+  { codigo: 'INT-LA-ROCHA', nome: 'Lã de rocha', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 32, condutividadeWmK: 0.045, cor: '#fde68a', funcao: 'ISOLAMENTO', espessuraPadraoMm: 50, propriedades: {} },
+  { codigo: 'INT-RODAPE-PORC', nome: 'Rodapé de porcelanato', fonte: 'INTERNA', unidade: 'M', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: null, funcao: 'ACABAMENTO', espessuraPadraoMm: null, propriedades: {} },
+  { codigo: 'INT-GC-VIDRO', nome: 'Guarda-corpo de vidro laminado', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 2500, condutividadeWmK: null, cor: '#bae6fd', funcao: null, espessuraPadraoMm: null, propriedades: {} },
+  { codigo: 'INT-GC-INOX', nome: 'Corrimão de aço inox', fonte: 'INTERNA', unidade: 'M', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: null, funcao: null, espessuraPadraoMm: null, propriedades: {} },
   // MODELOS DE PAREDE (13/12/2026): os materiais que as sementes de composição citam (`blueprintSementesDeComposicao`).
   // Densidade e condutividade de referência (NBR 15220-2, valores típicos) — HIPÓTESE, a org confere com o fabricante.
-  { codigo: 'INT-BLOCO-CER-9', nome: 'Bloco cerâmico 9 cm', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 1300, condutividadeWmK: 0.9, cor: '#c4a484', funcao: 'VEDACAO', espessuraPadraoMm: 90, propriedades: {} },
-  { codigo: 'INT-BLOCO-CER-19', nome: 'Bloco cerâmico 19 cm', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 1300, condutividadeWmK: 0.9, cor: '#c4a484', funcao: 'VEDACAO', espessuraPadraoMm: 190, propriedades: {} },
-  { codigo: 'INT-BLOCO-CONC-14', nome: 'Bloco de concreto 14 cm', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 1400, condutividadeWmK: 1.0, cor: '#a8a29e', funcao: 'VEDACAO', espessuraPadraoMm: 140, propriedades: {} },
-  { codigo: 'INT-BLOCO-CONC-19', nome: 'Bloco de concreto 19 cm', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 1400, condutividadeWmK: 1.0, cor: '#a8a29e', funcao: 'VEDACAO', espessuraPadraoMm: 190, propriedades: {} },
-  { codigo: 'INT-CHAPISCO', nome: 'Chapisco', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 1900, condutividadeWmK: 1.15, cor: '#d6d3d1', funcao: 'REVESTIMENTO', espessuraPadraoMm: 5, propriedades: {} },
-  { codigo: 'INT-PINTURA-ACRILICA', nome: 'Pintura acrílica', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: '#f8fafc', funcao: 'ACABAMENTO', espessuraPadraoMm: 1, propriedades: {} },
-  { codigo: 'INT-PLACA-ST', nome: 'Placa de gesso ST 12,5 mm', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 750, condutividadeWmK: 0.35, cor: '#f1f5f9', funcao: 'ACABAMENTO', espessuraPadraoMm: 13, propriedades: {} },
-  { codigo: 'INT-PLACA-RU', nome: 'Placa de gesso RU 12,5 mm', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 800, condutividadeWmK: 0.35, cor: '#dcfce7', funcao: 'ACABAMENTO', espessuraPadraoMm: 13, propriedades: {} },
-  { codigo: 'INT-MONTANTE-70', nome: 'Montante de aço 70 mm e câmara', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: '#e5e7eb', funcao: 'CAMARA_AR', espessuraPadraoMm: 70, propriedades: {} },
-  { codigo: 'INT-CONCRETO-C25', nome: 'Concreto fck 25 MPa', fonte: 'INTERNA', unidade: 'm³', custo: 0, fabricante: null, densidadeKgM3: 2500, condutividadeWmK: 1.75, cor: '#94a3b8', funcao: 'ESTRUTURAL', espessuraPadraoMm: 150, propriedades: {} },
-  { codigo: 'INT-CONCRETO-C30', nome: 'Concreto fck 30 MPa', fonte: 'INTERNA', unidade: 'm³', custo: 0, fabricante: null, densidadeKgM3: 2500, condutividadeWmK: 1.75, cor: '#94a3b8', funcao: 'ESTRUTURAL', espessuraPadraoMm: 150, propriedades: {} },
-  { codigo: 'INT-ARGAMASSA-COLANTE', nome: 'Argamassa colante', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 1900, condutividadeWmK: 1.15, cor: '#e7e5e4', funcao: 'REVESTIMENTO', espessuraPadraoMm: 5, propriedades: {} },
-  { codigo: 'INT-LAMINADO', nome: 'Piso laminado', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 800, condutividadeWmK: 0.17, cor: '#d6b48a', funcao: 'ACABAMENTO', espessuraPadraoMm: 8, propriedades: {} },
-  { codigo: 'INT-MANTA-ACUSTICA', nome: 'Manta acústica', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 30, condutividadeWmK: 0.04, cor: '#fef3c7', funcao: 'ISOLAMENTO', espessuraPadraoMm: 2, propriedades: {} },
-  { codigo: 'INT-TELHA-CERAMICA', nome: 'Telha cerâmica', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 2000, condutividadeWmK: 1.05, cor: '#b45309', funcao: 'REVESTIMENTO', espessuraPadraoMm: 20, propriedades: {} },
-  { codigo: 'INT-TELHA-FIBROCIMENTO', nome: 'Telha de fibrocimento', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 1900, condutividadeWmK: 0.95, cor: '#9ca3af', funcao: 'REVESTIMENTO', espessuraPadraoMm: 6, propriedades: {} },
-  { codigo: 'INT-MADEIRAMENTO', nome: 'Madeiramento (ripa, caibro e terça)', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: '#a16207', funcao: 'ESTRUTURAL', espessuraPadraoMm: 130, propriedades: {} },
-  { codigo: 'INT-IMPERMEABILIZACAO', nome: 'Manta asfáltica', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: 1000, condutividadeWmK: 0.23, cor: '#1f2937', funcao: 'ISOLAMENTO', espessuraPadraoMm: 4, propriedades: {} },
+  { codigo: 'INT-BLOCO-CER-9', nome: 'Bloco cerâmico de vedação 9 cm', fonte: 'INTERNA', unidade: 'UN', custo: 0, fabricante: null, densidadeKgM3: 1300, condutividadeWmK: 0.9, cor: '#c4a484', funcao: 'VEDACAO', espessuraPadraoMm: 90, propriedades: {} },
+  { codigo: 'INT-BLOCO-CER-19', nome: 'Bloco cerâmico de vedação 19 cm', fonte: 'INTERNA', unidade: 'UN', custo: 0, fabricante: null, densidadeKgM3: 1300, condutividadeWmK: 0.9, cor: '#c4a484', funcao: 'VEDACAO', espessuraPadraoMm: 190, propriedades: {} },
+  { codigo: 'INT-BLOCO-CONC-14', nome: 'Bloco de concreto 14 cm', fonte: 'INTERNA', unidade: 'UN', custo: 0, fabricante: null, densidadeKgM3: 1400, condutividadeWmK: 1.0, cor: '#a8a29e', funcao: 'VEDACAO', espessuraPadraoMm: 140, propriedades: {} },
+  { codigo: 'INT-BLOCO-CONC-19', nome: 'Bloco de concreto 19 cm', fonte: 'INTERNA', unidade: 'UN', custo: 0, fabricante: null, densidadeKgM3: 1400, condutividadeWmK: 1.0, cor: '#a8a29e', funcao: 'VEDACAO', espessuraPadraoMm: 190, propriedades: {} },
+  { codigo: 'INT-CHAPISCO', nome: 'Argamassa de chapisco', fonte: 'INTERNA', unidade: 'M3', custo: 0, fabricante: null, densidadeKgM3: 1900, condutividadeWmK: 1.15, cor: '#d6d3d1', funcao: 'REVESTIMENTO', espessuraPadraoMm: 5, propriedades: {} },
+  { codigo: 'INT-PINTURA-ACRILICA', nome: 'Tinta acrílica', fonte: 'INTERNA', unidade: 'L', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: '#f8fafc', funcao: 'ACABAMENTO', espessuraPadraoMm: 1, propriedades: {} },
+  { codigo: 'INT-PLACA-ST', nome: 'Placa de gesso ST 12,5 mm', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 750, condutividadeWmK: 0.35, cor: '#f1f5f9', funcao: 'ACABAMENTO', espessuraPadraoMm: 13, propriedades: {} },
+  { codigo: 'INT-PLACA-RU', nome: 'Placa de gesso RU 12,5 mm', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 800, condutividadeWmK: 0.35, cor: '#dcfce7', funcao: 'ACABAMENTO', espessuraPadraoMm: 13, propriedades: {} },
+  { codigo: 'INT-MONTANTE-70', nome: 'Montante de aço 70 mm e câmara', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: '#e5e7eb', funcao: 'CAMARA_AR', espessuraPadraoMm: 70, propriedades: {} },
+  { codigo: 'INT-CONCRETO-C25', nome: 'Concreto usinado fck 25 MPa', fonte: 'INTERNA', unidade: 'M3', custo: 0, fabricante: null, densidadeKgM3: 2500, condutividadeWmK: 1.75, cor: '#94a3b8', funcao: 'ESTRUTURAL', espessuraPadraoMm: 150, propriedades: {} },
+  { codigo: 'INT-CONCRETO-C30', nome: 'Concreto usinado fck 30 MPa', fonte: 'INTERNA', unidade: 'M3', custo: 0, fabricante: null, densidadeKgM3: 2500, condutividadeWmK: 1.75, cor: '#94a3b8', funcao: 'ESTRUTURAL', espessuraPadraoMm: 150, propriedades: {} },
+  { codigo: 'INT-ARGAMASSA-COLANTE', nome: 'Argamassa colante', fonte: 'INTERNA', unidade: 'KG', custo: 0, fabricante: null, densidadeKgM3: 1900, condutividadeWmK: 1.15, cor: '#e7e5e4', funcao: 'REVESTIMENTO', espessuraPadraoMm: 5, propriedades: {} },
+  { codigo: 'INT-LAMINADO', nome: 'Piso laminado', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 800, condutividadeWmK: 0.17, cor: '#d6b48a', funcao: 'ACABAMENTO', espessuraPadraoMm: 8, propriedades: {} },
+  { codigo: 'INT-MANTA-ACUSTICA', nome: 'Manta acústica', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 30, condutividadeWmK: 0.04, cor: '#fef3c7', funcao: 'ISOLAMENTO', espessuraPadraoMm: 2, propriedades: {} },
+  { codigo: 'INT-TELHA-CERAMICA', nome: 'Telha cerâmica', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 2000, condutividadeWmK: 1.05, cor: '#b45309', funcao: 'REVESTIMENTO', espessuraPadraoMm: 20, propriedades: {} },
+  { codigo: 'INT-TELHA-FIBROCIMENTO', nome: 'Telha de fibrocimento', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 1900, condutividadeWmK: 0.95, cor: '#9ca3af', funcao: 'REVESTIMENTO', espessuraPadraoMm: 6, propriedades: {} },
+  { codigo: 'INT-MADEIRAMENTO', nome: 'Madeira para telhado (ripa, caibro e terça)', fonte: 'INTERNA', unidade: 'M3', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: '#a16207', funcao: 'ESTRUTURAL', espessuraPadraoMm: 130, propriedades: {} },
+  { codigo: 'INT-IMPERMEABILIZACAO', nome: 'Manta asfáltica', fonte: 'INTERNA', unidade: 'M2', custo: 0, fabricante: null, densidadeKgM3: 1000, condutividadeWmK: 0.23, cor: '#1f2937', funcao: 'ISOLAMENTO', espessuraPadraoMm: 4, propriedades: {} },
 ];
 
 export interface UsoDeMaterial {

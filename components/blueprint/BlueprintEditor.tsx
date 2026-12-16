@@ -3173,14 +3173,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   /** CORTAR TRECHO (07/12/2026): a parede que a ferramenta `cortar-trecho` corta — fixada ao armar, não a seleção do momento. */
   const [paredeDoCorte, setParedeDoCorte] = useState<string | null>(null);
   const { orgId } = useOrgContext();
-  /** BIBLIOTECA DE MATERIAIS (E7.4): carregada uma vez; resolve `itemCode` nas camadas, acabamentos, guarda-corpos e quantitativos. */
+  /**
+   * BIBLIOTECA DE MATERIAIS (E7.4): carregada uma vez; resolve `itemCode` nas camadas, acabamentos, guarda-corpos e
+   * quantitativos. Desde a C5 (materiais-em-composicoes) são os insumos de Engenharia › Composições, só leitura.
+   */
   const biblioteca = useBlueprintMateriais(orgId);
   /**
-   * APARÊNCIA (frente 3a, 10/12/2026): a biblioteca da ORG DONA DO ESTUDO, com os inativos — de onde a fachada, o
-   * corte, o 3D e o PDF tiram a cor/hachura/opacidade de cada parte da esquadria. Não é a do seletor do topo: o mesmo
-   * desenho não pode mudar de cor ao trocar o topo, e desativar um material não apaga a cor das peças que o usam.
+   * APARÊNCIA (frente 3a, 10/12/2026): a biblioteca da ORG DONA DO ESTUDO — de onde a fachada, o corte, o 3D e o PDF
+   * tiram a cor/hachura/opacidade de cada parte da esquadria. Não é a do seletor do topo: o mesmo desenho não pode
+   * mudar de cor ao trocar o topo.
    */
-  const bibliotecaDaAparencia = useBlueprintMateriais(study.organization_id, true);
+  const bibliotecaDaAparencia = useBlueprintMateriais(study.organization_id);
   const { resolveWriteOrg: resolverOrgDeEscrita, orgTargetModal: modalDeOrgDosMateriais } = useOrgWriteTarget();
   /** API PÚBLICA (E9.2): os tokens da organização (ou de todas, com o topo em "Todas" — a RLS filtra). Carregados só quando a tela abre. */
   const [tokensDaApi, setTokensDaApi] = useState<TokenDaApi[]>([]);
@@ -14163,16 +14166,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     onSemear: async (lista) => {
       const alvo = await resolverOrgDeEscrita('all-allowed');
       if (!alvo) throw new Error('Escolha a organização que recebe os padrões.');
-      // MODELOS DE PAREDE (13/12/2026): os modelos de composição citam materiais da biblioteca — semear cria, na org,
-      // só os que faltam (ativos ou não: o código é único por org), e depois os modelos.
+      // MODELOS DE PAREDE (13/12/2026): os modelos de composição citam materiais da biblioteca — semear cria, na base
+      // própria da org, só os insumos que ela ainda não vê (C5: a biblioteca é o catálogo), e depois os modelos.
       const codigos = codigosDasSementes(lista);
       erroDasOrgs(
         (
           await forEachTargetOrg(alvo, async (org) => {
-            if (codigos.length > 0) {
-              const existentes = new Set((await blueprintMaterialService.byCodigos(org, codigos)).map((m) => m.codigo));
-              for (const m of materiaisQueFaltamParaAsSementes(lista, existentes)) await blueprintMaterialService.create(org, m);
-            }
+            if (codigos.length > 0) await blueprintMaterialService.criarInsumosQueFaltam(org, materiaisQueFaltamParaAsSementes(lista, new Set()));
             await upsertElementTypes(org, lista);
           })
         ).failed,
@@ -14470,7 +14470,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         <div className="space-y-6 pb-20 animate-in fade-in duration-300" data-tela="materiais">
           {cabecalhoDaTela(
             'Biblioteca de materiais',
-            'Os materiais da organização — código (SINAPI ou interno), nome, unidade, custo, fabricante, densidade e condutividade. O código é o mesmo que a camada, o piso, o rodapé e o guarda-corpo carregam no desenho; a biblioteca o resolve na tela e no orçamento.',
+            'Os insumos de Engenharia › Composições (base própria) que a camada, o piso, o rodapé e o guarda-corpo citam pelo código. Criar, editar o preço e dar aparência (cor, hachura, densidade, condutividade) é em Composições; aqui se vê o uso no desenho.',
             BookOpen,
             'Gerenciar',
           )}
@@ -14480,29 +14480,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               carregando={biblioteca.carregando}
               indisponivel={biblioteca.indisponivel}
               usosPorCodigo={usosPorCodigo}
-              onCriar={async (m) => {
+              onRecarregar={() => {
+                biblioteca.recarregar();
+                // A aparência é outra leitura (org do estudo): a cor mudada em Composições chega ao desenho já.
+                bibliotecaDaAparencia.recarregar();
+              }}
+              onCriarPadroes={async (lista) => {
                 const alvo = await resolverOrgDeEscrita('all-allowed');
-                if (!alvo) throw new Error('Escolha a organização em que o material será gravado.');
-                const { failed } = await forEachTargetOrg(alvo, (org) => biblioteca.criar(org, m));
+                if (!alvo) throw new Error('Escolha a organização que recebe os insumos padrão.');
+                const { failed } = await forEachTargetOrg(alvo, (org) => blueprintMaterialService.criarInsumosQueFaltam(org, lista));
+                biblioteca.recarregar();
                 bibliotecaDaAparencia.recarregar();
                 if (failed.length) throw new Error(failed.map((f) => (f.error instanceof Error ? f.error.message : String(f.error))).join('; '));
-              }}
-              onAtualizar={async (id, m) => {
-                await biblioteca.atualizar(id, m);
-                // A aparência é outra cópia (org do estudo, com inativos): a cor nova chega ao desenho já.
-                bibliotecaDaAparencia.recarregar();
-              }}
-              onDesativar={async (id) => {
-                await biblioteca.desativar(id);
-                bibliotecaDaAparencia.recarregar();
-              }}
-              onSemear={async (lista) => {
-                const alvo = await resolverOrgDeEscrita('all-allowed');
-                if (!alvo) return;
-                await forEachTargetOrg(alvo, async (org) => {
-                  for (const m of lista) await biblioteca.criar(org, m);
-                });
-                bibliotecaDaAparencia.recarregar();
               }}
             />
           </div>

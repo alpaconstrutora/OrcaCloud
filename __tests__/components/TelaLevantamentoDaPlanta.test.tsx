@@ -502,7 +502,7 @@ describe('TelaLevantamentoDaPlanta', () => {
         expect(screen.getByTestId('catalogo-dublê')).toHaveTextContent('Trocar VID-6 — Vidro 6 mm');
         await userEvent.click(screen.getByRole('button', { name: 'escolher VID-8' }));
         await waitFor(() => expect(trocar).toHaveBeenCalledTimes(1));
-        expect(resolverItens).toHaveBeenCalledWith(['VID-8'], 'org-1', { uf: 'SP' });
+        expect(resolverItens).toHaveBeenCalledWith(['VID-8'], { uf: 'SP' });
         const [troca, ids, versao, studyId] = trocar.mock.calls[0] as unknown as [unknown, Set<string>, Map<string, BudgetEntry>, string];
         expect(troca).toEqual({ tipo: 'ITEM', de: 'VID-6', para: expect.objectContaining({ code: 'VID-8', price: 321 }) });
         expect([...ids]).toEqual([PARTE]);

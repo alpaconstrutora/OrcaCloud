@@ -114,7 +114,7 @@ export async function preverCompras(snapshotId: string, projectId: string, dataP
   const precos = new Map<string, number>();
   if (semPreco.length > 0) {
     try {
-      for (const [codigo, item] of await resolverItens(semPreco, snapshot.organization_id)) precos.set(codigo, Number(item.price ?? 0));
+      for (const [codigo, item] of await resolverItens(semPreco)) precos.set(codigo, Number(item.price ?? 0));
     } catch (e) {
       console.warn('[compras] catálogo indisponível para precificar insumos:', e);
     }

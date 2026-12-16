@@ -14,7 +14,6 @@ vi.mock('../services/sinapiService', async (importOriginal) => {
     sinapiService: { search: sinapi.search, getItemsByCodes: vi.fn(async () => []), getReferences: vi.fn(async () => []) },
   };
 });
-vi.mock('../services/blueprintMaterialService', () => ({ blueprintMaterialService: { byCodigos: vi.fn(async () => []) } }));
 vi.mock('../services/equivalenciaUnidadesService', () => ({ equivalenciaUnidadesService: { listarPorCodigos: vi.fn(async () => new Map()) } }));
 
 const banco = vi.hoisted(() => {

@@ -1,13 +1,11 @@
 /**
- * BIBLIOTECA DE MATERIAIS da organização (19/09/2026, E7.4) — carrega uma vez
- * por editor e entrega o índice por código a quem resolve `itemCode` (camadas,
- * acabamentos, guarda-corpos, quantitativos). Gravar passa por `criar`/
- * `atualizar`/`desativar` e recarrega. Sem a tabela (migration ausente) a
- * lista fica vazia e `indisponivel` diz por quê — nada quebra: o código opaco
- * continua valendo como sempre valeu.
+ * BIBLIOTECA DE MATERIAIS da Planta — carrega uma vez por editor e entrega o índice por código a quem resolve
+ * `itemCode` (camadas, acabamentos, guarda-corpos, quantitativos). Desde a C5 (16/12/2026) é o catálogo de
+ * Engenharia › Composições (insumos da base própria), só leitura: editar é lá, e `recarregar` traz o que mudou.
+ * Falha na leitura deixa a lista vazia e `indisponivel` diz por quê — nada quebra: o código opaco continua valendo.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { blueprintMaterialService, type NovoMaterial } from '../services/blueprintMaterialService';
+import { blueprintMaterialService } from '../services/blueprintMaterialService';
 import { indicePorCodigo, type Material } from '../utils/blueprintMateriais';
 
 export interface BibliotecaDeMateriais {
@@ -16,12 +14,9 @@ export interface BibliotecaDeMateriais {
   carregando: boolean;
   indisponivel: string | null;
   recarregar: () => void;
-  criar: (organizationId: string, m: NovoMaterial) => Promise<Material>;
-  atualizar: (id: string, m: Partial<NovoMaterial> & { active?: boolean }) => Promise<Material>;
-  desativar: (id: string) => Promise<void>;
 }
 
-export function useBlueprintMateriais(organizationId: string | null, incluirInativos = false): BibliotecaDeMateriais {
+export function useBlueprintMateriais(organizationId: string | null): BibliotecaDeMateriais {
   const [materiais, setMateriais] = useState<Material[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [indisponivel, setIndisponivel] = useState<string | null>(null);
@@ -36,7 +31,7 @@ export function useBlueprintMateriais(organizationId: string | null, incluirInat
   const recarregar = useCallback(() => {
     setCarregando(true);
     blueprintMaterialService
-      .list(organizationId, !incluirInativos)
+      .list(organizationId)
       .then((lista) => {
         if (!vivo.current) return;
         setMateriais(lista);
@@ -44,12 +39,12 @@ export function useBlueprintMateriais(organizationId: string | null, incluirInat
       })
       .catch((e: unknown) => {
         if (!vivo.current) return;
-        console.warn('[materiais] biblioteca indisponível:', e);
+        console.warn('[materiais] catálogo indisponível:', e);
         setMateriais([]);
         setIndisponivel(e instanceof Error ? e.message : String(e));
       })
       .finally(() => vivo.current && setCarregando(false));
-  }, [organizationId, incluirInativos]);
+  }, [organizationId]);
 
   useEffect(() => {
     recarregar();
@@ -57,29 +52,5 @@ export function useBlueprintMateriais(organizationId: string | null, incluirInat
 
   const porCodigo = useMemo(() => indicePorCodigo(materiais), [materiais]);
 
-  const criar = useCallback(
-    async (org: string, m: NovoMaterial) => {
-      const criado = await blueprintMaterialService.create(org, m);
-      recarregar();
-      return criado;
-    },
-    [recarregar],
-  );
-  const atualizar = useCallback(
-    async (id: string, m: Partial<NovoMaterial> & { active?: boolean }) => {
-      const atualizado = await blueprintMaterialService.update(id, m);
-      recarregar();
-      return atualizado;
-    },
-    [recarregar],
-  );
-  const desativar = useCallback(
-    async (id: string) => {
-      await blueprintMaterialService.deactivate(id);
-      recarregar();
-    },
-    [recarregar],
-  );
-
-  return { materiais, porCodigo, carregando, indisponivel, recarregar, criar, atualizar, desativar };
+  return { materiais, porCodigo, carregando, indisponivel, recarregar };
 }

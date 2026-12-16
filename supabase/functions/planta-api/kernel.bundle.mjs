@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.129.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.130.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -1499,7 +1499,14 @@ function nivelDeChegada(model, escada) {
     if (l.elevationMm <= partida.elevationMm) continue;
     if (!melhor || l.elevationMm < melhor.elevationMm) melhor = l;
   }
-  return melhor;
+  return melhor ? naCotaSobreAEscada(model, melhor, escada) : null;
+}
+function naCotaSobreAEscada(model, primeiro, escada) {
+  const empatados = model.levels.filter((l) => l.elevationMm === primeiro.elevationMm);
+  if (empatados.length < 2) return primeiro;
+  const fim = escada.pontos[escada.pontos.length - 1];
+  const cobre = (l) => (model.spaces ?? []).some((s2) => s2.levelId === l.id && pointInPolygon(s2.ring, fim)) || model.structures.some((s2) => s2.levelId === l.id && s2.kind === "LAJE" && pointInPolygon(contornoEmPlanta(s2), fim));
+  return empatados.find(cobre) ?? primeiro;
 }
 function pisoAcabadoEm(model, levelId, p) {
   const space = (model.spaces ?? []).find((s2) => s2.levelId === levelId && pointInPolygon(s2.ring, p) && !s2.holes.some((h) => pointInPolygon(h, p)));

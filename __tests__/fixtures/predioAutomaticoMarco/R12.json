@@ -1,5 +1,5 @@
 {
-  "modelo": "59c40958f2d8f3423900c4625aed79c96198ccb6df20ba1e7e08fec3bcfa4146",
+  "modelo": "f2e6722af121ca75fbb2af5f265edf5536665436f3931b9b4df0c1195c013a79",
   "unidades": "b0d15ecac85bf662251e16f26a94519aeed74647dd18cbd5f9e3ea74abe0d906",
   "pavimentos": 16,
   "copias": 10,
@@ -9,7 +9,7 @@
   "nucleos": 3,
   "estruturas": 1424,
   "quadros": 103,
-  "terminais": 10479,
+  "terminais": 10473,
   "trechosDeAgua": 6112,
   "agua": {
     "pontos": 144,
@@ -122,14 +122,14 @@
         "ambientes": 4,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 56.1
+        "piorM": 51.5
       },
       {
         "nome": "Subsolo · 1º subsolo",
         "ambientes": 4,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 46
+        "piorM": 41.4
       },
       {
         "nome": "Torre · 1º pav (térreo)",
@@ -226,8 +226,8 @@
     "equipamentos": {
       "EXTINTOR": 31,
       "PLACA": 74,
-      "LUMINARIA_EMERGENCIA": 46,
-      "Alimentação da luminária de emergência": 46,
+      "LUMINARIA_EMERGENCIA": 43,
+      "Alimentação da luminária de emergência": 43,
       "CENTRAL_ALARME": 1,
       "DETECTOR_FUMACA": 17,
       "ACIONADOR_MANUAL": 11,

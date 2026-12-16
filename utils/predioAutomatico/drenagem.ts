@@ -13,7 +13,7 @@
  *
  * Roda depois do esgoto (a caixa de inspeção do térreo já existe) e da elétrica (o QDG de cada subsolo).
  */
-import { pointInPolygon, contornoDaVaga, pegadaEmPlanta } from '../blueprintKernel';
+import { pointInPolygon, contornoDaVaga, nivelDeChegada, pegadaEmPlanta } from '../blueprintKernel';
 import type { Command, ObjectId, Point } from '../blueprintKernel';
 import { FICHA_DO_PONTO_HIDRAULICO } from '../blueprintHidraulica';
 import { HIPOTESES_ESGOTO_PADRAO } from '../blueprintEsgotoAutomatico';
@@ -145,7 +145,7 @@ export function lancarDrenagemDaGaragem(ctx: ContextoDoPredio, subsolos: Subsolo
     const ocupado = [
       ...(ctx.m.vagas ?? []).filter((v) => v.levelId === levelId).map((v) => engordar(contornoDaVaga(v), 150)),
       ...ctx.m.structures.filter((s) => s.levelId === levelId && s.kind === 'PILAR').map((s) => engordar(pegadaEmPlanta(s), 300)),
-      ...ctx.m.stairs.filter((e) => e.levelId === levelId || e.ateLevelId === levelId).map((e) => engordar(e.pontos, e.larguraMm / 2 + 300)),
+      ...ctx.m.stairs.filter((e) => e.levelId === levelId || nivelDeChegada(ctx.m, e)?.id === levelId).map((e) => engordar(e.pontos, e.larguraMm / 2 + 300)),
       ...(d.levelId === levelId ? [engordar(d.anel, 300)] : []),
     ];
     const livre = (p: Point) => dentro(p) && !ocupado.some((o) => pointInPolygon(o, p));

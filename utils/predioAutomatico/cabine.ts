@@ -8,7 +8,7 @@
  * ⚠️ É uma SALA, não um quadro acima do QGBT: o motor elétrico calcula a entrada (demanda, categoria, medidores por
  * unidade) no quadro sem pai (`entradaDoQuadro`) — um pai acima do QGBT tiraria essa conta de todas as telas.
  */
-import { contornoDaEscada, contornoDaVaga, pointInPolygon, type Command, type ObjectId, type Point } from '../blueprintKernel';
+import { contornoDaEscada, contornoDaVaga, nivelDeChegada, pointInPolygon, type Command, type ObjectId, type Point } from '../blueprintKernel';
 import type { ContextoDoPredio } from './terreoECobertura';
 
 export const NOME_DA_CABINE_PRIMARIA = 'Cabine primária';
@@ -50,7 +50,7 @@ export function reservarCabinePrimaria(
   const nivelDeBaixo = [...m.levels].filter((l) => l.elevationMm < (m.levels.find((x) => x.id === levelId)?.elevationMm ?? 0)).sort((a, b) => b.elevationMm - a.elevationMm)[0];
   const obstaculos: Point[][] = [
     ...evitar.map((x) => [...x]),
-    ...m.stairs.filter((e) => e.levelId === levelId || e.levelId === nivelDeBaixo?.id || e.ateLevelId === levelId).map((e) => contornoDaEscada(e) as Point[]),
+    ...m.stairs.filter((e) => e.levelId === levelId || e.levelId === nivelDeBaixo?.id || nivelDeChegada(m, e)?.id === levelId).map((e) => contornoDaEscada(e) as Point[]),
     ...(m.nucleos ?? []).map((n) => n.ring as Point[]),
   ];
   const paredesDentro = m.walls.filter((w) => w.levelId === levelId);

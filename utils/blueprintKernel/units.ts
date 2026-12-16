@@ -957,7 +957,16 @@
  * tipo) — a própria do andar fica e segue editável; a derivada recusa edição (`LEVEL_LINKED`). `DeleteEscada` no tipo
  * leva as cópias. Modelo sem escada em tipo com cópias: payload idêntico.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.129.0';
+/**
+ * ─── 0.129.0 → 0.130.0 (16/12/2026) — CHEGADA DA ESCADA ENTRE TORRES NA MESMA COTA ─────────────────────────────────
+ *
+ * F4c-2a do gerador de escadas. (1) `nivelDeChegada`: entre pavimentos EMPATADOS na cota do próximo acima (duas torres
+ * no mesmo desenho), vale o que tem ambiente ou laje sobre o fim da escada; nenhum cobre = o primeiro do desenho (o de
+ * sempre). (2) `pavimentosDaEscada` (novo): os pavimentos que a escada serve — fonte única de rota de fuga, saídas,
+ * extintores e iluminação de emergência, que contavam "o próximo da lista ordenada" e pegavam o pavimento de mesma cota
+ * (o de referência da massa no subsolo do prédio; o da outra torre). Desenho sem pavimentos na mesma cota: idêntico.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.130.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

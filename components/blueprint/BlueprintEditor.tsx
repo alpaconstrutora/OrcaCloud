@@ -4947,6 +4947,19 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     abertura: Array.isArray(oQueIgualarGuardado?.abertura) ? oQueIgualarGuardado.abertura : IGUALAR_TUDO.abertura,
   };
 
+  /**
+   * IR AO ELEMENTO a partir de uma tela (Legislação, Quantitativos, quadro de cargas…): fecha a tela, seleciona e liga
+   * a ferramenta Selecionar (16/12/2026, decisão do usuário). Sem isso a ferramenta seguia a de antes — a Parede, com que
+   * o editor abre — e o próximo clique no desenho começava uma parede em vez de mexer no que a tela acabou de mostrar.
+   * `abrir`: abre também as propriedades, como o clique no desenho.
+   */
+  function irAoElemento(ids: string[], { abrir = false }: { abrir?: boolean } = {}) {
+    editor.setTool('selecionar');
+    if (abrir) selecionarEAbrir(ids);
+    else selecionar(ids);
+    setTelaAberta(null);
+  }
+
   function selecionarEAbrir(ids: string[]) {
     // CONTA-GOTAS (F4): enquanto "Igualar" espera a referência, o clique no
     // desenho NÃO troca a seleção — escolhe a peça de onde as propriedades vêm.
@@ -14332,8 +14345,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 // Renumerar (E0.2): um lote, um passo de undo.
                 onRenumerarCircuitos={(quadroId) => editor.runBatch(renumerarCircuitos(editor.model, quadroId))}
                 onSelecionar={(id) => {
-            selecionar([id]);
-            setTelaAberta(null);
+            irAoElemento([id]);
           }}
                 onLigarAoCircuito={(terminalId, circuitoId) =>
                   editor.run({ type: 'SetTerminalProps', terminalId, circuitoId })
@@ -14403,8 +14415,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   <PainelConferenciaNbr
                     conferencia={conferenciaNbr}
                     onSelecionar={(ids) => {
-                      selecionar(ids);
-                      setTelaAberta(null);
+                      irAoElemento(ids);
                     }}
                     onConverterLigacaoDireta={(ids) =>
                       editor.runBatch(
@@ -14442,8 +14453,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               dirty={editor.dirtySincePublish}
               onSelecionarPeca={(id) => {
                 // Como o clique na lista e no desenho: seleciona E abre as propriedades.
-                selecionarEAbrir([id]);
-                setTelaAberta(null);
+                irAoElemento([id], { abrir: true });
               }}
               avaliacao={avaliacao}
               onAbrirAvaliacao={() => setTelaAberta('avaliacao')}
@@ -14578,9 +14588,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             // revisão guiada deixava a casa inteira na tela e o trecho não se via).
             noDesenho={(ids) => ids.some((id) => centroDoElemento(editor.model, id) !== null)}
             onVerNoEditor={(l) => {
-              setTelaAberta(null);
               setNivelAtivoId(l.levelId);
-              selecionar(l.ids.filter((id) => centroDoElemento(editor.model, id) !== null));
+              irAoElemento(l.ids.filter((id) => centroDoElemento(editor.model, id) !== null));
               const caixa = caixaDosElementos(editor.model, l.ids, l.ponto);
               if (caixa) setNavegacao((n) => ({ seq: (n?.seq ?? 0) + 1, acao: 'ENQUADRAR', caixa }));
             }}
@@ -14764,8 +14773,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             onHipoteses={setHipotesesDaMassa}
             onSelecionarBloco={(id) => {
               // Como na tela Quantitativos: volta ao desenho com o bloco selecionado e o painel dele aberto.
-              selecionarEAbrir([id]);
-              setTelaAberta(null);
+              irAoElemento([id], { abrir: true });
             }}
             onDesenharBloco={() => {
               // A tela cobre o desenho: fecha e liga a ferramenta (a gaveta antiga ligava ATRÁS de si — 03/10/2026).
@@ -15030,8 +15038,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               levelId={levelId}
               niveis={editor.model.levels.map((l) => ({ id: l.id, nome: l.name }))}
               onSelecionar={(ids) => {
-                editor.setSelectedIds(ids);
-                setTelaAberta(null);
+                irAoElemento(ids);
               }}
             />
           </div>
@@ -15284,8 +15291,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               hipoteses={hipotesesDaAvaliacao}
               onHipoteses={setHipotesesDaAvaliacao}
               onSelecionar={(id) => {
-                selecionarEAbrir([id]);
-                setTelaAberta(null);
+                irAoElemento([id], { abrir: true });
               }}
               onNavegar={(destino) => {
                 // Sugestão (E5.3) aponta a porta de entrada: tela própria ou gaveta.
@@ -15340,8 +15346,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               lugar={lugar}
               nomeDoPavimento={(id) => (id ? editor.model.levels.find((l) => l.id === id)?.name ?? '—' : '—')}
               onSelecionar={(id) => {
-                selecionarEAbrir([id]);
-                setTelaAberta(null);
+                irAoElemento([id], { abrir: true });
               }}
               onEditarNoMapaRegulatorio={onAbrirMapaRegulatorio ? () => void sairDoEditor(() => onAbrirMapaRegulatorio(null, 'legislacao')) : undefined}
               avisoDePersistencia={regrasIndisponiveis ? 'Catálogo de regras indisponível (migration ausente ou sem permissão).' : null}
@@ -15500,8 +15505,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                         hip={hipDoAquecedor}
                         onHip={(aquecedor) => hidroDoEstudo.setHipoteses({ ...hidroDoEstudo.hipoteses, aquecedor })}
                         onSelecionar={(ids) => {
-                          selecionar(ids);
-                          setTelaAberta(null);
+                          irAoElemento(ids);
                         }}
                       />
                     </div>
@@ -15519,8 +15523,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       onHip={setHipPressao}
                       // Selecionar um ponto volta ao desenho com ele marcado (como o quadro de cargas).
                       onSelecionar={(ids) => {
-                        selecionar(ids);
-                        setTelaAberta(null);
+                        irAoElemento(ids);
                       }}
                     />
                   </div>
@@ -15587,8 +15590,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               onHipoteses={armaduraDoEstudo.setHipoteses}
               armadura={armadura}
               onSelecionarPeca={(id) => {
-                selecionar([id]);
-                setTelaAberta(null);
+                irAoElemento([id]);
               }}
               carregando={armaduraDoEstudo.carregando}
               persistenciaIndisponivel={armaduraDoEstudo.persistenciaIndisponivel}

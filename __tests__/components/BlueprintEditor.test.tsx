@@ -2491,8 +2491,12 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(within(conf).getByRole('row', { name: 'Relação Sala × Dormitório casal' })).toHaveTextContent(/peso 8.*porta direta.*atende/);
     expect(within(conf).getByTestId('fora-do-programa')).toHaveTextContent(/Escritório \(Escritório\) · Térreo/);
     // Clique no ambiente casado: a tela fecha e o ambiente fica selecionado.
+    // A ferramenta vira Selecionar (16/12/2026, decisão do usuário): o editor abre na Parede, e o próximo clique no
+    // desenho começava uma parede em vez de mexer no que a tela acabou de mostrar.
+    expect(document.querySelector('[data-ferramenta]')).toHaveAttribute('data-ferramenta', 'parede');
     await user.click(within(conf).getByRole('button', { name: /^Sala de estar \(Térreo\) · 22,52 m²$/ }));
     await waitFor(() => expect(screen.queryByRole('heading', { level: 1, name: /verificar legislação/i })).toBeNull());
+    expect(document.querySelector('[data-ferramenta]')).toHaveAttribute('data-ferramenta', 'selecionar');
   });
 
   it('insolação (E5.1): a gaveta mostra o sol por data/hora solar, horas por fachada e ambiente, ventilação cruzada e "agora"; um vizinho a leste tira o sol da manhã; a Legislação lê a insolação', async () => {

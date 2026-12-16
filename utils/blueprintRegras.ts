@@ -398,6 +398,54 @@ function aberturasDoAmbiente(model: BlueprintModel, s: Space): Opening[] {
 }
 
 /** Os alvos de um escopo, com as variáveis prontas. */
+/**
+ * O ALVO de uma escada no escopo ESCADA: as variáveis das regras, medidas por `medirEscada`. Também serve a uma escada
+ * que ainda NÃO está no modelo (o candidato do gerador, F2): só lê os pavimentos, os ambientes e as unidades.
+ * `indice` < 0 = fora da lista (o rótulo fica sem número).
+ */
+function alvoDaEscada(model: BlueprintModel, e: Escada, i: number, unidadeDe: ReturnType<typeof unidadePorEtiqueta>, semUnidade: boolean): Alvo {
+  const med = medirEscada(model, e);
+  const l = model.levels.find((x) => x.id === e.levelId);
+  const partida = e.pontos[0];
+  const ambiente = model.spaces.find((s) => s.levelId === e.levelId && dentroDoAmbiente(s, partida));
+  const naUnidade = !!(ambiente?.labelUid && unidadeDe.has(ambiente.labelUid));
+  const ehEscada = e.tipo === 'ESCADA';
+  // LANCE A LANCE (0.128.0): com patamar, a pisada pode diferir entre lances (a contagem de cada um é inteira) —
+  // `piso`/`blondel` são os do lance de MENOR pisada e `piso_max`/`blondel_max` os do de maior; a faixa se confere
+  // pelas duas pontas. Sem patamar, um lance só e os dois iguais.
+  const comPisada = med.lances.filter((x) => x.degraus > 1);
+  const pisos = comPisada.length > 0 ? comPisada.map((x) => x.pisoMm) : [med.pisoMm];
+  const pisoMin = Math.min(...pisos);
+  const pisoMax = Math.max(...pisos);
+  const lances = med.lances.length > 0 ? med.lances : [{ alturaMm: med.desnivelMm, degraus: med.degraus }];
+  return {
+    id: e.id,
+    rotulo: e.rotulo ? `${ehEscada ? 'Escada' : 'Rampa'} ${e.rotulo}` : (i >= 0 ? `${ehEscada ? 'Escada' : 'Rampa'} ${i + 1}` : ehEscada ? 'Escada' : 'Rampa'),
+    levelId: e.levelId,
+    selecionarId: e.id,
+    vars: so({
+      tipo: e.tipo,
+      espelho: med.espelhoMm / 1000,
+      piso: pisoMin / 1000,
+      piso_max: pisoMax / 1000,
+      blondel: (2 * med.espelhoMm + pisoMin) / 1000,
+      blondel_max: (2 * med.espelhoMm + pisoMax) / 1000,
+      degraus: med.degraus,
+      desnivel: med.desnivelMm / 1000,
+      largura: e.larguraMm / 1000,
+      altura_lance_max: Math.max(...lances.map((x) => x.alturaMm)) / 1000,
+      degraus_lance_min: Math.min(...lances.map((x) => x.degraus)),
+      patamar_min: med.patamares.length > 0 ? Math.min(...med.patamares.map((p) => p.fimMm - p.inicioMm)) / 1000 : null,
+      inclinacao: med.inclinacaoPct,
+      veicular: !!e.veicular,
+      protecao: e.protecao ?? '',
+      acesso_restrito: !e.protecao && naUnidade,
+      casa: !e.protecao && semUnidade,
+      pavimento: l?.name ?? '',
+    }),
+  };
+}
+
 export function alvosDoEscopo(model: BlueprintModel, escopo: EscopoDaRegra, ctx: ContextoDeRegras): Alvo[] {
   const nivel = (id: ObjectId) => model.levels.find((l) => l.id === id);
   switch (escopo) {
@@ -572,48 +620,7 @@ export function alvosDoEscopo(model: BlueprintModel, escopo: EscopoDaRegra, ctx:
     case 'ESCADA': {
       const unidadeDe = unidadePorEtiqueta(model);
       const semUnidade = (model.unidades ?? []).length === 0;
-      return (model.stairs ?? []).map((e, i) => {
-        const med = medirEscada(model, e);
-        const l = nivel(e.levelId);
-        const partida = e.pontos[0];
-        const ambiente = model.spaces.find((s) => s.levelId === e.levelId && dentroDoAmbiente(s, partida));
-        const naUnidade = !!(ambiente?.labelUid && unidadeDe.has(ambiente.labelUid));
-        const ehEscada = e.tipo === 'ESCADA';
-        // LANCE A LANCE (0.128.0): com patamar, a pisada pode diferir entre lances (a contagem de cada um é inteira) —
-        // `piso`/`blondel` são os do lance de MENOR pisada e `piso_max`/`blondel_max` os do de maior; a faixa se confere
-        // pelas duas pontas. Sem patamar, um lance só e os dois iguais.
-        const comPisada = med.lances.filter((x) => x.degraus > 1);
-        const pisos = comPisada.length > 0 ? comPisada.map((x) => x.pisoMm) : [med.pisoMm];
-        const pisoMin = Math.min(...pisos);
-        const pisoMax = Math.max(...pisos);
-        const lances = med.lances.length > 0 ? med.lances : [{ alturaMm: med.desnivelMm, degraus: med.degraus }];
-        return {
-          id: e.id,
-          rotulo: e.rotulo ? `${ehEscada ? 'Escada' : 'Rampa'} ${e.rotulo}` : `${ehEscada ? 'Escada' : 'Rampa'} ${i + 1}`,
-          levelId: e.levelId,
-          selecionarId: e.id,
-          vars: so({
-            tipo: e.tipo,
-            espelho: med.espelhoMm / 1000,
-            piso: pisoMin / 1000,
-            piso_max: pisoMax / 1000,
-            blondel: (2 * med.espelhoMm + pisoMin) / 1000,
-            blondel_max: (2 * med.espelhoMm + pisoMax) / 1000,
-            degraus: med.degraus,
-            desnivel: med.desnivelMm / 1000,
-            largura: e.larguraMm / 1000,
-            altura_lance_max: Math.max(...lances.map((x) => x.alturaMm)) / 1000,
-            degraus_lance_min: Math.min(...lances.map((x) => x.degraus)),
-            patamar_min: med.patamares.length > 0 ? Math.min(...med.patamares.map((p) => p.fimMm - p.inicioMm)) / 1000 : null,
-            inclinacao: med.inclinacaoPct,
-            veicular: !!e.veicular,
-            protecao: e.protecao ?? '',
-            acesso_restrito: !e.protecao && naUnidade,
-            casa: !e.protecao && semUnidade,
-            pavimento: l?.name ?? '',
-          }),
-        };
-      });
+      return (model.stairs ?? []).map((e, i) => alvoDaEscada(model, e, i, unidadeDe, semUnidade));
     }
     default:
       return [];
@@ -642,8 +649,37 @@ export function fraseDoResultado(r: ResultadoDeRegra): string {
 }
 
 /** As regras de UMA escada (o painel dela): só o escopo ESCADA, só o alvo dela. */
-export function avaliarRegrasDaEscada(model: BlueprintModel, escada: Pick<Escada, 'id'>, regras: readonly Regra[], ctx: ContextoDeRegras = {}): ResultadoDeRegra[] {
-  return avaliarRegras(model, regras.filter((r) => r.escopo === 'ESCADA'), ctx).filter((r) => r.alvoId === escada.id);
+export function avaliarRegrasDaEscada(model: BlueprintModel, escada: Escada, regras: readonly Regra[], _ctx: ContextoDeRegras = {}): ResultadoDeRegra[] {
+  // O alvo sai da PRÓPRIA escada (não da lista do modelo): vale para o candidato do gerador, que ainda não foi gravado.
+  const i = (model.stairs ?? []).findIndex((x) => x.id === escada.id);
+  const alvo = alvoDaEscada(model, escada, i, unidadePorEtiqueta(model), (model.unidades ?? []).length === 0);
+  return regras.filter((r) => r.escopo === 'ESCADA').flatMap((r) => avaliarRegraNoAlvo(r, alvo));
+}
+
+/** Uma regra contra um alvo: nenhum resultado quando o `quando` não se aplica. */
+function avaliarRegraNoAlvo(regra: Regra, alvo: Alvo): ResultadoDeRegra[] {
+  const erroExpr = erroDeSintaxe(regra.expressao) ?? (regra.quando ? erroDeSintaxe(regra.quando) : null);
+  const base = { regraId: regra.id, regra, alvoId: alvo.id, alvoRotulo: alvo.rotulo, levelId: alvo.levelId, selecionarId: alvo.selecionarId, valores: formatarValores([regra.expressao, regra.quando ?? ''], alvo.vars) };
+  if (erroExpr) {
+    return [{ ...base, estado: 'NAO_AVALIADA', motivo: `expressão inválida: ${erroExpr}` }];
+  }
+  try {
+    if (regra.quando) {
+      const aplica = avaliar(regra.quando, alvo.vars);
+      if (aplica !== true) return [];
+    }
+    const v = avaliar(regra.expressao, alvo.vars);
+    if (typeof v !== 'boolean') {
+      return [{ ...base, estado: 'NAO_AVALIADA', motivo: `a expressão devolve ${formatarValor(v)}, não sim/não` }];
+    }
+    return [{ ...base, estado: v ? 'CONFORME' : 'VIOLADA', motivo: null }];
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    // Variável ausente = falta o DADO, dito pelo nome que o usuário conhece.
+    const faltou = /Variável desconhecida "([^"]+)"/.exec(msg)?.[1];
+    const descricao = faltou ? VARIAVEIS_DO_ESCOPO[regra.escopo].find((v) => v.nome === faltou)?.descricao : undefined;
+    return [{ ...base, estado: 'NAO_AVALIADA', motivo: faltou ? `falta o dado "${faltou}"${descricao ? ` — ${descricao}` : ''}` : msg }];
+  }
 }
 
 /** Avalia todas as regras contra o modelo. Puro; nada trava. */
@@ -652,32 +688,7 @@ export function avaliarRegras(model: BlueprintModel, regras: readonly Regra[], c
   const alvosPorEscopo = new Map<EscopoDaRegra, Alvo[]>();
   for (const regra of regras) {
     if (!alvosPorEscopo.has(regra.escopo)) alvosPorEscopo.set(regra.escopo, alvosDoEscopo(model, regra.escopo, ctx));
-    const erroExpr = erroDeSintaxe(regra.expressao) ?? (regra.quando ? erroDeSintaxe(regra.quando) : null);
-    for (const alvo of alvosPorEscopo.get(regra.escopo)!) {
-      const base = { regraId: regra.id, regra, alvoId: alvo.id, alvoRotulo: alvo.rotulo, levelId: alvo.levelId, selecionarId: alvo.selecionarId, valores: formatarValores([regra.expressao, regra.quando ?? ''], alvo.vars) };
-      if (erroExpr) {
-        saida.push({ ...base, estado: 'NAO_AVALIADA', motivo: `expressão inválida: ${erroExpr}` });
-        continue;
-      }
-      try {
-        if (regra.quando) {
-          const aplica = avaliar(regra.quando, alvo.vars);
-          if (aplica !== true) continue;
-        }
-        const v = avaliar(regra.expressao, alvo.vars);
-        if (typeof v !== 'boolean') {
-          saida.push({ ...base, estado: 'NAO_AVALIADA', motivo: `a expressão devolve ${formatarValor(v)}, não sim/não` });
-          continue;
-        }
-        saida.push({ ...base, estado: v ? 'CONFORME' : 'VIOLADA', motivo: null });
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        // Variável ausente = falta o DADO, dito pelo nome que o usuário conhece.
-        const faltou = /Variável desconhecida "([^"]+)"/.exec(msg)?.[1];
-        const descricao = faltou ? VARIAVEIS_DO_ESCOPO[regra.escopo].find((v) => v.nome === faltou)?.descricao : undefined;
-        saida.push({ ...base, estado: 'NAO_AVALIADA', motivo: faltou ? `falta o dado "${faltou}"${descricao ? ` — ${descricao}` : ''}` : msg });
-      }
-    }
+    for (const alvo of alvosPorEscopo.get(regra.escopo)!) saida.push(...avaliarRegraNoAlvo(regra, alvo));
   }
   return saida;
 }

@@ -57,6 +57,8 @@ import { agruparOrcamentos, OPCOES_AGRUPAR_ORCAMENTO, type CampoAgruparOrcamento
 import { diasEntre, hojeLocalISO, type IndicadoresDePrazo } from '../utils/planejamentoIndicadores';
 import { useIndicadoresDosPlanejamentos } from '../hooks/useIndicadoresDosPlanejamentos';
 import { useOrcamentosDaLista } from '../hooks/useOrcamentosDaLista';
+import { usePlantasDosOrcamentos } from '../hooks/usePlantasDosOrcamentos';
+import { ROTULO_DA_LIGACAO_SEM_VINCULO, ajudaDaLigacao } from '../services/plantaDoOrcamento';
 import { precoFinalDoOrcamento } from '../utils/totaisDoOrcamento';
 import { COLUNAS_DO_ORCAMENTO, COLUNAS_NUMERICAS_DO_ORCAMENTO, ehColunaDoOrcamento, valorDaColunaDoOrcamento, compararValores } from '../utils/colunasDoOrcamento';
 import { situacaoDePrazo, ordemDoPrazo, diasPorExtenso, agruparPlanejamentos, OPCOES_AGRUPAR_PLANEJAMENTO, type CampoAgruparPlanejamento, type ChaveSituacaoPrazo } from '../utils/planejamentoGrupos';
@@ -123,6 +125,9 @@ const COLUMNS: ColumnConfig[] = [
     // Vinculado = obra/orçamento/planejamento ligado (ou sugestão) — sem valor único
     // comparável entre os contextos (Obra/Orçamento/Planejamento/Diário), ver §6.3.
     { key: 'linked',        label: 'Vinculado',   sortable: false },
+    // Só no contexto Orçamento: a planta da Planta Inteligente que manda linhas a ele (16/12/2026) — vinculada, ou
+    // achada pelas linhas ou pelo Empreendimento da obra (a célula diz que não é vínculo).
+    { key: 'planta',        label: 'Planta',      sortable: true },
     { key: 'client',        label: 'Cliente',     sortable: true },
     { key: 'created',       label: 'Data de Criação', sortable: true },
     { key: 'updated',       label: 'Atualização', sortable: true },
@@ -156,7 +161,7 @@ const DEFAULT_COL_WIDTHS: Record<string, number> = {
 // Status: "Em andamento" + px-6 não cabia em 130px e quebrava em duas linhas (crítica 2026-11-14).
 const DEFAULT_COL_WIDTHS_ORCAMENTO: Record<string, number> = {
     ...DEFAULT_COL_WIDTHS, actions: 152, 'status-budget': 150,
-    'valor-total': 170, 'base-preco': 160, bdi: 100, area: 120, padrao: 120, local: 160, 'previsto-inicio': 150, 'previsto-termino': 160,
+    'valor-total': 170, planta: 220, 'base-preco': 160, bdi: 100, area: 120, padrao: 120, local: 160, 'previsto-inicio': 150, 'previsto-termino': 160,
 };
 
 /** Colunas de Planejamento (crítica 2026-11-14, item 3 de docs/planos/2026-11-14-planejamento-
@@ -430,6 +435,7 @@ const ProjectList: React.FC<ProjectListProps> = ({
         if (organizations.length === 0 && !isOrcamentoContext) hidden.add('organization');
         if (!isObraContext && !isDiarioContext) hidden.add('empreendimento');
         if (!isOrcamentoContext) for (const k of COLUNAS_DO_ORCAMENTO) hidden.add(k);
+        if (!isOrcamentoContext) hidden.add('planta');
         return hidden;
     }, [organizations.length, isObraContext, isDiarioContext, isOrcamentoContext]);
 
@@ -465,7 +471,11 @@ const ProjectList: React.FC<ProjectListProps> = ({
     // só com a coluna visível (a lista não traz `projects.budget`).
     const valorTotalAtivo = isOrcamentoContext && tableColumns.visibleColumns.includes('valor-total');
     const idsDaAba = React.useMemo(() => tabProjects.map(p => p.id), [tabProjects]);
-    const itensDosOrcamentos = useOrcamentosDaLista(idsDaAba, valorTotalAtivo);
+    // Coluna Planta: o caminho "pelas linhas" lê os itens — a mesma busca do Valor total.
+    const plantaAtiva = isOrcamentoContext && tableColumns.visibleColumns.includes('planta');
+    const itensDosOrcamentos = useOrcamentosDaLista(idsDaAba, valorTotalAtivo || plantaAtiva);
+    const orcamentosDaAba = React.useMemo(() => tabProjects.map(p => ({ id: p.id, linkedProjectId: p.settings?.linkedProjectId ?? null })), [tabProjects]);
+    const plantasDosOrcamentos = usePlantasDosOrcamentos(orcamentosDaAba, itensDosOrcamentos, plantaAtiva);
     const valorTotalPorProjeto = React.useMemo(() => {
         const mapa: Record<string, number> = {};
         if (itensDosOrcamentos.estado !== 'pronto') return mapa;
@@ -569,6 +579,7 @@ const ProjectList: React.FC<ProjectListProps> = ({
         empreendimento: { label: 'Empreendimento', className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
         // Vinculado = obra/orçamento/planejamento ligado — sem valor único pra ordenar (§6.3).
         linked: { label: isDiaryContext ? 'Último Diário' : (isObraContext ? 'Orçamentos Vinculados' : 'Obra Vinculada'), sortable: false, className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
+        planta: { label: 'Planta', className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
         'obra-vinculada': { label: 'Obra Vinculada', sortable: false, className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
         'planejamento-vinculada': { label: 'Planejamento Vinculado', sortable: false, className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
         client: { label: 'Cliente', className: 'px-6 py-2 border-r border-gray-100 overflow-hidden' },
@@ -635,6 +646,26 @@ const ProjectList: React.FC<ProjectListProps> = ({
                 return nomeDaOrg
                     ? <span className="block truncate text-sm font-normal text-gray-700" title={nomeDaOrg}>{nomeDaOrg}</span>
                     : <span className="text-sm font-normal text-gray-500 italic">—</span>;
+            }
+            case 'planta': {
+                const planta = plantasDosOrcamentos.plantas.get(project.id);
+                if (!planta) {
+                    const { estado } = plantasDosOrcamentos;
+                    return (
+                        <span className="block text-sm font-normal text-gray-500"
+                            title={estado === 'carregando' ? 'Procurando a planta deste orçamento' : estado === 'erro' ? 'Não foi possível procurar a planta deste orçamento' : 'Nenhuma planta da Planta Inteligente ligada a este orçamento'}>
+                            {estado === 'carregando' ? '…' : '—'}
+                        </span>
+                    );
+                }
+                const versao = planta.ultimaRevisao > 0 ? `versão ${planta.ultimaRevisao}` : 'sem versão publicada';
+                const semVinculo = ROTULO_DA_LIGACAO_SEM_VINCULO[planta.ligacao];
+                return (
+                    <div className="flex flex-col min-w-0" title={`${ajudaDaLigacao(planta)} Última versão: ${versao}.`} data-testid="planta-do-orcamento">
+                        <span className="truncate text-sm font-normal text-gray-700">{planta.study.name} · {versao}</span>
+                        {semVinculo && <span className="truncate text-xs font-normal text-amber-700">{semVinculo}</span>}
+                    </div>
+                );
             }
             case 'empreendimento': {
                 const emp = empreendimentoByProject[project.id];
@@ -1075,6 +1106,13 @@ const ProjectList: React.FC<ProjectListProps> = ({
                                 valorDaColunaDoOrcamento(sortColumn, b.settings, valorTotalPorProjeto[b.id]).ordem,
                                 sortDirection,
                             );
+                        case 'planta':
+                            // Pelo nome da planta, como a célula mostra; sem planta vai para o fim.
+                            return compararValores(
+                                plantasDosOrcamentos.plantas.get(a.id)?.study.name ?? null,
+                                plantasDosOrcamentos.plantas.get(b.id)?.study.name ?? null,
+                                sortDirection,
+                            );
                         case 'empreendimento': {
                             const empA = empreendimentoByProject[a.id]?.name || '';
                             const empB = empreendimentoByProject[b.id]?.name || '';
@@ -1126,7 +1164,7 @@ const ProjectList: React.FC<ProjectListProps> = ({
                 }
                 return new Date(b.updated_at || b.created_at || 0).getTime() - new Date(a.updated_at || a.created_at || 0).getTime();
             });
-    }, [tabProjects, projects, searchTerm, tipoFilter, activeTab, classificationFilter, sortColumn, sortDirection, advancedFilters.rules, advancedFields, isDiaryContext, organizations, organizacoesDoStore, orderCounts, empreendimentoByProject, indicadoresPlan.porProjeto, valorTotalPorProjeto]);
+    }, [tabProjects, projects, searchTerm, tipoFilter, activeTab, classificationFilter, sortColumn, sortDirection, advancedFilters.rules, advancedFields, isDiaryContext, organizations, organizacoesDoStore, orderCounts, empreendimentoByProject, indicadoresPlan.porProjeto, valorTotalPorProjeto, plantasDosOrcamentos.plantas]);
 
     const stats = React.useMemo(() => {
         const total = filteredProjects.length;

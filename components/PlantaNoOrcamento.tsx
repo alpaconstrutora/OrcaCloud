@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BudgetEntry, ProjectSettings } from '../types';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from './ui/sheet';
 import PainelOrcamento from './blueprint/PainelOrcamento';
-import { carregarPlantaDoOrcamento, type PlantaDoOrcamento } from '../services/plantaDoOrcamento';
+import { ROTULO_DA_LIGACAO_SEM_VINCULO, ajudaDaLigacao, carregarPlantaDoOrcamento, type PlantaDoOrcamento } from '../services/plantaDoOrcamento';
 import { aplicarPorId, type PlanoDoEnvio } from '../utils/blueprintEnvioPorNivel';
 import { trocarNoOrcamento, type TrocaNaLinha } from '../utils/blueprintTrocaNoOrcamento';
 import { consumirAberturaDoLevantamento } from '../utils/aberturaDoLevantamento';
@@ -13,6 +13,10 @@ import { TelaLevantamentoDaPlanta } from './TelaLevantamentoDaPlanta';
 /** O que o ribbon do orçamento mostra da planta (botão "Planta" e o aviso de versão nova). */
 export interface PlantaDoRibbon {
   disponivel: boolean;
+  /** O nome da planta achada (o rótulo do botão); ausente = procurando ou nenhuma. */
+  nome?: string;
+  /** Achada sem ser o vínculo ("pelo empreendimento, não vinculada"); `null` = vinculada ou nenhuma. */
+  semVinculo: string | null;
   /** O `title` do botão: o que ele abre, ou por que está desligado. */
   ajuda: string;
   /** Abre a tela "Levantamento da Planta" (F2). */
@@ -123,6 +127,8 @@ export function usePlantaNoOrcamento({
 
   const ribbon: PlantaDoRibbon = {
     disponivel: !!planta,
+    nome: planta?.study.name,
+    semVinculo: planta ? ROTULO_DA_LIGACAO_SEM_VINCULO[planta.ligacao] : null,
     ajuda:
       planta === undefined
         ? 'Procurando a planta deste orçamento…'
@@ -130,7 +136,7 @@ export function usePlantaNoOrcamento({
           ? `Não deu para procurar a planta deste orçamento (${erro})`
           : !planta
             ? 'Nenhuma planta da Planta Inteligente manda linhas a este orçamento. Vincule pela planta: Analisar › Quantidades › Orçamento.'
-            : `Planta "${planta.study.name}": o levantamento por nível (global, torre, pavimento, unidade e ambiente) e os itens do desenho, para marcar e enviar a este orçamento`,
+            : `${planta.ligacao === 'VINCULADA' ? '' : `${ajudaDaLigacao(planta)} `}Planta "${planta.study.name}": o levantamento por nível (global, torre, pavimento, unidade e ambiente) e os itens do desenho, para marcar e enviar a este orçamento`,
     onAbrir: () => setTelaAberta(true),
     onAtualizar: () => setTelaAberta(true),
     versaoNova: planta && plantaComVersaoNova(budget, planta.study.id, planta.ultimoSnapshotId) ? planta.ultimaRevisao : null,

@@ -34,6 +34,13 @@ vi.mock('../../hooks/useOrcamentosDaLista', () => ({
     },
 }));
 
+// A planta de cada orçamento (coluna Planta, 16/12/2026): a busca real vai ao banco; aqui o teste controla o mapa.
+const plantas = vi.hoisted(() => ({ mapa: new Map<string, unknown>(), chamadas: [] as unknown[][] }));
+vi.mock('../../services/plantaDoOrcamento', async (original) => ({
+    ...(await original<typeof import('../../services/plantaDoOrcamento')>()),
+    carregarPlantasDosOrcamentos: vi.fn(async (orcamentos: unknown[]) => { plantas.chamadas.push(orcamentos); return plantas.mapa; }),
+}));
+
 import ProjectList from '../../components/ProjectList';
 import { useStore } from '../../store/useStore';
 
@@ -83,6 +90,8 @@ beforeEach(() => {
     itens.estado = 'pronto';
     itens.orcamentos = ITENS;
     itens.chamadas = [];
+    plantas.mapa = new Map();
+    plantas.chamadas = [];
     useStore.setState({ organizations: [{ id: 'org-a', name: 'Alpa Construtora' }, { id: 'org-b', name: 'Garden SPE' }] as never });
 });
 
@@ -129,11 +138,13 @@ describe('Orçamentos (lista) — colunas do cadastro', () => {
         expect(r2.container.querySelector('[title="Não foi possível carregar os itens deste orçamento"]')).toBeTruthy();
     });
 
-    it('desligar Valor total para de buscar os itens', async () => {
+    it('desligar Valor total E Planta para de buscar os itens (a Planta também os lê)', async () => {
         await montar();
         expect(itens.chamadas.at(-1)?.ativo).toBe(true);
         abrirSeletor();
         ligar('Valor total');
+        expect(itens.chamadas.at(-1)?.ativo).toBe(true);
+        ligar('Planta');
         expect(itens.chamadas.at(-1)?.ativo).toBe(false);
     });
 
@@ -208,5 +219,60 @@ describe('quem já tem a preferência gravada (antes das colunas novas)', () => 
         expect(hs[hs.indexOf('Orçamento') + 1]).toBe('Valor total');
         expect(hs).not.toContain('Base de preço');
         expect(hs).not.toContain('BDI');
+    });
+});
+
+describe('coluna Planta (16/12/2026): qual planta é de cada orçamento, sem abrir um por um', () => {
+    const planta = (id: string, nome: string, ligacao: string, ultimaRevisao: number) => ({
+        study: { id, name: nome }, ligacao, ultimaRevisao, ultimoSnapshotId: ultimaRevisao ? `${id}-v${ultimaRevisao}` : null, ultimaPublicacaoEm: null,
+    });
+    const OBRA_COMUM = PROJETOS.map(p => ({ ...p, settings: { ...p.settings, linkedProjectId: 'obra-1' } }));
+
+    it('nome e versão da planta; a achada pelo Empreendimento diz que não é vínculo; sem planta = "—"', async () => {
+        plantas.mapa = new Map([['p2', planta('s1', 'Estudo Cambuí', 'VINCULADA', 2)], ['p1', planta('s1', 'Estudo Cambuí', 'PELO_EMPREENDIMENTO', 2)]]);
+        const { container } = await montar('ORCAMENTO', OBRA_COMUM);
+        expect(cabecalhos(container)).toContain('Planta');
+        expect(celula(container, 'Garden', 'Planta')).toBe('Estudo Cambuí · versão 2');
+        expect(celula(container, 'Igreja', 'Planta')).toBe('Estudo Cambuí · versão 2pelo empreendimento, não vinculada');
+        const dica = Array.from(container.querySelectorAll('[data-testid="planta-do-orcamento"]')).map(e => e.getAttribute('title'));
+        expect(dica.some(t => t!.includes('outros orçamentos da mesma obra'))).toBe(true);
+        plantas.mapa = new Map();
+    });
+
+    it('planta que nunca publicou e orçamento sem planta', async () => {
+        plantas.mapa = new Map([['p1', planta('s2', 'Estudo novo', 'PELAS_LINHAS', 0)]]);
+        const { container } = await montar();
+        expect(celula(container, 'Igreja', 'Planta')).toBe('Estudo novo · sem versão publicadapelas linhas, não vinculada');
+        expect(celula(container, 'Garden', 'Planta')).toBe('—');
+    });
+
+    it('a busca recebe a obra-pai e os itens de cada orçamento (a mesma regra do botão do orçamento)', async () => {
+        await montar('ORCAMENTO', OBRA_COMUM);
+        const ultima = plantas.chamadas.at(-1) as { id: string; linkedProjectId: string | null; budget: unknown[] | null }[];
+        expect(ultima.find(o => o.id === 'p1')).toMatchObject({ linkedProjectId: 'obra-1', budget: ITENS.p1 });
+    });
+
+    it('itens ainda carregando: a busca espera (a coluna diria uma coisa e o botão outra)', async () => {
+        itens.estado = 'carregando';
+        const { container } = await montar();
+        expect(plantas.chamadas).toHaveLength(0);
+        expect(celula(container, 'Igreja', 'Planta')).toBe('…');
+    });
+
+    it('ordena pelo nome da planta; sem planta vai para o fim', async () => {
+        plantas.mapa = new Map([['p2', planta('s1', 'A planta', 'VINCULADA', 1)]]);
+        const { container } = await montar();
+        const nomesNaOrdem = () => Array.from(container.querySelectorAll('tbody tr')).map(tr => (tr.textContent!.includes('Garden') ? 'Garden' : 'Igreja'));
+        fireEvent.click(within(container.querySelector('thead')!).getByText('Planta'));
+        expect(nomesNaOrdem()).toEqual(['Garden', 'Igreja']);
+        fireEvent.click(within(container.querySelector('thead')!).getByText('Planta'));
+        expect(nomesNaOrdem()).toEqual(['Garden', 'Igreja']);
+    });
+
+    it('Obras não têm a coluna nem buscam planta', async () => {
+        await montar('OBRA', []);
+        abrirSeletor();
+        expect(opcoesDoSeletor()).not.toContain('Planta');
+        expect(plantas.chamadas).toHaveLength(0);
     });
 });

@@ -39,7 +39,8 @@ import {
 
 // Colunas explícitas, nunca `select('*')`: o payload é grande e não deve vir por
 // engano numa listagem.
-const STUDY_COLS =
+/** As colunas do estudo que as telas leem (exportada para a busca em lote da planta do orçamento). */
+export const STUDY_COLS =
   'id, organization_id, project_id, name, unit_system, status, created_by, created_at, updated_at';
 const BRANCH_COLS =
   'id, study_id, organization_id, name, parent_snapshot_id, base_revision, draft_payload, draft_kernel_version, draft_hash, draft_saved_at, created_by, created_at, updated_at, principal, descricao, origem_snapshot_id';

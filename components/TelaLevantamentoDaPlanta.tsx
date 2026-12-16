@@ -26,8 +26,10 @@ import { useConfirm, useEscolha } from './ui/confirm';
 import { useToast } from '../hooks/useToast';
 import {
   ROTULO_DO_NIVEL_NO_ORCAMENTO,
+  escolhasDoOrcamento,
   idsDaLinha,
   indiceDoOrcamento,
+  unidadesAPerguntar,
   lancamentosDaLinha,
   planoDoEnvio,
   situacaoDaLinha,
@@ -35,6 +37,7 @@ import {
   type ContextoDoEnvio,
   type PlanoDoEnvio,
 } from '../utils/blueprintEnvioPorNivel';
+import { modeloDaMedida, type EscolhaDeUnidade } from '../utils/blueprintCamadasNoEnvio';
 import { comoNaTela, linhasDoDesenho, orfasDoDesenho, planilhaDoDesenho, planoDoDesenho, type LinhaDoDesenho } from '../utils/blueprintItensDoDesenho';
 import { itensDasLinhas, mesmaUnidade, type ResultadoDaTroca, type TrocaNaLinha } from '../utils/blueprintTrocaNoOrcamento';
 import { fasesDaEap } from '../utils/blueprintSugestaoDeItem';
@@ -44,6 +47,7 @@ import {
   ROTULO_DO_NIVEL,
   SITUACOES,
   formatarQuantidade,
+  sufixoDaDimensao,
   deParaDasMedidas,
   linhasDaTela,
   pendenciasDoLevantamento,
@@ -225,34 +229,52 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
   }, [snapshotId, orcamentoId, recarga, tentativa]);
 
   const pronto = carga.estado === 'pronto' ? carga : null;
-  const ctx = useMemo<ContextoDoEnvio | null>(
-    () =>
-      pronto
-        ? {
-            studyId: planta.study.id,
-            snapshotId: pronto.previa.contexto.snapshotId,
-            procedencia: pronto.previa.procedencia,
-            envio: pronto.previa.envio,
-            mapeamentos: pronto.previa.mapeamentos,
-            alcance: new Map(pronto.levantamento.medidas.map((m) => [m.medida, m.nivel])),
-          }
-        : null,
-    [pronto, planta.study.id],
+  // C4 (materiais-em-composicoes): a medida de um modelo de parede só aparece quando alguma camada dele tem composição
+  // — sem ela, a área já está em "Área de parede" e a linha não teria item.
+  const levantamento = useMemo<Levantamento | null>(() => {
+    if (!pronto) return null;
+    const comComposicao = new Set(pronto.previa.mapeamentosDasCamadas.map((m) => m.medida));
+    const fica = (medida: string) => !modeloDaMedida(medida) || comComposicao.has(medida);
+    const lev = pronto.levantamento;
+    return { ...lev, medidas: lev.medidas.filter((m) => fica(m.medida)), linhas: lev.linhas.filter((l) => fica(l.medida)) };
+  }, [pronto]);
+  /** C4: a resposta à unidade diferente que o orçamento já guarda (Atualizar não pergunta de novo). */
+  const escolhasGravadas = useMemo(
+    () => (pronto ? escolhasDoOrcamento(budget, { studyId: planta.study.id, envio: pronto.previa.envio }) : new Map<string, EscolhaDeUnidade>()),
+    [pronto, budget, planta.study.id],
   );
+  const ctx = useMemo<ContextoDoEnvio | null>(() => {
+    if (!pronto || !levantamento) return null;
+    // Na tela, a camada ainda sem resposta aparece como sairia na unidade da Planta; o envio pergunta antes de gravar.
+    const escolhasDeUnidade = new Map<string, EscolhaDeUnidade>(pronto.previa.envio.filter((e) => e.unidadeDiferente).map((e) => [e.mapeamento.id, 'PLANTA']));
+    escolhasGravadas.forEach((v, k) => escolhasDeUnidade.set(k, v));
+    return {
+      studyId: planta.study.id,
+      snapshotId: pronto.previa.contexto.snapshotId,
+      procedencia: pronto.previa.procedencia,
+      envio: pronto.previa.envio,
+      mapeamentos: [...pronto.previa.mapeamentos, ...pronto.previa.mapeamentosDasCamadas],
+      alcance: new Map(levantamento.medidas.map((m) => [m.medida, m.nivel])),
+      escolhasDeUnidade,
+    };
+  }, [pronto, levantamento, escolhasGravadas, planta.study.id]);
   const dePara = useMemo(
-    () => (pronto ? deParaDasMedidas({ levantamento: pronto.levantamento, cobertura: pronto.previa.cobertura, envio: pronto.previa.envio }) : new Map()),
-    [pronto],
+    () =>
+      pronto && levantamento
+        ? deParaDasMedidas({ levantamento, cobertura: pronto.previa.cobertura, envio: pronto.previa.envio, divergencias: pronto.previa.divergencias })
+        : new Map(),
+    [pronto, levantamento],
   );
   const indice = useMemo(() => (ctx ? indiceDoOrcamento(budget, ctx) : null), [ctx, budget]);
   const todas = useMemo(
-    () => (pronto && ctx && indice ? linhasDaTela(pronto.levantamento, nivel, dePara, (l) => situacaoDaLinha(l, indice, ctx)) : []),
-    [pronto, ctx, indice, nivel, dePara],
+    () => (levantamento && ctx && indice ? linhasDaTela(levantamento, nivel, dePara, (l) => situacaoDaLinha(l, indice, ctx)) : []),
+    [levantamento, ctx, indice, nivel, dePara],
   );
   // Array estável: a paginação volta à página 1 pela identidade de `rows` (§6.7).
   const linhas = useMemo(() => (filtroSituacao ? todas.filter((l) => l.situacao === filtroSituacao) : todas), [todas, filtroSituacao]);
   const pendencias = useMemo(
-    () => (pronto ? pendenciasDoLevantamento(pronto.levantamento, dePara, todas, indice?.orfas.length ?? 0) : []),
-    [pronto, dePara, todas, indice],
+    () => (levantamento ? pendenciasDoLevantamento(levantamento, dePara, todas, indice?.orfas.length ?? 0) : []),
+    [levantamento, dePara, todas, indice],
   );
 
   /** F3c: as linhas da tela com alguma linha do orçamento de item ou etapa trocados ali. */
@@ -278,7 +300,12 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
   const linhasDesenho = useMemo(() => (filtroDoDesenho ? doDesenho.filter((l) => l.situacao === filtroDoDesenho) : doDesenho), [doDesenho, filtroDoDesenho]);
   /** As recusas da prévia que não são de um de-para: material do desenho sem item no catálogo ou com unidade que não casa. */
   const recusasDoDesenho = useMemo(
-    () => (pronto ? pronto.previa.divergencias.filter((d) => !d.parcial && !pronto.previa.mapeamentos.some((m) => m.id === d.mapeamentoId)) : []),
+    () =>
+      pronto
+        ? pronto.previa.divergencias.filter(
+            (d) => !d.parcial && !pronto.previa.mapeamentos.some((m) => m.id === d.mapeamentoId) && !pronto.previa.mapeamentosDasCamadas.some((m) => m.id === d.mapeamentoId),
+          )
+        : [],
     [pronto],
   );
   const pendenciasDoDesenho = useMemo(
@@ -448,17 +475,66 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
     );
   };
 
+  /**
+   * C4 (materiais-em-composicoes): a camada cuja composição está noutra unidade que a da Planta — a pessoa escolhe,
+   * uma a uma ou todas de uma vez; Cancelar não envia nada. As já respondidas no orçamento seguem a resposta de lá.
+   */
+  const perguntarUnidades = async (linhas: readonly LinhaDaTela[]): Promise<Map<string, EscolhaDeUnidade> | null> => {
+    const respostas = new Map(escolhasGravadas);
+    if (!ctx) return respostas;
+    const faltam = unidadesAPerguntar(linhas, { envio: ctx.envio, escolhasDeUnidade: respostas });
+    for (let i = 0; i < faltam.length; i++) {
+      const e = faltam[i];
+      const ud = e.unidadeDiferente!;
+      const eq = ud.equivalencia?.unidadeInformada;
+      const naPlanta = sufixoDaDimensao(ud.unidadeDaPlanta);
+      const restantes = faltam.length - i;
+      const medida = levantamento?.medidas.find((m) => m.medida === e.mapeamento.medida)?.rotulo ?? e.mapeamento.medida;
+      const escolha = await escolher<EscolhaDeUnidade | 'PLANTA_TODAS'>({
+        title: 'Unidade diferente da composição',
+        message: `${medida}, camada ${(e.camada?.indice ?? 0) + 1}: a Planta mede em ${naPlanta} e a composição ${e.item.code} — ${e.item.description} é cotada em ${e.item.unit}.`,
+        opcoes: [
+          {
+            valor: 'EQUIVALENCIA',
+            rotulo: 'Usar a equivalência',
+            ...(eq
+              ? { descricao: `1 ${eq.unidade} = ${ud.equivalencia!.fator} ${eq.unidadeBase}` }
+              : { desligadaPor: `Não há equivalência de ${naPlanta} para ${e.item.unit} cadastrada no item ${e.item.code}.` }),
+          },
+          { valor: 'PLANTA', rotulo: 'Enviar na unidade da Planta', descricao: `Entra em ${naPlanta}, sem preço e marcada, até alguém conferir.` },
+          ...(restantes > 1
+            ? [{ valor: 'PLANTA_TODAS' as const, rotulo: `Enviar as ${restantes} na unidade da Planta`, descricao: 'Esta e as próximas camadas com unidade diferente, sem perguntar de novo.' }]
+            : []),
+        ],
+        cancelLabel: 'Cancelar o envio',
+      });
+      if (!escolha) return null;
+      if (escolha === 'PLANTA_TODAS') {
+        faltam.slice(i).forEach((x) => respostas.set(x.mapeamento.id, 'PLANTA'));
+        break;
+      }
+      respostas.set(e.mapeamento.id, escolha);
+    }
+    return respostas;
+  };
+
   /** Monta o plano, mostra o que sai (com os vínculos) e aplica no orçamento aberto. */
   const executar = async (acao: AcaoDoEnvio | 'ORFAS') => {
     if (!ctx || !indice || !pronto) return;
     const desenho = aba === 'desenho';
     const orfas = desenho ? orfasDesenho : indice.orfas;
+    let ctxDoEnvio = ctx;
+    if (!desenho && (acao === 'ADICIONAR' || acao === 'ATUALIZAR')) {
+      const respostas = await perguntarUnidades(marcadas);
+      if (!respostas) return;
+      ctxDoEnvio = { ...ctx, escolhasDeUnidade: respostas };
+    }
     const plano: PlanoDoEnvio =
       acao === 'ORFAS'
         ? { por: [], tirar: orfas.map((e) => String(e.id)), trocas: [], ignoradas: 0 }
         : desenho
           ? planoDoDesenho(acao, marcadasDesenho)
-          : planoDoEnvio(acao, marcadas, budget, ctx);
+          : planoDoEnvio(acao, marcadas, budget, ctxDoEnvio);
     if (plano.por.length === 0 && plano.tirar.length === 0) {
       showToast('Nada a mudar no orçamento com as linhas marcadas.', 'error');
       return;

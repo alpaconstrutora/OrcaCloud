@@ -92,7 +92,7 @@ export function deParaDasMedidas({
   levantamento: Pick<Levantamento, 'medidas'>;
   cobertura: Pick<Cobertura, 'linhas'>;
   envio: readonly Pick<MapeamentoDoEnvio, 'mapeamento' | 'item'>[];
-  /** C4: as recusas das camadas dos modelos de parede (composição fora do catálogo), pela medida do modelo. */
+  /** C4/C4b: as recusas das camadas dos modelos (composição fora do catálogo), pela medida do modelo. */
   divergencias?: readonly { medida: string; motivo: string }[];
 }): Map<string, DeParaDaMedida> {
   const out = new Map<string, DeParaDaMedida>();
@@ -106,7 +106,7 @@ export function deParaDasMedidas({
       continue;
     }
     if (modeloDaMedida(m.medida) !== null) {
-      // Medida de modelo de parede (C4): o item é a composição de cada camada, escolhida no modelo — não há de-para.
+      // Medida de modelo (C4/C4b): o item é a composição de cada camada, escolhida no modelo — não há de-para.
       const motivos = divergencias.filter((d) => d.medida === m.medida).map((d) => d.motivo);
       out.set(m.medida, { estado: 'SEM_ITEM', detalhe: motivos.join(' ') || 'Nenhuma camada deste modelo tem composição.', itens: [] });
       continue;

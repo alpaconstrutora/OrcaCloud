@@ -30,7 +30,8 @@
  *
  * C4 de `docs/planos/2026-12-16-materiais-em-composicoes.md` (16/12/2026, levantamento-2): uma medida por MODELO de
  * parede (`PAREDE~<nome>`), uma linha por parede nova desenhada com ele — a área da face, o comprimento e as camadas
- * da parede. É dela que sai cada camada com composição (`utils/blueprintCamadasNoEnvio.ts`).
+ * da parede. É dela que sai cada camada com composição (`utils/blueprintCamadasNoEnvio.ts`). C4b (levantamento-3): o
+ * mesmo para os modelos de PISO e FORRO (uma linha por ambiente) e de REVESTIMENTO (ambiente e trecho desenhado).
  */
 import { computeQuantities, pointInPolygon, type BlueprintModel, type Point, type Quantitativos } from './blueprintKernel';
 import { MEDIDAS, medir, type Dimensao, type ExtrasDaGeracao, type ValorMedido } from './blueprintBudget';
@@ -39,11 +40,10 @@ import { situacoesDosPavimentos, situacaoDoPavimento, type SituacaoDoPavimento, 
 import { torresDoPavimentoDoModelo, unidadesDasEtiquetas, type ParteDaTorre, type TorresDoPavimento } from './blueprintTorresDosAmbientes';
 import { torreDaPeca, type ContextoDasTorres, type MotivoDaTorre } from './blueprintTorreDaPeca';
 import { unidadeNoPavimento } from './blueprintUnidadesDoPredio';
-import { ladoExterno } from './blueprintModelosDeComposicao';
-import { medidaDoModeloDeParede, modeloDaMedida, variaveisDaParede } from './blueprintCamadasNoEnvio';
+import { medidaDoModelo, pecasComModelo, ROTULO_DA_FAMILIA_NO_ENVIO, variaveisDasCamadas } from './blueprintCamadasNoEnvio';
 
 /** Muda quando a regra muda: a versão gravada com outra regra é recalculada (F1.2). */
-export const VERSAO_DO_LEVANTAMENTO = 'levantamento-2';
+export const VERSAO_DO_LEVANTAMENTO = 'levantamento-3';
 
 export type NivelDoLevantamento = 'GLOBAL' | 'TORRE' | 'PAVIMENTO' | 'UNIDADE' | 'AMBIENTE';
 export const NIVEIS_DO_LEVANTAMENTO: readonly NivelDoLevantamento[] = ['GLOBAL', 'TORRE', 'PAVIMENTO', 'UNIDADE', 'AMBIENTE'];
@@ -323,36 +323,40 @@ export function levantamentoDaVersao(
     medidas.push({ ...resumo, nivel: 'GLOBAL', motivo: 'É do terreno ou da obra inteira: a soma dos pavimentos não dá o total.' });
   }
 
-  // ── C4: uma medida por modelo de parede (as paredes NOVAS desenhadas com ele) ──
-  const paredePorUid = new Map(model.walls.map((w) => [w.uid, w]));
-  const porModelo = new Map<string, LinhaDoLevantamento[]>();
-  for (const p of quant.paredes) {
-    const w = paredePorUid.get(p.uid);
-    const peca = indice.get(p.uid);
-    if (p.fase !== 'NOVO' || !p.modelo || p.camadas.length === 0 || !w || !peca) continue;
-    const medida = medidaDoModeloDeParede(p.modelo);
+  // ── C4/C4b: uma medida por modelo (parede nova, piso e forro do ambiente, revestimento do ambiente e trecho) ──
+  const porModelo = new Map<string, { rotulo: string; linhas: LinhaDoLevantamento[] }>();
+  for (const p of pecasComModelo(model, quant)) {
+    // O trecho de revestimento de um ambiente chega ao AMBIENTE (e à unidade dele): mede-se pelo ambiente, e a linha
+    // continua com o uid do trecho.
+    const doAmbiente = p.ambienteRef ? indice.get(p.ambienteRef) : undefined;
+    const peca = doAmbiente?.ehAmbiente ? doAmbiente : indice.get(p.ref);
+    if (!peca) continue;
+    const medida = medidaDoModelo(p.familia, p.modelo);
     const linha = linhaDoElemento(
       medida,
       {
-        ref: p.uid,
-        rotulo: `Parede ${p.comprimentoM.toFixed(2)} m`,
-        valor: p.areaFaceLiquidaM2,
-        formula: 'comprimento × altura − aberturas',
-        variaveis: variaveisDaParede(p.comprimentoM, p.camadas, ladoExterno(model, w) === 'DIREITA'),
+        ref: doAmbiente?.ehAmbiente ? p.ambienteRef! : p.ref,
+        rotulo: p.rotulo,
+        valor: p.valor,
+        formula: p.formula,
+        variaveis: variaveisDasCamadas(p.comprimentoM, p.camadas, p.externaADireita),
       },
       peca,
     );
-    porModelo.set(medida, [...(porModelo.get(medida) ?? []), linha]);
+    const atual = porModelo.get(medida) ?? { rotulo: `${ROTULO_DA_FAMILIA_NO_ENVIO[p.familia]} · ${p.modelo}`, linhas: [] };
+    atual.linhas.push({ ...linha, ref: p.ref });
+    porModelo.set(medida, atual);
   }
-  for (const [medida, daMedida] of [...porModelo].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [medida, { rotulo, linhas: daMedida }] of [...porModelo].sort(([a], [b]) => a.localeCompare(b))) {
     linhas.push(...daMedida);
+    const ambiente = daMedida.every((l) => l.ambiente !== null);
     medidas.push({
       medida,
-      rotulo: `Parede · ${modeloDaMedida(medida)}`,
+      rotulo,
       dimensao: 'M2',
       total: r6(daMedida.reduce((s, l) => s + l.valor, 0)),
-      nivel: 'PAVIMENTO',
-      motivo: 'A peça não é de um ambiente só: chega ao pavimento e à torre.',
+      nivel: ambiente ? 'AMBIENTE' : 'PAVIMENTO',
+      motivo: ambiente ? null : 'A peça não é de um ambiente só: chega ao pavimento e à torre.',
     });
   }
 

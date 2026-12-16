@@ -1,5 +1,5 @@
 {
-  "modelo": "35e429ac6e9bce234d23c5c2b36e67edfc73d33694291f244b546d6e393f0bc8",
+  "modelo": "edcce9d376207c10762d60bd3dd5b92120dcd56c46f83845a77015775674c5e0",
   "unidades": "b0d15ecac85bf662251e16f26a94519aeed74647dd18cbd5f9e3ea74abe0d906",
   "pavimentos": 16,
   "copias": 10,
@@ -9,7 +9,7 @@
   "nucleos": 3,
   "estruturas": 1424,
   "quadros": 103,
-  "terminais": 10488,
+  "terminais": 10485,
   "trechosDeAgua": 6112,
   "agua": {
     "pontos": 144,
@@ -100,7 +100,7 @@
     "divisao": "A-2",
     "grupo": "A",
     "alturaM": 33,
-    "areaM2": 15622,
+    "areaM2": 15614,
     "exigidas": [
       "Acesso de viatura na edificação",
       "Segurança estrutural contra incêndio",
@@ -122,14 +122,14 @@
         "ambientes": 4,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 56.9
+        "piorM": 50.8
       },
       {
         "nome": "Subsolo · 1º subsolo",
         "ambientes": 4,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 42.8
+        "piorM": 40.8
       },
       {
         "nome": "Torre · 1º pav (térreo)",
@@ -225,9 +225,9 @@
     ],
     "equipamentos": {
       "EXTINTOR": 31,
-      "PLACA": 77,
-      "LUMINARIA_EMERGENCIA": 44,
-      "Alimentação da luminária de emergência": 44,
+      "PLACA": 76,
+      "LUMINARIA_EMERGENCIA": 43,
+      "Alimentação da luminária de emergência": 43,
       "CENTRAL_ALARME": 1,
       "DETECTOR_FUMACA": 17,
       "ACIONADOR_MANUAL": 11,
@@ -295,7 +295,7 @@
       "noNucleo": 71,
       "embutidas": 1270
     },
-    "furos": 177
+    "furos": 176
   },
   "aguaXEsgoto": 1,
   "eletrodutoNoEquipamento": 0,

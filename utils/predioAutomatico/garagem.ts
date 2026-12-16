@@ -19,7 +19,8 @@
  * Fica para a PA8b: iluminação e exaustão no quadro de serviço, drenagem, caixa separadora e bombas.
  */
 import { aplicarLote, contornoDaEscada, contornoDaVaga, pegadaEmPlanta, pointInPolygon, polygonArea, recorteComum } from '../blueprintKernel';
-import { copiaDaEscada } from '../blueprintGeradorDeEscada';
+import { copiaDaEscada, gerarEscadas } from '../blueprintGeradorDeEscada';
+import type { Regra } from '../blueprintRegras';
 import type { BlueprintModel, Bloco, Command, ObjectId, Point, TipoDeVaga } from '../blueprintKernel';
 import { garagemLancada, nomeDoPiso, uidDoPisoDaGaragem, vagasDoContorno } from '../blueprintGaragemDaMassa';
 import { HIPOTESES_VAGAS_PADRAO, planejarVagas } from '../blueprintVagasAutomaticas';
@@ -233,7 +234,8 @@ export function lancarSubsolos(
    * para dentro dos apartamentos); só a chegada dela, junto da parede, fica livre de vaga. A geometria dela volta em
    * `rampaPelaOutraTorre`, para a junção desenhá-la do outro lado da parede comum.
    */
-  opcoes: { salaTecnicaDoCondominio?: boolean; terreoSoLeitura?: boolean; saidaPelaOutraTorre?: boolean } = {},
+  /** `regras` (gerador de escadas, 16/12/2026): as do LUGAR da planta — a escada de emergência sai do gerador nelas. */
+  opcoes: { salaTecnicaDoCondominio?: boolean; terreoSoLeitura?: boolean; saidaPelaOutraTorre?: boolean; regras?: readonly Regra[] | null } = {},
 ): SubsolosLancados {
   const pendencias: PendenciaDoPpci[] = [];
   if (garagemLancada(ctx.m, g).length) throw new Error(`as vagas de "${g.nome}" já estão lançadas — remova esses pavimentos para o prédio lançar o subsolo`);
@@ -483,12 +485,38 @@ export function lancarSubsolos(
   // jardim — a rota chega ao exterior. Fora do térreo, a boca dela já é local seguro.
   const aneisDasSaidas: Point[][] = [];
   const eNucleo = escadas[0] ?? null;
+  // A escada de cada subsolo é a RETA do gerador para a altura dele, nas regras do lugar (16/12/2026). Antes era uma reta
+  // do comprimento do eixo inteiro da escada do núcleo — que é um U com patamar —, e a pisada esticava a ~42 cm.
+  // `trechos`: a distância de cada vértice do eixo à partida (a reta pode ter patamar no meio, se o lance passar do máximo).
+  const retas = new Map<ObjectId, { comando: Extract<Command, { type: 'AddEscada' }>; trechos: number[] }>();
+  let semReta: string | null = null;
   if (eNucleo && ehRetangulo(contorno)) {
-    const lance = eNucleo.pontos.slice(1).reduce((t, p, i) => t + dist(eNucleo.pontos[i], p), 0);
+    for (const p of pisos) {
+      const r = gerarEscadas(ctx.m, {
+        levelId: p.levelId,
+        area: { origem: { x: 0, y: 0 }, anguloGraus: 0, comprimentoMm: 40000, larguraMm: eNucleo.larguraMm },
+        formas: ['RETA'],
+        larguraMinMm: eNucleo.larguraMm,
+        ...(eNucleo.protecao ? { protecao: eNucleo.protecao } : {}),
+        ...(opcoes.regras ? { regras: opcoes.regras } : {}),
+      });
+      const c = r.candidatos[0];
+      if (!c) {
+        semReta = r.faltando ?? 'nenhuma reta atende às regras';
+        break;
+      }
+      const ps = c.comando.pontos;
+      retas.set(p.levelId, { comando: c.comando, trechos: ps.map((_, i) => ps.slice(1, i + 1).reduce((t, q, j) => t + dist(ps[j], q), 0)) });
+    }
+    if (semReta) pendencias.push({ grupo: 'SEM_SOLUCAO', texto: `Garagem: a escada de emergência não saiu do gerador de escadas (${semReta}) — desenhe-a à mão.` });
+  }
+  if (eNucleo && ehRetangulo(contorno) && !semReta && retas.size) {
+    const lance = Math.max(...[...retas.values()].map((x) => x.trechos[x.trechos.length - 1]));
+    const largura = Math.max(...[...retas.values()].map((x) => x.comando.larguraMm ?? eNucleo.larguraMm));
     const comp = PATAMAR_DA_ESCADA_MM + lance + PATAMAR_DA_ESCADA_MM;
     // Do eixo da contenção ao eixo da parede da caixa: a meia contenção, a largura da escada com folga e a meia parede.
-    const fundo = PAREDE_DE_CONTENCAO_MM / 2 + 100 + eNucleo.larguraMm + 100 + 75;
-    const eixo = PAREDE_DE_CONTENCAO_MM / 2 + 100 + eNucleo.larguraMm / 2;
+    const fundo = PAREDE_DE_CONTENCAO_MM / 2 + 100 + largura + 100 + 75;
+    const eixo = PAREDE_DE_CONTENCAO_MM / 2 + 100 + largura / 2;
     // O caminho de cada ponto medido até a boca da escada do núcleo: por dentro da garagem até a porta do hall mais perto
     // (o hall é furo) e dali à boca, reto.
     const garagemSintetica = { ring: contorno, holes: anelDoHall ? [anelDoHall] : [] } as unknown as Parameters<typeof caminhoDentro>[0];
@@ -540,17 +568,10 @@ export function lancarSubsolos(
       }
       const x = opcoes.terreoSoLeitura ? null : porta(terreoLevelId, u0 + comp - PATAMAR_DA_ESCADA_MM / 2);
       if (x) lote.push(x);
-      for (const p of pisos)
-        lote.push({
-          type: 'AddEscada',
-          levelId: p.levelId,
-          pontos: [P(u0 + PATAMAR_DA_ESCADA_MM, eixo), P(u0 + PATAMAR_DA_ESCADA_MM + lance, eixo)],
-          tipo: 'ESCADA',
-          larguraMm: eNucleo.larguraMm,
-          alvoEspelhoMm: eNucleo.alvoEspelhoMm,
-          rotulo: nome,
-          ...(eNucleo.protecao ? { protecao: eNucleo.protecao } : {}),
-        });
+      for (const p of pisos) {
+        const reta = retas.get(p.levelId)!;
+        lote.push({ ...reta.comando, levelId: p.levelId, pontos: reta.trechos.map((t) => P(u0 + PATAMAR_DA_ESCADA_MM + t, eixo)), rotulo: nome });
+      }
     }
     // A conta da escolha é estimativa (por dentro da garagem sem as caixas novas); quem acusa o que passar do limite é a
     // conferência de incêndio do prédio (PA9a), pela rota de verdade.

@@ -47,8 +47,8 @@ describe('gerador de escadas · o exemplo do plano', () => {
     expect(melhor.pisoMm).toBeGreaterThanOrEqual(280);
     expect(melhor.pisoMm).toBeLessThanOrEqual(287);
     expect(Math.abs(melhor.blondelMm - 635)).toBeLessThan(3);
-    // A menor largura que as regras aceitam: 1,10 m (IT 08 5.4.2.1 a). A NBR 9050 de 1,20 m está pendente (sem o texto).
-    expect(melhor.larguraMm).toBe(1100);
+    // A menor largura que as regras aceitam: 1,20 m (NBR 9050 6.8.3 — a IT 08 aceitaria 1,10). O U: 1,20 + 0,10 + 1,20.
+    expect(melhor.larguraMm).toBe(1200);
     expect(r.faltando).toBeNull();
   });
 
@@ -74,17 +74,32 @@ describe('gerador de escadas · o exemplo do plano', () => {
 
 describe('gerador de escadas · a lei do lugar (F5)', () => {
   const CAMBUI = regrasDoLugar({ cidade: 'Cambuí', uf: 'MG' });
-  // Reta de 6,00 × 1,15 m, H = 3,00: em BH a IT 08 aceita 1,10 m de largura; em Cambuí a escada de uso comum pede 1,20
-  // (LC 14/2020, Anexo VI) — não cabe, e o gerador diz quanto falta de largura.
-  it('escada de uso comum: 1,10 m em BH, 1,20 m em Cambuí; na caixa estreita, diz quanto falta', () => {
+  // Reta de 6,00 × 1,15 m, H = 3,00: a escada de uso comum pede 1,20 m em BH (NBR 9050 6.8.3; a IT 08 sozinha aceitaria
+  // 1,10) e em Cambuí (LC 14/2020, Anexo VI, e a NBR) — não cabe, e o gerador diz quanto falta de largura.
+  it('escada de uso comum: 1,20 m em BH e em Cambuí; na caixa estreita, diz quanto falta', () => {
     const { model, terreo } = doisPavimentos(3000);
     const bh = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: area(6000, 1150), protecao: 'NE' });
-    expect(bh.candidatos[0]?.larguraMm).toBe(1100);
+    expect(bh.candidatos).toEqual([]);
+    expect(bh.faltando).toMatch(/faltam 5 cm de largura/);
     const cambui = gerarEscadas(model, { regras: CAMBUI, levelId: terreo, area: area(6000, 1150), protecao: 'NE' });
     expect(cambui.candidatos).toEqual([]);
     expect(cambui.faltando).toMatch(/faltam 5 cm de largura/);
     const larga = gerarEscadas(model, { regras: CAMBUI, levelId: terreo, area: area(6000, 1500), protecao: 'NE' });
     expect(larga.candidatos[0].larguraMm).toBe(1200);
+  });
+
+  it('a pisada do meio da faixa não cabe: tenta as outras pisadas aceitas, da mais perto do meio para fora', () => {
+    // Sem lugar (só a NBR 9050): Blondel 63–65 com E = 176,47 → P aceito 280…297, o meio 288/289. O U 9 + 8 com P = 289
+    // pede 8 × 289 + 1200 = 3,51 m (não cabe em 3,50); com P ≤ 287 cabe. Antes: nenhum candidato e "faltam ." vazio.
+    const { model, terreo } = doisPavimentos(3000);
+    const r = gerarEscadas(model, { levelId: terreo, area: area(3500, 2500), protecao: 'NE' });
+    expect(r.faltando).toBeNull();
+    expect(r.candidatos.length).toBeGreaterThan(0);
+    const melhor = r.candidatos[0];
+    expect(melhor.forma).toBe('U');
+    expect(melhor.larguraMm).toBe(1200);
+    expect(melhor.pisoMm).toBeLessThanOrEqual(287);
+    expect(melhor.pisoMm).toBeGreaterThanOrEqual(285);
   });
 
   it('sem lugar, a IT 08 não entra: a escada sai pela semente (NBR 9050)', () => {
@@ -191,7 +206,8 @@ describe('gerador de escadas · a caixa vinda da tela (F3)', () => {
     const c = Math.cos(Math.PI / 6);
     const s = Math.sin(Math.PI / 6);
     const g = (x: number, y: number) => point(Math.round(5000 + x * c - y * s), Math.round(2000 + x * s + y * c));
-    const anel = [g(0, 0), g(3600, 0), g(3600, 2400), g(0, 2400)];
+    // 3,60 × 2,60: o U de uso comum (1,20 + 0,10 + 1,20, NBR 9050 6.8.3) cabe.
+    const anel = [g(0, 0), g(3600, 0), g(3600, 2600), g(0, 2600)];
     const a = areaDoAmbiente(anel)!;
     expect(a).not.toBeNull();
     expect(mesmosCantos(cantos(a), anel)).toBe(true);

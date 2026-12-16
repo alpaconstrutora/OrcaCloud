@@ -285,15 +285,17 @@ export function gerarEscadas(model: BlueprintModel, pedido: PedidoDeEscada): Res
     if (aceitas.size === 0) continue;
     const centroDoBlondel = (Math.min(...blondels) + Math.max(...blondels)) / 2;
 
-    // ── 2. ENCAIXE: a pisada do centro da faixa aceita; divisões e posições que cabem, conferidas de novo ──────
+    // ── 2. ENCAIXE: a pisada mais perto do centro da faixa aceita QUE CABE; divisões e posições que cabem, conferidas
+    // de novo. Só a do centro não basta: com a faixa larga (NBR 9050 sem a IT 08, Blondel 63–65), o centro alonga o lance
+    // e a escada deixa de caber numa caixa onde a pisada menor, também aceita, cabe (16/12/2026).
     const melhores = new Map<string, CandidatoDeEscada>();
     for (const { forma, n, lances, pisos } of aceitas.values()) {
       const meio = (Math.min(...pisos) + Math.max(...pisos)) / 2;
-      const P = pisos.reduce((m, x) => (Math.abs(x - meio) < Math.abs(m - meio) ? x : m), pisos[0]);
+      const pisosDoCentroParaFora = [...new Set(pisos)].sort((a, b) => Math.abs(a - meio) - Math.abs(b - meio) || a - b);
       const E = H / n;
       const candidatasDeDivisao = forma === 'RETA' ? [divisoes('RETA', n)[lances - 1]] : divisoes(forma, n);
       for (const v of VARIANTES) {
-        for (const ls of candidatasDeDivisao) {
+        posicao: for (const P of pisosDoCentroParaFora) for (const ls of candidatasDeDivisao) {
           const d = desenhar(forma, ls, P, w, pedido.comAcesso ? w : 0);
           if (!cabe(d, v, area)) continue;
           const pontos = noDesenho(d, v, area);
@@ -326,7 +328,7 @@ export function gerarEscadas(model: BlueprintModel, pedido: PedidoDeEscada): Res
           const chave = `${forma}|${ls.length}|${v.orient}${v.fx}${v.fy}`;
           const atual = melhores.get(chave);
           if (!atual || comparar(cand, atual, centroDoBlondel) < 0) melhores.set(chave, cand);
-          break;
+          break posicao;
         }
       }
     }

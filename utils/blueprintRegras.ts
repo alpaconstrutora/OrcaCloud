@@ -186,6 +186,7 @@ export const VARIAVEIS_DO_ESCOPO: Record<EscopoDaRegra, { nome: string; descrica
     { nome: 'largura', descricao: 'largura da escada (m)' },
     { nome: 'altura_lance_max', descricao: 'altura do lance mais alto entre patamares (m)' },
     { nome: 'degraus_lance_min', descricao: 'espelhos do lance mais curto' },
+    { nome: 'patamares', descricao: 'número de patamares (0 na escada sem patamar)' },
     { nome: 'patamar_min', descricao: 'comprimento do menor patamar, no eixo (m) — só na escada com patamares' },
     { nome: 'inclinacao', descricao: 'inclinação média da rampa (%)' },
     { nome: 'veicular', descricao: 'rampa de veículos (sim/não)' },
@@ -200,6 +201,7 @@ const FONTE_SEMENTE = 'Código de obras genérico (semente)';
 const NBR_9050 = 'NBR 9050:2020';
 const COLETIVA = "tipo == 'ESCADA' e nao casa e nao acesso_restrito";
 const CASA = "tipo == 'ESCADA' e casa";
+const RAMPA_COMUM = "tipo == 'RAMPA' e nao veicular e nao casa e nao acesso_restrito";
 
 export const REGRAS_SEMENTE: readonly Regra[] = [
   { id: 'sem-banheiro-area', nome: 'Banheiro: área mínima', escopo: 'AMBIENTE', quando: "tipo == 'BANHEIRO'", expressao: 'area >= 2.5', severidade: 'ERRO', fonte: FONTE_SEMENTE, descricao: 'Banheiro com ao menos 2,50 m² de piso' },
@@ -240,13 +242,20 @@ export const REGRAS_SEMENTE: readonly Regra[] = [
   // ESCADA (F0 do gerador de escadas, 16/12/2026). A IT 08 do CBMMG saiu daqui (F5, 16/12/2026): é lei de MINAS GERAIS e
   // mora em `LEGISLACAO`, valendo só na planta de MG. A CASA (habitação unifamiliar, A-1) não é área de uso comum da
   // NBR 9050: fica a faixa de conforto do pedido como AVISO, e o código de obras do município (quando a planta é de um
-  // município com código transcrito) soma o dele. NBR 9050: as faixas do pedido do usuário (16/12/2026) para a escada
-  // coletiva — o artigo fica em branco até o texto da norma ser conferido.
-  { id: 'nbr9050-escada-espelho-piso', nome: 'Escada: espelho 16–18 cm e piso 28–32 cm', escopo: 'ESCADA', quando: COLETIVA, expressao: 'espelho >= 0.16 e espelho <= 0.18 e piso >= 0.28 e piso_max <= 0.32', severidade: 'ERRO', fonte: NBR_9050, descricao: 'Espelho entre 16 e 18 cm; piso entre 28 e 32 cm' },
-  { id: 'nbr9050-escada-blondel', nome: 'Escada: Blondel 63 a 65 cm', escopo: 'ESCADA', quando: COLETIVA, expressao: 'blondel >= 0.63 e blondel_max <= 0.65', severidade: 'ERRO', fonte: NBR_9050, descricao: '63 cm ≤ 2 × espelho + piso ≤ 65 cm' },
+  // município com código transcrito) soma o dele.
+  // NBR 9050 (itens conferidos no texto da norma em 16/12/2026; valores e itens em `docs/normas/nbr9050/escadas-e-rampas.md`,
+  // sem o texto, que é da ABNT): a escada e a rampa de ÁREA COMUM — 6.1.1.1 manda as áreas comuns do multifamiliar serem
+  // acessíveis, e a escada delas está na rota acessível (6.8.3). A da casa e a privativa ficam fora.
+  { id: 'nbr9050-escada-espelho-piso', nome: 'Escada: espelho 16–18 cm e piso 28–32 cm', escopo: 'ESCADA', quando: COLETIVA, expressao: 'espelho >= 0.16 e espelho <= 0.18 e piso >= 0.28 e piso_max <= 0.32', severidade: 'ERRO', fonte: NBR_9050, artigo: '6.8.2', descricao: 'Espelho entre 16 e 18 cm; piso entre 28 e 32 cm' },
+  { id: 'nbr9050-escada-blondel', nome: 'Escada: Blondel 63 a 65 cm', escopo: 'ESCADA', quando: COLETIVA, expressao: 'blondel >= 0.63 e blondel_max <= 0.65', severidade: 'ERRO', fonte: NBR_9050, artigo: '6.8.2', descricao: '63 cm ≤ 2 × espelho + piso ≤ 65 cm' },
+  { id: 'nbr9050-escada-largura', nome: 'Escada: largura mínima de 1,20 m', escopo: 'ESCADA', quando: COLETIVA, expressao: 'largura >= 1.2', severidade: 'ERRO', fonte: NBR_9050, artigo: '6.8.3', descricao: 'Largura ≥ 1,20 m na escada de rota acessível (a da área comum)' },
+  { id: 'nbr9050-escada-lance', nome: 'Escada: patamar a cada 3,20 m de desnível', escopo: 'ESCADA', quando: COLETIVA, expressao: 'altura_lance_max <= 3.2', severidade: 'ERRO', fonte: NBR_9050, artigo: '6.8.7', descricao: 'Lance com no máximo 3,20 m de altura entre patamares' },
+  { id: 'nbr9050-escada-patamar', nome: 'Escada: patamar de 1,20 m', escopo: 'ESCADA', quando: `${COLETIVA} e patamares > 0`, expressao: 'patamar_min >= 1.2', severidade: 'ERRO', fonte: NBR_9050, artigo: '6.8.8', descricao: 'Patamar com no mínimo 1,20 m (na mudança de direção, a largura da escada)' },
   { id: 'sem-escada-casa-espelho-piso', nome: 'Escada da casa: espelho 16–18 cm e piso 26–32 cm', escopo: 'ESCADA', quando: CASA, expressao: 'espelho >= 0.16 e espelho <= 0.18 e piso >= 0.26 e piso_max <= 0.32', severidade: 'AVISO', fonte: FONTE_SEMENTE, descricao: 'Faixas de conforto do pedido de 16/12/2026 (o código de obras do município substitui)' },
   { id: 'sem-escada-casa-blondel', nome: 'Escada da casa: Blondel 63 a 65 cm', escopo: 'ESCADA', quando: CASA, expressao: 'blondel >= 0.63 e blondel_max <= 0.65', severidade: 'AVISO', fonte: FONTE_SEMENTE, descricao: '63 cm ≤ 2 × espelho + piso ≤ 65 cm' },
-  { id: 'nbr9050-rampa-inclinacao', nome: 'Rampa: inclinação até 8,33 %', escopo: 'ESCADA', quando: "tipo == 'RAMPA' e nao veicular", expressao: 'inclinacao <= 8.33', severidade: 'AVISO', fonte: NBR_9050, descricao: 'Inclinação ≤ 8,33 % (rampa de veículos segue o código de obras)' },
+  { id: 'nbr9050-rampa-inclinacao', nome: 'Rampa: inclinação até 8,33 %', escopo: 'ESCADA', quando: "tipo == 'RAMPA' e nao veicular", expressao: 'inclinacao <= 8.33', severidade: 'AVISO', fonte: NBR_9050, artigo: '6.6.2', descricao: 'Inclinação ≤ 8,33 % (rampa de veículos segue o código de obras)' },
+  { id: 'nbr9050-rampa-segmento', nome: 'Rampa: desnível de cada segmento pela inclinação', escopo: 'ESCADA', quando: RAMPA_COMUM, expressao: '(inclinacao <= 5 e altura_lance_max <= 1.5) ou (inclinacao <= 6.25 e altura_lance_max <= 1) ou altura_lance_max <= 0.8', severidade: 'ERRO', fonte: NBR_9050, artigo: '6.6.2', descricao: 'Tabela 4: até 5 % → 1,50 m por segmento; até 6,25 % → 1,00 m; até 8,33 % → 0,80 m' },
+  { id: 'nbr9050-rampa-largura', nome: 'Rampa: largura mínima de 1,20 m', escopo: 'ESCADA', quando: RAMPA_COMUM, expressao: 'largura >= 1.2', severidade: 'ERRO', fonte: NBR_9050, artigo: '6.6.2.5', descricao: 'Largura ≥ 1,20 m (1,50 m recomendável)' },
   { id: 'sem-amb-ventilacao-cruzada', nome: 'Sala/dormitório: ventilação cruzada', escopo: 'AMBIENTE', quando: "tipo == 'SALA_DORMITORIO'", expressao: 'ventilacao_cruzada', severidade: 'INFO', fonte: 'NBR 15575-1:2021', artigo: '11 (desempenho térmico)', descricao: 'Aberturas para fora em fachadas não paralelas' },
 ];
 
@@ -565,6 +574,7 @@ function alvoDaEscada(model: BlueprintModel, e: Escada, i: number, unidadeDe: Re
       largura: e.larguraMm / 1000,
       altura_lance_max: Math.max(...lances.map((x) => x.alturaMm)) / 1000,
       degraus_lance_min: Math.min(...lances.map((x) => x.degraus)),
+      patamares: med.patamares.length,
       patamar_min: med.patamares.length > 0 ? Math.min(...med.patamares.map((p) => p.fimMm - p.inicioMm)) / 1000 : null,
       inclinacao: med.inclinacaoPct,
       veicular: !!e.veicular,

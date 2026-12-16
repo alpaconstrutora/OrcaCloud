@@ -7,9 +7,11 @@
  *
  * ⚠️ Valores calculados à mão no comentário de cada caso.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
-import { alvosDoEscopo, avaliarRegras, avaliarRegrasDaEscada, ESCOPOS_DA_REGRA, problemasDaRegra, regrasDoLugar } from '../utils/blueprintRegras';
+import { alvosDoEscopo, avaliarRegras, avaliarRegrasDaEscada, ESCOPOS_DA_REGRA, problemasDaRegra, REGRAS_SEMENTE, regrasDoLugar } from '../utils/blueprintRegras';
 
 /** F5 (16/12/2026): a IT 08 é lei de Minas — estes casos são de uma planta de MG (sem lugar, só a semente). */
 const REGRAS_MG = regrasDoLugar({ cidade: null, uf: 'MG' });
@@ -86,7 +88,7 @@ describe('semente: IT 08 do CBMMG e NBR 9050', () => {
     // 17 espelhos em 1600 mm: piso 100 mm, Blondel 443,5 mm.
     const v = violadas(comEscada({ protecao: 'NE', pontos: [point(0, 0), point(1600, 0)] }));
     expect(v).toContain('IT 08 CBMMG 5.7.3.1 b');
-    expect(v).toContain('NBR 9050:2020');
+    expect(v).toContain('NBR 9050:2020 6.8.2');
     expect(v.filter((x) => x.startsWith('NBR 9050'))).toHaveLength(2);
   });
 
@@ -96,8 +98,8 @@ describe('semente: IT 08 do CBMMG e NBR 9050', () => {
     expect(v).toEqual(['IT 08 CBMMG 5.7.3.1 b']);
   });
 
-  it('escada coletiva estreita: 1,10 m da IT 08 (5.4.2.1)', () => {
-    expect(violadas(comEscada({ protecao: 'NE', larguraMm: 1000 }))).toEqual(['IT 08 CBMMG 5.4.2.1 a']);
+  it('escada coletiva estreita: 1,10 m da IT 08 (5.4.2.1) e 1,20 m da NBR 9050 (6.8.3)', () => {
+    expect(violadas(comEscada({ protecao: 'NE', larguraMm: 1000 })).sort()).toEqual(['IT 08 CBMMG 5.4.2.1 a', 'NBR 9050:2020 6.8.3']);
   });
 
   it('acesso restrito: 80 cm e espelho até 20 cm valem; Blondel continua valendo (5.7.5.1 f)', () => {
@@ -126,7 +128,7 @@ describe('semente: IT 08 do CBMMG e NBR 9050', () => {
   });
 
   it('rampa acima de 8,33 % viola a NBR 9050; a de veículos não entra', () => {
-    expect(violadas(comEscada({ tipo: 'RAMPA' }))).toEqual(['NBR 9050:2020']);
+    expect(violadas(comEscada({ tipo: 'RAMPA' }))).toEqual(['NBR 9050:2020 6.6.2']);
     expect(violadas(comEscada({ tipo: 'RAMPA', veicular: true }))).toEqual([]);
   });
 
@@ -153,5 +155,79 @@ describe('semente: IT 08 do CBMMG e NBR 9050', () => {
     expect(violadas(m)).toContain('IT 08 CBMMG 5.7.3.1 b');
     // Sem patamar não há `patamar_min` (a regra que o usar fica não avaliada, nunca conforme em silêncio).
     expect(alvosDoEscopo(comEscada({ protecao: 'NE' }), 'ESCADA', {})[0].vars).not.toHaveProperty('patamar_min');
+  });
+});
+
+/** Térreo em 0 e o pavimento de cima em `cotaMm`. */
+function ateACota(cotaMm: number): { model: BlueprintModel; terreo: string } {
+  const a = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: Math.max(cotaMm - 120, 300) });
+  const b = applyCommand(a.model, { type: 'AddLevel', name: 'Pavimento 1', elevationMm: cotaMm, defaultHeightMm: 2800 });
+  return { model: b.model, terreo: b.model.levels[0].id };
+}
+
+/** Rampa de área COMUM de um prédio: a planta tem a unidade 101, e a rampa fica fora dela (nem casa, nem restrita). */
+function rampaComum(cotaMm: number, comprimentoMm: number, larguraMm = 1200): BlueprintModel {
+  const { model, terreo } = ateACota(cotaMm);
+  const w = (ax: number, ay: number, bx: number, by: number): Command => ({ type: 'AddWall', levelId: terreo, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800 });
+  let m = applyBatch(model, [w(-1000, -1500, 6000, -1500), w(6000, -1500, 6000, 1500), w(6000, 1500, -1000, 1500), w(-1000, 1500, -1000, -1500)]).model;
+  m = applyCommand(m, { type: 'NameSpace', spaceId: m.spaces[0].id, name: 'Estar 101', tipoDeAmbiente: 'SALA_DORMITORIO' }).model;
+  m = applyCommand(m, { type: 'AddUnidade', numero: '101', labelIds: [m.labels.find((l) => l.name === 'Estar 101')!.id] }).model;
+  return applyCommand(m, { type: 'AddEscada', levelId: terreo, tipo: 'RAMPA', pontos: [point(10000, 0), point(10000 + comprimentoMm, 0)], larguraMm } as Command).model;
+}
+
+describe('NBR 9050:2020 — os itens conferidos no texto da norma (16/12/2026)', () => {
+  const nbr = REGRAS_SEMENTE.filter((r) => r.id.startsWith('nbr9050-'));
+
+  it('toda regra da NBR 9050 diz o item, e o item está na tabela de valores (docs/normas/nbr9050) — sem o texto da norma', () => {
+    const tabela = readFileSync(join(__dirname, '..', 'docs', 'normas', 'nbr9050', 'escadas-e-rampas.md'), 'utf-8');
+    expect(nbr.map((r) => [r.id, r.artigo])).toEqual([
+      ['nbr9050-escada-espelho-piso', '6.8.2'],
+      ['nbr9050-escada-blondel', '6.8.2'],
+      ['nbr9050-escada-largura', '6.8.3'],
+      ['nbr9050-escada-lance', '6.8.7'],
+      ['nbr9050-escada-patamar', '6.8.8'],
+      ['nbr9050-rampa-inclinacao', '6.6.2'],
+      ['nbr9050-rampa-segmento', '6.6.2'],
+      ['nbr9050-rampa-largura', '6.6.2.5'],
+    ]);
+    for (const r of nbr) expect(tabela).toContain(`| ${r.artigo} `);
+  });
+
+  it('escada de área comum com 1,10 m: a IT 08 aceita, a NBR 9050 pede 1,20 m (6.8.3, rota acessível)', () => {
+    expect(violadas(comEscada({ protecao: 'NE', larguraMm: 1100 }))).toEqual(['NBR 9050:2020 6.8.3']);
+  });
+
+  it('lance de 3,40 m sem patamar: a IT 08 aceita (3,70), a NBR 9050 pede patamar a cada 3,20 m (6.8.7)', () => {
+    // 3400 / 175 = 19,4 → 19 espelhos de 178,95 mm; piso 5040 / 18 = 280 → Blondel 357,9 + 280 = 637,9 mm (dentro das duas).
+    const { model, terreo } = ateACota(3400);
+    const m = applyCommand(model, { type: 'AddEscada', levelId: terreo, pontos: [point(0, 0), point(5040, 0)], larguraMm: 1200, protecao: 'NE' }).model;
+    expect(violadas(m)).toEqual(['NBR 9050:2020 6.8.7']);
+  });
+
+  it('patamar de 1,00 m viola a NBR 9050 (6.8.8: ≥ 1,20 m); o de 1,20 m passa; sem patamar a regra não se aplica', () => {
+    // A reta do teste "com patamar" acima, com o patamar alinhado de 1,00 m em vez dos 1,20 m da largura.
+    const curto = comEscada({ protecao: 'NE', comPatamares: true, patamarMm: 1000, pontos: [point(0, 0), point(2920, 0), point(5620, 0)] });
+    expect(alvosDoEscopo(curto, 'ESCADA', {})[0].vars).toMatchObject({ patamares: 1, patamar_min: 1 });
+    expect(violadas(curto)).toContain('NBR 9050:2020 6.8.8');
+    expect(violadas(comEscada({ protecao: 'NE', comPatamares: true, pontos: [point(0, 0), point(2920, 0), point(5620, 0)] }))).not.toContain('NBR 9050:2020 6.8.8');
+    const reta = comEscada({ protecao: 'NE' });
+    expect(alvosDoEscopo(reta, 'ESCADA', {})[0].vars).toMatchObject({ patamares: 0 });
+    expect(avaliarRegras(reta, REGRAS_MG).filter((r) => r.regra.id === 'nbr9050-escada-patamar')).toEqual([]);
+  });
+
+  it('a escada da casa e a privativa não entram nos itens de área comum (largura, lance, patamar)', () => {
+    const ids = (m: BlueprintModel) => avaliarRegras(m, REGRAS_MG).filter((r) => r.estado === 'VIOLADA').map((r) => r.regra.id);
+    expect(ids(comEscada({ larguraMm: 900 })).filter((x) => x.startsWith('nbr9050-'))).toEqual([]);
+    expect(ids(emUnidade({ larguraMm: 800, alvoEspelhoMm: 190, pontos: [point(0, 0), point(3500, 0)] })).filter((x) => x.startsWith('nbr9050-'))).toEqual([]);
+  });
+
+  it('rampa de área comum: largura ≥ 1,20 m (6.6.2.5) e o desnível de cada segmento pela inclinação (Tabela 4)', () => {
+    // 750 mm em 10 m: 7,5 % e um segmento de 0,75 m (≤ 0,80 na faixa de 6,25 a 8,33 %): passa.
+    expect(violadas(rampaComum(750, 10000))).toEqual([]);
+    expect(violadas(rampaComum(750, 10000, 1100))).toEqual(['NBR 9050:2020 6.6.2.5']);
+    // 1200 mm em 16 m: 7,5 % e um segmento de 1,20 m — passa do 0,80 m.
+    expect(violadas(rampaComum(1200, 16000))).toEqual(['NBR 9050:2020 6.6.2']);
+    // 1200 mm em 30 m: 4 % e 1,20 m (≤ 1,50 na faixa até 5 %): passa.
+    expect(violadas(rampaComum(1200, 30000))).toEqual([]);
   });
 });

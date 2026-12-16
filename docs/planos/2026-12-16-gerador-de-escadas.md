@@ -342,3 +342,10 @@ Exemplo para o teste:
     lugar; o motor valida antes de gravar e o botão desligado diz o que falta.
   - Editor (Analisar › Verificar legislação › Regras): só leitura, com a coluna "Vale para" e o botão "Editar no Mapa
     Regulatório" (sai do editor e abre a sub-aba Legislação). Mostra só o que vale no lugar da planta.
+- **NBR 9050 conferida (16/12).** Itens e valores em `docs/normas/nbr9050/escadas-e-rampas.md` (sem o texto da ABNT).
+  Na escada e na rampa de ÁREA COMUM (6.1.1.1): 6.8.2 nas faixas que já existiam; novas 6.8.3 largura ≥ 1,20, 6.8.7
+  patamar a cada 3,20 m, 6.8.8 patamar ≥ 1,20 (variável nova `patamares`); rampa 6.6.2 (Tabela 4, desnível por segmento)
+  e 6.6.2.5 largura ≥ 1,20. Efeito: a escada de uso comum fora de Cambuí passa de 1,10 a 1,20 m (a IT 08 aceitava 1,10);
+  casa, prédios e os 4 marcos não mudam. Defeito achado no caminho: o gerador só tentava a pisada do CENTRO da faixa —
+  com a faixa larga (sem a IT 08), o U deixava de caber e a frase saía "faltam ."; agora tenta as pisadas aceitas do
+  centro para fora.

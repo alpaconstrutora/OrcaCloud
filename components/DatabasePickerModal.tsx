@@ -32,9 +32,11 @@ interface DatabasePickerModalProps {
      */
     termoInicial?: string;
     onSelectMany?: (items: SinapiItem[]) => void;
+    /** C3 de materiais-em-composicoes (16/12/2026): só composições e serviços — o Tipo fica travado em "Serviços". */
+    somenteServicos?: boolean;
 }
 
-const DatabasePickerModal: React.FC<DatabasePickerModalProps> = ({ isOpen, onClose, onSelect, title, subtitle, zIndex = 110, multiple = false, onSelectMany, termoInicial }) => {
+const DatabasePickerModal: React.FC<DatabasePickerModalProps> = ({ isOpen, onClose, onSelect, title, subtitle, zIndex = 110, multiple = false, onSelectMany, termoInicial, somenteServicos = false }) => {
     const [selected, setSelected] = React.useState<Map<string, SinapiItem>>(new Map());
 
     React.useEffect(() => {
@@ -63,7 +65,7 @@ const DatabasePickerModal: React.FC<DatabasePickerModalProps> = ({ isOpen, onClo
         setSearchTerm(termoInicial);
     }
     const [searchCode, setSearchCode] = React.useState('');
-    const [searchType, setSearchType] = React.useState('');
+    const [searchType, setSearchType] = React.useState<string>(somenteServicos ? SinapiType.SERVICE : '');
     const [searchGroup, setSearchGroup] = React.useState('');
     const [searchDatabase, setSearchDatabase] = React.useState('SINAPI');
     const [searchLocation, setSearchLocation] = React.useState('MG');
@@ -199,6 +201,8 @@ const DatabasePickerModal: React.FC<DatabasePickerModalProps> = ({ isOpen, onClo
                                 className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                                 value={searchType}
                                 onChange={(e) => setSearchType(e.target.value)}
+                                disabled={somenteServicos}
+                                title={somenteServicos ? 'Aqui se escolhe composição ou serviço, não insumo' : undefined}
                             >
                                 <option value="">Todos</option>
                                 <option value={SinapiType.SERVICE}>Serviços</option>

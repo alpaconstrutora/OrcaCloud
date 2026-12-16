@@ -1,13 +1,15 @@
 /**
- * AS CAMADAS DO MODELO NO ENVIO POR NÍVEL (C4 e C4b de `docs/planos/2026-12-16-materiais-em-composicoes.md`, 16/12/2026).
+ * AS CAMADAS DO MODELO NO ENVIO POR NÍVEL (C4, C4b e C4c de `docs/planos/2026-12-16-materiais-em-composicoes.md`, 16/12/2026).
  *
  * Pedido: a Planta informa QUANTIDADES (m² de parede, m³ de reboco…) nos 5 níveis e o ORÇAMENTO monta a composição.
  * Na C3 cada camada do modelo ganhou a composição e o "Medir em"; aqui elas viram linhas do orçamento — na C4 as do
- * modelo de PAREDE, na C4b as dos modelos de PISO, FORRO e REVESTIMENTO.
+ * modelo de PAREDE, na C4b as dos modelos de PISO, FORRO e REVESTIMENTO, na C4c as da LAJE (modelo de ESTRUTURA) e da
+ * COBERTURA (modelo de TELHADO).
  *
  * ─── COMO ENTRAM ────────────────────────────────────────────────────────────
  *
- * O levantamento ganhou uma medida por MODELO (`PAREDE~<nome>`, `PISO~<nome>`, `FORRO~<nome>`, `REVESTIMENTO~<nome>`),
+ * O levantamento ganhou uma medida por MODELO (`PAREDE~<nome>`, `PISO~<nome>`, `FORRO~<nome>`, `REVESTIMENTO~<nome>`,
+ * `ESTRUTURA~<nome>`, `TELHADO~<nome>`),
  * uma linha por peça desenhada com ele (`pecasComModelo`): a área, o comprimento e as camadas DA PEÇA (código e mm, na
  * ordem dela). Cada camada com composição vira um MAPEAMENTO dessa medida (`cmp~<modelo>~<camada>`), e o envio por
  * nível faz o resto como faz com o de-para — níveis, ids estáveis, atualizar e retirar.
@@ -17,7 +19,12 @@
  *   - PISO e FORRO: o ambiente cuja etiqueta declara o modelo (`modeloDoPiso`/`modeloDoForro`) — a área de piso
  *     líquida (a de cada camada no kernel) e o perímetro;
  *   - REVESTIMENTO: o declarado no ambiente (sem trecho) — a área da faixa e o perímetro —, e cada TRECHO desenhado —
- *     a área do trecho e o comprimento dele.
+ *     a área do trecho e o comprimento dele;
+ *   - LAJE: a laje NOVA com modelo e camadas — a área em planta menos os furos (escada, shaft) e o perímetro;
+ *   - COBERTURA: a água de telhado com modelo e camadas — a área REAL (inclinada, a que compra telha) e o beiral.
+ *
+ * A laje e a água guardam as camadas no desenho, e o quantitativo dá a área delas: cada camada tem a área da peça
+ * (como no piso), então a quantidade da camada sai das duas coisas, sem o kernel medir camada por camada.
  *
  * ─── A CAMADA CERTA DA PEÇA ─────────────────────────────────────────────────
  *
@@ -25,10 +32,10 @@
  * modelo inverte as camadas quando a face externa fica à direita (`camadasOrientadas`). A parede diz a ordem dela: a
  * sequência (código e mm) igual à do modelo é direta, igual ao inverso é invertida; quando não decide (modelo
  * simétrico, ou parede mexida depois), vale o lado de fora gravado na linha. Piso, forro e revestimento recebem as
- * camadas na ordem do modelo: a camada `i` do modelo é a `i` da peça.
+ * camadas na ordem do modelo: a camada `i` do modelo é a `i` da peça (laje e cobertura também, de cima para baixo).
  */
 import type { SinapiItem } from '../types';
-import { acabamentosDoAmbiente, type BlueprintModel, type Quantitativos } from './blueprintKernel';
+import { acabamentosDoAmbiente, contornoEmPlanta, type BlueprintModel, type Quantitativos } from './blueprintKernel';
 import { dimensaoDaUnidade, resolverUnidadeDaMedida, type Dimensao, type Divergencia, type UnidadeResolvida } from './blueprintBudget';
 import type { EquivalenciasPorItem } from './equivalenciaUnidades';
 import type { TipoDoCatalogo } from './blueprintCatalogoDeTipos';
@@ -39,23 +46,35 @@ import type { MapeamentoDoEnvio } from './blueprintEnvioPorNivel';
 // ─── A medida do modelo no levantamento ──────────────────────────────────────
 
 /** As famílias de modelo cujas camadas vão ao orçamento pela composição. */
-export type FamiliaNoEnvio = 'PAREDE' | 'PISO' | 'FORRO' | 'REVESTIMENTO';
-export const FAMILIAS_NO_ENVIO: readonly FamiliaNoEnvio[] = ['PAREDE', 'PISO', 'FORRO', 'REVESTIMENTO'];
+export type FamiliaNoEnvio = 'PAREDE' | 'PISO' | 'FORRO' | 'REVESTIMENTO' | 'ESTRUTURA' | 'TELHADO';
+export const FAMILIAS_NO_ENVIO: readonly FamiliaNoEnvio[] = ['PAREDE', 'PISO', 'FORRO', 'REVESTIMENTO', 'ESTRUTURA', 'TELHADO'];
 
-export const ROTULO_DA_FAMILIA_NO_ENVIO: Record<FamiliaNoEnvio, string> = { PAREDE: 'Parede', PISO: 'Piso', FORRO: 'Forro', REVESTIMENTO: 'Revestimento' };
+/** Na ESTRUTURA só a laje tem camadas: a peça é sempre laje. */
+export const ROTULO_DA_FAMILIA_NO_ENVIO: Record<FamiliaNoEnvio, string> = {
+  PAREDE: 'Parede',
+  PISO: 'Piso',
+  FORRO: 'Forro',
+  REVESTIMENTO: 'Revestimento',
+  ESTRUTURA: 'Laje',
+  TELHADO: 'Cobertura',
+};
 /** O grupo das linhas no orçamento. */
 export const GRUPO_DAS_CAMADAS: Record<FamiliaNoEnvio, string> = {
   PAREDE: 'Camadas de parede',
   PISO: 'Camadas de piso',
   FORRO: 'Camadas de forro',
   REVESTIMENTO: 'Camadas de revestimento',
+  ESTRUTURA: 'Camadas de laje',
+  TELHADO: 'Camadas de cobertura',
 };
-/** A peça medida, no singular e no plural — a fórmula da linha do orçamento. */
-export const PECA_DA_FAMILIA: Record<FamiliaNoEnvio, [string, string]> = {
-  PAREDE: ['parede', 'paredes'],
-  PISO: ['ambiente', 'ambientes'],
-  FORRO: ['ambiente', 'ambientes'],
-  REVESTIMENTO: ['revestimento', 'revestimentos'],
+/** A peça medida (uma, várias) e o que a área e o comprimento dela são — a fórmula da linha do orçamento. */
+export const PECA_DA_FAMILIA: Record<FamiliaNoEnvio, { uma: string; varias: string; area: string; comprimento: string }> = {
+  PAREDE: { uma: 'uma parede', varias: 'paredes', area: 'área da face', comprimento: 'comprimento' },
+  PISO: { uma: 'um ambiente', varias: 'ambientes', area: 'área', comprimento: 'perímetro' },
+  FORRO: { uma: 'um ambiente', varias: 'ambientes', area: 'área', comprimento: 'perímetro' },
+  REVESTIMENTO: { uma: 'um revestimento', varias: 'revestimentos', area: 'área', comprimento: 'comprimento' },
+  ESTRUTURA: { uma: 'uma laje', varias: 'lajes', area: 'área', comprimento: 'perímetro' },
+  TELHADO: { uma: 'uma água', varias: 'águas', area: 'área inclinada', comprimento: 'beiral' },
 };
 
 export const medidaDoModelo = (familia: FamiliaNoEnvio, nome: string) => `${familia}~${nome}`;
@@ -119,7 +138,8 @@ export interface PecaComModelo {
   /** O ambiente da peça, quando ela é de um ambiente só (piso, forro, revestimento do ambiente ou trecho dele). */
   ambienteRef: string | null;
   rotulo: string;
-  /** m²: a área da face (parede), de piso (piso e forro) ou da faixa/trecho (revestimento). */
+  /** m²: a área da face (parede), de piso (piso e forro), da faixa/trecho (revestimento), em planta menos furos (laje) ou
+   *  real (cobertura). */
   valor: number;
   formula: string;
   comprimentoM: number;
@@ -167,7 +187,37 @@ export function pecasComModelo(model: BlueprintModel, quant: Quantitativos): Pec
       rotulo: `Trecho ${r.comprimentoM.toFixed(2)} m`, valor: r.areaM2, formula: 'comprimento × faixa − vãos', comprimentoM: r.comprimentoM, camadas: r.camadas, externaADireita: false,
     });
   }
+  // C4c: a laje e a água guardam modelo e camadas no desenho; a área é a do quantitativo (a laje já sem os furos).
+  const camadasDaPeca = (camadas: readonly { itemCode: string; espessuraMm: number }[]) => camadas.map((c) => ({ itemCode: c.itemCode, espessuraM: c.espessuraMm / 1000 }));
+  const lajePorUid = new Map((model.structures ?? []).map((s) => [s.uid, s]));
+  for (const e of quant.estruturas ?? []) {
+    const s = lajePorUid.get(e.uid);
+    if (e.kind !== 'LAJE' || e.fase !== 'NOVO' || !s?.modelo || !s.camadas?.length) continue;
+    out.push({
+      familia: 'ESTRUTURA', modelo: s.modelo, ref: e.uid, ambienteRef: null, rotulo: e.rotulo ? `${e.rotulo} · Laje` : 'Laje',
+      valor: e.areaPlantaM2, formula: 'área em planta − furos', comprimentoM: perimetroM(contornoEmPlanta(s)), camadas: camadasDaPeca(s.camadas), externaADireita: false,
+    });
+  }
+  const aguaPorUid = new Map((model.roofs ?? []).map((r) => [r.uid, r]));
+  (quant.telhados ?? []).forEach((a, i) => {
+    const r = aguaPorUid.get(a.uid);
+    if (!r?.modelo || !r.camadas?.length) return;
+    out.push({
+      familia: 'TELHADO', modelo: r.modelo, ref: a.uid, ambienteRef: null, rotulo: `Água ${i + 1} · ${a.inclinacaoPct}%`,
+      valor: a.areaRealM2, formula: a.formula, comprimentoM: a.comprimentoBeiralM, camadas: camadasDaPeca(r.camadas), externaADireita: false,
+    });
+  });
   return out;
+}
+
+/** O perímetro do contorno fechado, em m (o contorno vem em mm). */
+function perimetroM(pontos: readonly { x: number; y: number }[]): number {
+  let mm = 0;
+  pontos.forEach((p, i) => {
+    const q = pontos[(i + 1) % pontos.length];
+    mm += Math.hypot(q.x - p.x, q.y - p.y);
+  });
+  return mm / 1000;
 }
 
 // ─── A quantidade de uma camada numa peça ──────────────────────────────────────
@@ -263,6 +313,9 @@ export const MEDIDAS_COBERTAS_PELAS_CAMADAS: Record<FamiliaNoEnvio, readonly str
   PISO: ['AREA_PISO', 'AREA_PISO_COM_PERDA'],
   FORRO: [],
   REVESTIMENTO: [],
+  // A fôrma e o aço da laje não são camada: seguem pelo de-para.
+  ESTRUTURA: ['VOLUME_CONCRETO_LAJE'],
+  TELHADO: ['AREA_TELHADO', 'AREA_TELHADO_PROJETADA'],
 };
 
 /** A chave de uma camada da peça no "coberto": família, peça e o índice NA PEÇA. */

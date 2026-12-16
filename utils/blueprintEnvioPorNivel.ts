@@ -183,9 +183,9 @@ export function lancamentosDaLinha(linha: LinhaDoEnvio, ctx: ContextoDoEnvio): B
       } else continue;
     }
     const q = comFator(conversao, valor);
-    const [umaPeca, pecas] = e.camada ? PECA_DA_FAMILIA[e.camada.familia] : ['', ''];
-    const base = e.camada
-      ? `${partes.length === 1 ? `um${umaPeca === 'parede' ? 'a' : ''} ${umaPeca}` : `soma de ${partes.length} ${pecas}`} · camada ${e.camada.indice + 1}${e.camada.medirEm === 'VOLUME' ? ' (área × espessura)' : e.camada.medirEm === 'COMPRIMENTO' ? (e.camada.familia === 'PISO' || e.camada.familia === 'FORRO' ? ' (perímetro)' : ' (comprimento)') : e.camada.familia === 'PAREDE' ? ' (área da face)' : ' (área)'}`
+    const peca = e.camada ? PECA_DA_FAMILIA[e.camada.familia] : null;
+    const base = e.camada && peca
+      ? `${partes.length === 1 ? peca.uma : `soma de ${partes.length} ${peca.varias}`} · camada ${e.camada.indice + 1} (${e.camada.medirEm === 'VOLUME' ? 'área × espessura' : e.camada.medirEm === 'COMPRIMENTO' ? peca.comprimento : peca.area})`
       : partes.length === 1 ? (partes[0].linha.formula ?? linha.rotuloDaMedida) : `soma de ${partes.length} elementos`;
     const u = conversao.unidadeInformada;
     out.push({

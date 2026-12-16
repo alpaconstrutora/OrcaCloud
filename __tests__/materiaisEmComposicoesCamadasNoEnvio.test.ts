@@ -173,7 +173,7 @@ describe('do desenho ao levantamento e às linhas de insumo', () => {
   const medida = medidaDoModeloDeParede('Externa 14');
 
   it('o levantamento traz a medida do modelo: uma linha por parede, com a área, o comprimento e as camadas', () => {
-    expect(lev.versao).toBe('levantamento-3');
+    expect(lev.versao).toBe('levantamento-4');
     expect(lev.medidas.find((x) => x.medida === medida)).toMatchObject({ rotulo: 'Parede · Externa 14', dimensao: 'M2', nivel: 'PAVIMENTO' });
     const linhas = lev.linhas.filter((l) => l.medida === medida);
     expect(linhas).toHaveLength(1);

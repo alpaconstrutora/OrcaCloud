@@ -43,7 +43,7 @@ import { unidadeNoPavimento } from './blueprintUnidadesDoPredio';
 import { medidaDoModelo, pecasComModelo, ROTULO_DA_FAMILIA_NO_ENVIO, variaveisDasCamadas } from './blueprintCamadasNoEnvio';
 
 /** Muda quando a regra muda: a versão gravada com outra regra é recalculada (F1.2). */
-export const VERSAO_DO_LEVANTAMENTO = 'levantamento-3';
+export const VERSAO_DO_LEVANTAMENTO = 'levantamento-4';
 
 export type NivelDoLevantamento = 'GLOBAL' | 'TORRE' | 'PAVIMENTO' | 'UNIDADE' | 'AMBIENTE';
 export const NIVEIS_DO_LEVANTAMENTO: readonly NivelDoLevantamento[] = ['GLOBAL', 'TORRE', 'PAVIMENTO', 'UNIDADE', 'AMBIENTE'];
@@ -323,7 +323,8 @@ export function levantamentoDaVersao(
     medidas.push({ ...resumo, nivel: 'GLOBAL', motivo: 'É do terreno ou da obra inteira: a soma dos pavimentos não dá o total.' });
   }
 
-  // ── C4/C4b: uma medida por modelo (parede nova, piso e forro do ambiente, revestimento do ambiente e trecho) ──
+  // ── C4/C4b/C4c: uma medida por modelo (parede nova, piso e forro do ambiente, revestimento do ambiente e trecho, laje
+  //    nova e água de telhado) ──
   const porModelo = new Map<string, { rotulo: string; linhas: LinhaDoLevantamento[] }>();
   for (const p of pecasComModelo(model, quant)) {
     // O trecho de revestimento de um ambiente chega ao AMBIENTE (e à unidade dele): mede-se pelo ambiente, e a linha

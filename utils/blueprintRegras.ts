@@ -368,6 +368,13 @@ export function lugarDaPlanta(
   return null;
 }
 
+/** O conjunto onde a regra da organização mora, um por "Vale para" (F5b): "Regras da organização" (todas as plantas),
+ * "Regras da organização — MG", "Regras da organização — Cambuí/MG". */
+export const NOME_DO_CONJUNTO_DA_ORG = 'Regras da organização';
+export function nomeDoConjuntoDaOrg(v: ValePara): string {
+  return v ? `${NOME_DO_CONJUNTO_DA_ORG} — ${textoDoValePara(v)}` : NOME_DO_CONJUNTO_DA_ORG;
+}
+
 /** As leis transcritas que valem neste lugar. */
 export function legislacaoDoLugar(lugar: LugarDaPlanta | null): Legislacao[] {
   return LEGISLACAO.filter((l) => valeNoLugar(l.valePara, lugar));

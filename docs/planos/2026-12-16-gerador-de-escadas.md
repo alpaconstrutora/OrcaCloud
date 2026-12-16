@@ -332,3 +332,13 @@ Exemplo para o teste:
     UF não vale (não dá para conferir) — sem migration.
   - Os marcos do prédio são de MG (`REGRAS_DE_MG` na fixture): a escada sai igual. A casa não muda (A-1 é isenta da
     IT 08). Em Cambuí a escada de uso comum passa de 1,10 a 1,20 m; caixa de 1,15 m: "faltam 5 cm de largura".
+- **F5b — Legislação no Mapa Regulatório.** Uma operação, um lugar: a lei se vê e a regra da organização se cria e se
+  exclui SÓ no Mapa Regulatório, sub-aba **Legislação** (ao lado de Mapas).
+  - Lista: regras-base (Brasil), cada lei de `LEGISLACAO` e cada conjunto da organização, com "Vale para", nº de regras
+    e origem. A lei abre NA PRÓPRIA TELA, com Voltar (6 colunas não cabem num drawer de 672 px; regra de `ui/sheet.tsx`:
+    tela in-flow, não drawer mais largo). Lei transcrita é só leitura; conjunto da organização tem "Excluir a regra".
+  - "Nova regra" (drawer): **Vale para** = todas as plantas, um estado ou uma cidade (busca de cidade). A regra entra
+    no conjunto `nomeDoConjuntoDaOrg(valePara)` ("Regras da organização — Cambuí/MG"), com `municipio` = o texto do
+    lugar; o motor valida antes de gravar e o botão desligado diz o que falta.
+  - Editor (Analisar › Verificar legislação › Regras): só leitura, com a coluna "Vale para" e o botão "Editar no Mapa
+    Regulatório" (sai do editor e abre a sub-aba Legislação). Mostra só o que vale no lugar da planta.

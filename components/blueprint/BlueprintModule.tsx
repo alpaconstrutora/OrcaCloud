@@ -12,7 +12,7 @@ import { TELAS_DO_LINK_DIRETO, type TelaDoLinkDireto } from './telasDoLinkDireto
 import ActionIconButton from '../ui/ActionIconButton';
 import { InlineDisclosureMenu } from '../ui/inline-disclosure-menu';
 import { TabsBar } from '../ui/TabsBar';
-import RegulatoryMapModule from '../regulatoryMap/RegulatoryMapModule';
+import RegulatoryMapModule, { type SubAbaDoMapaRegulatorio } from '../regulatoryMap/RegulatoryMapModule';
 import {
   ColumnConfig,
   useTableColumns,
@@ -90,6 +90,9 @@ export default function BlueprintModule({
   const [voltarParaPlanta, setVoltarParaPlanta] = useState<{ study: BlueprintStudy; branchId: string } | null>(null);
   const [mapaParaAbrir, setMapaParaAbrir] = useState<string | null>(null);
   const consumirMapaParaAbrir = useCallback(() => setMapaParaAbrir(null), []);
+  // F5b: a sub-aba a abrir (Mapas ou Legislação), uma vez — "Editar no Mapa Regulatório" da Legislação do editor.
+  const [subAbaParaAbrir, setSubAbaParaAbrir] = useState<SubAbaDoMapaRegulatorio | null>(null);
+  const consumirSubAbaParaAbrir = useCallback(() => setSubAbaParaAbrir(null), []);
   const [searchTerm, setSearchTerm] = usePersistedState<string>('blueprintModule:search', '');
   // Lista › Editar (21/10/2026): o lápis abre o drawer de nome + empreendimento; abrir a
   // planta ficou no clique da linha e no "Abrir". Guarda o id: o drawer lê o estudo da
@@ -349,9 +352,10 @@ export default function BlueprintModule({
         onAbrirOrcamento={onAbrirOrcamento}
         onAbrirMapaRegulatorio={
           podeVerMapaRegulatorio
-            ? (mapaId) => {
+            ? (mapaId, subAba = 'mapas') => {
                 setVoltarParaPlanta(aberto);
                 setMapaParaAbrir(mapaId);
+                setSubAbaParaAbrir(subAba);
                 setAberto(null);
                 setAba('mapa-regulatorio');
               }
@@ -377,6 +381,8 @@ export default function BlueprintModule({
           tabsSlot={barraDeAbas}
           abrirMapaId={mapaParaAbrir}
           onMapaAberto={consumirMapaParaAbrir}
+          abrirSubAba={subAbaParaAbrir}
+          onSubAbaAberta={consumirSubAbaParaAbrir}
           onVoltarParaPlanta={
             voltarParaPlanta
               ? () => {

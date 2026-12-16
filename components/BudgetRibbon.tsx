@@ -339,8 +339,16 @@ export default function BudgetRibbon(p: BudgetRibbonProps) {
               <BotaoDoRibbon icone={Save} rotulo="Salvar versão" onClick={p.onSalvarVersao} ajuda="Salvar uma nova versão (snapshot) deste orçamento" />
             </GrupoDoRibbon>
             {p.planta && (
-              <GrupoDoRibbon rotulo="Planta Inteligente">
-                <BotaoDoRibbon icone={DraftingCompass} rotulo="Planta" disabled={!p.planta.disponivel} onClick={p.planta.onAbrir} ajuda={p.planta.ajuda} />
+              <GrupoDoRibbon rotulo={p.planta.semVinculo ? `Planta Inteligente · ${p.planta.semVinculo}` : 'Planta Inteligente'}>
+                {/* O nome da planta à vista (16/12/2026): qual planta é deste orçamento não pode depender de passar o mouse. */}
+                <BotaoDoRibbon
+                  icone={DraftingCompass}
+                  rotulo={p.planta.nome ?? 'Planta'}
+                  nome={p.planta.nome ? `Planta ${p.planta.nome}` : undefined}
+                  disabled={!p.planta.disponivel}
+                  onClick={p.planta.onAbrir}
+                  ajuda={p.planta.ajuda}
+                />
               </GrupoDoRibbon>
             )}
             {p.contrato && (

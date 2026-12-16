@@ -261,8 +261,9 @@ export function BotaoDoRibbon({
             : 'text-slate-600 hover:bg-slate-100'
       }`}
     >
-      <Icone className="h-4 w-4" />
-      {rotulo}
+      <Icone className="h-4 w-4 shrink-0" />
+      {/* Rótulo que é dado (o nome da planta no orçamento) pode ser longo: corta; quem passa dado longo põe o texto inteiro na `ajuda`. */}
+      <span className="max-w-[16rem] truncate">{rotulo}</span>
       {contagem !== undefined && (
         <span
           className={`rounded-[6px] px-1.5 py-0.5 text-[10px] ${

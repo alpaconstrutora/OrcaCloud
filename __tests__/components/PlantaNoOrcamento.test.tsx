@@ -14,7 +14,8 @@ import type { BudgetEntry, ProjectSettings, WBSGroup } from '../../types';
 import { ConfirmProvider } from '../../components/ui/confirm';
 
 const carregarPlantaDoOrcamento = vi.fn();
-vi.mock('../../services/plantaDoOrcamento', () => ({
+vi.mock('../../services/plantaDoOrcamento', async (original) => ({
+  ...(await original<typeof import('../../services/plantaDoOrcamento')>()),
   carregarPlantaDoOrcamento: (...a: unknown[]) => carregarPlantaDoOrcamento(...a),
 }));
 
@@ -100,6 +101,7 @@ import { BudgetRow } from '../../components/BudgetRow';
 
 const PLANTA = {
   study: { id: 'std-1', name: 'Planta Teste', organization_id: 'org-1', project_id: 'orc-1', status: 'PUBLICADO' },
+  ligacao: 'VINCULADA',
   ultimoSnapshotId: 'snap-2',
   ultimaRevisao: 2,
 };
@@ -129,6 +131,7 @@ function Editor({ budgetInicial, settingsIniciais }: { budgetInicial: BudgetEntr
           versão nova {planta.ribbon.versaoNova}
         </button>
       )}
+      <p data-testid="ribbon-planta">{`${planta.ribbon?.nome ?? '-'} | ${planta.ribbon?.semVinculo ?? 'vinculada'}`}</p>
       <ul data-testid="linhas">{budget.map((e) => <li key={String(e.id)}>{String(e.id)}</li>)}</ul>
       <pre data-testid="eap">{JSON.stringify((settings.wbs as WBSGroup[]).map((g) => [g.name, g.phases.map((f) => f.name)]))}</pre>
       {planta.paineis}
@@ -145,6 +148,18 @@ describe('usePlantaNoOrcamento — o botão "Planta" do orçamento', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Planta' })).toBeEnabled());
     expect(carregarPlantaDoOrcamento).toHaveBeenCalledWith({ id: 'orc-1', linkedProjectId: 'obra-1', budget });
     expect(screen.getByRole('button', { name: 'Planta' })).toHaveAttribute('title', expect.stringMatching(/Planta Teste/));
+  });
+
+  it('o nome da planta vai ao ribbon; a achada pelo Empreendimento diz que não é vínculo, e a dica explica', async () => {
+    render(<Editor budgetInicial={[]} settingsIniciais={SETTINGS} />);
+    await waitFor(() => expect(screen.getByTestId('ribbon-planta')).toHaveTextContent('Planta Teste | vinculada'));
+  });
+
+  it('planta achada só pelo Empreendimento da obra: o ribbon marca "não vinculada" e a dica diz por quê', async () => {
+    carregarPlantaDoOrcamento.mockResolvedValue({ ...PLANTA, ligacao: 'PELO_EMPREENDIMENTO' });
+    render(<Editor budgetInicial={[]} settingsIniciais={SETTINGS} />);
+    await waitFor(() => expect(screen.getByTestId('ribbon-planta')).toHaveTextContent('Planta Teste | pelo empreendimento, não vinculada'));
+    expect(screen.getByRole('button', { name: 'Planta' })).toHaveAttribute('title', expect.stringMatching(/não está vinculada a ele.*Analisar › Quantidades › Orçamento.*o levantamento por nível/));
   });
 
   it('sem planta: desligado, dizendo por quê e por onde vincular', async () => {
@@ -287,7 +302,7 @@ describe('BudgetRibbon — grupo Planta Inteligente e o aviso de versão nova', 
     }) as BudgetRibbonProps;
 
   it('aba Orçamento: botão "Planta" desligado com o motivo', async () => {
-    render(<BudgetRibbon {...props({ disponivel: false, ajuda: 'Nenhuma planta aqui', onAbrir: vi.fn(), onAtualizar: vi.fn(), versaoNova: null })} />);
+    render(<BudgetRibbon {...props({ disponivel: false, ajuda: 'Nenhuma planta aqui', semVinculo: null, onAbrir: vi.fn(), onAtualizar: vi.fn(), versaoNova: null })} />);
     await userEvent.click(screen.getByRole('tab', { name: 'Orçamento' }));
     const botao = screen.getByRole('button', { name: 'Planta' });
     expect(botao).toBeDisabled();
@@ -295,10 +310,18 @@ describe('BudgetRibbon — grupo Planta Inteligente e o aviso de versão nova', 
     expect(screen.queryByText('Planta: versão nova')).toBeNull();
   });
 
+  it('o botão mostra o NOME da planta (não só na dica); sem vínculo, o grupo diz', async () => {
+    render(<BudgetRibbon {...props({ disponivel: true, nome: 'Planta Teste', ajuda: 'ok', semVinculo: 'pelo empreendimento, não vinculada', onAbrir: vi.fn(), onAtualizar: vi.fn(), versaoNova: null })} />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Orçamento' }));
+    const botao = screen.getByRole('button', { name: 'Planta Planta Teste' });
+    expect(botao).toHaveTextContent('Planta Teste');
+    expect(screen.getByRole('group', { name: 'Planta Inteligente · pelo empreendimento, não vinculada' })).toContainElement(botao);
+  });
+
   it('versão nova: aviso no topo com "Atualizar", que vai direto ao de-para e envio (não à tela do levantamento)', async () => {
     const onAbrir = vi.fn();
     const onAtualizar = vi.fn();
-    render(<BudgetRibbon {...props({ disponivel: true, ajuda: 'ok', onAbrir, onAtualizar, versaoNova: 4 })} />);
+    render(<BudgetRibbon {...props({ disponivel: true, ajuda: 'ok', semVinculo: null, onAbrir, onAtualizar, versaoNova: 4 })} />);
     expect(screen.getByText('Planta: versão nova').parentElement).toHaveAttribute('title', expect.stringMatching(/versão 4 depois do último envio/));
     await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
     expect(onAtualizar).toHaveBeenCalledTimes(1);

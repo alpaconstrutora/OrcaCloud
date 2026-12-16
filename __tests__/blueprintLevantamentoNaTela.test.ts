@@ -33,7 +33,7 @@ const linha = (x: Partial<LinhaDoLevantamento> & Pick<LinhaDoLevantamento, 'medi
 
 /** Térreo (Torre A) listado DEPOIS do Pavimento 1 (sem ligação): a tela ordena pela elevação. */
 const LEV: Levantamento = {
-  versao: 'levantamento-2',
+  versao: 'levantamento-3',
   pavimentos: [
     { uid: 'p1', nome: 'Pavimento 1', elevacaoMm: 3000, situacao: { tipo: 'SEM_TORRE' } },
     { uid: 'p0', nome: 'Térreo', elevacaoMm: 0, situacao: { tipo: 'TORRE', torreId: 'tA', torre: 'Torre A', andares: [] } },

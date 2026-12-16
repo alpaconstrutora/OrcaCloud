@@ -60,8 +60,8 @@ import {
   resolverUnidadeDaMedida,
 } from '../utils/blueprintBudget';
 import type { MapeamentoDoEnvio } from '../utils/blueprintEnvioPorNivel';
-import { MEDIDAS_COBERTAS_PELAS_CAMADAS, camadasCobertas, camadasNoEnvio } from '../utils/blueprintCamadasNoEnvio';
-import { composicoesDoModelo, camadasDoModelo, ladoExterno } from '../utils/blueprintModelosDeComposicao';
+import { FAMILIAS_NO_ENVIO, camadasCobertas, camadasNoEnvio, pecasComModelo, refsCobertasDoDePara } from '../utils/blueprintCamadasNoEnvio';
+import { composicoesDoModelo, camadasDoModelo } from '../utils/blueprintModelosDeComposicao';
 import { listElementTypes } from './blueprintElementTypeService';
 import type { TipoDoCatalogo } from '../utils/blueprintCatalogoDeTipos';
 import {
@@ -341,15 +341,15 @@ export async function preverLancamentos(
   const quant = computeQuantities(model, policy, snapshot.kernel_version);
 
   const mapeamentos = await listMappings(snapshot.organization_id);
-  // C4 (materiais-em-composicoes): os modelos de parede da organização, com a composição de cada camada. Sem eles o
-  // orçamento segue sem as camadas por composição — dito no console.
-  let tiposDeParede: TipoDoCatalogo[] = [];
+  // C4/C4b (materiais-em-composicoes): os modelos de parede, piso, forro e revestimento da organização, com a composição
+  // de cada camada. Sem eles o orçamento segue sem as camadas por composição — dito no console.
+  let tiposComCamadas: TipoDoCatalogo[] = [];
   try {
-    tiposDeParede = await listElementTypes(snapshot.organization_id, 'PAREDE');
+    tiposComCamadas = (await Promise.all(FAMILIAS_NO_ENVIO.map((f) => listElementTypes(snapshot.organization_id, f)))).flat();
   } catch (e) {
     console.warn('[camadas do modelo] orçamento sem as composições das camadas (modelos indisponíveis):', e);
   }
-  const codigosDasCamadas = tiposDeParede.flatMap((t) => composicoesDoModelo(t.propriedades, camadasDoModelo(t.propriedades).length).flatMap((c) => (c ? [c.codigo] : [])));
+  const codigosDasCamadas = tiposComCamadas.flatMap((t) => composicoesDoModelo(t.propriedades, camadasDoModelo(t.propriedades).length).flatMap((c) => (c ? [c.codigo] : [])));
   // E9.2: as composições por peça da organização do estudo. Sem a tabela (migration
   // ausente) o orçamento segue sem elas — dito no console, nunca em silêncio.
   let composicoes: ComposicaoDePeca[] = [];
@@ -400,15 +400,13 @@ export async function preverLancamentos(
   const extras = await extrasDaVersao(snapshotId, study.id, model, quant);
 
   const doDePara = gerarLancamentos(quant, resolvidos, contexto, { ...extras, equivalencias });
-  // C4: a camada que vai pela composição do modelo sai das linhas de insumo por camada (o bloco dentro da composição).
-  const paredePorUid = new Map(model.walls.map((w) => [w.uid, w]));
-  const externaADireita = (uid: string) => {
-    const w = paredePorUid.get(uid);
-    return !!w && ladoExterno(model, w) === 'DIREITA';
-  };
-  const dasCamadas = gerarLancamentosDeCamadas(quant, itens, contexto, equivalencias, camadasCobertas(quant.paredes, tiposDeParede, externaADireita));
-  const camadasDosModelos = camadasNoEnvio(tiposDeParede, itens, equivalencias);
-  const dosAcabamentos = gerarLancamentosDeAcabamentos(quant, itens, contexto, equivalencias);
+  // C4/C4b: a camada que vai pela composição do modelo sai das linhas de insumo por camada e por acabamento (o bloco,
+  // o porcelanato dentro da composição).
+  const pecasDosModelos = pecasComModelo(model, quant);
+  const cobertas = camadasCobertas(pecasDosModelos, tiposComCamadas);
+  const dasCamadas = gerarLancamentosDeCamadas(quant, itens, contexto, equivalencias, cobertas);
+  const camadasDosModelos = camadasNoEnvio(tiposComCamadas, itens, equivalencias);
+  const dosAcabamentos = gerarLancamentosDeAcabamentos(quant, itens, contexto, equivalencias, cobertas);
   const dosGuardaCorpos = gerarLancamentosDeGuardaCorpos(quant, itens, contexto, equivalencias);
   // Modelos de parede (13/12/2026): a peça estrutural com material vira linha pelo código (m³); o de-para a deixa de fora.
   const dasEstruturas = gerarLancamentosDeEstruturas(quant, itens, contexto, equivalencias);
@@ -463,9 +461,10 @@ export async function preverLancamentos(
     equivalencias,
   );
 
-  // C4: a parede de um modelo com composição nas camadas sai do de-para de área e volume de parede — a composição da
-  // camada já a orça, e somar os dois contaria a mesma parede duas vezes. O de-para segue para as paredes sem modelo.
-  const paredesPelaComposicao = new Set(quant.paredes.filter((p) => p.modelo && camadasDosModelos.modelosComComposicao.has(p.modelo)).map((p) => p.uid));
+  // C4/C4b: a peça de um modelo com composição nas camadas sai do de-para que a composição cobre (a parede da área e do
+  // volume de parede, o ambiente da área de piso) — somar os dois contaria a mesma peça duas vezes. O de-para segue
+  // para o que não tem modelo.
+  const cobertasDoDePara = refsCobertasDoDePara(pecasDosModelos, camadasDosModelos.medidasComComposicao);
 
   const envio: MapeamentoDoEnvio[] = [];
   for (const { mapeamento: m, item } of resolvidos) {
@@ -475,9 +474,8 @@ export async function preverLancamentos(
     if (!conversao) continue;
     const filtro = m.filtro_ambiente ?? [];
     let refs = filtro.length > 0 ? medir(quant, m.medida, filtro, { ...extras, equivalencias }).map((v) => v.ref) : null;
-    if (paredesPelaComposicao.size > 0 && MEDIDAS_COBERTAS_PELAS_CAMADAS.has(m.medida)) {
-      refs = (refs ?? medir(quant, m.medida, [], { ...extras, equivalencias }).map((v) => v.ref)).filter((r) => !paredesPelaComposicao.has(r));
-    }
+    const fora = cobertasDoDePara.get(m.medida);
+    if (fora) refs = (refs ?? medir(quant, m.medida, [], { ...extras, equivalencias }).map((v) => v.ref)).filter((r) => !fora.has(r));
     envio.push({ mapeamento: m, item, conversao, refs });
   }
   envio.push(...camadasDosModelos.envio);

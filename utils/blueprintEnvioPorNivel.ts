@@ -28,7 +28,7 @@ import type { BudgetEntry, SinapiItem } from '../types';
 import { mesmaUnidade } from './blueprintTrocaNoOrcamento';
 import { comFator, familiaDaLinha, prefixoDoEstudo, type MapeamentoOrcamento, type UnidadeResolvida } from './blueprintBudget';
 import type { LinhaDoLevantamento, NivelDoLevantamento } from './blueprintLevantamento';
-import { valorDaCamada, type CamadaDoEnvio, type EscolhaDeUnidade, type UnidadeDiferente } from './blueprintCamadasNoEnvio';
+import { PECA_DA_FAMILIA, valorDaCamada, type CamadaDoEnvio, type EscolhaDeUnidade, type UnidadeDiferente } from './blueprintCamadasNoEnvio';
 
 /** O nível de uma linha que já está no orçamento. `ELEMENTO` = o "por elemento" antigo de uma medida que não é de ambiente. */
 export type NivelNoOrcamento = NivelDoLevantamento | 'ELEMENTO';
@@ -64,7 +64,7 @@ export interface MapeamentoDoEnvio {
   conversao: UnidadeResolvida;
   /** Os elementos que o filtro de ambientes deixa entrar; `null` = sem filtro (todos). */
   refs: string[] | null;
-  /** C4 (materiais-em-composicoes): a composição de uma camada do modelo — mede cada parede na grandeza da camada. */
+  /** C4/C4b (materiais-em-composicoes): a composição de uma camada do modelo — mede cada peça na grandeza da camada. */
   camada?: CamadaDoEnvio;
   /** C4: a grandeza da Planta não é a unidade da composição — sem a resposta da pessoa (`escolhasDeUnidade`), não sai. */
   unidadeDiferente?: UnidadeDiferente;
@@ -183,8 +183,9 @@ export function lancamentosDaLinha(linha: LinhaDoEnvio, ctx: ContextoDoEnvio): B
       } else continue;
     }
     const q = comFator(conversao, valor);
+    const [umaPeca, pecas] = e.camada ? PECA_DA_FAMILIA[e.camada.familia] : ['', ''];
     const base = e.camada
-      ? `${partes.length === 1 ? 'uma parede' : `soma de ${partes.length} paredes`} · camada ${e.camada.indice + 1}${e.camada.medirEm === 'VOLUME' ? ' (área × espessura)' : e.camada.medirEm === 'COMPRIMENTO' ? ' (comprimento)' : ' (área da face)'}`
+      ? `${partes.length === 1 ? `um${umaPeca === 'parede' ? 'a' : ''} ${umaPeca}` : `soma de ${partes.length} ${pecas}`} · camada ${e.camada.indice + 1}${e.camada.medirEm === 'VOLUME' ? ' (área × espessura)' : e.camada.medirEm === 'COMPRIMENTO' ? (e.camada.familia === 'PISO' || e.camada.familia === 'FORRO' ? ' (perímetro)' : ' (comprimento)') : e.camada.familia === 'PAREDE' ? ' (área da face)' : ' (área)'}`
       : partes.length === 1 ? (partes[0].linha.formula ?? linha.rotuloDaMedida) : `soma de ${partes.length} elementos`;
     const u = conversao.unidadeInformada;
     out.push({

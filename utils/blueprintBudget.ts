@@ -1687,8 +1687,8 @@ export function gerarLancamentosDeCamadas(
   /** Equivalência de unidades (21/11/2026). */
   equivalencias: EquivalenciasPorItem = new Map(),
   /**
-   * C4 de materiais-em-composicoes (16/12/2026): as camadas (`uid#índice na parede`) que vão pela COMPOSIÇÃO do modelo
-   * de parede — saem daqui, senão o bloco iria como insumo e de novo dentro da composição.
+   * C4 de materiais-em-composicoes (16/12/2026): as camadas (`PAREDE:uid#índice na parede`, `chaveDaCamada`) que vão
+   * pela COMPOSIÇÃO do modelo de parede — saem daqui, senão o bloco iria como insumo e de novo dentro da composição.
    */
   cobertas: ReadonlySet<string> = new Set(),
 ): ResultadoGeracao {
@@ -1785,7 +1785,7 @@ function porMaterialSem(quant: Quantitativos, cobertas: ReadonlySet<string>): No
   for (const p of quant.paredes) {
     if (p.fase !== 'NOVO') continue;
     for (const c of p.camadas) {
-      if (cobertas.has(`${p.uid}#${c.indice}`)) continue;
+      if (cobertas.has(`PAREDE:${p.uid}#${c.indice}`)) continue;
       const chave = `${c.itemCode}\n${c.funcao}`;
       const atual = materiais.get(chave);
       if (atual) {
@@ -1817,6 +1817,12 @@ export function gerarLancamentosDeAcabamentos(
   ctx: ContextoGeracao,
   /** Equivalência de unidades (21/11/2026). */
   equivalencias: EquivalenciasPorItem = new Map(),
+  /**
+   * C4b de materiais-em-composicoes (16/12/2026): as camadas de piso, forro e revestimento (`PISO:<ambiente>#i`,
+   * `REVESTIMENTO:<trecho>#i`…, `chaveDaCamada`) que vão pela COMPOSIÇÃO do modelo — saem daqui, senão o porcelanato
+   * iria como insumo e de novo dentro da composição.
+   */
+  cobertas: ReadonlySet<string> = new Set(),
 ): ResultadoGeracao {
   const entries: BudgetEntry[] = [];
   const divergencias: Divergencia[] = [];
@@ -1826,7 +1832,7 @@ export function gerarLancamentosDeAcabamentos(
     `(hash ${ctx.snapshotHash.slice(0, 12)}). Política ${quant.policy.version}, ` +
     `kernel ${quant.kernelVersion || '—'}.`;
 
-  for (const m of quant.totais.porAcabamento ?? []) {
+  for (const m of cobertas.size > 0 ? porAcabamentoSem(quant, cobertas) : (quant.totais.porAcabamento ?? [])) {
     const rotulo = ROTULO[m.escopo];
     const grandeza = m.escopo === 'RODAPE' ? `${m.comprimentoM.toFixed(2)} m` : `${m.areaM2.toFixed(2)} m²`;
     if (!m.itemCode) {
@@ -1877,6 +1883,37 @@ export function gerarLancamentosDeAcabamentos(
     });
   }
   return { entries, divergencias };
+}
+
+/**
+ * O `totais.porAcabamento` do kernel refeito sem as camadas `cobertas` — a mesma soma (piso, forro e revestimento por
+ * ambiente; rodapé declarado; trechos de revestimento), a mesma ordem e a mesma contagem de ambientes.
+ */
+function porAcabamentoSem(quant: Quantitativos, cobertas: ReadonlySet<string>): NonNullable<Quantitativos['totais']['porAcabamento']> {
+  type Linha = NonNullable<Quantitativos['totais']['porAcabamento']>[number];
+  const acabamentos = new Map<string, Linha>();
+  const somar = (escopo: Linha['escopo'], itemCode: string, descricao: string, funcao: Linha['funcao'], areaM2: number, volumeM3: number, comprimentoM: number) => {
+    const chave = `${escopo} ${itemCode} ${funcao ?? ''}`;
+    const atual = acabamentos.get(chave);
+    if (atual) {
+      atual.areaM2 += areaM2;
+      atual.volumeM3 += volumeM3;
+      atual.comprimentoM += comprimentoM;
+      atual.ambientes += 1;
+    } else acabamentos.set(chave, { escopo, itemCode, descricao, funcao, areaM2, volumeM3, comprimentoM, ambientes: 1 });
+  };
+  for (const a of quant.ambientes) {
+    const ref = a.uid ?? a.spaceId;
+    for (const c of a.piso?.camadas ?? []) if (!cobertas.has(`PISO:${ref}#${c.indice}`)) somar('PISO', c.itemCode, c.descricao, c.funcao, c.areaM2, c.volumeM3, 0);
+    for (const c of a.forro?.camadas ?? []) if (!cobertas.has(`FORRO:${ref}#${c.indice}`)) somar('FORRO', c.itemCode, c.descricao, c.funcao, c.areaM2, c.volumeM3, 0);
+    if (a.rodapeDeclarado) somar('RODAPE', a.rodapeDeclarado.itemCode, a.rodapeDeclarado.descricao, null, a.areaRodapeM2, 0, a.comprimentoRodapeM);
+    for (const c of a.revestimento?.camadas ?? []) if (!cobertas.has(`REVESTIMENTO:${ref}#${c.indice}`)) somar('REVESTIMENTO', c.itemCode, c.descricao, c.funcao, c.areaM2, c.volumeM3, 0);
+  }
+  for (const r of quant.revestimentos ?? []) {
+    for (const c of r.camadas) if (!cobertas.has(`REVESTIMENTO:${r.uid}#${c.indice}`)) somar('REVESTIMENTO', c.itemCode, c.descricao, c.funcao, c.areaM2, c.volumeM3, r.comprimentoM);
+  }
+  const ORDEM = { PISO: 0, FORRO: 1, RODAPE: 2, REVESTIMENTO: 3 } as const;
+  return [...acabamentos.values()].sort((a, b) => ORDEM[a.escopo] - ORDEM[b.escopo] || a.itemCode.localeCompare(b.itemCode) || (a.funcao ?? '').localeCompare(b.funcao ?? ''));
 }
 
 /**

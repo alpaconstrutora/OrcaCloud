@@ -12,10 +12,12 @@ import {
   camadasCobertas,
   camadasNoEnvio,
   indiceNaParede,
-  medidaDoModeloDeParede,
+  medidaDoModelo,
+  pecasComModelo,
   valorDaCamada,
-  variaveisDaParede,
+  variaveisDasCamadas,
   type CamadaDoEnvio,
+  type PecaComModelo,
 } from '../utils/blueprintCamadasNoEnvio';
 import { aplicarPorId, escolhasDoOrcamento, lancamentosDaLinha, unidadesAPerguntar, type ContextoDoEnvio, type LinhaDoEnvio } from '../utils/blueprintEnvioPorNivel';
 import type { TipoDoCatalogo } from '../utils/blueprintCatalogoDeTipos';
@@ -27,6 +29,8 @@ const REBOCO_EXT: CamadaParede = { espessuraMm: 25, itemCode: 'I-ARG', descricao
 const REBOCO_INT: CamadaParede = { espessuraMm: 15, itemCode: 'I-ARG', descricao: 'Reboco interno', funcao: 'REVESTIMENTO' };
 const MODELO = [REBOCO_EXT, BLOCO, REBOCO_INT];
 const medidas = (cs: readonly CamadaParede[]) => cs.map((c) => ({ codigo: c.itemCode, mm: c.espessuraMm }));
+const medidaDoModeloDeParede = (nome: string) => medidaDoModelo('PAREDE', nome);
+const variaveisDaParede = variaveisDasCamadas;
 
 const item = (code: string, unit: string, price = 10): SinapiItem => ({ code, description: `Composição ${code}`, unit, price, type: SinapiType.COMPOSITION, category: 'x' });
 const comp = (codigo: string, unidade: string, medirEm: ComposicaoDaCamada['medirEm']): ComposicaoDaCamada => ({ codigo, descricao: codigo, unidade, medirEm });
@@ -54,7 +58,7 @@ describe('a camada certa da parede', () => {
   });
 
   it('volume = área da face × espessura DA camada; com a parede invertida o reboco externo continua o de 25 mm', () => {
-    const camadaExterna: CamadaDoEnvio = { indice: 0, medirEm: 'VOLUME', camadasDoModelo: medidas(MODELO) };
+    const camadaExterna: CamadaDoEnvio = { familia: 'PAREDE', indice: 0, medirEm: 'VOLUME', camadasDoModelo: medidas(MODELO) };
     const invertida = variaveisDaParede(4, [...MODELO].reverse().map((c) => ({ itemCode: c.itemCode, espessuraM: c.espessuraMm / 1000 })), false);
     expect(valorDaCamada({ valor: 10, variaveis: invertida }, camadaExterna)).toBeCloseTo(0.25);
     expect(valorDaCamada({ valor: 10, variaveis: invertida }, { ...camadaExterna, medirEm: 'AREA' })).toBe(10);
@@ -73,8 +77,8 @@ describe('os mapeamentos das camadas', () => {
       ['cmp~t1~1', medidaDoModeloDeParede('Externa 14'), true],
     ]);
     expect(r.envio[1].unidadeDiferente).toEqual({ unidadeDaPlanta: 'M2', equivalencia: null });
-    expect(r.divergencias[0].motivo).toMatch(/C-XXX da camada 3 do modelo "Externa 14" não está no catálogo/);
-    expect([...r.modelosComComposicao]).toEqual(['Externa 14']);
+    expect(r.divergencias[0].motivo).toMatch(/C-XXX da camada 3 do modelo de parede "Externa 14" não está no catálogo/);
+    expect([...r.medidasComComposicao]).toEqual(['PAREDE~Externa 14']);
   });
 
   it('modelo sem composição, desligado ou de outra família não entra', () => {
@@ -85,17 +89,12 @@ describe('os mapeamentos das camadas', () => {
   it('as camadas com composição saem do insumo por camada, na orientação da parede; a parede mexida sai inteira', () => {
     const t = [tipo([comp('C-REB', 'M2', 'AREA'), null, null])];
     const camadas = (cs: readonly CamadaParede[]) => cs.map((c) => ({ itemCode: c.itemCode, espessuraM: c.espessuraMm / 1000 }));
+    const peca = (ref: string, modelo: string, cs: readonly CamadaParede[]): PecaComModelo => ({ familia: 'PAREDE', modelo, ref, ambienteRef: null, rotulo: ref, valor: 1, formula: '', comprimentoM: 1, camadas: camadas(cs), externaADireita: false });
     const cob = camadasCobertas(
-      [
-        { uid: 'direta', modelo: 'Externa 14', camadas: camadas(MODELO) },
-        { uid: 'invertida', modelo: 'Externa 14', camadas: camadas([...MODELO].reverse()) },
-        { uid: 'mexida', modelo: 'Externa 14', camadas: camadas([BLOCO]) },
-        { uid: 'sem-modelo', camadas: camadas(MODELO) },
-      ],
+      [peca('direta', 'Externa 14', MODELO), peca('invertida', 'Externa 14', [...MODELO].reverse()), peca('mexida', 'Externa 14', [BLOCO]), peca('outro-modelo', 'Outro', MODELO)],
       t,
-      () => false,
     );
-    expect([...cob].sort()).toEqual(['direta#0', 'invertida#2', 'mexida#0']);
+    expect([...cob].sort()).toEqual(['PAREDE:direta#0', 'PAREDE:invertida#2', 'PAREDE:mexida#0']);
   });
 });
 
@@ -121,7 +120,7 @@ describe('no envio por nível', () => {
         item: reb,
         conversao: { dimensao: 'M2', fator: 1 },
         refs: null,
-        camada: { indice: 0, medirEm: 'AREA', camadasDoModelo: medidas(MODELO) },
+        camada: { familia: 'PAREDE', indice: 0, medirEm: 'AREA', camadasDoModelo: medidas(MODELO) },
         unidadeDiferente: { unidadeDaPlanta: 'M2', equivalencia },
       },
     ],
@@ -174,14 +173,14 @@ describe('do desenho ao levantamento e às linhas de insumo', () => {
   const medida = medidaDoModeloDeParede('Externa 14');
 
   it('o levantamento traz a medida do modelo: uma linha por parede, com a área, o comprimento e as camadas', () => {
-    expect(lev.versao).toBe('levantamento-2');
+    expect(lev.versao).toBe('levantamento-3');
     expect(lev.medidas.find((x) => x.medida === medida)).toMatchObject({ rotulo: 'Parede · Externa 14', dimensao: 'M2', nivel: 'PAVIMENTO' });
     const linhas = lev.linhas.filter((l) => l.medida === medida);
     expect(linhas).toHaveLength(1);
     expect(linhas[0].valor).toBeCloseTo(quant.paredes[0].areaFaceLiquidaM2);
     expect(linhas[0].variaveis).toMatchObject({ comprimentoM: 4, camadas: 3, camada1: 'I-ARG', camada1Mm: 25, camada2: 'I-BLOCO', camada2Mm: 140 });
     // O volume do reboco externo sai da linha como o kernel mede a camada.
-    const volume = valorDaCamada(linhas[0], { indice: 0, medirEm: 'VOLUME', camadasDoModelo: medidas(MODELO) });
+    const volume = valorDaCamada(linhas[0], { familia: 'PAREDE', indice: 0, medirEm: 'VOLUME', camadasDoModelo: medidas(MODELO) });
     expect(volume).toBeCloseTo(quant.paredes[0].camadas[0].volumeM3);
   });
 
@@ -189,7 +188,7 @@ describe('do desenho ao levantamento e às linhas de insumo', () => {
     const itens = new Map([['I-ARG', item('I-ARG', 'M3')], ['I-BLOCO', item('I-BLOCO', 'M3')]]);
     const ctx = { studyId: 'e1', studyName: 'E', snapshotId: 's1', snapshotHash: 'h'.repeat(64), revision: 1 };
     const todas = gerarLancamentosDeCamadas(quant, itens, ctx);
-    const cob = camadasCobertas(quant.paredes, [tipo([comp('C-REB', 'M2', 'AREA'), null, null])], () => false);
+    const cob = camadasCobertas(pecasComModelo(m, quant), [tipo([comp('C-REB', 'M2', 'AREA'), null, null])]);
     const sem = gerarLancamentosDeCamadas(quant, itens, ctx, new Map(), cob);
     const volume = (r: typeof todas, code: string) => r.entries.filter((e) => e.sinapiItem.code === code).reduce((s, e) => s + e.quantity, 0);
     expect(volume(sem, 'I-BLOCO')).toBeCloseTo(volume(todas, 'I-BLOCO'));

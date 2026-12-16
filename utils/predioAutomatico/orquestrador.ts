@@ -16,6 +16,7 @@ import type { PendenciaDoPpci, SituacaoDaEtapa } from '../blueprintGeradorPpci';
 import { direcaoDaRua, ordinalDoTipo, pavimentoTipoMontado, pavimentosDoPredioDoBloco, pisosAcimaDoSolo, pisosDoBloco } from '../blueprintPavimentoTipoDaMassa';
 import { garagemLancada } from '../blueprintGaragemDaMassa';
 import { dividirPavimentoDoBloco, montarPavimentoTipoDoBloco } from '../blueprintPavimentoOrtogonal';
+import { protecoesDasEscadas } from '../blueprintGuardaCorpo';
 import { dividirPeloEmpreendimento, type AndarDoEmpreendimento } from './andaresDoEmpreendimento';
 import { concluirTerreoDeApartamentos } from './terreoDeApartamentos';
 import { juntarComOsPavimentos, semOsPavimentos } from './vistaDaTorre';
@@ -371,6 +372,15 @@ export function planejarPredio(desenho: BlueprintModel, entrada: EntradaDoPredio
     avisosDoPredio.push(...cobertura.avisos);
     const laje = lajeDaEstrutura ? 'a laje é a do teto do último andar (estrutura)' : `laje de ${hip.espessuraDaLajeMm} mm`;
     etapa('COBERTURA', 'LANCOU', cobertura.comandos, `Piso a ${(cobertura.cotaMm / 1000).toLocaleString('pt-BR')} m, ${laje}, platibanda de ${hip.alturaDaPlatibandaMm} mm`);
+  }
+
+  // ── Proteções das escadas (F4c-2b): todas já existem (tipo e cópias, térreo, subsolos, cobertura). A mesma função da
+  // tela e da casa; o andar cópia recebe o corrimão do tipo pela cópia viva.
+  {
+    const protecoes = protecoesDasEscadas(m);
+    const corrimaos = protecoes.filter((c) => c.type === 'AddGuardaCorpo' && c.tipo === 'CORRIMAO').length;
+    const n = aplicar(protecoes);
+    etapa('PROTECOES_DAS_ESCADAS', 'LANCOU', n, n ? `${corrimaos} corrimão(s) e ${protecoes.length - corrimaos} guarda-corpo(s) no furo` : (m.stairs ?? []).length ? null : 'Sem escada no desenho.');
   }
 
   // ── Reservatórios: depois das plantas (a população vem dos dormitórios de todos os andares).

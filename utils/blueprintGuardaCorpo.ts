@@ -219,6 +219,21 @@ const PASSO_DA_BORDA_MM = 50;
  *
  * Idempotente: o que já existe no mesmo trecho não se repete.
  */
+/**
+ * As proteções das escadas do desenho (F4c-2b, o prédio): `protecoesDaEscada` de cada uma, menos o que cairia
+ * num andar CÓPIA VIVA — lá o kernel recusa, e o corrimão vem do tipo pela cópia. Com a escada empilhada andar a andar,
+ * o furo só ganha guarda-corpo onde nenhuma escada continua (a cobertura). Idempotente.
+ */
+export function protecoesDasEscadas(model: BlueprintModel, hip: HipotesesDeGuardaCorpo = HIPOTESES_DE_GUARDA_CORPO_PADRAO, soAs?: readonly ObjectId[]): Command[] {
+  const copias = new Set(model.levels.filter((l) => l.tipoDeId !== undefined).map((l) => l.id));
+  // A escada do andar cópia entra: a do último andar é a que dá o guarda-corpo da cobertura. `soAs`: só estas escadas
+  // (a montagem do pavimento tipo protege a que acabou de gerar, não as de outra torre do desenho).
+  return (model.stairs ?? [])
+    .filter((e) => !soAs || soAs.includes(e.id))
+    .flatMap((e) => protecoesDaEscada(model, e.id, hip))
+    .filter((c) => !('levelId' in c) || !copias.has((c as { levelId: ObjectId }).levelId));
+}
+
 export function protecoesDaEscada(model: BlueprintModel, escadaId: ObjectId, hip: HipotesesDeGuardaCorpo = HIPOTESES_DE_GUARDA_CORPO_PADRAO): Command[] {
   const e = (model.stairs ?? []).find((x) => x.id === escadaId);
   if (!e) return [];

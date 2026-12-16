@@ -38,6 +38,8 @@ import { applyBatch, pointInPolygon, signedArea, uidDeterministico, type Bluepri
 import { divisasDoLote, medirTerreno } from './blueprintTerreno';
 import { azimuteDaDirecao, pontoCardeal, type PontoCardeal } from './blueprintGrafoEspacial';
 import { FICHA_DO_ELEVADOR } from './blueprintNucleoVertical';
+import { escadaNaCaixa } from './blueprintGeradorDeEscada';
+import { protecoesDasEscadas } from './blueprintGuardaCorpo';
 import type { Produto } from './blueprintProduto';
 import type { PlanoOrtogonal } from './blueprintPavimentoOrtogonal';
 
@@ -526,6 +528,7 @@ export function montarPavimentoTipo(model: BlueprintModel, b: Bloco, d: DivisaoD
   aplicar(portas);
 
   // 5. Núcleo: elevadores encostados no corredor, shaft ao lado, escada no fundo da fatia.
+  let caixaDaEscada: Point[] | null = null;
   if (d.nucleo) {
     const n = d.nucleo;
     const ficha = FICHA_DO_ELEVADOR.find((f) => f.capacidade === 8)!;
@@ -542,10 +545,12 @@ export function montarPavimentoTipo(model: BlueprintModel, b: Bloco, d: DivisaoD
       a += ew + 100;
     }
     if (a + 1000 <= n.a1 - 200) pecas.push({ type: 'AddNucleo', levelId: tipo, tipo: 'SHAFT', ring: anelDe(q, { a0: a, b0: bElev, a1: a + 1000, b1: bElev + 1000 }), rotulo: `${b.nome} · shaft`.slice(0, 40) });
-    const bEsc = n.b0 + 200 + hip.larguraDaEscadaMm / 2;
-    if (bEsc + hip.larguraDaEscadaMm / 2 < bElev - 200) {
-      pecas.push({ type: 'AddEscada', levelId: tipo, pontos: [noMundo(q, n.a0 + 300, bEsc), noMundo(q, n.a1 - 300, bEsc)], larguraMm: hip.larguraDaEscadaMm, rotulo: `${b.nome} · escada` });
-    } else avisos.push('A fatia do núcleo é rasa para escada e elevadores: a escada ficou para o projetista.');
+    // A escada sai do GERADOR (F4c-2b) no fundo da fatia: a caixa é pela FACE das paredes do núcleo (meia parede, a
+    // mais grossa das duas — a fachada ou a divisa interna), até 10 cm da caixa dos elevadores. Pelo eixo, com 20 cm de
+    // folga, o R8 perdia 9 cm e a U com patamar não cabia. Depois das cópias (abaixo): a altura é a de um andar.
+    const meia = Math.max(hip.paredeExternaMm, hip.paredeInternaMm) / 2;
+    if (n.b0 + meia + hip.larguraDaEscadaMm < bElev - 100) caixaDaEscada = anelDe(q, { a0: n.a0 + meia, b0: n.b0 + meia, a1: n.a1 - meia, b1: bElev - 100 });
+    else avisos.push('A fatia do núcleo é rasa para escada e elevadores: a escada ficou para o projetista.');
     aplicar(pecas);
   }
 
@@ -553,10 +558,18 @@ export function montarPavimentoTipo(model: BlueprintModel, b: Bloco, d: DivisaoD
   const copias: Command[] = [];
   for (let i = iTipo + 1; i < pisos.length; i++) copias.push({ type: 'AddLevel', name: `${b.nome} · ${i + 1}º pav`.slice(0, 60), elevationMm: pisos[i], defaultHeightMm: b.peDireitoMm, tipoDeId: tipo, uid: uidDaCopiaDoTipo(b, i + 1) });
   aplicar(copias);
-  // A escada do tipo sobe até o último andar (PA9 do prédio automático, 14/11/2026): sem `ateLevelId` ela vai só ao
-  // pavimento de cima — do 4º andar em diante não havia escada, e a rota de fuga dali não chegava à saída.
-  const ultimaCopia = m.levels.find((l) => l.uid === uidDeterministico(`massa:pavimento-tipo:${b.uid}:copia:${pisos.length}`));
-  if (copias.length > 1 && ultimaCopia) aplicar(m.stairs.filter((e) => e.levelId === tipo).map((e): Command => ({ type: 'SetEscadaProps', escadaId: e.id, ateLevelId: ultimaCopia.id })));
+  // UMA ESCADA POR ANDAR (F4c-2b, decisão do usuário 16/12/2026): a do tipo vence um andar e cada cópia viva ganha a sua
+  // (kernel 0.129.0) — sai a escada única do tipo ao último andar (`ateLevelId`, PA9).
+  if (caixaDaEscada) {
+    const r = escadaNaCaixa(m, tipo, caixaDaEscada, { larguraMinMm: hip.larguraDaEscadaMm, rotulo: `${b.nome} · escada` });
+    // Escada e proteções juntas, como no "Aplicar" da tela: os corrimãos dela vão às cópias pela cópia viva.
+    if ('comando' in r) {
+      const antes = new Set((m.stairs ?? []).map((e) => e.id));
+      aplicar([r.comando]);
+      aplicar(protecoesDasEscadas(m, undefined, (m.stairs ?? []).filter((e) => !antes.has(e.id) && e.levelId === tipo).map((e) => e.id)));
+    }
+    else avisos.push(`A escada não coube no núcleo (${r.motivo}): ficou para o projetista.`);
+  }
   if (iTipo > 0) avisos.push(`O ${iTipo === 1 ? '1º pavimento (térreo)' : 'pavimento abaixo do tipo'} ficou para o projetista: portaria, lazer, pilotis.`);
 
   // Áreas desenhadas.

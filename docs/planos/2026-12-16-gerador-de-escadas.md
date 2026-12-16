@@ -292,3 +292,22 @@ Exemplo para o teste:
   - Marcos R8 e R12 mudaram (o resto, só hash): a escada do subsolo, declarada até o térreo da torre, servia também o
     "Térreo" de referência da massa (cota 0, sem nada). Saem 2 (R8) e 3 (R12) luminárias de emergência e a rota de
     fuga do subsolo encurta (R8 60,3 → 56,9 m; R12 56,1 → 51,5 e 46,0 → 41,4 m).
+- **F4c-2b — o prédio pelo gerador.** Decisões:
+  - **A escada do núcleo sai do gerador** (`escadaNaCaixa`), no bloco retangular e no ortogonal, DEPOIS das cópias
+    (a altura é a de um andar). A caixa é pela FACE das paredes do núcleo (meia parede, a mais grossa) até 10 cm dos
+    elevadores — pelo eixo com 20 cm de folga, o R8 perdia 9 cm e a U com patamar não cabia. Com acesso na partida e
+    na chegada. Não cabe: a etapa diz o que falta e a escada fica para o projetista.
+  - **Uma por andar:** saiu o `ateLevelId` do tipo ao último andar (Massa) e à cobertura (`montarCobertura`); cada
+    cópia viva ganha a sua (F4c-1) e a do último andar chega à cobertura por ser o pavimento de cima.
+  - **`copiaDaEscada`**: o térreo e os subsolos repetem a escada do tipo com TODOS os campos (as cópias à mão perdiam
+    `comPatamares` e a proteção).
+  - **Proteções** (`protecoesDasEscadas`): a montagem do tipo protege a escada que gerou (como o "Aplicar" da tela; o
+    corrimão vai às cópias pela cópia viva) e a etapa nova "Proteções das escadas", depois da cobertura, completa o
+    térreo, os subsolos e o guarda-corpo do furo na cobertura. Nunca mira andar cópia (o kernel recusa).
+  - **Descartado:** "cópia sem pavimento acima não ganha a escada" (seria o kernel 0.131.0). Com várias torres no
+    desenho, "acima" pode ser o pavimento de outra torre, e o prédio calculado na vista da torre deixava de bater com o
+    aplicado no desenho inteiro (PE7a). Sem cobertura, o último andar fica com a escada ao teto (acesso à cobertura).
+  - Marcos: escadas de um andar, sem regra violada (antes a reta de 3,40 m, piso 21 cm, ou a única de 9 m). A rota de
+    fuga dos andares altos cresce (a U real é mais longa que a reta curta irregular), todos os andares seguem atendidos.
+  - **Pendente:** a escada de emergência da garagem (código da garagem, não mexido aqui) sai com piso de 42 cm e viola
+    Blondel e a NBR 9050 — passar pelo gerador numa próxima fase.

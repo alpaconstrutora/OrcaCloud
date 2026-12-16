@@ -1,5 +1,5 @@
 {
-  "modelo": "f2e6722af121ca75fbb2af5f265edf5536665436f3931b9b4df0c1195c013a79",
+  "modelo": "35e429ac6e9bce234d23c5c2b36e67edfc73d33694291f244b546d6e393f0bc8",
   "unidades": "b0d15ecac85bf662251e16f26a94519aeed74647dd18cbd5f9e3ea74abe0d906",
   "pavimentos": 16,
   "copias": 10,
@@ -9,7 +9,7 @@
   "nucleos": 3,
   "estruturas": 1424,
   "quadros": 103,
-  "terminais": 10473,
+  "terminais": 10488,
   "trechosDeAgua": 6112,
   "agua": {
     "pontos": 144,
@@ -100,7 +100,7 @@
     "divisao": "A-2",
     "grupo": "A",
     "alturaM": 33,
-    "areaM2": 15614,
+    "areaM2": 15622,
     "exigidas": [
       "Acesso de viatura na edificação",
       "Segurança estrutural contra incêndio",
@@ -122,14 +122,14 @@
         "ambientes": 4,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 51.5
+        "piorM": 56.9
       },
       {
         "nome": "Subsolo · 1º subsolo",
         "ambientes": 4,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 41.4
+        "piorM": 42.8
       },
       {
         "nome": "Torre · 1º pav (térreo)",
@@ -143,91 +143,91 @@
         "ambientes": 78,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 65.6
+        "piorM": 65.9
       },
       {
         "nome": "Torre · 3º pav",
         "ambientes": 78,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 75.7
+        "piorM": 74.6
       },
       {
         "nome": "Torre · 4º pav",
         "ambientes": 78,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 81.2
+        "piorM": 83.3
       },
       {
         "nome": "Torre · 5º pav",
         "ambientes": 78,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 86.7
+        "piorM": 92
       },
       {
         "nome": "Torre · 6º pav",
         "ambientes": 78,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 92.2
+        "piorM": 100.8
       },
       {
         "nome": "Torre · 7º pav",
         "ambientes": 78,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 97.7
+        "piorM": 109.5
       },
       {
         "nome": "Torre · 8º pav",
         "ambientes": 78,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 103.2
+        "piorM": 118.2
       },
       {
         "nome": "Torre · 9º pav",
         "ambientes": 78,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 108.7
+        "piorM": 126.9
       },
       {
         "nome": "Torre · 10º pav",
         "ambientes": 78,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 114.1
+        "piorM": 135.6
       },
       {
         "nome": "Torre · 11º pav",
         "ambientes": 78,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 119.6
+        "piorM": 144.3
       },
       {
         "nome": "Torre · 12º pav",
         "ambientes": 78,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 125.1
+        "piorM": 153
       },
       {
         "nome": "Torre · cobertura",
         "ambientes": 1,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 118.8
+        "piorM": 153.2
       }
     ],
     "equipamentos": {
       "EXTINTOR": 31,
-      "PLACA": 74,
-      "LUMINARIA_EMERGENCIA": 43,
-      "Alimentação da luminária de emergência": 43,
+      "PLACA": 77,
+      "LUMINARIA_EMERGENCIA": 44,
+      "Alimentação da luminária de emergência": 44,
       "CENTRAL_ALARME": 1,
       "DETECTOR_FUMACA": 17,
       "ACIONADOR_MANUAL": 11,
@@ -295,7 +295,7 @@
       "noNucleo": 71,
       "embutidas": 1270
     },
-    "furos": 176
+    "furos": 177
   },
   "aguaXEsgoto": 1,
   "eletrodutoNoEquipamento": 0,

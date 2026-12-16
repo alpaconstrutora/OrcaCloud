@@ -430,3 +430,45 @@ export function caixaDoAmbienteNoPonto(model: BlueprintModel, levelId: ObjectId,
   // O cômodo inteiro: a escada deixa piso livre na partida e na chegada (`comAcesso`).
   return { area, titulo: nome, comAcesso: true };
 }
+
+/**
+ * A MESMA escada noutro pavimento (F4c-2b, 16/12/2026): o térreo e os subsolos do prédio repetem a escada do tipo. Leva
+ * todos os campos do desenho (patamares, proteção, modelo, materiais) — as cópias à mão perdiam `comPatamares` e a
+ * proteção. Não leva o destino (`ateLevelId`: quem copia diz onde chega) nem a cota da calçada (`desdeCotaMm`: é do
+ * pavimento de origem).
+ */
+export function copiaDaEscada(e: Escada, levelId: ObjectId): Extract<Command, { type: 'AddEscada' }> {
+  return {
+    type: 'AddEscada',
+    levelId,
+    tipo: e.tipo,
+    pontos: e.pontos.map((p) => ({ ...p })),
+    larguraMm: e.larguraMm,
+    alvoEspelhoMm: e.alvoEspelhoMm,
+    rotulo: e.rotulo ?? null,
+    ...(e.protecao ? { protecao: e.protecao } : {}),
+    ...(e.veicular ? { veicular: true } : {}),
+    ...(e.comPatamares ? { comPatamares: true } : {}),
+    ...(e.patamarMm !== undefined ? { patamarMm: e.patamarMm } : {}),
+    ...(e.modelo ? { modelo: e.modelo } : {}),
+    ...(e.materiais ? { materiais: { ...e.materiais } } : {}),
+  };
+}
+
+/**
+ * A melhor escada do gerador numa caixa de 4 cantos (girada ou não) — o núcleo do prédio (F4c-2b). Com acesso na
+ * partida e na chegada (a caixa é o espaço da escada no núcleo, não só a escada). Não cabe: o motivo do gerador.
+ */
+export function escadaNaCaixa(
+  model: BlueprintModel,
+  levelId: ObjectId,
+  anel: readonly Point[],
+  opcoes: { larguraMinMm?: number; rotulo: string },
+): { comando: Extract<Command, { type: 'AddEscada' }> } | { motivo: string } {
+  const area = areaDoAmbiente(anel);
+  if (!area) return { motivo: 'A caixa da escada não é retangular.' };
+  const r = gerarEscadas(model, { levelId, area, comAcesso: true, ...(opcoes.larguraMinMm ? { larguraMinMm: opcoes.larguraMinMm } : {}) });
+  const melhor = r.candidatos[0];
+  if (!melhor) return { motivo: r.faltando ?? 'Nenhuma escada coube na caixa.' };
+  return { comando: { ...melhor.comando, levelId, rotulo: opcoes.rotulo } };
+}

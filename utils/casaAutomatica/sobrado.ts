@@ -291,11 +291,14 @@ export function planejarOSobrado(ctx: ContextoDaCasa): PlanoDaCasa | undefined {
     const pg = pgBase && terraco ? { ...pgBase, comandos: terraco.comandos } : pgBase;
     if (terraco?.comodo) decisoes.push(`3 pavimentos: a janela de ${terraco.comodo} para o terraço virou porta de correr (o 2º sem porta para o terraço).`);
     const exata = implantacao.alinhadaAoDesenho;
+    // F4b: a escada pelo gerador de escadas, dentro do núcleo (que `nucleoParaAEscada` já dimensionou para ela).
+    const escada = comandoDaEscada(ctx.m, T, nucleo, hip.sobrado);
+    if (!escada || escada.type !== 'AddEscada') throw new Error(`a escada em U não coube no núcleo da escada (${f2(hip.sobrado.nucleoLarguraMm / 1000)} × ${f2(hip.sobrado.nucleoProfundidadeMm / 1000)} m)`);
     n += aplicar([
       ...comandosLocaisNoMundo(pt.comandos, q, exata),
       ...comandosLocaisNoMundo(ps.comandos, q, exata),
       ...(pg ? comandosLocaisNoMundo(pg.comandos, q, exata) : []),
-      ...comandosLocaisNoMundo([comandoDaEscada(T, nucleo, hip.sobrado), ...(G ? [comandoDaEscada(S, nucleo, hip.sobrado)] : [])], q, exata),
+      ...comandosLocaisNoMundo([escada, ...(G ? [{ ...escada, levelId: S }] : [])], q, exata),
     ]);
     const med = medirEscada(ctx.m, ctx.m.stairs[ctx.m.stairs.length - 1]);
     sobrado = {
@@ -568,8 +571,8 @@ export function planejarOSobrado(ctx: ContextoDaCasa): PlanoDaCasa | undefined {
       const zonas = zonasMolhadasDeCima(x, G ? [T, S, G] : [T, S], 1);
       const comRebaixo = lajesComRebaixo(d.a.comandos, T, zonas, hip.sobrado.rebaixoDaLajeDoBanheiroMm);
       lajesRebaixadas = comRebaixo.rebaixadas;
-      // F27-D3: na casa de 3, o guarda-corpo do furo só no 2º (no 1º, o lance que sobe sai da borda do furo de baixo).
-      const g = [...guardaCorpoDaEscada(x, T, S, !G), ...(G ? guardaCorpoDaEscada(x, S, G) : [])];
+      // F27-D3: na casa de 3, o guarda-corpo do furo só no 2º — no 1º, a escada que sobe ocupa a borda do furo de baixo.
+      const g = [...guardaCorpoDaEscada(x, T), ...(G ? guardaCorpoDaEscada(x, S) : [])];
       guardas = g.length;
       const lG = G ? planejarLajes(d.comandos.length ? applyBatch(x, d.comandos).model : x, G, hip.estrutura.lajes) : null;
       // F27-D4: na casa de 3, a laje do 1º (o piso do 2º) desce sob a área molhada de cada banheiro do 2º.

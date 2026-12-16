@@ -3,7 +3,7 @@
  * fica, o que recorta) e a escada em U. O orquestrador inteiro está em `blueprintCasaAutomatica.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import { applyBatch, emptyModel, point, type Command, type Point } from '../utils/blueprintKernel';
+import { applyBatch, emptyModel, medirEscada, point, type Command, type Point } from '../utils/blueprintKernel';
 import { paredesEmComum } from '../utils/blueprintRotaPelasParedes';
 import { programaDaCasa, PROGRAMA_CURTO_PADRAO } from '../utils/blueprintPrograma';
 import type { AmbienteGerado, Retangulo } from '../utils/blueprintGerador';
@@ -19,6 +19,7 @@ import {
   dividirPrograma,
   escolherNucleo,
   HIPOTESES_DO_SOBRADO_PADRAO,
+  nucleoParaAEscada,
   paredeSobOPonto,
   pavimentoComNucleo,
   portaParaOTerraco,
@@ -347,25 +348,70 @@ describe('recortarNucleo', () => {
   });
 });
 
-describe('comandoDaEscada', () => {
-  const ret: Retangulo = { x0: 6600, y0: 5000, x1: 9000, y1: 8600 };
-  const base: Omit<NucleoDaEscada, 'lado'> = { ret, paraOsFundos: true, partidos: [], perdidos: [], custo: 0 };
-  const pontos = (c: Command) => (c.type === 'AddEscada' ? c.pontos : []);
+describe('nucleoParaAEscada (F4b: o núcleo do tamanho da escada do gerador)', () => {
+  it('andar de 2,90 m: a U com patamar e acesso pede 4,55 m de fundo — o núcleo cresce; a largura de 2,40 basta', () => {
+    const r = nucleoParaAEscada(HIPOTESES_DO_SOBRADO_PADRAO, 2900);
+    expect(r.hip.nucleoProfundidadeMm).toBe(4550);
+    expect(r.hip.nucleoLarguraMm).toBe(2400);
+    expect(r.cresceu).toMatch(/3,60 → 4,55 m/);
+  });
 
-  it('à direita: o primeiro lance junto da fachada (x maior), a virada nos fundos, a chegada junto do corredor', () => {
-    const p = pontos(comandoDaEscada('L', { ...base, lado: 'DIREITA' }));
+  it('núcleo já maior que o pedido: fica como está, sem decisão', () => {
+    const r = nucleoParaAEscada({ ...HIPOTESES_DO_SOBRADO_PADRAO, nucleoProfundidadeMm: 5000 }, 2900);
+    expect(r.hip.nucleoProfundidadeMm).toBe(5000);
+    expect(r.cresceu).toBeNull();
+  });
+});
+
+describe('comandoDaEscada (F4b: a U do gerador dentro do núcleo)', () => {
+  const modelo = applyBatch(emptyModel(), [
+    { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 },
+    { type: 'AddLevel', name: 'Superior', elevationMm: 2900, defaultHeightMm: 2800 },
+  ]).model;
+  const T = modelo.levels[0].id;
+  const ret: Retangulo = { x0: 6600, y0: 5000, x1: 9000, y1: 9550 };
+  const base: Omit<NucleoDaEscada, 'lado'> = { ret, paraOsFundos: true, partidos: [], perdidos: [], custo: 0 };
+  const escada = (n: NucleoDaEscada) => {
+    const c = comandoDaEscada(modelo, T, n);
+    if (!c || c.type !== 'AddEscada') throw new Error('sem escada');
+    return c;
+  };
+
+  it('à direita: U com patamares, o primeiro lance junto da fachada (x maior), partida e chegada no acesso junto do corredor', () => {
+    const c = escada({ ...base, lado: 'DIREITA' });
+    const p = c.pontos;
+    expect(c.comPatamares).toBe(true);
     expect(p).toHaveLength(4);
     expect(p[0].x).toBeGreaterThan(p[3].x);
-    expect(p[0].y).toBe(ret.y0 + HIPOTESES_DO_SOBRADO_PADRAO.patamarMm);
-    expect(p[1].y).toBe(p[0].y + HIPOTESES_DO_SOBRADO_PADRAO.lanceMm);
+    // A partida e a chegada ficam a uma largura de escada (o acesso) da ponta do corredor; a virada, nos fundos.
+    const parede = HIPOTESES_DO_SOBRADO_PADRAO.paredeDoNucleoMm / 2;
+    expect(p[0].y).toBe(ret.y0 + parede + HIPOTESES_DO_SOBRADO_PADRAO.larguraDaEscadaMm);
+    expect(p[1].y).toBeGreaterThan(p[0].y);
+    expect(Math.min(p[0].y, p[3].y)).toBeGreaterThanOrEqual(ret.y0 + parede + HIPOTESES_DO_SOBRADO_PADRAO.larguraDaEscadaMm);
+    const m = applyBatch(modelo, [c]).model;
+    const med = medirEscada(m, m.stairs[0]);
+    expect(med.lances.map((l) => l.degraus).sort()).toEqual([8, 9]);
+    expect(med.blondelMm).toBeGreaterThanOrEqual(630);
+    expect(med.blondelMm).toBeLessThanOrEqual(650);
   });
 
   it('à esquerda: o espelho — o primeiro lance junto da fachada da esquerda', () => {
-    const d = pontos(comandoDaEscada('L', { ...base, lado: 'DIREITA' }));
-    const e = pontos(comandoDaEscada('L', { ...base, ret: { x0: 0, y0: 5000, x1: 2400, y1: 8600 }, lado: 'ESQUERDA' }));
+    const d = escada({ ...base, lado: 'DIREITA' }).pontos;
+    const e = escada({ ...base, ret: { x0: 0, y0: 5000, x1: 2400, y1: 9550 }, lado: 'ESQUERDA' }).pontos;
     expect(e[0].x).toBeLessThan(e[3].x);
     expect(e.map((p) => p.y)).toEqual(d.map((p) => p.y));
     expect(e[0].x - 0).toBe(9000 - d[0].x);
+  });
+
+  it('subindo para a frente: a partida junto do corredor, na ponta de cima do núcleo', () => {
+    const p = escada({ ...base, lado: 'DIREITA', paraOsFundos: false }).pontos;
+    const parede = HIPOTESES_DO_SOBRADO_PADRAO.paredeDoNucleoMm / 2;
+    expect(p[0].y).toBe(ret.y1 - parede - HIPOTESES_DO_SOBRADO_PADRAO.larguraDaEscadaMm);
+    expect(p[1].y).toBeLessThan(p[0].y);
+  });
+
+  it('núcleo curto demais: null (quem chama diz a pendência)', () => {
+    expect(comandoDaEscada(modelo, T, { ...base, ret: { ...ret, y1: 8600 }, lado: 'DIREITA' })).toBeNull();
   });
 });
 

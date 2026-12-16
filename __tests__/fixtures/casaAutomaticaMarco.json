@@ -54,13 +54,13 @@
     "nPendencias": 30
   },
   "12000,30000,3,1,2,2,R1-N,2": {
-    "resultado": "b74fd1076355a45de13cedfa7d8c38dc81d7709804fa8bf90e32e6e38eecb3e5",
-    "criados": "e02419b475fd2b7598df35d793da4874f94d5bfd8bf5e0c0e9d4627607ae1074",
-    "pendencias": "36707ba7a45f48678f44867e2fd1b6eededffdffd4353f4cf8f42d439cde8cf8",
-    "etapas": "32199172d3051b13fe92f71d4b4071ddefe9d443ae424b11aa51ca12f076b098",
-    "comandos": 1336,
-    "nCriados": 1166,
-    "nPendencias": 32
+    "resultado": "1756ed75ac1b83539fef56a2fda053d996684d83a5f6dd7917b5dad7d93a8b9a",
+    "criados": "5bfd41b66fd27569a90141a44f424a62f8b94488a42e78ef442e06bd58f78ac4",
+    "pendencias": "51b847a128c7076a96c44bec25c6fc521a7408d4688e159e2261eba9bc34c5e9",
+    "etapas": "0d1b61fcf2b3f718d41fad1874b2723d814b6c479725d0ecd41d1270387bb974",
+    "comandos": 1335,
+    "nCriados": 1168,
+    "nPendencias": 35
   },
   "10000,30000,4,1,3,2,R1-N,1": {
     "resultado": "e76c6a0cc6dda6753e3ac860da75c2916abe07be67b60d038059e219aba7a121",

@@ -253,3 +253,18 @@ Exemplo para o teste:
     sem faixa: quem desenha a caixa decide o espaço.
   - Conferência: sala 4,80 × 2,40 m dá a U 9 + 9, 4 corrimãos e 3 guarda-corpos no furo. Em cima, o ambiente fica um
     só (a chegada aberta liga o furo ao resto).
+- **F4b — a casa automática pelo gerador.** Decisões:
+  - **O núcleo do tamanho da escada** (`nucleoParaAEscada`): a U do gerador (patamar na virada, acesso de uma largura
+    junto do corredor, regras da semente) para o andar da casa dá o fundo e a largura do núcleo, na malha de 5 cm. As
+    hipóteses (2,40 × 3,60 m) são o MÍNIMO: o núcleo só cresce, e a decisão do plano diz quanto. Andar de 2,90 m: U
+    9 + 8, espelho 17,1 cm, piso 29,8 cm, núcleo 2,40 × 4,55 m (antes a U fixa de 3,60 espalhava os degraus pela
+    virada, sem patamar). A hipótese `lanceMm` saiu: o lance é do gerador.
+  - **`comandoDaEscada`** pede ao gerador só a forma U (`formas` no pedido, novo) dentro da face interna do núcleo e
+    fica, entre as da melhor medida, com a que parte na metade da fachada junto do corredor. Na casa de 3, a do 1º é
+    a mesma, empilhada. Não coube: a etapa diz, não inventa uma escada fora das regras.
+  - **Proteções = `protecoesDaEscada`** (a mesma da tela). O furo passou do fecho convexo para o CONTORNO REAL (o do
+    furo da laje): o fecho cortava, na diagonal, a quina da chegada da U de lances desiguais. A faixa de laje mais
+    estreita que `faixaSemPassagemMm` (20 cm, hipótese) entre o furo e uma parede ou outro furo não leva guarda-corpo
+    (a folga de 15 cm da escada contra a parede de dentro do núcleo; o poço de 10 cm entre os lances). O trecho livre
+    dobra as quinas: na casa, um guarda-corpo em L — sobre o lance que sai de baixo e o lado dele junto da chegada.
+    A regra F27-D3 (nada no 1º da casa de 3) sai sozinha da escada empilhada.

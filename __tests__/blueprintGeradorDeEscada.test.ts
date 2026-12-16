@@ -241,3 +241,14 @@ describe('gerador de escadas · acesso na partida e na chegada (F4a)', () => {
     expect(com.faltando).toMatch(/faltam/);
   });
 });
+
+describe('gerador de escadas · só as formas pedidas (F4b)', () => {
+  it('formas: [U] devolve só escadas em U, mesmo onde a reta e a L caberiam', () => {
+    const { model, terreo } = doisPavimentos(2900);
+    const todas = gerarEscadas(model, { levelId: terreo, area: area(8000, 3000), larguraMinMm: 1000 });
+    expect(new Set(todas.candidatos.map((c) => c.forma)).size).toBeGreaterThan(1);
+    const r = gerarEscadas(model, { levelId: terreo, area: area(8000, 3000), larguraMinMm: 1000, formas: ['U'] });
+    expect(r.candidatos.length).toBeGreaterThan(0);
+    expect(r.candidatos.every((c) => c.forma === 'U')).toBe(true);
+  });
+});

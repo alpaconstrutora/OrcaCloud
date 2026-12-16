@@ -35,6 +35,7 @@ import {
   nivelDeChegada,
   pointInPolygon,
   projecaoNoSegmento,
+  signedArea,
   type BlueprintModel,
   type Command,
   type Escada,
@@ -57,6 +58,11 @@ export interface HipotesesDeGuardaCorpo {
   alturaCorrimaoMm: number;
   /** Corrimão dos dois lados da escada (NBR 9050) ou só de um. */
   corrimaoNosDoisLados: boolean;
+  /**
+   * F4b: a faixa de laje entre o furo da escada e uma parede ou outro furo mais estreita que isto não é piso de
+   * passagem — ali não vai guarda-corpo (a folga da escada encostada no núcleo, o poço entre os lances). Ausente = 200.
+   */
+  faixaSemPassagemMm?: number;
 }
 
 export const HIPOTESES_DE_GUARDA_CORPO_PADRAO: HipotesesDeGuardaCorpo = {
@@ -65,6 +71,7 @@ export const HIPOTESES_DE_GUARDA_CORPO_PADRAO: HipotesesDeGuardaCorpo = {
   alturaGuardaCorpoMm: 1100,
   alturaCorrimaoMm: 920,
   corrimaoNosDoisLados: true,
+  faixaSemPassagemMm: 200,
 };
 
 const TOLERANCIA_MM = 300;
@@ -185,24 +192,6 @@ function patamaresDe(model: BlueprintModel, e: Escada): readonly { inicioMm: num
   }
 }
 
-/** Fecho convexo (cadeia monótona). */
-function fecho(pts: readonly Point[]): Point[] {
-  const p = [...pts].sort((a, b) => a.x - b.x || a.y - b.y);
-  if (p.length < 3) return p;
-  const giro = (o: Point, a: Point, b: Point) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-  const baixo: Point[] = [];
-  for (const q of p) {
-    while (baixo.length >= 2 && giro(baixo[baixo.length - 2], baixo[baixo.length - 1], q) <= 0) baixo.pop();
-    baixo.push(q);
-  }
-  const cima: Point[] = [];
-  for (const q of [...p].reverse()) {
-    while (cima.length >= 2 && giro(cima[cima.length - 2], cima[cima.length - 1], q) <= 0) cima.pop();
-    cima.push(q);
-  }
-  return [...baixo.slice(0, -1), ...cima.slice(0, -1)];
-}
-
 function distanciaAoSegmento(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -222,9 +211,11 @@ const PASSO_DA_BORDA_MM = 50;
  * tela "Gerar escada", a casa automática e o prédio:
  *
  * 1. Corrimãos dos dois lados de cada LANCE (NBR 9050 6.9.2); o segmento que é só patamar fica sem.
- * 2. GUARDA-CORPO DO FURO no pavimento de CIMA: cada lado do contorno da escada (o fecho dela) onde se pode cair —
- *    fora da parede de cima, fora da CHEGADA (o último degrau) e fora da saída de outra escada do pavimento de cima
- *    (a casa de 3: o lance que sobe sai da borda do furo de baixo). Trechos abaixo de `bordaMinimaMm` ficam de fora.
+ * 2. GUARDA-CORPO DO FURO no pavimento de CIMA: o contorno real da escada (o mesmo do furo da laje) onde se pode
+ *    cair — fora da parede de cima, fora da CHEGADA (o último degrau), fora da saída de outra escada do pavimento de
+ *    cima (a casa de 3: o lance que sobe sai da borda do furo de baixo) e fora da faixa estreita demais para ser piso
+ *    (`faixaSemPassagemMm`: a folga contra a parede, o poço entre os lances). O trecho livre segue pelas quinas (um
+ *    guarda-corpo em L na chegada da U de lances desiguais); abaixo de `bordaMinimaMm`, fica de fora.
  *
  * Idempotente: o que já existe no mesmo trecho não se repete.
  */
@@ -246,35 +237,59 @@ export function protecoesDaEscada(model: BlueprintModel, escadaId: ObjectId, hip
   const chegadaA = { x: pl.x + nrm.x, y: pl.y + nrm.y };
   const chegadaB = { x: pl.x - nrm.x, y: pl.y - nrm.y };
   // Só a parede PARALELA ao lado cobre a borda: a perpendicular, com a folga, roubaria 10 cm da ponta do guarda-corpo.
-  const livre = (p: Point, paralelas: Wall[]) =>
-    !temParedeSobre(p, paralelas, hip.folgaDaParedeMm) && distanciaAoSegmento(p, chegadaA, chegadaB) > 10 && !outras.some((c) => pertoOuDentro(c, p, 10));
+  // A SONDA, `faixa` para fora do furo: caindo em parede ou noutro furo, a faixa de laje ali não é piso de passagem.
+  const faixa = hip.faixaSemPassagemMm ?? HIPOTESES_DE_GUARDA_CORPO_PADRAO.faixaSemPassagemMm ?? 200;
+  const furos = [contornoDaEscada(e), ...outras];
+  const livre = (p: Point, paralelas: Wall[], fora: Point) => {
+    if (temParedeSobre(p, paralelas, hip.folgaDaParedeMm) || distanciaAoSegmento(p, chegadaA, chegadaB) <= 10 || outras.some((c) => pertoOuDentro(c, p, 10))) return false;
+    const q = { x: p.x + fora.x * faixa, y: p.y + fora.y * faixa };
+    return !temParedeSobre(q, paredes, 0) && !furos.some((c) => pointInPolygon(c, q));
+  };
 
-  const borda = fecho(contornoDaEscada(e));
+  // O contorno REAL (o do furo da laje, `furosDaEscada`), no sentido anti-horário: a normal de fora é (dy, −dx).
+  const contorno = contornoDaEscada(e);
+  const borda = signedArea(contorno) < 0 ? [...contorno].reverse() : contorno;
   const nome = `${e.rotulo || (e.tipo === 'RAMPA' ? 'Rampa' : 'Escada')} · guarda-corpo do furo`;
+  // Cada lado em pedaços de ~5 cm, em ordem ao longo do contorno; o pedaço vale pelo meio dele.
+  const pedacos: { a: Point; b: Point; lado: number; livre: boolean }[] = [];
   for (let i = 0; i < borda.length; i++) {
     const a = borda[i];
     const b = borda[(i + 1) % borda.length];
     const L = Math.hypot(b.x - a.x, b.y - a.y);
     if (L < 1) continue;
+    const fora = { x: (b.y - a.y) / L, y: -(b.x - a.x) / L };
     const paralelas = paredes.filter((w) => {
       const Lw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1;
       return Math.abs(((b.x - a.x) * (w.b.y - w.a.y) - (b.y - a.y) * (w.b.x - w.a.x)) / (L * Lw)) < 0.17;
     });
     const n = Math.max(1, Math.ceil(L / PASSO_DA_BORDA_MM));
     const em = (t: number) => ({ x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(a.y + (b.y - a.y) * t) });
-    let k0: number | null = null;
-    for (let k = 0; k <= n; k++) {
-      const ok = k < n && livre({ x: a.x + ((b.x - a.x) * (k + 0.5)) / n, y: a.y + ((b.y - a.y) * (k + 0.5)) / n }, paralelas);
-      if (ok && k0 === null) k0 = k;
-      if (!ok && k0 !== null) {
-        const p1 = em(k0 / n);
-        const p2 = em(k / n);
-        if ((L * (k - k0)) / n >= hip.bordaMinimaMm && !jaCoberto(emCima, 'GUARDA_CORPO', p1, p2)) {
-          out.push({ type: 'AddGuardaCorpo', levelId: cima.id, tipo: 'GUARDA_CORPO', pontos: [p1, p2], alturaMm: hip.alturaGuardaCorpoMm, material: 'METALICO', rotulo: nome, sugerido: true });
-        }
-        k0 = null;
-      }
+    for (let k = 0; k < n; k++) pedacos.push({ a: em(k / n), b: em((k + 1) / n), lado: i, livre: livre({ x: a.x + ((b.x - a.x) * (k + 0.5)) / n, y: a.y + ((b.y - a.y) * (k + 0.5)) / n }, paralelas, fora) });
+  }
+  // Os trechos livres seguidos — dobrando as quinas: um guarda-corpo em L, não dois pedaços que não se tocam.
+  const inicio = pedacos.findIndex((x) => !x.livre);
+  const trechos: Point[][] = [];
+  if (inicio < 0 && pedacos.length) trechos.push([...borda, borda[0]]);
+  else {
+    // Começa logo depois de um pedaço preso: nenhum trecho livre fica partido na volta do contorno.
+    let atual: Point[] | null = null;
+    let lado = -1;
+    for (let k = 1; k <= pedacos.length; k++) {
+      const x = pedacos[(inicio + k) % pedacos.length];
+      if (!x.livre) {
+        if (atual) trechos.push(atual);
+        atual = null;
+      } else if (!atual) atual = [x.a, x.b];
+      else if (x.lado === lado) atual[atual.length - 1] = x.b;
+      else atual.push(x.b);
+      lado = x.lado;
     }
+    if (atual) trechos.push(atual);
+  }
+  for (const pts of trechos) {
+    const total = pts.slice(1).reduce((acc, p, i) => acc + Math.hypot(p.x - pts[i].x, p.y - pts[i].y), 0);
+    if (total < hip.bordaMinimaMm || jaCoberto(emCima, 'GUARDA_CORPO', pts[0], pts[pts.length - 1])) continue;
+    out.push({ type: 'AddGuardaCorpo', levelId: cima.id, tipo: 'GUARDA_CORPO', pontos: pts, alturaMm: hip.alturaGuardaCorpoMm, material: 'METALICO', rotulo: nome, sugerido: true });
   }
   return out;
 }

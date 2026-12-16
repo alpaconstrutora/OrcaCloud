@@ -659,6 +659,24 @@ describe('prédio automático — a garagem no subsolo (PA8a)', { timeout: 120_0
     }
   });
 
+  it('PA8b + gerador de escadas: a escada de emergência sai do gerador — passa nas regras de escada, sem a pisada esticada', () => {
+    // Antes: uma reta do comprimento do EIXO INTEIRO da escada do núcleo (o U com patamar) — pisada de ~42 cm, Blondel
+    // muito acima de 65 cm. Agora: a reta do gerador para a altura de cada subsolo, nas regras do prédio (aqui, a semente).
+    for (const n of [1, 2] as const) {
+      const m = plano(n).resultado;
+      const emerg = m.stairs.filter((e) => /^Escada de emergência/.test(e.rotulo ?? ''));
+      expect(emerg.length).toBeGreaterThan(0);
+      for (const e of emerg) {
+        const erros = avaliarRegrasDaEscada(m, e, REGRAS_SEMENTE).filter((r) => r.estado === 'VIOLADA' && r.regra.severidade === 'ERRO');
+        expect(erros.map((r) => `${e.rotulo} (${e.levelId}): ${r.regra.id} ${r.valores ?? ''}`)).toEqual([]);
+        for (const l of medirEscada(m, e).lances) {
+          expect(l.pisoMm).toBeGreaterThanOrEqual(280);
+          expect(l.pisoMm).toBeLessThanOrEqual(320);
+        }
+      }
+    }
+  });
+
   it('PA8b: a elétrica da garagem — um QDG por subsolo (filho do QS), luzes pela norma, exaustores pela renovação, tudo em circuito do QDG e sem falta de queda de tensão', () => {
     const p = planejarPredioDoPedido({ ...comSubsolos(1), hip: { ...SO_A_GARAGEM, eletrica: true, climatizacao: false } });
     const m = p.resultado;

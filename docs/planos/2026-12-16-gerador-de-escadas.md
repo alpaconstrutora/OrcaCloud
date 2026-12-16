@@ -311,8 +311,8 @@ Exemplo para o teste:
     aplicado no desenho inteiro (PE7a). Sem cobertura, o último andar fica com a escada ao teto (acesso à cobertura).
   - Marcos: escadas de um andar, sem regra violada (antes a reta de 3,40 m, piso 21 cm, ou a única de 9 m). A rota de
     fuga dos andares altos cresce (a U real é mais longa que a reta curta irregular), todos os andares seguem atendidos.
-  - **Pendente:** a escada de emergência da garagem (código da garagem, não mexido aqui) sai com piso de 42 cm e viola
-    Blondel e a NBR 9050 — passar pelo gerador numa próxima fase.
+  - ~~Pendente~~ (feito, ver "Escada de emergência da garagem" abaixo): a escada de emergência da garagem saía com
+    piso de 42 cm e violava Blondel e a NBR 9050.
 - **F5a — a lei do lugar.** Leitura do código de Cambuí (16/12): a LC 12/2020 (Plano Diretor) e a LC 13/2020 (uso e
   ocupação) não têm regra de escada de edificação (só escadarias de logradouro e degraus de calçada); a regra está no
   Código de Edificações, LC 14/2020 — transcrita em `docs/normas/cambui/lc14-2020-escadas.txt`. Decisões:
@@ -349,3 +349,11 @@ Exemplo para o teste:
   casa, prédios e os 4 marcos não mudam. Defeito achado no caminho: o gerador só tentava a pisada do CENTRO da faixa —
   com a faixa larga (sem a IT 08), o U deixava de caber e a frase saía "faltam ."; agora tenta as pisadas aceitas do
   centro para fora.
+- **Escada de emergência da garagem pelo gerador (16/12).** Em cada subsolo, a reta sai de `gerarEscadas` (forma
+  `RETA`, largura mínima a da escada do núcleo, nas regras do lugar — `EntradaDoPredio.regras` chega a
+  `lancarSubsolos`). Antes era uma reta do comprimento do eixo da U do núcleo (6,745 m), com a pisada esticada a ~42 cm;
+  agora 4,528 m (16 pisadas de 283 mm). Se a reta passar do lance máximo, o patamar entra no meio (os vértices do
+  eixo vêm do gerador). Nenhuma reta atende = pendência SEM_SOLUCAO "desenhe-a à mão", sem caixa nem escada.
+  Marcos: a caixa fica 2,2 m mais curta — R8 −4 m² (1 subsolo), R12 −8 m² (2), rota de fuga do subsolo mais curta
+  (R12 pior 56,9 → 50,8 m), menos placas/luminárias/extintor e um furo de compatibilização a menos (uma parede da
+  caixa saiu do caminho de um tubo).

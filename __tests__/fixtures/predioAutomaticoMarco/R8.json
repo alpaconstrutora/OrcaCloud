@@ -1,5 +1,5 @@
 {
-  "modelo": "e6f76acc295be1836de8230f1449407a9dab5259da3f72138af9defb9105a8bd",
+  "modelo": "23ccd1c642e64e75c4c4b1e8d76cc40649a4ad4837025d52490b2cd373b489a5",
   "unidades": "5f228917bcb3aee5f02aa4964ec86fa55d03b67a463ed425efada7f131b42505",
   "pavimentos": 11,
   "copias": 6,
@@ -9,7 +9,7 @@
   "nucleos": 2,
   "estruturas": 763,
   "quadros": 45,
-  "terminais": 4086,
+  "terminais": 4080,
   "trechosDeAgua": 2488,
   "agua": {
     "pontos": 85,
@@ -85,7 +85,7 @@
     "divisao": "A-2",
     "grupo": "A",
     "alturaM": 21,
-    "areaM2": 6842,
+    "areaM2": 6838,
     "exigidas": [
       "Acesso de viatura na edificação",
       "Segurança estrutural contra incêndio",
@@ -172,10 +172,10 @@
       }
     ],
     "equipamentos": {
-      "EXTINTOR": 13,
-      "PLACA": 33,
-      "LUMINARIA_EMERGENCIA": 25,
-      "Alimentação da luminária de emergência": 25
+      "EXTINTOR": 12,
+      "PLACA": 32,
+      "LUMINARIA_EMERGENCIA": 23,
+      "Alimentação da luminária de emergência": 23
     },
     "hidrantes": {
       "tipo": 1,

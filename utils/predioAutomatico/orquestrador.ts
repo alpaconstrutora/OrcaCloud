@@ -260,7 +260,7 @@ export function planejarPredio(desenho: BlueprintModel, entrada: EntradaDoPredio
     try {
       // PE9: a garagem desta torre sob a de outra torre do estudo (a Torre B do Garden) — a saída de veículos é por lá.
       const saidaPelaOutraTorre = abaixoDaRua && (desenho.blocos ?? []).some((o) => o.uso === 'GARAGEM' && o.id !== blocoDoSubsolo.id && garagemLancada(desenho, o).length > 0);
-      subsolos = lancarSubsolos(ctx, base, blocoDoSubsolo, terreo?.levelId ?? mont.tipoLevelId, hip, { salaTecnicaDoCondominio: terreoDeApartamentosPedido || abaixoDaRua, terreoSoLeitura: abaixoDaRua, saidaPelaOutraTorre });
+      subsolos = lancarSubsolos(ctx, base, blocoDoSubsolo, terreo?.levelId ?? mont.tipoLevelId, hip, { salaTecnicaDoCondominio: terreoDeApartamentosPedido || abaixoDaRua, terreoSoLeitura: abaixoDaRua, saidaPelaOutraTorre, regras: entrada.regras });
       pendencias.push(...subsolos.pendencias);
       if (abaixoDaRua && subsolos.salaTecnica) {
         const st = subsolos.salaTecnica;

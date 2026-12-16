@@ -3,7 +3,7 @@ import React from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
-import { Layers, Box, Loader2, ChevronDown, ChevronRight, Maximize2, Star, Pencil, ArrowUp, ArrowDown, ClipboardList, Database } from 'lucide-react';
+import { Layers, Box, Loader2, ChevronDown, ChevronRight, Maximize2, Star, Pencil, ArrowUp, ArrowDown, ClipboardList, Database, AlertTriangle } from 'lucide-react';
 import { BudgetEntry, SinapiItem, SinapiType, CompositionComponent } from '../types';
 import ActionIconButton from './ui/ActionIconButton';
 import { InlineDisclosureMenu } from './ui/inline-disclosure-menu';
@@ -309,7 +309,17 @@ export const BudgetRow: React.FC<BudgetRowProps> = ({
                 </td>
 
                 <td className={`${TD} text-center text-sm text-gray-500`}>
-                    {unidadesPossiveis && unidadesPossiveis.length > 1 && onUpdateUnidade && !isLocked ? (
+                    {/* C4 de materiais-em-composicoes (16/12/2026): entrou na unidade da Planta, sem preço, até alguém conferir. */}
+                    {item.unidadeDiferenteDaComposicao ? (
+                        <span
+                            data-testid="unidade-diferente-da-composicao"
+                            title={`Unidade diferente da composição, que é cotada em ${item.unidadeDiferenteDaComposicao.unidade}: a linha entrou na unidade da Planta, sem o preço da composição — confira o preço.`}
+                            className="inline-flex items-center gap-1 font-medium text-amber-700"
+                        >
+                            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                            {unidadeNaTela}
+                        </span>
+                    ) : unidadesPossiveis && unidadesPossiveis.length > 1 && onUpdateUnidade && !isLocked ? (
                         <select
                             aria-label={`Unidade do item ${codigoDoItem}`}
                             title={informada ? `1 ${informada.unidade} = ${fator.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} ${informada.unidadeBase} — o orçamento grava em ${informada.unidadeBase}` : 'Lançar em outra unidade (equivalência cadastrada em Composições)'}

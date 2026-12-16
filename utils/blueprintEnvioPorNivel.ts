@@ -28,6 +28,7 @@ import type { BudgetEntry, SinapiItem } from '../types';
 import { mesmaUnidade } from './blueprintTrocaNoOrcamento';
 import { comFator, familiaDaLinha, prefixoDoEstudo, type MapeamentoOrcamento, type UnidadeResolvida } from './blueprintBudget';
 import type { LinhaDoLevantamento, NivelDoLevantamento } from './blueprintLevantamento';
+import { valorDaCamada, type CamadaDoEnvio, type EscolhaDeUnidade, type UnidadeDiferente } from './blueprintCamadasNoEnvio';
 
 /** O nível de uma linha que já está no orçamento. `ELEMENTO` = o "por elemento" antigo de uma medida que não é de ambiente. */
 export type NivelNoOrcamento = NivelDoLevantamento | 'ELEMENTO';
@@ -51,7 +52,7 @@ export interface LinhaDoEnvio {
   nivel: NivelDoLevantamento;
   chave: string | null;
   local: string;
-  partes: readonly { linha: Pick<LinhaDoLevantamento, 'ref' | 'valor' | 'formula'>; fracao: number }[];
+  partes: readonly { linha: Pick<LinhaDoLevantamento, 'ref' | 'valor' | 'formula'> & { variaveis?: LinhaDoLevantamento['variaveis'] }; fracao: number }[];
   /** Torre, pavimento, unidade e ambiente quando a linha é de um só; vazio no Global. */
   onde: OndeDaLinha;
 }
@@ -63,6 +64,10 @@ export interface MapeamentoDoEnvio {
   conversao: UnidadeResolvida;
   /** Os elementos que o filtro de ambientes deixa entrar; `null` = sem filtro (todos). */
   refs: string[] | null;
+  /** C4 (materiais-em-composicoes): a composição de uma camada do modelo — mede cada parede na grandeza da camada. */
+  camada?: CamadaDoEnvio;
+  /** C4: a grandeza da Planta não é a unidade da composição — sem a resposta da pessoa (`escolhasDeUnidade`), não sai. */
+  unidadeDiferente?: UnidadeDiferente;
 }
 
 export interface ContextoDoEnvio {
@@ -75,6 +80,8 @@ export interface ContextoDoEnvio {
   mapeamentos: readonly Pick<MapeamentoOrcamento, 'id' | 'medida'>[];
   /** O nível mais fino de cada medida no levantamento — para dizer se o "por elemento" antigo era por ambiente. */
   alcance: ReadonlyMap<string, NivelDoLevantamento>;
+  /** C4: a resposta à unidade diferente, por mapeamento (a tela pergunta antes de enviar). */
+  escolhasDeUnidade?: ReadonlyMap<string, EscolhaDeUnidade>;
 }
 
 const MARCA: Partial<Record<NivelDoLevantamento, string>> = { TORRE: 'torre~', PAVIMENTO: 'pav~', UNIDADE: 'un~' };
@@ -160,14 +167,30 @@ export function lancamentosDaLinha(linha: LinhaDoEnvio, ctx: ContextoDoEnvio): B
     if (e.mapeamento.medida !== linha.medida) continue;
     const filtro = e.refs ? new Set(e.refs) : null;
     const partes = filtro ? linha.partes.filter((p) => filtro.has(p.linha.ref)) : linha.partes;
-    const valor = partes.reduce((s, p) => s + p.linha.valor * p.fracao, 0);
+    const valor = partes.reduce((s, p) => s + (e.camada ? valorDaCamada(p.linha, e.camada) : p.linha.valor) * p.fracao, 0);
     if (Math.abs(valor) < 1e-9) continue;
-    const q = comFator(e.conversao, valor);
-    const base = partes.length === 1 ? (partes[0].linha.formula ?? linha.rotuloDaMedida) : `soma de ${partes.length} elementos`;
-    const u = e.conversao.unidadeInformada;
+    // C4: unidade diferente da composição — só com a resposta da pessoa. A equivalência converte como no de-para; na
+    // unidade da Planta, a linha leva a quantidade medida, a unidade da Planta e preço zero, marcada até alguém conferir.
+    let conversao = e.conversao;
+    let item = e.item;
+    let naUnidadeDaPlanta = false;
+    if (e.unidadeDiferente) {
+      const escolha = ctx.escolhasDeUnidade?.get(e.mapeamento.id);
+      if (escolha === 'EQUIVALENCIA' && e.unidadeDiferente.equivalencia) conversao = e.unidadeDiferente.equivalencia;
+      else if (escolha === 'PLANTA') {
+        item = { ...e.item, unit: e.unidadeDiferente.unidadeDaPlanta, price: 0 };
+        naUnidadeDaPlanta = true;
+      } else continue;
+    }
+    const q = comFator(conversao, valor);
+    const base = e.camada
+      ? `${partes.length === 1 ? 'uma parede' : `soma de ${partes.length} paredes`} · camada ${e.camada.indice + 1}${e.camada.medirEm === 'VOLUME' ? ' (área × espessura)' : e.camada.medirEm === 'COMPRIMENTO' ? ' (comprimento)' : ' (área da face)'}`
+      : partes.length === 1 ? (partes[0].linha.formula ?? linha.rotuloDaMedida) : `soma de ${partes.length} elementos`;
+    const u = conversao.unidadeInformada;
     out.push({
       id: idDoEnvio(ctx.studyId, e.mapeamento.id, linha.nivel, linha.chave),
-      sinapiItem: e.item,
+      sinapiItem: item,
+      ...(naUnidadeDaPlanta ? { unidadeDiferenteDaComposicao: { unidade: e.item.unit } } : {}),
       phase: e.mapeamento.phase,
       group: e.mapeamento.budget_group,
       discipline: 'Planta Inteligente',
@@ -183,7 +206,8 @@ export function lancamentosDaLinha(linha: LinhaDoEnvio, ctx: ContextoDoEnvio): B
           elementos: partes.length,
           valor: NUM.format(valor),
           snapshot: ctx.snapshotId,
-          ...(u ? { fator: e.conversao.fator, equivalencia: `1 ${u.unidade} = ${e.conversao.fator} ${u.unidadeBase}` } : {}),
+          ...(u ? { fator: conversao.fator, equivalencia: `1 ${u.unidade} = ${conversao.fator} ${u.unidadeBase}` } : {}),
+          ...(naUnidadeDaPlanta ? { unidadeDaComposicao: e.item.unit } : {}),
         },
         result: q.quantity,
         justification: ctx.procedencia,
@@ -191,6 +215,29 @@ export function lancamentosDaLinha(linha: LinhaDoEnvio, ctx: ContextoDoEnvio): B
     });
   }
   return out;
+}
+
+/**
+ * C4: a resposta que o orçamento já guarda para cada camada com unidade diferente — a linha marcada "na unidade da
+ * Planta" ou convertida pela equivalência. "Atualizar para esta versão" segue a mesma resposta sem perguntar de novo.
+ */
+export function escolhasDoOrcamento(orcamento: readonly BudgetEntry[], ctx: Pick<ContextoDoEnvio, 'studyId' | 'envio'>): Map<string, EscolhaDeUnidade> {
+  const diferentes = new Set(ctx.envio.filter((e) => e.unidadeDiferente).map((e) => e.mapeamento.id));
+  const out = new Map<string, EscolhaDeUnidade>();
+  if (diferentes.size === 0) return out;
+  for (const e of orcamento) {
+    const lido = lerLinhaDoDePara(String(e.id), ctx.studyId);
+    if (!lido || !diferentes.has(lido.mapeamentoId) || out.has(lido.mapeamentoId)) continue;
+    if (e.unidadeDiferenteDaComposicao) out.set(lido.mapeamentoId, 'PLANTA');
+    else if (e.unidadeInformada) out.set(lido.mapeamentoId, 'EQUIVALENCIA');
+  }
+  return out;
+}
+
+/** C4: as camadas com unidade diferente que as linhas marcadas enviariam e ainda não têm resposta — a tela pergunta. */
+export function unidadesAPerguntar(linhas: readonly Pick<LinhaDoEnvio, 'medida'>[], ctx: Pick<ContextoDoEnvio, 'envio' | 'escolhasDeUnidade'>): MapeamentoDoEnvio[] {
+  const medidas = new Set(linhas.map((l) => l.medida));
+  return ctx.envio.filter((e) => e.unidadeDiferente && medidas.has(e.mapeamento.medida) && !ctx.escolhasDeUnidade?.has(e.mapeamento.id));
 }
 
 const igual = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -334,13 +381,17 @@ export function aplicarPorId(
     const id = String(e.id);
     const nova = novas.get(id);
     if (nova) {
-      const { location: _l, unidadeInformada: _u, trocadoNoOrcamento: t, ...daPessoa } = e;
+      const { location: _l, unidadeInformada: _u, unidadeDiferenteDaComposicao: _ud, trocadoNoOrcamento: t, ...daPessoa } = e;
       const item = !!t?.item && mesmaUnidade(e.sinapiItem?.unit, nova.sinapiItem?.unit);
       if (t?.item && !item) trocasDesfeitas++;
       const trocado = { ...(item ? { item: true } : {}), ...(t?.etapa ? { etapa: true } : {}) };
+      // C4: a linha "na unidade da Planta" entra sem preço; o preço que alguém conferiu e digitou nela fica ao atualizar.
+      const precoConferido =
+        !!nova.unidadeDiferenteDaComposicao && !!e.unidadeDiferenteDaComposicao && !!e.sinapiItem?.isOverride && mesmaUnidade(e.sinapiItem.unit, nova.sinapiItem?.unit);
       budget.push({
         ...daPessoa,
         ...nova,
+        ...(precoConferido ? { sinapiItem: { ...nova.sinapiItem, price: e.sinapiItem.price, isOverride: true } } : {}),
         ...(item ? { sinapiItem: e.sinapiItem } : {}),
         ...(t?.etapa ? { group: e.group, phase: e.phase, ...(e.subPhase ? { subPhase: e.subPhase } : {}) } : {}),
         ...(Object.keys(trocado).length > 0 ? { trocadoNoOrcamento: trocado } : {}),

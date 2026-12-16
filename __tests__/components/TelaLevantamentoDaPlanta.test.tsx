@@ -57,7 +57,7 @@ import { TelaLevantamentoDaPlanta } from '../../components/TelaLevantamentoDaPla
 import { ConfirmProvider } from '../../components/ui/confirm';
 
 const LEV: Levantamento = {
-  versao: 'levantamento-1',
+  versao: 'levantamento-2',
   pavimentos: [{ uid: 'p0', nome: 'Térreo', elevacaoMm: 0, situacao: { tipo: 'SEM_TORRE' } }],
   torres: [
     { id: 'tA', nome: 'Torre A' },
@@ -83,6 +83,7 @@ const PREVIA = {
   contexto: { studyId: 'std-1', snapshotId: 'snap-3', revision: 3 },
   procedencia: 'Gerado da planta "Planta Teste", versão 3.',
   mapeamentos: [{ id: 'm1', medida: 'PISO', active: true, item_code: '87251' }],
+  mapeamentosDasCamadas: [],
   envio: [{ mapeamento: { id: 'm1', medida: 'PISO', phase: 'Pisos', budget_group: 'Acabamentos' }, item: PISO_CERAMICO, conversao: { dimensao: 'M2', fator: 1 }, refs: null }],
   cobertura: {
     linhas: [
@@ -305,6 +306,77 @@ describe('TelaLevantamentoDaPlanta', () => {
     await waitFor(() => expect(aplicar).toHaveBeenCalledTimes(1));
     expect(vinculosDasLinhas).not.toHaveBeenCalled();
     expect((aplicar.mock.calls[0] as unknown as [{ por: BudgetEntry[] }])[0].por.map((e) => e.id)).toEqual(['bp:std-1:m1:total']);
+  });
+
+  describe('C4 — camadas do modelo de parede (materiais-em-composicoes)', () => {
+    const ALV = { code: 'C-ALV', description: 'Alvenaria sintética', unit: 'M3', price: 10 };
+    const comParede = (comComposicao: boolean) => {
+      const lev = LEV as unknown as { medidas: unknown[]; linhas: unknown[] };
+      garantir.mockResolvedValue({
+        ...lev,
+        medidas: [
+          ...lev.medidas,
+          { medida: 'PAREDE~Interna 14', rotulo: 'Parede · Interna 14', dimensao: 'M2', total: 10, nivel: 'PAVIMENTO', motivo: 'x' },
+          { medida: 'PAREDE~Sem composição', rotulo: 'Parede · Sem composição', dimensao: 'M2', total: 5, nivel: 'PAVIMENTO', motivo: 'x' },
+        ],
+        linhas: [
+          ...lev.linhas,
+          { medida: 'PAREDE~Interna 14', ref: 'w1', rotulo: 'Parede 4,00 m', valor: 10, formula: 'x', variaveis: { comprimentoM: 4, camadas: 1, camada1: 'I-BLOCO', camada1Mm: 140, externaADireita: 0 }, pavimento: 'p0', torres: [], motivoDaTorre: 'SEM_TORRE', unidade: null, ambiente: null },
+          { medida: 'PAREDE~Sem composição', ref: 'w2', rotulo: 'Parede 2,00 m', valor: 5, formula: 'x', variaveis: {}, pavimento: 'p0', torres: [], motivoDaTorre: 'SEM_TORRE', unidade: null, ambiente: null },
+        ],
+      });
+      preverLancamentos.mockResolvedValue({
+        ...PREVIA,
+        mapeamentosDasCamadas: comComposicao ? [{ id: 'cmp~t1~0', medida: 'PAREDE~Interna 14' }] : [],
+        envio: [
+          ...PREVIA.envio,
+          ...(comComposicao
+            ? [{
+                mapeamento: { id: 'cmp~t1~0', medida: 'PAREDE~Interna 14', phase: '', budget_group: 'Camadas de parede' },
+                item: ALV,
+                conversao: { dimensao: 'M2', fator: 1 },
+                refs: null,
+                camada: { indice: 0, medirEm: 'AREA', camadasDoModelo: [{ codigo: 'I-BLOCO', mm: 140 }] },
+                unidadeDiferente: { unidadeDaPlanta: 'M2', equivalencia: null },
+              }]
+            : []),
+        ],
+      });
+    };
+    const adicionarParede = async () => {
+      await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Selecionar Parede · Interna 14 · Toda a obra' })).toBeInTheDocument());
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Parede · Interna 14 · Toda a obra' }));
+      await userEvent.click(within(screen.getByRole('region', { name: 'Ações nas linhas marcadas' })).getByRole('button', { name: 'Adicionar ao orçamento' }));
+    };
+
+    it('a medida do modelo só aparece com composição; unidade diferente pergunta, e "na unidade da Planta" entra sem preço e marcada', async () => {
+      comParede(true);
+      const { aplicar } = montar({ budget: [] });
+      await adicionarParede();
+      expect(screen.queryByText('Parede · Sem composição')).toBeNull();
+      expect(await screen.findByText('Unidade diferente da composição')).toBeInTheDocument();
+      // Sem equivalência cadastrada, a opção fica visível, desligada, dizendo por quê.
+      expect(screen.getByRole('button', { name: /Usar a equivalência/ })).toBeDisabled();
+      await userEvent.click(screen.getByRole('button', { name: /Enviar na unidade da Planta/ }));
+      await waitFor(() => expect(aplicar).toHaveBeenCalledTimes(1));
+      const [linha] = (aplicar.mock.calls[0] as unknown as [{ por: BudgetEntry[] }])[0].por;
+      expect(linha).toMatchObject({ id: 'bp:std-1:cmp~t1~0:total', quantity: 10, sinapiItem: { code: 'C-ALV', unit: 'M2', price: 0 }, unidadeDiferenteDaComposicao: { unidade: 'M3' } });
+    });
+
+    it('Cancelar a pergunta não envia nada', async () => {
+      comParede(true);
+      const { aplicar } = montar({ budget: [] });
+      await adicionarParede();
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancelar o envio' }));
+      expect(aplicar).not.toHaveBeenCalled();
+    });
+
+    it('sem composição em nenhuma camada, a medida do modelo não aparece', async () => {
+      comParede(false);
+      montar({ budget: [] });
+      await waitFor(() => expect(linhasDeDado()).toHaveLength(2));
+      expect(screen.queryByText('Parede · Interna 14')).toBeNull();
+    });
   });
 
   it('orçamento Fechado: as ações ficam desligadas e dizem por quê', async () => {

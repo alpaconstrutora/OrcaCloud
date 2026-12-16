@@ -95,6 +95,12 @@ export interface BudgetEntry {
      * levantamento. So esta linha muda (o de-para da organizacao nao); "Atualizar para esta versao" mantem o trocado.
      */
     trocadoNoOrcamento?: { item?: boolean; etapa?: boolean };
+    /**
+     * Planta Inteligente (C4 de materiais-em-composicoes, 16/12/2026): a linha entrou na unidade da PLANTA, que nao e a
+     * da composicao, e SEM preco ate alguem conferir (a pessoa escolheu "Enviar na unidade da Planta"). `unidade` = a da
+     * composicao no catalogo.
+     */
+    unidadeDiferenteDaComposicao?: { unidade: string };
     calculationMemory?: {
         formula?: string;
         variables?: Record<string, number | string>;

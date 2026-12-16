@@ -25,6 +25,7 @@ import { ROTULO_DO_ESTADO, type Cobertura } from './blueprintCoberturaOrcamento'
 import type { Levantamento, LinhaDoLevantamento, NivelDoLevantamento } from './blueprintLevantamento';
 import { NIVEIS_DO_LEVANTAMENTO } from './blueprintLevantamento';
 import type { MapeamentoDoEnvio, OndeDaLinha, SituacaoDoEnvio } from './blueprintEnvioPorNivel';
+import { modeloDaMedida } from './blueprintCamadasNoEnvio';
 
 export type SituacaoNoOrcamento = 'SEM_ITEM' | 'UNIDADE_INCOMPATIVEL' | SituacaoDoEnvio | 'NIVEL_INDISPONIVEL';
 
@@ -86,10 +87,13 @@ export function deParaDasMedidas({
   levantamento,
   cobertura,
   envio,
+  divergencias = [],
 }: {
   levantamento: Pick<Levantamento, 'medidas'>;
   cobertura: Pick<Cobertura, 'linhas'>;
   envio: readonly Pick<MapeamentoDoEnvio, 'mapeamento' | 'item'>[];
+  /** C4: as recusas das camadas dos modelos de parede (composição fora do catálogo), pela medida do modelo. */
+  divergencias?: readonly { medida: string; motivo: string }[];
 }): Map<string, DeParaDaMedida> {
   const out = new Map<string, DeParaDaMedida>();
   const cob = new Map(cobertura.linhas.map((l) => [l.medidaId, l]));
@@ -99,6 +103,12 @@ export function deParaDasMedidas({
       const itens = new Map<string, string | null>();
       for (const e of doEnvio) if (!itens.has(e.item.code)) itens.set(e.item.code, e.item.description ?? null);
       out.set(m.medida, { estado: 'COM_ITEM', detalhe: '', itens: [...itens].map(([codigo, descricao]) => ({ codigo, descricao })) });
+      continue;
+    }
+    if (modeloDaMedida(m.medida) !== null) {
+      // Medida de modelo de parede (C4): o item é a composição de cada camada, escolhida no modelo — não há de-para.
+      const motivos = divergencias.filter((d) => d.medida === m.medida).map((d) => d.motivo);
+      out.set(m.medida, { estado: 'SEM_ITEM', detalhe: motivos.join(' ') || 'Nenhuma camada deste modelo tem composição.', itens: [] });
       continue;
     }
     const c = cob.get(m.medida);

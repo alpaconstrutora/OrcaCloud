@@ -156,4 +156,15 @@ o kernel não muda nesta parte.
   Gravado em `composicoesDasCamadas` nas propriedades do modelo, alinhado às camadas (anda junto ao subir/descer/
   excluir), só quando alguma camada tem composição e fora da assinatura do tipo. Sem kernel. Atenção para a C4: a
   parede pode ter as camadas INVERTIDAS em relação ao modelo (`camadasOrientadas`) — casar pelo modelo, não pelo
-  índice cru. Próximo: C4.
+  índice cru (PR #1143).
+- 16/12/2026: C4 — `levantamento-2`: medida por modelo de parede (`PAREDE~<nome>`), uma linha por parede NOVA com a
+  área da face, o comprimento e as camadas da parede; cada camada com composição vira mapeamento `cmp~<tipo>~<camada>`
+  do envio por nível (`utils/blueprintCamadasNoEnvio.ts`) — m² = área da face, m³ = área × espessura DA camada na
+  parede (casada pela sequência da parede; simétrica/mexida = lado de fora), m = comprimento. A tela só mostra a
+  medida do modelo com composição. Unidade diferente: pergunta antes de enviar ("Usar a equivalência" — desligada com
+  o motivo quando não há; "Enviar na unidade da Planta" — sem preço, marca `unidadeDiferenteDaComposicao` em âmbar no
+  orçamento; "Enviar as N…"; Cancelar não envia); a resposta fica no orçamento e "Atualizar" a segue, mantendo o
+  preço conferido. Sem contagem dupla: a parede de modelo com composição sai do de-para de área/volume de parede, e a
+  camada com composição sai das linhas de insumo por camada ("Itens do desenho"). **Fora da C4:** piso, forro e
+  revestimento (o modelo está no ambiente, não no quantitativo) e laje/cobertura (sem quantidade por camada no kernel)
+  — a composição escolhida no modelo dessas famílias ainda não vai ao orçamento. Próximo: C5.

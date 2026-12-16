@@ -27,6 +27,10 @@
  * Os andares COPIADOS do tipo entram sozinhos: a cópia viva tem as peças dela no modelo, com uid próprio.
  *
  * Puro: quem lê o Empreendimento e grava a versão é `services/blueprintSnapshotLevantamentoService.ts` (F1.2).
+ *
+ * C4 de `docs/planos/2026-12-16-materiais-em-composicoes.md` (16/12/2026, levantamento-2): uma medida por MODELO de
+ * parede (`PAREDE~<nome>`), uma linha por parede nova desenhada com ele — a área da face, o comprimento e as camadas
+ * da parede. É dela que sai cada camada com composição (`utils/blueprintCamadasNoEnvio.ts`).
  */
 import { computeQuantities, pointInPolygon, type BlueprintModel, type Point, type Quantitativos } from './blueprintKernel';
 import { MEDIDAS, medir, type Dimensao, type ExtrasDaGeracao, type ValorMedido } from './blueprintBudget';
@@ -35,9 +39,11 @@ import { situacoesDosPavimentos, situacaoDoPavimento, type SituacaoDoPavimento, 
 import { torresDoPavimentoDoModelo, unidadesDasEtiquetas, type ParteDaTorre, type TorresDoPavimento } from './blueprintTorresDosAmbientes';
 import { torreDaPeca, type ContextoDasTorres, type MotivoDaTorre } from './blueprintTorreDaPeca';
 import { unidadeNoPavimento } from './blueprintUnidadesDoPredio';
+import { ladoExterno } from './blueprintModelosDeComposicao';
+import { medidaDoModeloDeParede, modeloDaMedida, variaveisDaParede } from './blueprintCamadasNoEnvio';
 
 /** Muda quando a regra muda: a versão gravada com outra regra é recalculada (F1.2). */
-export const VERSAO_DO_LEVANTAMENTO = 'levantamento-1';
+export const VERSAO_DO_LEVANTAMENTO = 'levantamento-2';
 
 export type NivelDoLevantamento = 'GLOBAL' | 'TORRE' | 'PAVIMENTO' | 'UNIDADE' | 'AMBIENTE';
 export const NIVEIS_DO_LEVANTAMENTO: readonly NivelDoLevantamento[] = ['GLOBAL', 'TORRE', 'PAVIMENTO', 'UNIDADE', 'AMBIENTE'];
@@ -315,6 +321,39 @@ export function levantamentoDaVersao(
       });
     }
     medidas.push({ ...resumo, nivel: 'GLOBAL', motivo: 'É do terreno ou da obra inteira: a soma dos pavimentos não dá o total.' });
+  }
+
+  // ── C4: uma medida por modelo de parede (as paredes NOVAS desenhadas com ele) ──
+  const paredePorUid = new Map(model.walls.map((w) => [w.uid, w]));
+  const porModelo = new Map<string, LinhaDoLevantamento[]>();
+  for (const p of quant.paredes) {
+    const w = paredePorUid.get(p.uid);
+    const peca = indice.get(p.uid);
+    if (p.fase !== 'NOVO' || !p.modelo || p.camadas.length === 0 || !w || !peca) continue;
+    const medida = medidaDoModeloDeParede(p.modelo);
+    const linha = linhaDoElemento(
+      medida,
+      {
+        ref: p.uid,
+        rotulo: `Parede ${p.comprimentoM.toFixed(2)} m`,
+        valor: p.areaFaceLiquidaM2,
+        formula: 'comprimento × altura − aberturas',
+        variaveis: variaveisDaParede(p.comprimentoM, p.camadas, ladoExterno(model, w) === 'DIREITA'),
+      },
+      peca,
+    );
+    porModelo.set(medida, [...(porModelo.get(medida) ?? []), linha]);
+  }
+  for (const [medida, daMedida] of [...porModelo].sort(([a], [b]) => a.localeCompare(b))) {
+    linhas.push(...daMedida);
+    medidas.push({
+      medida,
+      rotulo: `Parede · ${modeloDaMedida(medida)}`,
+      dimensao: 'M2',
+      total: r6(daMedida.reduce((s, l) => s + l.valor, 0)),
+      nivel: 'PAVIMENTO',
+      motivo: 'A peça não é de um ambiente só: chega ao pavimento e à torre.',
+    });
   }
 
   // ── As unidades que aparecem, com o número do andar ──────────────────────

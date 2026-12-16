@@ -1686,6 +1686,11 @@ export function gerarLancamentosDeCamadas(
   ctx: ContextoGeracao,
   /** Equivalência de unidades (21/11/2026). */
   equivalencias: EquivalenciasPorItem = new Map(),
+  /**
+   * C4 de materiais-em-composicoes (16/12/2026): as camadas (`uid#índice na parede`) que vão pela COMPOSIÇÃO do modelo
+   * de parede — saem daqui, senão o bloco iria como insumo e de novo dentro da composição.
+   */
+  cobertas: ReadonlySet<string> = new Set(),
 ): ResultadoGeracao {
   const entries: BudgetEntry[] = [];
   const divergencias: Divergencia[] = [];
@@ -1695,7 +1700,7 @@ export function gerarLancamentosDeCamadas(
     `(hash ${ctx.snapshotHash.slice(0, 12)}). Política ${quant.policy.version}, ` +
     `kernel ${quant.kernelVersion || '—'}.`;
 
-  for (const m of quant.totais.porMaterial ?? []) {
+  for (const m of cobertas.size > 0 ? porMaterialSem(quant, cobertas) : (quant.totais.porMaterial ?? [])) {
     // Camada sem material escolhido. Não é erro — desenhar antes de decidir o
     // material é o fluxo normal —, mas some do orçamento, e sumir calado é o que
     // não pode: o volume existe no desenho e não apareceria em lugar nenhum.
@@ -1772,6 +1777,24 @@ export function gerarLancamentosDeCamadas(
   }
 
   return { entries, divergencias };
+}
+
+/** O `totais.porMaterial` do kernel refeito sem as camadas `cobertas` — a mesma soma (paredes NOVAS), a mesma ordem. */
+function porMaterialSem(quant: Quantitativos, cobertas: ReadonlySet<string>): NonNullable<Quantitativos['totais']['porMaterial']> {
+  const materiais = new Map<string, NonNullable<Quantitativos['totais']['porMaterial']>[number]>();
+  for (const p of quant.paredes) {
+    if (p.fase !== 'NOVO') continue;
+    for (const c of p.camadas) {
+      if (cobertas.has(`${p.uid}#${c.indice}`)) continue;
+      const chave = `${c.itemCode}\n${c.funcao}`;
+      const atual = materiais.get(chave);
+      if (atual) {
+        atual.volumeM3 += c.volumeM3;
+        atual.areaFaceM2 += c.areaFaceM2;
+      } else materiais.set(chave, { itemCode: c.itemCode, descricao: c.descricao, funcao: c.funcao, volumeM3: c.volumeM3, areaFaceM2: c.areaFaceM2 });
+    }
+  }
+  return [...materiais.values()].sort((a, b) => a.itemCode.localeCompare(b.itemCode) || a.funcao.localeCompare(b.funcao));
 }
 
 /**

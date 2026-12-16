@@ -60,6 +60,10 @@ import {
   resolverUnidadeDaMedida,
 } from '../utils/blueprintBudget';
 import type { MapeamentoDoEnvio } from '../utils/blueprintEnvioPorNivel';
+import { MEDIDAS_COBERTAS_PELAS_CAMADAS, camadasCobertas, camadasNoEnvio } from '../utils/blueprintCamadasNoEnvio';
+import { composicoesDoModelo, camadasDoModelo, ladoExterno } from '../utils/blueprintModelosDeComposicao';
+import { listElementTypes } from './blueprintElementTypeService';
+import type { TipoDoCatalogo } from '../utils/blueprintCatalogoDeTipos';
 import {
   POLITICA_PADRAO,
   computeQuantities,
@@ -258,6 +262,11 @@ export interface PreviaOrcamento extends ResultadoGeracao {
    * monta as linhas por nível — sem refazer a trava nem o filtro numa segunda regra.
    */
   envio: MapeamentoDoEnvio[];
+  /**
+   * C4 (materiais-em-composicoes): os mapeamentos das camadas com composição dos modelos de parede (`cmp~…`), com item
+   * achado ou não — a tela casa por eles as linhas do orçamento com a medida do modelo. Os que geram linha estão em `envio`.
+   */
+  mapeamentosDasCamadas: { id: string; medida: string }[];
   /** O texto de procedência das linhas desta versão. */
   procedencia: string;
 }
@@ -346,6 +355,15 @@ export async function preverLancamentos(
   const quant = computeQuantities(model, policy, snapshot.kernel_version);
 
   const mapeamentos = await listMappings(snapshot.organization_id);
+  // C4 (materiais-em-composicoes): os modelos de parede da organização, com a composição de cada camada. Sem eles o
+  // orçamento segue sem as camadas por composição — dito no console.
+  let tiposDeParede: TipoDoCatalogo[] = [];
+  try {
+    tiposDeParede = await listElementTypes(snapshot.organization_id, 'PAREDE');
+  } catch (e) {
+    console.warn('[camadas do modelo] orçamento sem as composições das camadas (modelos indisponíveis):', e);
+  }
+  const codigosDasCamadas = tiposDeParede.flatMap((t) => composicoesDoModelo(t.propriedades, camadasDoModelo(t.propriedades).length).flatMap((c) => (c ? [c.codigo] : [])));
   // E9.2: as composições por peça da organização do estudo. Sem a tabela (migration
   // ausente) o orçamento segue sem elas — dito no console, nunca em silêncio.
   let composicoes: ComposicaoDePeca[] = [];
@@ -361,6 +379,7 @@ export async function preverLancamentos(
   // todos em "não encontrado no catálogo".
   const itens = await resolverItens([
     ...mapeamentos.map((m) => m.item_code),
+    ...codigosDasCamadas,
     ...codigosDoQuantitativo(quant, composicoes),
     // Guarda-corpo por peças (10/12/2026): o código do material de cada peça.
     ...codigosDasPecasDeGuardaCorpo(model),
@@ -395,7 +414,14 @@ export async function preverLancamentos(
   const extras = await extrasDaVersao(snapshotId, study.id, model, quant);
 
   const doDePara = gerarLancamentos(quant, resolvidos, contexto, { ...extras, equivalencias });
-  const dasCamadas = gerarLancamentosDeCamadas(quant, itens, contexto, equivalencias);
+  // C4: a camada que vai pela composição do modelo sai das linhas de insumo por camada (o bloco dentro da composição).
+  const paredePorUid = new Map(model.walls.map((w) => [w.uid, w]));
+  const externaADireita = (uid: string) => {
+    const w = paredePorUid.get(uid);
+    return !!w && ladoExterno(model, w) === 'DIREITA';
+  };
+  const dasCamadas = gerarLancamentosDeCamadas(quant, itens, contexto, equivalencias, camadasCobertas(quant.paredes, tiposDeParede, externaADireita));
+  const camadasDosModelos = camadasNoEnvio(tiposDeParede, itens, equivalencias);
   const dosAcabamentos = gerarLancamentosDeAcabamentos(quant, itens, contexto, equivalencias);
   const dosGuardaCorpos = gerarLancamentosDeGuardaCorpos(quant, itens, contexto, equivalencias);
   // Modelos de parede (13/12/2026): a peça estrutural com material vira linha pelo código (m³); o de-para a deixa de fora.
@@ -434,6 +460,7 @@ export async function preverLancamentos(
       ...dosComponentes.divergencias,
       ...dasPartesDasEscadas.divergencias,
       ...dasInstalacoes.divergencias,
+      ...camadasDosModelos.divergencias,
     ],
   };
 
@@ -450,6 +477,10 @@ export async function preverLancamentos(
     equivalencias,
   );
 
+  // C4: a parede de um modelo com composição nas camadas sai do de-para de área e volume de parede — a composição da
+  // camada já a orça, e somar os dois contaria a mesma parede duas vezes. O de-para segue para as paredes sem modelo.
+  const paredesPelaComposicao = new Set(quant.paredes.filter((p) => p.modelo && camadasDosModelos.modelosComComposicao.has(p.modelo)).map((p) => p.uid));
+
   const envio: MapeamentoDoEnvio[] = [];
   for (const { mapeamento: m, item } of resolvidos) {
     const def = MEDIDA_POR_ID.get(m.medida);
@@ -457,15 +488,24 @@ export async function preverLancamentos(
     const conversao = resolverUnidadeDaMedida(item, [def.dimensao], equivalencias);
     if (!conversao) continue;
     const filtro = m.filtro_ambiente ?? [];
-    envio.push({
-      mapeamento: m,
-      item,
-      conversao,
-      refs: filtro.length > 0 ? medir(quant, m.medida, filtro, { ...extras, equivalencias }).map((v) => v.ref) : null,
-    });
+    let refs = filtro.length > 0 ? medir(quant, m.medida, filtro, { ...extras, equivalencias }).map((v) => v.ref) : null;
+    if (paredesPelaComposicao.size > 0 && MEDIDAS_COBERTAS_PELAS_CAMADAS.has(m.medida)) {
+      refs = (refs ?? medir(quant, m.medida, [], { ...extras, equivalencias }).map((v) => v.ref)).filter((r) => !paredesPelaComposicao.has(r));
+    }
+    envio.push({ mapeamento: m, item, conversao, refs });
   }
+  envio.push(...camadasDosModelos.envio);
 
-  return { ...resultado, contexto, totalEstimado, cobertura, mapeamentos, envio, procedencia: procedenciaDaGeracao(quant, contexto) };
+  return {
+    ...resultado,
+    contexto,
+    totalEstimado,
+    cobertura,
+    mapeamentos,
+    envio,
+    mapeamentosDasCamadas: camadasDosModelos.mapeamentos,
+    procedencia: procedenciaDaGeracao(quant, contexto),
+  };
 }
 
 /**

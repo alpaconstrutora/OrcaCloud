@@ -523,3 +523,14 @@ describe('Local da linha (F4 dos 5 níveis): coluna, filtro e agrupar por torre/
         expect((alcas[0] as HTMLButtonElement).disabled).toBe(true);
     });
 });
+
+describe('C4 de materiais-em-composicoes: linha na unidade da Planta', () => {
+    it('a unidade fica em âmbar e diz a da composição; a linha sem marca segue normal', () => {
+        const marcada: BudgetEntry = { ...makeEntry('1'), sinapiItem: { ...makeEntry('1').sinapiItem, unit: 'M2', price: 0 }, unidadeDiferenteDaComposicao: { unidade: 'M3' } };
+        const { container } = renderEditor([marcada, makeEntry('2')]);
+        const marcas = within(container).getAllByTestId('unidade-diferente-da-composicao');
+        expect(marcas).toHaveLength(1);
+        expect(marcas[0]).toHaveTextContent('M2');
+        expect(marcas[0].getAttribute('title')).toMatch(/cotada em M3.*unidade da Planta/);
+    });
+});

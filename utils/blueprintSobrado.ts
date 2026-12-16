@@ -26,6 +26,7 @@ import { HIPOTESES_PILARES_PADRAO, idsPrevistosDeEstrutura, pilaresExistentesNoN
 import { alturaDaViga, HIPOTESES_VIGAS_PADRAO, type HipotesesDeVigas } from './blueprintVigasLajesAutomaticas';
 import { HIPOTESES_DE_GUARDA_CORPO_PADRAO, protecoesDaEscada } from './blueprintGuardaCorpo';
 import { gerarEscadas, type AreaDaEscada } from './blueprintGeradorDeEscada';
+import type { Regra } from './blueprintRegras';
 import { usoDoNome, type Programa, type UsoDoAmbiente } from './blueprintPrograma';
 import type { AmbienteGerado, Retangulo } from './blueprintGerador';
 
@@ -769,23 +770,23 @@ export function pavimentoComNucleo(
 const mm2 = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 
 /** As escadas em U do gerador (com patamar e o acesso de uma largura junto do corredor) numa caixa do núcleo. */
-function escadasEmU(model: BlueprintModel, levelId: ObjectId, area: AreaDaEscada, hip: HipotesesDoSobrado) {
-  return gerarEscadas(model, { levelId, area, larguraMinMm: hip.larguraDaEscadaMm, comAcesso: true, formas: ['U'] }).candidatos;
+function escadasEmU(model: BlueprintModel, levelId: ObjectId, area: AreaDaEscada, hip: HipotesesDoSobrado, regras?: readonly Regra[]) {
+  return gerarEscadas(model, { levelId, area, larguraMinMm: hip.larguraDaEscadaMm, comAcesso: true, formas: ['U'], ...(regras ? { regras } : {}) }).candidatos;
 }
 
 /**
  * F4b (16/12/2026): o núcleo do tamanho da escada. A escada em U do GERADOR (patamar na virada, acesso de uma largura
- * na partida e na chegada, as regras da semente) para um andar de `andarMm`, numa caixa folgada; o núcleo é o que ela
+ * na partida e na chegada, as regras do lugar da planta — a semente sem elas) para um andar de `andarMm`, numa caixa folgada; o núcleo é o que ela
  * ocupa mais a parede, na malha de 5 cm. As medidas das hipóteses são o MÍNIMO: o núcleo só cresce. `cresceu` diz o
  * quanto (para as decisões do plano); `null` = coube nas hipóteses.
  */
-export function nucleoParaAEscada(hip: HipotesesDoSobrado, andarMm: number): { hip: HipotesesDoSobrado; cresceu: string | null } {
+export function nucleoParaAEscada(hip: HipotesesDoSobrado, andarMm: number, regras?: readonly Regra[]): { hip: HipotesesDoSobrado; cresceu: string | null } {
   const m = applyBatch(emptyModel(), [
     { type: 'AddLevel', name: 'Baixo', elevationMm: 0, defaultHeightMm: andarMm },
     { type: 'AddLevel', name: 'Cima', elevationMm: andarMm, defaultHeightMm: andarMm },
   ]).model;
   const folga = { origem: point(0, 0), anguloGraus: 0, comprimentoMm: 4 * andarMm, larguraMm: 3 * hip.larguraDaEscadaMm };
-  const c = escadasEmU(m, m.levels[0].id, folga, hip)[0];
+  const c = escadasEmU(m, m.levels[0].id, folga, hip, regras)[0];
   if (!c) return { hip, cresceu: null };
   const naMalha = (x: number) => Math.ceil(x / 50) * 50;
   const fundo = Math.max(hip.nucleoProfundidadeMm, naMalha(c.ocupacao.comprimentoMm + hip.paredeDoNucleoMm));
@@ -807,11 +808,11 @@ export function nucleoParaAEscada(hip: HipotesesDoSobrado, andarMm: number): { h
  * FACHADA junto do corredor — o primeiro lance ao longo da fachada, a virada (patamar) no outro extremo, o segundo
  * lance na metade de dentro, chegando ao patamar de cima, sobre o corredor. `null` = a U não cabe no núcleo.
  */
-export function comandoDaEscada(model: BlueprintModel, levelId: ObjectId, n: NucleoDaEscada, hip: HipotesesDoSobrado = HIPOTESES_DO_SOBRADO_PADRAO): Command | null {
+export function comandoDaEscada(model: BlueprintModel, levelId: ObjectId, n: NucleoDaEscada, hip: HipotesesDoSobrado = HIPOTESES_DO_SOBRADO_PADRAO, regras?: readonly Regra[]): Command | null {
   const r = n.ret;
   const meiaParede = hip.paredeDoNucleoMm / 2;
   const area: AreaDaEscada = { origem: point(r.x0 + meiaParede, r.y0 + meiaParede), anguloGraus: 0, comprimentoMm: r.x1 - r.x0 - 2 * meiaParede, larguraMm: r.y1 - r.y0 - 2 * meiaParede };
-  const todas = escadasEmU(model, levelId, area, hip);
+  const todas = escadasEmU(model, levelId, area, hip, regras);
   if (!todas.length) return null;
   const chave = (c: (typeof todas)[number]) => `${c.espelhos}|${c.pisoMm}|${c.larguraMm}|${c.lances.join('+')}`;
   const melhores = todas.filter((c) => chave(c) === chave(todas[0]));

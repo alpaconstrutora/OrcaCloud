@@ -292,7 +292,7 @@ export function planejarOSobrado(ctx: ContextoDaCasa): PlanoDaCasa | undefined {
     if (terraco?.comodo) decisoes.push(`3 pavimentos: a janela de ${terraco.comodo} para o terraço virou porta de correr (o 2º sem porta para o terraço).`);
     const exata = implantacao.alinhadaAoDesenho;
     // F4b: a escada pelo gerador de escadas, dentro do núcleo (que `nucleoParaAEscada` já dimensionou para ela).
-    const escada = comandoDaEscada(ctx.m, T, nucleo, hip.sobrado);
+    const escada = comandoDaEscada(ctx.m, T, nucleo, hip.sobrado, ctx.entrada.regras ?? undefined);
     if (!escada || escada.type !== 'AddEscada') throw new Error(`a escada em U não coube no núcleo da escada (${f2(hip.sobrado.nucleoLarguraMm / 1000)} × ${f2(hip.sobrado.nucleoProfundidadeMm / 1000)} m)`);
     n += aplicar([
       ...comandosLocaisNoMundo(pt.comandos, q, exata),
@@ -312,8 +312,8 @@ export function planejarOSobrado(ctx: ContextoDaCasa): PlanoDaCasa | undefined {
           ? { nivelId: G, retangulo: retDoSegundo, porta: pg.porta?.vizinho ?? null, terracoM2: Math.round((((retDoPrimeiro ?? rl).x1 - (retDoPrimeiro ?? rl).x0) * ((retDoPrimeiro ?? rl).y1 - (retDoPrimeiro ?? rl).y0) - (retDoSegundo.x1 - retDoSegundo.x0) * (retDoSegundo.y1 - retDoSegundo.y0)) / 1e4) / 100 }
           : null,
     };
-    // A escada se confere pelas regras do escopo ESCADA (IT 08 e NBR 9050 na semente), as mesmas do painel dela.
-    for (const r of avaliarRegrasDaEscada(ctx.m, ctx.m.stairs[ctx.m.stairs.length - 1], REGRAS_SEMENTE)) {
+    // A escada se confere pelas regras do escopo ESCADA do lugar da planta, as mesmas do painel dela.
+    for (const r of avaliarRegrasDaEscada(ctx.m, ctx.m.stairs[ctx.m.stairs.length - 1], ctx.entrada.regras ?? REGRAS_SEMENTE)) {
       if (r.estado === 'VIOLADA') pendencias.push({ grupo: 'VERIFICACAO', texto: `Escada: ${fraseDoResultado(r)}` });
     }
   } catch (e) {

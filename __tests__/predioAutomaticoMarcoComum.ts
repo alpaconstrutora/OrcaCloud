@@ -27,6 +27,7 @@ import { volumesDasPecasDeClimatizacao } from '../utils/blueprintRede';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyBatch, conflitosDoModelo, contornoDaEscada, contornoDaVaga, emptyModel, pegadaEmPlanta, point, polygonArea, recorteComum, sha256, snapshotHash, type BlueprintModel, type Command, type Point } from '../utils/blueprintKernel';
+import { regrasDoLugar } from '../utils/blueprintRegras';
 import { planejarPredioDoPedido } from '../utils/blueprintPredioAutomatico';
 import { ROTULO_DO_DESVIO } from '../utils/predioAutomatico/esgoto';
 import { modelosDoCatalogo } from '../utils/blueprintSelecaoClimatizacao';
@@ -36,6 +37,9 @@ import { MATERIAIS_SEMENTE } from '../utils/blueprintMateriais';
 import { divisasDoLote, medirTerreno, RECUOS_ZERO } from '../utils/blueprintTerreno';
 import { medirMassa, ZONA_DA_MASSA_VAZIA } from '../utils/blueprintMassa';
 import { distribuirProduto, produtoSemente } from '../utils/blueprintProduto';
+
+/** F5 do gerador de escadas (16/12/2026): os marcos são prédios de Minas — a IT 08 vale (sem lugar, só a semente). */
+export const REGRAS_DE_MG = regrasDoLugar({ cidade: null, uf: 'MG' });
 
 const GRAVAR = process.env.GRAVAR_MARCO_PREDIO === '1';
 const MEDIO = produtoSemente('RESIDENCIAL_MEDIO');
@@ -75,7 +79,7 @@ function predio(c: Caso) {
   ]).model;
   const massa = medirMassa(m, { terreno: medirTerreno(divisasDoLote(m.boundaries)), limites: m.boundaries, recuosBase: RECUOS_ZERO, zona: ZONA_DA_MASSA_VAZIA });
   const doBloco = distribuirProduto(m, massa, MEDIO).blocos.find((x) => x.blocoId === m.blocos![0].id)!;
-  const plano = planejarPredioDoPedido({ original: m, entrada: { blocoId: m.blocos![0].id, produto: MEDIO, doBloco, rotacaoNorteDeg: null, climatizacao: CLIMATIZACAO }, hip: {} });
+  const plano = planejarPredioDoPedido({ original: m, entrada: { blocoId: m.blocos![0].id, produto: MEDIO, doBloco, rotacaoNorteDeg: null, climatizacao: CLIMATIZACAO, regras: REGRAS_DE_MG }, hip: {} });
   return { garagem: plano.resumo.garagem, model: plano.resultado, unidadesPorAndar: plano.resumo.unidadesPorAndar, plantas: plano.resumo.plantas?.unidades ?? 0, agua: plano.resumo.agua, esgoto: plano.resumo.esgoto, pluvial: plano.resumo.pluvial, incendio: plano.resumo.incendio, pavimentos: plano.resumo.pavimentos, compatibilizacao: plano.resumo.compatibilizacao };
 }
 

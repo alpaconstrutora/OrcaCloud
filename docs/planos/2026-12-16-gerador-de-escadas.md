@@ -171,11 +171,13 @@ Exemplo para o teste:
   - `blueprintSobrado.comandoDaEscada` e o pavimento tipo chamam o gerador.
   - Sonda das casas automáticas: a escada continua cabendo no núcleo; se não couber, o núcleo cresce, e isso fica
     dito no PR.
-- **F5 — Cambuí** (quando o usuário enviar o código).
-  - Transcrever os artigos de escada em `docs/normas/cambui/`.
-  - Criar o conjunto "Cambuí" na Legislação da org: pela tela, ou por mim com autorização explícita para gravar
-    no banco.
-  - O gerador passa a respeitá-lo sem mudar código.
+- **F5 — Cambuí.** Redesenhada em 16/12 (ver Andamento): a lei tem LUGAR. Decisão do usuário: "o melhor lugar é na
+  planta inteligente, aba Mapa Regulatório, e deve valer para todas as plantas de Cambuí; o mesmo para os bombeiros,
+  deve valer para todas as plantas de Minas".
+  - F5a: as leis com lugar no código (IT 08 → MG; LC 14/2020 → Cambuí/MG), o lugar da planta, os geradores e a tela
+    Legislação recebem as regras do lugar.
+  - F5b: sub-aba "Legislação" no Mapa Regulatório (cada lei, onde vale, as regras) e o "Vale para" das regras da
+    organização.
 
 ## Verificação
 
@@ -311,3 +313,22 @@ Exemplo para o teste:
     fuga dos andares altos cresce (a U real é mais longa que a reta curta irregular), todos os andares seguem atendidos.
   - **Pendente:** a escada de emergência da garagem (código da garagem, não mexido aqui) sai com piso de 42 cm e viola
     Blondel e a NBR 9050 — passar pelo gerador numa próxima fase.
+- **F5a — a lei do lugar.** Leitura do código de Cambuí (16/12): a LC 12/2020 (Plano Diretor) e a LC 13/2020 (uso e
+  ocupação) não têm regra de escada de edificação (só escadarias de logradouro e degraus de calçada); a regra está no
+  Código de Edificações, LC 14/2020 — transcrita em `docs/normas/cambui/lc14-2020-escadas.txt`. Decisões:
+  - **`LEGISLACAO`** (em `blueprintRegras.ts`): cada lei transcrita com o lugar onde vale (`valePara`: Brasil, UF ou
+    cidade/UF) e o arquivo da transcrição; `legislacaoDoLugar.test.ts` relê toda transcrição. A IT 08 SAIU da semente
+    (vale só em MG); a semente é o que vale em qualquer lugar (genérico + NBR).
+  - **Cambuí (LC 14/2020):** Art. 57 I em TODA escada (espelho ≤ 19 cm, piso ≥ 27 cm, 62 ≤ 2E+P ≤ 64 — "ressalvadas
+    as normas das coletivas": na coletiva a IT e a NBR valem junto); Anexo VI, uso comum ≥ 1,20 m; Anexo III,
+    privativa ≥ 0,80 m; Art. 56, elevador acima de 11 m (regra de PAVIMENTO, `cota > 11`). Só transcritos, sem
+    regra: helicoidal, guarda-corpo 0,90 m, pé-direito 2,30 m, passagem sob a escada 2,10 m.
+  - **O lugar da planta** (`lugarDaPlanta`): a cidade escolhida no Mapa Regulatório (catálogo da zona) ou a da ficha
+    do empreendimento, com a UF do MESMO endereço; sem cidade, a UF da ficha. Sem lugar, só a semente — a tela
+    Legislação diz "cidade não definida: leis municipais e estaduais não avaliadas"; nunca supõe MG.
+  - **`regrasDoLugar`** é a lista única: tela Legislação, painel da escada, "Gerar escada", casa (`EntradaDaCasa.regras`
+    — a escada e a conferência) e prédio (`EntradaDoPredio.regras` → montagem do tipo → `escadaNaCaixa`). O conjunto
+    da organização entra pelo texto `municipio` de `blueprint_rule_sets` ("" = todas, "MG", "Cambuí/MG"); texto sem
+    UF não vale (não dá para conferir) — sem migration.
+  - Os marcos do prédio são de MG (`REGRAS_DE_MG` na fixture): a escada sai igual. A casa não muda (A-1 é isenta da
+    IT 08). Em Cambuí a escada de uso comum passa de 1,10 a 1,20 m; caixa de 1,15 m: "faltam 5 cm de largura".

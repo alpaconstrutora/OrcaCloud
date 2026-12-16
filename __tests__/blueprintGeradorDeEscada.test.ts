@@ -9,7 +9,10 @@
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, medirEscada, point, pointInPolygon, type BlueprintModel, type Command } from '../utils/blueprintKernel';
 import { areaDaCaixa, areaDoAmbiente, caixaDoAmbienteNoPonto, copiaDaEscada, escadaNaCaixa, gerarEscadas, type AreaDaEscada } from '../utils/blueprintGeradorDeEscada';
-import { avaliarRegrasDaEscada, REGRAS_SEMENTE } from '../utils/blueprintRegras';
+import { avaliarRegrasDaEscada, regrasDoLugar } from '../utils/blueprintRegras';
+
+/** F5 (16/12/2026): o exemplo do plano é uma planta de Minas — IT 08 + NBR 9050 (sem lugar, só a semente). */
+const REGRAS_MG = regrasDoLugar({ cidade: null, uf: 'MG' });
 import { larguraExigida } from '../utils/blueprintSaidasIncendio';
 
 function doisPavimentos(alturaMm: number): { model: BlueprintModel; terreo: string } {
@@ -30,7 +33,7 @@ describe('gerador de escadas · o exemplo do plano', () => {
   // piso NBR 28–32. n = 17 → E = 176,47; P válido = 280…287 (Blondel 632,9…639,9): o centro é 283 ou 284.
   // 3,50 × 2,50 só comporta o U: a reta pede 16 × 283 = 4,53 m; o L, 11 pisadas num dos lados (> 3,50 com o patamar).
   const { model, terreo } = doisPavimentos(3000);
-  const r = gerarEscadas(model, { levelId: terreo, area: area(3500, 2500), protecao: 'NE' });
+  const r = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: area(3500, 2500), protecao: 'NE' });
 
   it('o retângulo curto só comporta o U, e o melhor é conforme', () => {
     expect(r.alturaMm).toBe(3000);
@@ -57,7 +60,7 @@ describe('gerador de escadas · o exemplo do plano', () => {
       expect(cabe(med.contorno, area(3500, 2500))).toBe(true);
       expect(med.degraus).toBe(c.espelhos);
       expect(med.lances.map((l) => l.degraus)).toEqual(c.lances);
-      expect(avaliarRegrasDaEscada(m, e, REGRAS_SEMENTE).filter((x) => x.estado === 'VIOLADA' && x.regra.severidade === 'ERRO')).toEqual([]);
+      expect(avaliarRegrasDaEscada(m, e, REGRAS_MG).filter((x) => x.estado === 'VIOLADA' && x.regra.severidade === 'ERRO')).toEqual([]);
     }
   });
 
@@ -69,10 +72,34 @@ describe('gerador de escadas · o exemplo do plano', () => {
   });
 });
 
+describe('gerador de escadas · a lei do lugar (F5)', () => {
+  const CAMBUI = regrasDoLugar({ cidade: 'Cambuí', uf: 'MG' });
+  // Reta de 6,00 × 1,15 m, H = 3,00: em BH a IT 08 aceita 1,10 m de largura; em Cambuí a escada de uso comum pede 1,20
+  // (LC 14/2020, Anexo VI) — não cabe, e o gerador diz quanto falta de largura.
+  it('escada de uso comum: 1,10 m em BH, 1,20 m em Cambuí; na caixa estreita, diz quanto falta', () => {
+    const { model, terreo } = doisPavimentos(3000);
+    const bh = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: area(6000, 1150), protecao: 'NE' });
+    expect(bh.candidatos[0]?.larguraMm).toBe(1100);
+    const cambui = gerarEscadas(model, { regras: CAMBUI, levelId: terreo, area: area(6000, 1150), protecao: 'NE' });
+    expect(cambui.candidatos).toEqual([]);
+    expect(cambui.faltando).toMatch(/faltam 5 cm de largura/);
+    const larga = gerarEscadas(model, { regras: CAMBUI, levelId: terreo, area: area(6000, 1500), protecao: 'NE' });
+    expect(larga.candidatos[0].larguraMm).toBe(1200);
+  });
+
+  it('sem lugar, a IT 08 não entra: a escada sai pela semente (NBR 9050)', () => {
+    const { model, terreo } = doisPavimentos(3000);
+    const r = gerarEscadas(model, { levelId: terreo, area: area(6000, 1500), protecao: 'NE' });
+    expect(r.candidatos.length).toBeGreaterThan(0);
+    const e = r.candidatos[0];
+    expect(e.espelhoMm * 2 + e.pisoMm).toBeLessThanOrEqual(650);
+  });
+});
+
 describe('gerador de escadas · forma, largura e altura', () => {
   it('área comprida: a reta aparece e fica à frente (menos patamares)', () => {
     const { model, terreo } = doisPavimentos(3000);
-    const r = gerarEscadas(model, { levelId: terreo, area: area(6000, 1500), protecao: 'NE' });
+    const r = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: area(6000, 1500), protecao: 'NE' });
     expect(r.candidatos[0].forma).toBe('RETA');
     expect(r.candidatos[0].lances).toEqual([17]);
   });
@@ -80,7 +107,7 @@ describe('gerador de escadas · forma, largura e altura', () => {
   it('lance acima de 3,70 m ganha patamar (IT 08 5.7.3.2)', () => {
     // H = 4,50: 26 espelhos de 173 mm — um lance só passaria dos 3,70 m. A reta sai em dois lances (13 + 13) com patamar.
     const { model, terreo } = doisPavimentos(4500);
-    const r = gerarEscadas(model, { levelId: terreo, area: area(10000, 1500), protecao: 'NE' });
+    const r = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: area(10000, 1500), protecao: 'NE' });
     expect(r.candidatos.length).toBeGreaterThan(0);
     for (const c of r.candidatos) expect(c.lances.length).toBeGreaterThanOrEqual(2);
     expect(r.candidatos[0].forma).toBe('RETA');
@@ -89,7 +116,7 @@ describe('gerador de escadas · forma, largura e altura', () => {
 
   it('nada cabe: nenhum candidato, e diz quanto falta', () => {
     const { model, terreo } = doisPavimentos(3000);
-    const r = gerarEscadas(model, { levelId: terreo, area: area(2000, 2000), protecao: 'NE' });
+    const r = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: area(2000, 2000), protecao: 'NE' });
     expect(r.candidatos).toEqual([]);
     expect(r.faltando).toMatch(/faltam \d+ cm de comprimento/);
   });
@@ -100,14 +127,14 @@ describe('gerador de escadas · forma, largura e altura', () => {
     let m = applyBatch(model, [w(-500, -500, 7000, -500), w(7000, -500, 7000, 4000), w(7000, 4000, -500, 4000), w(-500, 4000, -500, -500)]).model;
     m = applyCommand(m, { type: 'NameSpace', spaceId: m.spaces[0].id, name: 'Estar 101' }).model;
     m = applyCommand(m, { type: 'AddUnidade', numero: '101', labelIds: [m.labels.find((l) => l.name === 'Estar 101')!.id] }).model;
-    const r = gerarEscadas(m, { levelId: terreo, area: area(6000, 3000) });
+    const r = gerarEscadas(m, { regras: REGRAS_MG, levelId: terreo, area: area(6000, 3000) });
     expect(r.candidatos[0].larguraMm).toBe(800);
   });
 
   it('a população que pede 3 unidades de passagem alarga a escada (IT 08 5.4)', () => {
     const { model, terreo } = doisPavimentos(3000);
     const exigida = larguraExigida(100, 'A-2', 'escada').larguraMm; // 3 UP = 1650
-    const r = gerarEscadas(model, { levelId: terreo, area: area(8000, 4000), protecao: 'NE', populacao: { pessoas: 100, divisao: 'A-2' } });
+    const r = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: area(8000, 4000), protecao: 'NE', populacao: { pessoas: 100, divisao: 'A-2' } });
     expect(r.candidatos.length).toBeGreaterThan(0);
     for (const c of r.candidatos) expect(c.larguraMm).toBeGreaterThanOrEqual(exigida);
   });
@@ -115,7 +142,7 @@ describe('gerador de escadas · forma, largura e altura', () => {
   it('área girada: os pontos saem no sistema do desenho', () => {
     // A mesma área 3,50 × 2,50, girada 90° com o canto em (10000, 0): o eixo x da área é o y do desenho.
     const { model, terreo } = doisPavimentos(3000);
-    const r = gerarEscadas(model, { levelId: terreo, area: { origem: point(10000, 0), anguloGraus: 90, comprimentoMm: 3500, larguraMm: 2500 }, protecao: 'NE' });
+    const r = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: { origem: point(10000, 0), anguloGraus: 90, comprimentoMm: 3500, larguraMm: 2500 }, protecao: 'NE' });
     expect(r.candidatos.length).toBeGreaterThan(0);
     for (const p of r.candidatos[0].comando.pontos) {
       expect(p.x).toBeLessThanOrEqual(10000);
@@ -170,7 +197,7 @@ describe('gerador de escadas · a caixa vinda da tela (F3)', () => {
     expect(mesmosCantos(cantos(a), anel)).toBe(true);
     // E o gerador acha escada nela, dentro do anel.
     const { model, terreo } = doisPavimentos(3000);
-    const r = gerarEscadas(model, { levelId: terreo, area: a, protecao: 'NE' });
+    const r = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: a, protecao: 'NE' });
     expect(r.candidatos.length).toBeGreaterThan(0);
   });
 
@@ -214,7 +241,7 @@ describe('gerador de escadas · acesso na partida e na chegada (F4a)', () => {
   // isso a U encostava a partida e a chegada na parede (conferência de 16/12: dava para chegar só atravessando a parede).
   const { model, terreo } = doisPavimentos(3000);
   const caixa = area(4600, 2400);
-  const r = gerarEscadas(model, { levelId: terreo, area: caixa, comAcesso: true });
+  const r = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: caixa, comAcesso: true });
 
   it('há escada, e diante da partida e depois da chegada sobra uma faixa livre da largura, dentro da caixa', () => {
     expect(r.candidatos.length).toBeGreaterThan(0);
@@ -234,8 +261,8 @@ describe('gerador de escadas · acesso na partida e na chegada (F4a)', () => {
   });
 
   it('a mesma caixa sem acesso (os dois cantos): a escada pode ocupá-la inteira, como no plano', () => {
-    const sem = gerarEscadas(model, { levelId: terreo, area: area(3500, 2500), protecao: 'NE' });
-    const com = gerarEscadas(model, { levelId: terreo, area: area(3500, 2500), protecao: 'NE', comAcesso: true });
+    const sem = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: area(3500, 2500), protecao: 'NE' });
+    const com = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: area(3500, 2500), protecao: 'NE', comAcesso: true });
     expect(sem.candidatos.length).toBeGreaterThan(0);
     expect(com.candidatos).toEqual([]);
     expect(com.faltando).toMatch(/faltam/);
@@ -245,9 +272,9 @@ describe('gerador de escadas · acesso na partida e na chegada (F4a)', () => {
 describe('gerador de escadas · só as formas pedidas (F4b)', () => {
   it('formas: [U] devolve só escadas em U, mesmo onde a reta e a L caberiam', () => {
     const { model, terreo } = doisPavimentos(2900);
-    const todas = gerarEscadas(model, { levelId: terreo, area: area(8000, 3000), larguraMinMm: 1000 });
+    const todas = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: area(8000, 3000), larguraMinMm: 1000 });
     expect(new Set(todas.candidatos.map((c) => c.forma)).size).toBeGreaterThan(1);
-    const r = gerarEscadas(model, { levelId: terreo, area: area(8000, 3000), larguraMinMm: 1000, formas: ['U'] });
+    const r = gerarEscadas(model, { regras: REGRAS_MG, levelId: terreo, area: area(8000, 3000), larguraMinMm: 1000, formas: ['U'] });
     expect(r.candidatos.length).toBeGreaterThan(0);
     expect(r.candidatos.every((c) => c.forma === 'U')).toBe(true);
   });

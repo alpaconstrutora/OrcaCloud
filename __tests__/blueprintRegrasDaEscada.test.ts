@@ -9,7 +9,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
-import { alvosDoEscopo, avaliarRegras, avaliarRegrasDaEscada, ESCOPOS_DA_REGRA, problemasDaRegra, REGRAS_SEMENTE } from '../utils/blueprintRegras';
+import { alvosDoEscopo, avaliarRegras, avaliarRegrasDaEscada, ESCOPOS_DA_REGRA, problemasDaRegra, regrasDoLugar } from '../utils/blueprintRegras';
+
+/** F5 (16/12/2026): a IT 08 é lei de Minas — estes casos são de uma planta de MG (sem lugar, só a semente). */
+const REGRAS_MG = regrasDoLugar({ cidade: null, uf: 'MG' });
 
 /** Térreo em 0 e Pavimento 1 em 2920 (pé-direito 2800 + laje 120). */
 function doisPavimentos(): { model: BlueprintModel; terreo: string } {
@@ -34,7 +37,7 @@ function emUnidade(campos: Partial<Extract<Command, { type: 'AddEscada' }>>): Bl
 }
 
 const violadas = (m: BlueprintModel) =>
-  avaliarRegras(m, REGRAS_SEMENTE).filter((r) => r.regra.escopo === 'ESCADA' && r.estado === 'VIOLADA').map((r) => `${r.regra.fonte} ${r.regra.artigo ?? ''}`.trim());
+  avaliarRegras(m, REGRAS_MG).filter((r) => r.regra.escopo === 'ESCADA' && r.estado === 'VIOLADA').map((r) => `${r.regra.fonte} ${r.regra.artigo ?? ''}`.trim());
 
 describe('escopo ESCADA: alvo e variáveis', () => {
   it('cada escada é um alvo, com as medidas de `medirEscada` em metros', () => {
@@ -107,7 +110,7 @@ describe('semente: IT 08 do CBMMG e NBR 9050', () => {
 
   it('casa: isenta da IT 08 (IT 01, A.4.1 a) — fica a faixa de conforto da semente, como aviso', () => {
     // 17 espelhos em 1600 mm: piso 100, Blondel 443,5 — só as duas regras da casa, nenhuma da IT nem da NBR 9050.
-    const r = avaliarRegras(comEscada({ pontos: [point(0, 0), point(1600, 0)], larguraMm: 700 }), REGRAS_SEMENTE).filter((x) => x.regra.escopo === 'ESCADA' && x.estado === 'VIOLADA');
+    const r = avaliarRegras(comEscada({ pontos: [point(0, 0), point(1600, 0)], larguraMm: 700 }), REGRAS_MG).filter((x) => x.regra.escopo === 'ESCADA' && x.estado === 'VIOLADA');
     expect(r.map((x) => x.regra.id).sort()).toEqual(['sem-escada-casa-blondel', 'sem-escada-casa-espelho-piso']);
     expect(r.every((x) => x.regra.severidade === 'AVISO')).toBe(true);
     expect(violadas(comEscada({}))).toEqual([]);
@@ -129,7 +132,7 @@ describe('semente: IT 08 do CBMMG e NBR 9050', () => {
 
   it('avaliarRegrasDaEscada: só as regras da escada pedida', () => {
     const m = comEscada({ protecao: 'NE', pontos: [point(0, 0), point(1600, 0)] });
-    const r = avaliarRegrasDaEscada(m, m.stairs[0], REGRAS_SEMENTE);
+    const r = avaliarRegrasDaEscada(m, m.stairs[0], REGRAS_MG);
     expect(r.every((x) => x.regra.escopo === 'ESCADA' && x.alvoId === m.stairs[0].id)).toBe(true);
     expect(r.filter((x) => x.estado === 'VIOLADA')).toHaveLength(3);
   });

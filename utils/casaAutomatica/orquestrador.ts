@@ -441,7 +441,7 @@ export function planejarComPavimentos(original: BlueprintModel, entrada: Entrada
   const andarMm = peDireitoMm + hip.sobrado.lajeEntrePavimentosMm;
   // F4b: o núcleo do tamanho da escada do gerador (U com patamar e acesso) para este andar — as hipóteses são o mínimo.
   if (hip.pavimentos === 2 || hip.pavimentos === 3) {
-    const doNucleo = nucleoParaAEscada(hip.sobrado, andarMm);
+    const doNucleo = nucleoParaAEscada(hip.sobrado, andarMm, entrada.regras ?? undefined);
     hip.sobrado = doNucleo.hip;
     if (doNucleo.cresceu) decisoes.push(doNucleo.cresceu);
   }

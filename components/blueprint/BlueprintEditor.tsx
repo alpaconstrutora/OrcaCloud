@@ -1073,7 +1073,7 @@ import { cubDoPadrao, type CubDoPadrao } from '../../services/cubService';
 import { massaEmpreendimentoSync } from '../../services/massaEmpreendimentoSync';
 import { blueprintSnapshotProdutoService } from '../../services/blueprintSnapshotProdutoService';
 import { cenarioDeMassa, nomeSugeridoDoCenario, type ReguaDoComparador } from '../../utils/blueprintComparadorDeMassa';
-import { avaliarRegras, loteParaRegras, REGRAS_SEMENTE, zonaParaRegras, type Regra, type ResultadoDeRegra } from '../../utils/blueprintRegras';
+import { avaliarRegras, loteParaRegras, lugarDaPlanta, regrasDoLugar, zonaParaRegras, type Regra, type ResultadoDeRegra } from '../../utils/blueprintRegras';
 import { blueprintRuleSetService, type ConjuntoDeRegras } from '../../services/blueprintRuleSetService';
 import PainelGrupo from './PainelGrupo';
 import { contornoDasUnidades, quadroDeUnidades, rotuloDaUnidade, unidadePorEtiqueta } from '../../utils/blueprintUnidades';
@@ -3413,6 +3413,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   /** CONJUNTOS DE REGRAS da organização (E3.2), somados à semente. */
   const [conjuntosDeRegras, setConjuntosDeRegras] = useState<ConjuntoDeRegras[]>([]);
   const [regrasIndisponiveis, setRegrasIndisponiveis] = useState(false);
+  const [regrasCarregando, setRegrasCarregando] = useState(true);
   const recarregarRegras = useCallback(() => {
     blueprintRuleSetService
       .list(orgId)
@@ -3423,14 +3424,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       .catch(() => {
         setConjuntosDeRegras([]);
         setRegrasIndisponiveis(true);
-      });
+      })
+      .finally(() => setRegrasCarregando(false));
   }, [orgId]);
   useEffect(() => {
     recarregarRegras();
   }, [recarregarRegras]);
   const regrasDaOrganizacao = useMemo(() => conjuntosDeRegras.flatMap((c) => c.regras), [conjuntosDeRegras]);
-  // O painel da escada se confere pelas MESMAS regras da tela Legislação (semente + organização/município).
-  const regrasDaEscada = useMemo(() => [...REGRAS_SEMENTE, ...regrasDaOrganizacao], [regrasDaOrganizacao]);
   const NOME_DO_CONJUNTO_DA_ORG = 'Regras da organização';
   const salvarRegraDaOrganizacao = orgId
     ? async (regra: Regra) => {
@@ -3532,6 +3532,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const id = empreendimentoVinculado?.id || zona.empreendimentoId || empreendimentoSugerido;
     return dadosDoEmpreendimentoParaPlanta(empreendimentos.find((e) => e.id === id) ?? null);
   }, [empreendimentoVinculado, zona.empreendimentoId, empreendimentoSugerido, empreendimentos]);
+  /**
+   * F5 do gerador de escadas (16/12/2026): a LEI DO LUGAR. A planta de Cambuí vale o código de Cambuí; a de Minas, a
+   * IT 08; os conjuntos da organização, pelo "Vale para". Uma lista só para a tela Legislação, o painel da escada, o
+   * gerador de escadas, a casa e o prédio automáticos. Sem lugar: só a semente (a tela diz o que não foi avaliado).
+   */
+  const lugar = useMemo(() => lugarDaPlanta(zona.cidade, dadosDaFicha), [zona.cidade, dadosDaFicha]);
+  const regrasDaPlanta = useMemo(() => regrasDoLugar(lugar, conjuntosDeRegras), [lugar, conjuntosDeRegras]);
   /** A ZONA PARA A EXPORTAÇÃO (10/10/2026): o envelope recuado é refeito sobre o modelo publicado (`envelopesParaExportacao`). */
   const zonaParaExportacao = useMemo(
     () => ({ recuos: zona.recuos, afastamentoProgressivo: zona.afastamentoProgressivo, recuoFrenteEscalonado: zona.recuoFrenteEscalonado }),
@@ -6875,7 +6882,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     [editor.model, programaDoEstudo.programa, usosDoAmbiente.catalogo],
   );
   const resultadosDeRegras = useMemo((): ResultadoDeRegra[] => {
-    const doMotor = avaliarRegras(editor.model, [...REGRAS_SEMENTE, ...regrasDaOrganizacao], {
+    const doMotor = avaliarRegras(editor.model, regrasDaPlanta, {
       lote: loteParaRegras(terreno, limitesDoNivel),
       taxaOcupacaoPct: aproveitamento ? Math.round(aproveitamento.taxaOcupacao * 1000) / 10 : null,
       coeficiente: aproveitamento ? Math.round(aproveitamento.coeficienteAproveitamento * 100) / 100 : null,
@@ -6904,7 +6911,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     // O programa de necessidades (E4.3) entra como fonte, pelas mesmas linhas.
     const doPrograma = conferenciaDoPrograma ? linhasParaLegislacao(conferenciaDoPrograma, programaDoEstudo.programa) : [];
     return [...doMotor, ...da5410, ...doPrograma];
-  }, [editor.model, regrasDaOrganizacao, conferenciaDoPrograma, programaDoEstudo.programa, insolacaoDoNivel, zona.insolacaoMinimaH, limitesDoNivel, terreno, aproveitamento, alturaDesenhadaM, massa, envelope3d, zona.taxaOcupacaoMax, zona.coeficienteMax, zona.gabaritoAlturaMaxM, zona.gabaritoPavimentos, zona.taxaPermeabilidadeMin, zona.testadaMinimaMm, zona.areaMinimaDoLoteM2, ambientes, levelId]);
+  }, [editor.model, regrasDaPlanta, conferenciaDoPrograma, programaDoEstudo.programa, insolacaoDoNivel, zona.insolacaoMinimaH, limitesDoNivel, terreno, aproveitamento, alturaDesenhadaM, massa, envelope3d, zona.taxaOcupacaoMax, zona.coeficienteMax, zona.gabaritoAlturaMaxM, zona.gabaritoPavimentos, zona.taxaPermeabilidadeMin, zona.testadaMinimaMm, zona.areaMinimaDoLoteM2, ambientes, levelId]);
   const errosDeLegislacao = useMemo(() => resultadosDeRegras.filter((r) => r.estado === 'VIOLADA' && r.regra.severidade === 'ERRO').length, [resultadosDeRegras]);
   /**
    * SCORE (E5.2): os dezoito indicadores com explicação, pesos do navegador.
@@ -6941,7 +6948,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           model: m,
           programa: programaDoEstudo.programa,
           conferencia: programaDoEstudo.programa.itens.length > 0 ? conferirProgramaDeOutro(m, programaDoEstudo.programa) : null,
-          resultadosDeRegras: avaliarRegras(m, [...REGRAS_SEMENTE, ...regrasDaOrganizacao], {
+          resultadosDeRegras: avaliarRegras(m, regrasDaPlanta, {
             zona: { taxaOcupacaoMax: zona.taxaOcupacaoMax, coeficienteMax: zona.coeficienteMax, gabaritoAlturaMaxM: zona.gabaritoAlturaMaxM, gabaritoPavimentos: zona.gabaritoPavimentos, taxaPermeabilidadeMin: zona.taxaPermeabilidadeMin, testadaMinimaMm: zona.testadaMinimaMm, areaMinimaDoLoteM2: zona.areaMinimaDoLoteM2, insolacaoMinimaH: zona.insolacaoMinimaH },
           }),
           insolacao: { latitudeGraus: latitudeDoEstudo ?? hipotesesDeInsolacao.latitudeManual, rotacaoNorteDeg: norteDoDesenho, prismas: prismasDoEntornoDoEstudo },
@@ -6950,7 +6957,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         },
         hipotesesDaAvaliacao,
       ),
-    [programaDoEstudo.programa, regrasDaOrganizacao, zona, latitudeDoEstudo, hipotesesDeInsolacao.latitudeManual, norteDoDesenho, prismasDoEntornoDoEstudo, hipotesesDaAvaliacao],
+    [programaDoEstudo.programa, regrasDaPlanta, zona, latitudeDoEstudo, hipotesesDeInsolacao.latitudeManual, norteDoDesenho, prismasDoEntornoDoEstudo, hipotesesDaAvaliacao],
   );
   /**
    * GERADOR (E6.2): hipóteses do navegador; a entrada é o envelope do pavimento
@@ -10153,6 +10160,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         },
         curto,
         zonaDasRegras: zonaParaRegras(zona),
+        regras: regrasDaPlanta,
         rotacaoNorteDeg: norteDoDesenho,
         latitudeGraus: latitudeDoEstudo ?? hipotesesDeInsolacao.latitudeManual,
         // A cidade da zona alimenta a chuva de projeto quando a premissa pluvial não diz outra (o plano, F8).
@@ -10169,7 +10177,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       hip: hipotesesDasPremissas(p),
     };
     },
-    [casaDoEstudo.premissas, zona, hidroDoEstudo.hipoteses, topografia.selecionada, norteDoDesenho, latitudeDoEstudo, hipotesesDeInsolacao.latitudeManual, hipotesesDeCircuitos, hipotesesEletricas, caixasDePassagem, climatizacaoDoEstudo.hipoteses, modelosDeClimatizacao, biblioteca.materiais, cotaZeroDoTerrenoM],
+    [casaDoEstudo.premissas, zona, regrasDaPlanta, hidroDoEstudo.hipoteses, topografia.selecionada, norteDoDesenho, latitudeDoEstudo, hipotesesDeInsolacao.latitudeManual, hipotesesDeCircuitos, hipotesesEletricas, caixasDePassagem, climatizacaoDoEstudo.hipoteses, modelosDeClimatizacao, biblioteca.materiais, cotaZeroDoTerrenoM],
   );
   const gerarCasa = useCallback(() => {
     if (!levelId) return;
@@ -10220,10 +10228,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             pluvial: hidroDoEstudo.hipoteses.pluvial,
             // PA9a: as premissas de incêndio do estudo (o preset, a ocupação, as saídas).
             incendio: incendioDoEstudo.hipoteses,
+            // F5: as regras do lugar da planta (a escada do núcleo).
+            regras: regrasDaPlanta,
             ...(doEmpreendimentoDoPredio ? { doEmpreendimento: { torreId: doEmpreendimentoDoPredio.torreId, andares: doEmpreendimentoDoPredio.andares } } : {}),
           }
         : null,
-    [doEmpreendimentoDoPredio, fichaEmDia, blocoDoPredioId, produtoDoEstudo.produto, distribuicaoDoProduto, editor.model.georreferencia?.rotacaoNorteDeg, climatizacaoDoEstudo.hipoteses, modelosDeClimatizacao, biblioteca.materiais, zona.cidade?.name, hidroDoEstudo.hipoteses.pluvial, incendioDoEstudo.hipoteses],
+    [doEmpreendimentoDoPredio, fichaEmDia, blocoDoPredioId, produtoDoEstudo.produto, distribuicaoDoProduto, editor.model.georreferencia?.rotacaoNorteDeg, climatizacaoDoEstudo.hipoteses, modelosDeClimatizacao, biblioteca.materiais, zona.cidade?.name, hidroDoEstudo.hipoteses.pluvial, incendioDoEstudo.hipoteses, regrasDaPlanta],
   );
   /**
    * PA10a (15/11/2026): o que a entrada do prédio lê chega aos poucos (o catálogo de evaporadoras, os materiais, as
@@ -10231,12 +10241,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * "o produto ou as hipóteses mudaram depois da prévia — gere de novo" (a climatização tinha saído sem o catálogo).
    */
   const carregandoAEntradaDoPredio =
-    catalogoCarregando || biblioteca.carregando || produtoDoEstudo.carregando || climatizacaoDoEstudo.carregando || hidroDoEstudo.carregando || incendioDoEstudo.carregando;
+    catalogoCarregando || biblioteca.carregando || produtoDoEstudo.carregando || climatizacaoDoEstudo.carregando || hidroDoEstudo.carregando || incendioDoEstudo.carregando || regrasCarregando;
   const motivoParaNaoGerarOPredio = useMemo(
     () =>
       telaAberta === 'predio' && entradaDoPredio
         ? (motivoParaNaoGerarPredio(editor.model, entradaDoPredio) ??
-          (carregandoAEntradaDoPredio ? 'Carregando as premissas do estudo (o catálogo de evaporadoras, os materiais e as premissas de climatização, água e incêndio) — um instante.' : null))
+          (carregandoAEntradaDoPredio ? 'Carregando as premissas do estudo (o catálogo de evaporadoras, os materiais e as premissas de climatização, água e incêndio, as regras da legislação) — um instante.' : null))
         : null,
     [telaAberta, entradaDoPredio, editor.model, carregandoAEntradaDoPredio],
   );
@@ -13239,7 +13249,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       <PainelEscadaSelecionada
         model={editor.model}
         escada={escadaSel}
-        regras={regrasDaEscada}
+        regras={regrasDaPlanta}
         onProps={(campos) =>
           escadaSel &&
           editor.run({ type: 'SetEscadaProps', escadaId: escadaSel.id, ...campos })
@@ -13366,7 +13376,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 motivo: divisaoDoBlocoSel.ok ? null : divisaoDoBlocoSel.motivo,
                 onCriarAlternativa: async () => {
                   if (!divisaoDoBlocoSel.ok) return;
-                  const mont = montarPavimentoTipoDoBloco(editor.model, blocoSel, divisaoDoBlocoSel.divisao);
+                  const mont = montarPavimentoTipoDoBloco(editor.model, blocoSel, divisaoDoBlocoSel.divisao, {}, { regras: regrasDaPlanta });
                   await createAlternative({ studyId: study.id, organizationId: study.organization_id, fromBranchId: branchId, nome: `${blocoSel.nome} — pavimento tipo`.slice(0, 80), descricao: divisaoDoBlocoSel.divisao.decisoes.join(' '), model: mont.model });
                   await recarregarRamos();
                   setTelaAberta('alternativas');
@@ -13374,7 +13384,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 onPredioAutomatico: () => abrirPredioAutomatico(blocoSel.id),
                 onMontarAqui: async () => {
                   if (!divisaoDoBlocoSel.ok) return;
-                  const mont = montarPavimentoTipoDoBloco(editor.model, blocoSel, divisaoDoBlocoSel.divisao);
+                  const mont = montarPavimentoTipoDoBloco(editor.model, blocoSel, divisaoDoBlocoSel.divisao, {}, { regras: regrasDaPlanta });
                   editor.runBatch(mont.comandos);
                   return `Montado: ${divisaoDoBlocoSel.divisao.unidades.length} unidade(s) no pavimento tipo + ${mont.copias} cópia(s); eficiência desenhada ${mont.eficienciaDesenhadaPct ?? '—'} %.${mont.avisos.length ? ` ${mont.avisos.join(' ')}` : ''}`;
                 },
@@ -15344,6 +15354,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             <TelaLegislacao
               resultados={resultadosDeRegras}
               regrasDaOrganizacao={regrasDaOrganizacao}
+              lugar={lugar}
               nomeDoPavimento={(id) => (id ? editor.model.levels.find((l) => l.id === id)?.name ?? '—' : '—')}
               onSelecionar={(id) => {
                 selecionarEAbrir([id]);
@@ -24068,7 +24079,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           area={caixaDaEscada.area}
           comAcesso={caixaDaEscada.comAcesso ?? false}
           titulo={caixaDaEscada.titulo}
-          regras={regrasDaEscada}
+          regras={regrasDaPlanta}
           hipotesesDeGuardaCorpo={hipotesesDeGuardaCorpo}
           onAplicar={aplicarEscadaGerada}
           onFechar={() => setCaixaDaEscada(null)}

@@ -198,11 +198,7 @@ export const VARIAVEIS_DO_ESCOPO: Record<EscopoDaRegra, { nome: string; descrica
 
 const FONTE_SEMENTE = 'Código de obras genérico (semente)';
 const NBR_9050 = 'NBR 9050:2020';
-/** Os itens de escada estão transcritos em `docs/normas/incendio-mg/it08-escadas.txt` (o teste relê). */
-const IT08_MG = 'IT 08 CBMMG';
-const ESCADA_IT = "tipo == 'ESCADA' e nao casa";
 const COLETIVA = "tipo == 'ESCADA' e nao casa e nao acesso_restrito";
-const RESTRITA = "tipo == 'ESCADA' e acesso_restrito";
 const CASA = "tipo == 'ESCADA' e casa";
 
 export const REGRAS_SEMENTE: readonly Regra[] = [
@@ -241,19 +237,11 @@ export const REGRAS_SEMENTE: readonly Regra[] = [
   { id: 'sem-pav-gabarito', nome: 'Pavimento dentro do gabarito', escopo: 'PAVIMENTO', expressao: 'nao acima_do_gabarito', severidade: 'ERRO', fonte: 'Zona urbanística', descricao: 'Topo do pavimento ≤ gabarito em altura e ordem ≤ gabarito em pavimentos' },
   // Insolação e ventilação (E5.1): sol de inverno pelas janelas dos ambientes de permanência prolongada; ventilação cruzada como recomendação.
   { id: 'sem-amb-insolacao', nome: 'Sala/dormitório: insolação mínima no inverno', escopo: 'AMBIENTE', quando: "tipo == 'SALA_DORMITORIO' e area_janelas > 0", expressao: 'horas_sol_inverno >= insolacao_minima', severidade: 'ERRO', fonte: 'Zona urbanística', descricao: 'Horas de sol pelas janelas em 21/06 ≥ mínimo da zona' },
-  // ESCADA (F0 do gerador de escadas, 16/12/2026). IT 08 do CBMMG: a faixa de Blondel dela (63–64) vale também para a
-  // escada de acesso restrito (5.7.5.1 f); a restrita troca o espelho de 16–18 pelo teto de 20 cm (5.7.5.2 a, A até G)
-  // e a largura de 1,10 m pela de 80 cm. A CASA (habitação unifamiliar, A-1) é isenta da IT 08 pela IT 01 (A.4.1 a) e
-  // não é área de uso comum da NBR 9050: fica a faixa de conforto do pedido como AVISO, até o código de obras do
-  // município dizer a dele. NBR 9050: as faixas do pedido do usuário (16/12/2026) para a escada coletiva — o artigo
-  // fica em branco até o texto da norma ser conferido.
-  { id: 'it08-escada-espelho', nome: 'Escada: espelho de 16 a 18 cm', escopo: 'ESCADA', quando: COLETIVA, expressao: 'espelho >= 0.155 e espelho <= 0.185', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.1 a', descricao: 'Altura do degrau entre 16,0 e 18,0 cm, com tolerância de 0,5 cm' },
-  { id: 'it08-escada-blondel', nome: 'Escada: Blondel 63 a 64 cm', escopo: 'ESCADA', quando: ESCADA_IT, expressao: 'blondel >= 0.63 e blondel_max <= 0.64', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.1 b', descricao: '63,0 cm ≤ 2 × espelho + piso ≤ 64,0 cm' },
-  { id: 'it08-escada-lance', nome: 'Escada: lance de 3 degraus a 3,70 m', escopo: 'ESCADA', quando: ESCADA_IT, expressao: 'degraus_lance_min >= 3 e altura_lance_max <= 3.7', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.2', descricao: 'Lance com ao menos três degraus e no máximo 3,70 m de altura entre patamares' },
-  { id: 'it08-escada-largura', nome: 'Escada: largura mínima de 1,10 m', escopo: 'ESCADA', quando: COLETIVA, expressao: 'largura >= 1.1', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.4.2.1 a', descricao: 'Largura ≥ 1,10 m (2 unidades de passagem); a exigida pela população está em Saídas de incêndio' },
-  { id: 'it08-restrita-largura', nome: 'Escada privativa: largura mínima de 80 cm', escopo: 'ESCADA', quando: RESTRITA, expressao: 'largura >= 0.8', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.5.1 b', descricao: 'Escada de acesso restrito (mezanino, área privativa, até 20 pessoas): largura ≥ 80 cm' },
-  { id: 'it08-restrita-altura', nome: 'Escada privativa: até 3,70 m de altura', escopo: 'ESCADA', quando: RESTRITA, expressao: 'desnivel <= 3.7', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.5.1 a', descricao: 'Escada de acesso restrito com altura ≤ 3,70 m' },
-  { id: 'it08-restrita-espelho', nome: 'Escada privativa: espelho até 20 cm', escopo: 'ESCADA', quando: RESTRITA, expressao: 'espelho <= 0.2', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.5.2 a', descricao: 'Ocupações A até G: h ≤ 20 cm (H: 19 cm; I até M: 23 cm — ajuste na regra da organização)' },
+  // ESCADA (F0 do gerador de escadas, 16/12/2026). A IT 08 do CBMMG saiu daqui (F5, 16/12/2026): é lei de MINAS GERAIS e
+  // mora em `LEGISLACAO`, valendo só na planta de MG. A CASA (habitação unifamiliar, A-1) não é área de uso comum da
+  // NBR 9050: fica a faixa de conforto do pedido como AVISO, e o código de obras do município (quando a planta é de um
+  // município com código transcrito) soma o dele. NBR 9050: as faixas do pedido do usuário (16/12/2026) para a escada
+  // coletiva — o artigo fica em branco até o texto da norma ser conferido.
   { id: 'nbr9050-escada-espelho-piso', nome: 'Escada: espelho 16–18 cm e piso 28–32 cm', escopo: 'ESCADA', quando: COLETIVA, expressao: 'espelho >= 0.16 e espelho <= 0.18 e piso >= 0.28 e piso_max <= 0.32', severidade: 'ERRO', fonte: NBR_9050, descricao: 'Espelho entre 16 e 18 cm; piso entre 28 e 32 cm' },
   { id: 'nbr9050-escada-blondel', nome: 'Escada: Blondel 63 a 65 cm', escopo: 'ESCADA', quando: COLETIVA, expressao: 'blondel >= 0.63 e blondel_max <= 0.65', severidade: 'ERRO', fonte: NBR_9050, descricao: '63 cm ≤ 2 × espelho + piso ≤ 65 cm' },
   { id: 'sem-escada-casa-espelho-piso', nome: 'Escada da casa: espelho 16–18 cm e piso 26–32 cm', escopo: 'ESCADA', quando: CASA, expressao: 'espelho >= 0.16 e espelho <= 0.18 e piso >= 0.26 e piso_max <= 0.32', severidade: 'AVISO', fonte: FONTE_SEMENTE, descricao: 'Faixas de conforto do pedido de 16/12/2026 (o código de obras do município substitui)' },
@@ -261,6 +249,141 @@ export const REGRAS_SEMENTE: readonly Regra[] = [
   { id: 'nbr9050-rampa-inclinacao', nome: 'Rampa: inclinação até 8,33 %', escopo: 'ESCADA', quando: "tipo == 'RAMPA' e nao veicular", expressao: 'inclinacao <= 8.33', severidade: 'AVISO', fonte: NBR_9050, descricao: 'Inclinação ≤ 8,33 % (rampa de veículos segue o código de obras)' },
   { id: 'sem-amb-ventilacao-cruzada', nome: 'Sala/dormitório: ventilação cruzada', escopo: 'AMBIENTE', quando: "tipo == 'SALA_DORMITORIO'", expressao: 'ventilacao_cruzada', severidade: 'INFO', fonte: 'NBR 15575-1:2021', artigo: '11 (desempenho térmico)', descricao: 'Aberturas para fora em fachadas não paralelas' },
 ];
+
+// ─── LEGISLAÇÃO COM LUGAR (F5 do gerador de escadas, 16/12/2026) ─────────────────────────────────────────────────────
+//
+// Decisão do usuário: a lei vale onde ela vale — a IT do Corpo de Bombeiros de MG em TODA planta de Minas, o código do
+// município em toda planta do município. A semente acima é o que vale em qualquer lugar (genérico + NBR). O lugar da
+// planta é a cidade/UF da zona aplicada ou da ficha do empreendimento; SEM lugar, só a semente — a tela diz que a lei
+// do estado e do município não foi avaliada, nunca supõe MG.
+
+/** Onde uma lei vale: `null` = o Brasil inteiro; `{ uf }` = um estado; `{ uf, cidade }` = um município. */
+export type ValePara = { uf: string; cidade?: string | null } | null;
+
+/** Uma lei transcrita, com o lugar onde vale. As regras dela só entram na planta desse lugar. */
+export interface Legislacao {
+  id: string;
+  nome: string;
+  valePara: ValePara;
+  /** Onde está a transcrição (o teste relê). */
+  transcricao: string;
+  regras: readonly Regra[];
+}
+
+/** O lugar da planta: a cidade e a UF (sigla). Qualquer um pode faltar. */
+export interface LugarDaPlanta {
+  cidade: string | null;
+  uf: string | null;
+}
+
+/** Os itens de escada estão transcritos em `docs/normas/incendio-mg/it08-escadas.txt` (o teste relê). */
+const IT08_MG = 'IT 08 CBMMG';
+const ESCADA_IT = "tipo == 'ESCADA' e nao casa";
+const COLETIVA_IT = "tipo == 'ESCADA' e nao casa e nao acesso_restrito";
+const RESTRITA = "tipo == 'ESCADA' e acesso_restrito";
+
+/** Os itens de escada do Código de Edificações de Cambuí: `docs/normas/cambui/lc14-2020-escadas.txt` (o teste relê). */
+const CAMBUI_LC14 = 'Código de Edificações de Cambuí (LC 14/2020)';
+
+export const LEGISLACAO: readonly Legislacao[] = [
+  {
+    id: 'it08-cbmmg',
+    nome: 'IT 08 CBMMG — saídas de emergência',
+    valePara: { uf: 'MG' },
+    transcricao: 'docs/normas/incendio-mg/it08-escadas.txt',
+    // A faixa de Blondel da IT (63–64) vale também para a escada de acesso restrito (5.7.5.1 f); a restrita troca o
+    // espelho de 16–18 pelo teto de 20 cm (5.7.5.2 a, A até G) e a largura de 1,10 m pela de 80 cm. A CASA (A-1) é
+    // isenta da IT 08 pela IT 01 (A.4.1 a).
+    regras: [
+      { id: 'it08-escada-espelho', nome: 'Escada: espelho de 16 a 18 cm', escopo: 'ESCADA', quando: COLETIVA_IT, expressao: 'espelho >= 0.155 e espelho <= 0.185', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.1 a', descricao: 'Altura do degrau entre 16,0 e 18,0 cm, com tolerância de 0,5 cm' },
+      { id: 'it08-escada-blondel', nome: 'Escada: Blondel 63 a 64 cm', escopo: 'ESCADA', quando: ESCADA_IT, expressao: 'blondel >= 0.63 e blondel_max <= 0.64', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.1 b', descricao: '63,0 cm ≤ 2 × espelho + piso ≤ 64,0 cm' },
+      { id: 'it08-escada-lance', nome: 'Escada: lance de 3 degraus a 3,70 m', escopo: 'ESCADA', quando: ESCADA_IT, expressao: 'degraus_lance_min >= 3 e altura_lance_max <= 3.7', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.2', descricao: 'Lance com ao menos três degraus e no máximo 3,70 m de altura entre patamares' },
+      { id: 'it08-escada-largura', nome: 'Escada: largura mínima de 1,10 m', escopo: 'ESCADA', quando: COLETIVA_IT, expressao: 'largura >= 1.1', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.4.2.1 a', descricao: 'Largura ≥ 1,10 m (2 unidades de passagem); a exigida pela população está em Saídas de incêndio' },
+      { id: 'it08-restrita-largura', nome: 'Escada privativa: largura mínima de 80 cm', escopo: 'ESCADA', quando: RESTRITA, expressao: 'largura >= 0.8', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.5.1 b', descricao: 'Escada de acesso restrito (mezanino, área privativa, até 20 pessoas): largura ≥ 80 cm' },
+      { id: 'it08-restrita-altura', nome: 'Escada privativa: até 3,70 m de altura', escopo: 'ESCADA', quando: RESTRITA, expressao: 'desnivel <= 3.7', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.5.1 a', descricao: 'Escada de acesso restrito com altura ≤ 3,70 m' },
+      { id: 'it08-restrita-espelho', nome: 'Escada privativa: espelho até 20 cm', escopo: 'ESCADA', quando: RESTRITA, expressao: 'espelho <= 0.2', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.5.2 a', descricao: 'Ocupações A até G: h ≤ 20 cm (H: 19 cm; I até M: 23 cm — ajuste na regra da organização)' },
+    ],
+  },
+  {
+    id: 'cambui-lc14-2020',
+    nome: CAMBUI_LC14,
+    valePara: { uf: 'MG', cidade: 'Cambuí' },
+    transcricao: 'docs/normas/cambui/lc14-2020-escadas.txt',
+    // Art. 57 I vale para TODA escada ("ressalvadas as normas de segurança para as escadas coletivas": na coletiva a IT
+    // e a NBR, mais estreitas, valem junto). Largura: Anexo VI (uso comum) e Anexo III (privativa da unidade).
+    regras: [
+      { id: 'cambui-escada-degrau', nome: 'Escada: espelho até 19 cm, piso de 27 cm, Blondel 62 a 64 cm', escopo: 'ESCADA', quando: "tipo == 'ESCADA'", expressao: 'espelho <= 0.19 e piso >= 0.27 e blondel >= 0.62 e blondel_max <= 0.64', severidade: 'ERRO', fonte: CAMBUI_LC14, artigo: 'Art. 57, I', descricao: 'Degrau com altura ≤ 19 cm e piso ≥ 27 cm; 62 cm ≤ piso + 2 × altura ≤ 64 cm' },
+      { id: 'cambui-escada-comum-largura', nome: 'Escada de uso comum: largura mínima de 1,20 m', escopo: 'ESCADA', quando: "tipo == 'ESCADA' e nao casa e nao acesso_restrito", expressao: 'largura >= 1.2', severidade: 'ERRO', fonte: CAMBUI_LC14, artigo: 'Anexo VI', descricao: 'Escada das áreas de uso comum com dimensão mínima de 1,20 m' },
+      { id: 'cambui-escada-privativa-largura', nome: 'Escada privativa: largura mínima de 80 cm', escopo: 'ESCADA', quando: RESTRITA, expressao: 'largura >= 0.8', severidade: 'ERRO', fonte: CAMBUI_LC14, artigo: 'Anexo III', descricao: 'Escada da unidade privativa com dimensão mínima de 0,80 m' },
+      { id: 'cambui-elevador', nome: 'Elevador acima de 11 m de desnível', escopo: 'PAVIMENTO', quando: 'cota > 11', expressao: 'elevadores >= 1', severidade: 'ERRO', fonte: CAMBUI_LC14, artigo: 'Art. 56', descricao: 'Elevador obrigatório quando a circulação vertical passa de 11 m de desnível' },
+    ],
+  },
+];
+
+/** Sem acento, minúscula, sem espaço nas pontas — "Cambuí" e "CAMBUI " são a mesma cidade. */
+function semAcento(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+}
+
+/** A lei com este lugar vale na planta deste lugar? Sem UF na planta, só a lei do Brasil. */
+export function valeNoLugar(valePara: ValePara, lugar: LugarDaPlanta | null): boolean {
+  if (!valePara) return true;
+  if (!lugar?.uf || semAcento(lugar.uf) !== semAcento(valePara.uf)) return false;
+  if (!valePara.cidade) return true;
+  return !!lugar.cidade && semAcento(lugar.cidade) === semAcento(valePara.cidade);
+}
+
+/**
+ * O "Vale para" de um conjunto da organização, guardado no texto `municipio` de `blueprint_rule_sets`: vazio = todas as
+ * plantas; "MG" = o estado; "Cambuí/MG" = o município. Uma cidade sem UF não tem como ser conferida: vale como vazio
+ * seria mentira, então fica `undefined` (não vale em lugar nenhum) — a tela só grava as três formas.
+ */
+export function valeParaDoTexto(municipio: string | null | undefined): ValePara | undefined {
+  const t = (municipio ?? '').trim();
+  if (!t) return null;
+  const barra = t.lastIndexOf('/');
+  if (barra < 0) return /^[A-Za-z]{2}$/.test(t) ? { uf: t.toUpperCase() } : undefined;
+  const uf = t.slice(barra + 1).trim();
+  const cidade = t.slice(0, barra).trim();
+  return /^[A-Za-z]{2}$/.test(uf) && cidade ? { uf: uf.toUpperCase(), cidade } : undefined;
+}
+
+/** O texto do "Vale para" para gravar e mostrar: "" (todas), "MG", "Cambuí/MG". */
+export function textoDoValePara(v: ValePara): string {
+  return !v ? '' : v.cidade ? `${v.cidade}/${v.uf}` : v.uf;
+}
+
+/**
+ * O LUGAR da planta: a cidade escolhida no Mapa Regulatório (caminho do catálogo da zona) ou, sem ela, a da ficha do
+ * empreendimento — cidade e UF do MESMO endereço (`dadosDoEmpreendimentoParaPlanta`); sem cidade, só a UF da ficha.
+ * `null` = lugar desconhecido: só a semente vale (nada de MG suposto).
+ */
+export function lugarDaPlanta(
+  daZona: { name: string; state_code?: string | null } | null | undefined,
+  daFicha: { cidade: { nome: string; uf: string | null } | null; uf: string | null } | null | undefined,
+): LugarDaPlanta | null {
+  if (daZona?.name?.trim()) return { cidade: daZona.name.trim(), uf: daZona.state_code?.trim() || null };
+  if (daFicha?.cidade?.nome?.trim()) return { cidade: daFicha.cidade.nome.trim(), uf: daFicha.cidade.uf?.trim() || null };
+  if (daFicha?.uf?.trim()) return { cidade: null, uf: daFicha.uf.trim() };
+  return null;
+}
+
+/** As leis transcritas que valem neste lugar. */
+export function legislacaoDoLugar(lugar: LugarDaPlanta | null): Legislacao[] {
+  return LEGISLACAO.filter((l) => valeNoLugar(l.valePara, lugar));
+}
+
+/**
+ * TODAS as regras que valem na planta deste lugar: a semente, as leis transcritas do lugar e os conjuntos da
+ * organização cujo "Vale para" bate. A fonte única do painel de Legislação, do painel da escada e dos geradores.
+ */
+export function regrasDoLugar(lugar: LugarDaPlanta | null, daOrganizacao: readonly { municipio: string | null; regras: readonly Regra[] }[] = []): Regra[] {
+  const daOrg = daOrganizacao.filter((c) => {
+    const v = valeParaDoTexto(c.municipio);
+    return v !== undefined && valeNoLugar(v, lugar);
+  });
+  return [...REGRAS_SEMENTE, ...legislacaoDoLugar(lugar).flatMap((l) => l.regras), ...daOrg.flatMap((c) => c.regras)];
+}
 
 /** O que o motor precisa de fora do modelo (zona, lote, aproveitamento). Tudo opcional: o que falta vira NÃO AVALIADA. */
 export interface ContextoDeRegras {

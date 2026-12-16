@@ -36,7 +36,7 @@ export function fechar(ctx: ContextoDaCasa, f: { projecaoM2: number; areaConstru
     if (rel.estado === 'VIOLADA' && rel.relacao.tipo !== 'DESEJAVEL') pendencias.push({ grupo: 'SEM_SOLUCAO', texto: `Programa: ${rel.a.nome} × ${rel.b.nome} — ${rel.relacao.tipo === 'OBRIGATORIA' ? 'deviam ter porta direta' : 'não podiam ser vizinhos'} (${rel.valor})`, ...comLocal(localDoElemento(ctx.m, [rel.spaceA, rel.spaceB].filter((x): x is string => !!x))) });
   }
   const atendidos = conferencia.itens.filter((it) => it.item.uso !== 'CIRCULACAO').reduce((s, it) => s + it.casados.length, 0);
-  const regras = avaliarRegras(ctx.m, REGRAS_SEMENTE, {
+  const regras = avaliarRegras(ctx.m, entrada.regras ?? REGRAS_SEMENTE, {
     lote: loteDasRegras,
     zona: zonaDasRegras,
     taxaOcupacaoPct: loteDasRegras && loteDasRegras.areaM2 > 0 ? Math.round((f.projecaoM2 / loteDasRegras.areaM2) * 1000) / 10 : null,

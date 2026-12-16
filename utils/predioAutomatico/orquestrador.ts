@@ -26,6 +26,7 @@ import { caminhoPorFora, pedacosComCota, pilaresNaFaixa } from './contornoDePila
 import type { DivisaoDoPavimento } from '../blueprintPavimentoTipoDaMassa';
 import { plantasDasUnidades } from '../blueprintPlantaDaUnidade';
 import type { Produto, ProdutoDoBloco } from '../blueprintProduto';
+import type { Regra } from '../blueprintRegras';
 import {
   HIPOTESES_DO_PREDIO_PADRAO,
   ORDEM_DAS_ETAPAS_DO_PREDIO,
@@ -72,6 +73,11 @@ export interface EntradaDoPredio {
    * entra (`doBloco` pode ser null). Ausente = o produto, como antes.
    */
   doEmpreendimento?: { torreId: string; andares: AndarDoEmpreendimento[] } | null;
+  /**
+   * F5 do gerador de escadas (16/12/2026): as regras do LUGAR da planta (`regrasDoLugar`) — a IT 08 só em MG, o código do
+   * município só nele. Ausente = só a semente (planta sem cidade: nada de lei estadual ou municipal suposta).
+   */
+  regras?: readonly Regra[] | null;
 }
 
 /** Por que não dá para gerar o prédio deste bloco; `null` = dá. Os mesmos motivos do painel do bloco. */
@@ -180,7 +186,7 @@ export function planejarPredio(desenho: BlueprintModel, entrada: EntradaDoPredio
     dv = r.divisao;
   }
   const pisosDaTorre = abaixoDaRua ? pisosDoBloco(original, b) : null;
-  const mont = montarPavimentoTipoDoBloco(original, b, dv, {}, pisosDaTorre ? { pisos: pisosDaTorre } : {});
+  const mont = montarPavimentoTipoDoBloco(original, b, dv, {}, { ...(pisosDaTorre ? { pisos: pisosDaTorre } : {}), ...(entrada.regras ? { regras: entrada.regras } : {}) });
   decisoes.push(...dv.decisoes);
   etapa('PAVIMENTO_TIPO', 'LANCOU', aplicar(mont.comandos), `${dv.unidades.length} unidade(s) por andar · ${mont.copias} cópia(s) do tipo${dv.elevadores ? ` · núcleo com ${dv.elevadores} elevador(es)` : ''}`);
   // Com o térreo do prédio, o aviso de que o 1º pavimento "ficou para o projetista" deixa de valer.

@@ -146,4 +146,7 @@ o kernel não muda nesta parte.
 - 16/12/2026: **C0 aplicada no banco** com OK do usuário (`aplicar_20271216100000_custom_items_propriedades_desenho.sql`):
   coluna JSONB + CHECK objeto; 0 de 25 itens preenchidos (PR #1137).
 - 16/12/2026: C1 — seção "Propriedades de desenho" no insumo de Composições (grava sozinha; SINAPI sem cópia fica
-  desligado com o motivo); JSON plano lido/validado em `utils/blueprintMateriais.ts` (dados de desenho). Próximo: C2.
+  desligado com o motivo); JSON plano lido/validado em `utils/blueprintMateriais.ts` (dados de desenho) (PR #1138).
+- 16/12/2026: **C2 aplicada no banco** com OK do usuário (`aplicar_20271216200000_materiais_da_planta_na_base_propria.sql`):
+  30 insumos em "Base: ALPA", categoria "Planta Inteligente", preço 0, 29 com propriedades de desenho (INT-GC-INOX
+  sem); unidades KG, L, M, M2, M3, UN. Na lista de Composições, preço 0 aparece como "sem preço". Próximo: C3.

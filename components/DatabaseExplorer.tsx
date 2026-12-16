@@ -857,7 +857,10 @@ const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({ budget, favorites, 
             case 'unit':
                 return <span className="text-sm font-normal text-gray-600">{item.unit}</span>;
             case 'price':
-                return <span className="text-sm font-medium text-gray-800">{formatMoney(item.price)}</span>;
+                // Item sem preço (ex.: insumos da Planta migrados na C2, 16/12/2026) diz isso — R$ 0,00 parecia preço.
+                return item.price
+                    ? <span className="text-sm font-medium text-gray-800">{formatMoney(item.price)}</span>
+                    : <span className="text-sm font-medium text-amber-700" data-testid="item-sem-preco">sem preço</span>;
             case 'category':
                 return <span className="block truncate text-sm font-normal text-gray-600" title={item.category || ''}>{item.category || '—'}</span>;
             default:

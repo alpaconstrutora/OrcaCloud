@@ -195,7 +195,7 @@ Exemplo para o teste:
 - **F0 — no ar (#1136, 16/12/2026).** Escopo ESCADA no motor de Legislação, sementes IT 08 CBMMG e NBR 9050, painel
   da escada com as violadas. Casa (planta sem unidade e escada sem proteção) é A-1, isenta da IT 08 (IT 01 A.4.1 a):
   fica só a faixa de conforto, como aviso.
-- **F1 — kernel 0.128.0.** Decisões tomadas na implementação:
+- **F1 — kernel 0.128.0, no ar (#1139, 16/12/2026).** Decisões tomadas na implementação:
   - **Pisada por lance.** A contagem de cada lance é inteira, então a pisada pode diferir entre lances numa escada
     desenhada à mão (o gerador da F2 as faz iguais). As regras recebem `piso`/`blondel` (do lance de menor pisada) e
     `piso_max`/`blondel_max` (do de maior); as sementes conferem as duas pontas da faixa.
@@ -207,3 +207,21 @@ Exemplo para o teste:
     piso de ambiente). Sem pavimento acima, a altura é o pé-direito menos o piso da partida: o topo fica onde estava.
   - O furo da laje passou a contar o topo no piso acabado de cima (com a base): com o piso da partida mais grosso que
     o da chegada, a laje de cima deixava de ser furada.
+- **F2 — gerador puro** (`utils/blueprintGeradorDeEscada.ts`). Decisões tomadas na implementação:
+  - **Mesmo motor de regras.** Cada candidato vira uma escada virtual e passa por `avaliarRegrasDaEscada` (o alvo
+    sai da própria escada, sem precisar estar no modelo); ERRO descarta, AVISO só rebaixa. `medirEscada` tem de
+    devolver os lances prometidos, senão o candidato cai.
+  - **Largura:** tenta 800, 900, 1000, 1100, 1200 e 1500 mm a partir da maior entre a pedida e `larguraExigida`
+    pela população; vale a primeira em que algum candidato passa nas regras e cabe.
+  - **Pisada:** a do meio da faixa aceita pelas regras para aquele número de espelhos, em mm inteiro, igual em
+    todos os lances. O centro de Blondel usado na ordem é o meio dos valores aceitos.
+  - **Reta com patamar** só em 2 lances (lance acima do máximo das regras); três ou mais lances ficam para L e U.
+  - **U:** 100 mm entre os lances paralelos (IT 08 5.7.2.1 c).
+  - **Sem `ateLevelId`:** `AddEscada` não tem esse campo; a chegada é sempre o pavimento acima.
+  - **Variantes:** 4 giros × 2 espelhamentos dentro da caixa; o mesmo desenho aparece uma vez só. Na tela (F3)
+    elas se distinguem pelo canto de partida.
+  - **Nada cabe:** diz a menor escada possível e quanto falta de comprimento e de largura, em cm.
+  - **Garden (só leitura, 16/12):** caixas da Torre B · Pav. 1 de 2,40 × 3,69 e 2,40 × 3,57 m → U 17 × 176,5 mm,
+    9 + 8, piso 283, 2E+P 636, largura 1,10 m, ocupa 3,36 × 2,30 m, conforme, ~0,9 s por caixa. H = 3,00 m em
+    osso (o Garden não tem camadas de piso). O tempo é para um clique; a F4, que chama o gerador em lote, mede
+    de novo antes de usar.

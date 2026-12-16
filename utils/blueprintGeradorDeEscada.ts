@@ -1,0 +1,355 @@
+import {
+  desnivelDaEscada,
+  medirEscada,
+  point,
+  type BlueprintModel,
+  type Command,
+  type Escada,
+  type ObjectId,
+  type Point,
+  type ProtecaoDaEscada,
+} from './blueprintKernel';
+import { avaliarRegrasDaEscada, REGRAS_SEMENTE, type Regra, type ResultadoDeRegra } from './blueprintRegras';
+import { larguraExigida } from './blueprintSaidasIncendio';
+
+/**
+ * GERADOR DE ESCADAS (F2 do plano `docs/planos/2026-12-16-gerador-de-escadas.md`, 16/12/2026).
+ *
+ * Recebe um RETÂNGULO livre (a caixa da escada) e o pavimento; devolve as escadas que cabem nele, ordenadas. Puro:
+ * nada é gravado — cada candidato traz o comando `AddEscada` para quem aplicar (a tela, a casa automática, o
+ * pavimento tipo: um gerador só).
+ *
+ * ─── QUEM DECIDE O QUE VALE: AS REGRAS, NÃO ESTE ARQUIVO ────────────────────
+ *
+ * Nenhuma faixa de norma mora aqui. O gerador VARRE (espelhos de 15 a 20 cm, Blondel de 60 a 68 cm — só a janela da
+ * busca) e cada combinação passa pelo MESMO motor da Legislação (`avaliarRegrasDaEscada`): IT 08 do CBMMG e NBR 9050
+ * na semente, município e organização em `pedido.regras`. Regra ERRO violada descarta; AVISO só rebaixa. Trocar a
+ * regra (o código de obras de Cambuí, F5) muda o que o gerador entrega sem mudar uma linha daqui.
+ *
+ * ─── A ALTURA E A CONTA QUE FECHA ───────────────────────────────────────────
+ *
+ * A altura é a do kernel (`desnivelDaEscada`: de piso ACABADO a piso acabado, pelas camadas dos ambientes). O gerador
+ * escolhe `n` espelhos e a pisada `P` (mm inteiro); o eixo é montado com cada lance medindo exatamente `(k − 1) × P`,
+ * e o alvo de espelho `round(H / n)` faz o kernel chegar ao mesmo `n` — a contagem continua derivada, nunca gravada.
+ *
+ * ─── FORMAS ─────────────────────────────────────────────────────────────────
+ *
+ * RETA (um lance, ou dois com patamar alinhado do tamanho da largura), L (patamar quadrado na dobra) e U (patamar que
+ * junta os dois lances, com 10 cm entre eles — IT 08 5.7.2.1 c), nas 8 posições da caixa (2 orientações × 2 sentidos
+ * × 2 lados). Leque e caracol ficam fora: o degrau deixa de ser retângulo.
+ */
+
+/** A caixa livre: canto `origem`, eixo do comprimento girado `anguloGraus` (anti-horário) a partir do x do desenho. */
+export interface AreaDaEscada {
+  origem: Point;
+  anguloGraus: number;
+  comprimentoMm: number;
+  larguraMm: number;
+}
+
+export interface PedidoDeEscada {
+  /** O pavimento de partida. Chega ao próximo acima. */
+  levelId: ObjectId;
+  area: AreaDaEscada;
+  /** Largura mínima pedida (a maior entre esta, a das regras e a da população vale). */
+  larguraMinMm?: number;
+  /** IT 08 5.4: a população que desce por ela e a divisão — a largura em unidades de passagem (`larguraExigida`). */
+  populacao?: { pessoas: number; divisao: string | null };
+  /** Escada de emergência: a proteção (NE, EP…). Ausente = escada comum (casa, ou privativa dentro de unidade). */
+  protecao?: ProtecaoDaEscada;
+  /** Semente + regras da organização/município. Ausente = só a semente. */
+  regras?: readonly Regra[];
+}
+
+export type FormaDaEscada = 'RETA' | 'L' | 'U';
+
+export interface CandidatoDeEscada {
+  forma: FormaDaEscada;
+  /** O que aplicar: um `AddEscada` (com `comPatamares` quando há mais de um lance). */
+  comando: Extract<Command, { type: 'AddEscada' }>;
+  espelhos: number;
+  espelhoMm: number;
+  pisoMm: number;
+  /** 2 × espelho + piso. */
+  blondelMm: number;
+  /** Espelhos de cada lance, na ordem de subida. */
+  lances: number[];
+  patamares: number;
+  larguraMm: number;
+  /** A caixa ocupada, no sentido do comprimento e da largura da área. */
+  ocupacao: { comprimentoMm: number; larguraMm: number };
+  /** Nenhuma regra violada (nem aviso). */
+  conforme: boolean;
+  /** Regras de AVISO violadas — rebaixam, não descartam. */
+  avisos: ResultadoDeRegra[];
+}
+
+export interface ResultadoDoGerador {
+  /** A altura vencida (piso acabado a piso acabado), mm. */
+  alturaMm: number;
+  candidatos: CandidatoDeEscada[];
+  /** Sem candidato: o que falta, em palavras ("faltam 35 cm de comprimento"). `null` com candidato. */
+  faltando: string | null;
+}
+
+/** IT 08 CBMMG 5.7.2.1 c: 10 cm entre lances paralelos. */
+const VAO_ENTRE_LANCES_MM = 100;
+/** Larguras tentadas, da menor para a maior (a primeira em que alguma escada passa nas regras vence). */
+const LARGURAS_DA_BUSCA_MM = [800, 900, 1000, 1100, 1200, 1500];
+/** Janela da BUSCA — não é norma: quem aceita ou recusa são as regras. */
+const ESPELHO_DA_BUSCA_MM = { min: 150, max: 200 };
+const BLONDEL_DA_BUSCA_MM = { min: 600, max: 680 };
+
+interface Desenho {
+  forma: FormaDaEscada;
+  lances: number[];
+  /** Eixo no sistema LOCAL da caixa da forma (canto em 0,0). */
+  pontos: Point[];
+  bx: number;
+  by: number;
+}
+
+/** O eixo de cada forma com lances de `(k − 1) × P` — ver o cabeçalho. `w` par: o eixo fica em mm inteiro. */
+function desenhar(forma: FormaDaEscada, lances: number[], P: number, w: number): Desenho {
+  const runs = lances.map((k) => (k - 1) * P);
+  const h = w / 2;
+  if (forma === 'RETA') {
+    const pontos: Point[] = [point(0, h)];
+    let x = 0;
+    runs.forEach((r, i) => {
+      x += r;
+      if (i < runs.length - 1) {
+        // Patamar alinhado do tamanho da largura (o padrão do kernel quando `patamarMm` falta): o vértice no meio dele.
+        pontos.push(point(x + h, h));
+        x += w;
+      }
+    });
+    pontos.push(point(x, h));
+    return { forma, lances, pontos, bx: x, by: w };
+  }
+  const [r1, r2] = runs;
+  if (forma === 'L') {
+    return { forma, lances, pontos: [point(0, h), point(r1 + h, h), point(r1 + h, w + r2)], bx: r1 + w, by: w + r2 };
+  }
+  // U: o 2º lance volta; se for mais longo que o 1º, a forma inteira anda para caber a partir do 0.
+  const desloca = Math.max(0, r2 - r1);
+  const y2 = h + w + VAO_ENTRE_LANCES_MM;
+  return {
+    forma,
+    lances,
+    pontos: [point(desloca, h), point(desloca + r1 + h, h), point(desloca + r1 + h, y2), point(desloca + r1 - r2, y2)],
+    bx: Math.max(r1, r2) + w,
+    by: 2 * w + VAO_ENTRE_LANCES_MM,
+  };
+}
+
+/** As divisões em lances de cada forma, da mais equilibrada para a menos. */
+function divisoes(forma: FormaDaEscada, n: number): number[][] {
+  const metade = (): number[][] => {
+    const saida: number[][] = [];
+    for (let d = 0; d <= n; d++) {
+      for (const k1 of d === 0 ? [Math.ceil(n / 2)] : [Math.ceil(n / 2) + d, Math.ceil(n / 2) - d]) {
+        const k2 = n - k1;
+        if (k1 >= 1 && k2 >= 1 && !saida.some((s) => s[0] === k1)) saida.push([k1, k2]);
+      }
+    }
+    return saida;
+  };
+  if (forma === 'RETA') return [[n], [Math.ceil(n / 2), Math.floor(n / 2)]];
+  return metade();
+}
+
+/** As 8 posições: orientação (a forma ao longo do comprimento ou da largura) × espelho no comprimento × na largura. */
+const VARIANTES = [0, 1].flatMap((orient) => [0, 1].flatMap((fx) => [0, 1].map((fy) => ({ orient, fx, fy }))));
+type Variante = (typeof VARIANTES)[number];
+
+function caixaNaArea(d: Desenho, v: Variante): { c: number; l: number } {
+  return v.orient === 0 ? { c: d.bx, l: d.by } : { c: d.by, l: d.bx };
+}
+
+function noDesenho(d: Desenho, v: Variante, area: AreaDaEscada): Point[] {
+  const a = (area.anguloGraus * Math.PI) / 180;
+  const ux = { x: Math.cos(a), y: Math.sin(a) };
+  const uy = { x: -Math.sin(a), y: Math.cos(a) };
+  return d.pontos.map((p) => {
+    let X = v.orient === 0 ? p.x : p.y;
+    let Y = v.orient === 0 ? p.y : p.x;
+    if (v.fx) X = area.comprimentoMm - X;
+    if (v.fy) Y = area.larguraMm - Y;
+    return point(Math.round(area.origem.x + X * ux.x + Y * uy.x), Math.round(area.origem.y + X * ux.y + Y * uy.y));
+  });
+}
+
+const cabe = (d: Desenho, v: Variante, area: AreaDaEscada) => {
+  const { c, l } = caixaNaArea(d, v);
+  return c <= area.comprimentoMm && l <= area.larguraMm;
+};
+
+interface Avaliado {
+  escada: Escada;
+  avisos: ResultadoDeRegra[];
+}
+
+/** A escada VIRTUAL (fora do modelo) pelo motor de regras. `null` = alguma regra ERRO violada, ou o kernel não chegou aos lances pedidos. */
+function avaliarEscada(model: BlueprintModel, pedido: PedidoDeEscada, regras: readonly Regra[], d: Desenho, pontos: Point[], w: number, alvo: number): Avaliado | null {
+  const escada: Escada = {
+    id: '__gerador_de_escada__',
+    uid: '__gerador_de_escada__',
+    levelId: pedido.levelId,
+    tipo: 'ESCADA',
+    pontos,
+    larguraMm: w,
+    alvoEspelhoMm: alvo,
+    rotulo: null,
+    ...(d.lances.length > 1 ? { comPatamares: true as const } : {}),
+    ...(pedido.protecao ? { protecao: pedido.protecao } : {}),
+  };
+  const med = medirEscada(model, escada);
+  if (med.degraus !== d.lances.reduce((t, k) => t + k, 0) || med.lances.map((l) => l.degraus).join() !== d.lances.join()) return null;
+  const violadas = avaliarRegrasDaEscada(model, escada, regras).filter((r) => r.estado === 'VIOLADA');
+  if (violadas.some((r) => r.regra.severidade === 'ERRO')) return null;
+  return { escada, avisos: violadas.filter((r) => r.regra.severidade === 'AVISO') };
+}
+
+const FORMAS: FormaDaEscada[] = ['RETA', 'L', 'U'];
+const NOME_DA_FORMA: Record<FormaDaEscada, string> = { RETA: 'reta', L: 'em L', U: 'em U' };
+const metros = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
+
+export function gerarEscadas(model: BlueprintModel, pedido: PedidoDeEscada): ResultadoDoGerador {
+  const { area } = pedido;
+  const regras = pedido.regras ?? REGRAS_SEMENTE;
+
+  // A altura pelo kernel, com a escada provisória no centro da caixa (as camadas de piso dos ambientes de lá).
+  const a = (area.anguloGraus * Math.PI) / 180;
+  const centro = point(
+    area.origem.x + (area.comprimentoMm / 2) * Math.cos(a) - (area.larguraMm / 2) * Math.sin(a),
+    area.origem.y + (area.comprimentoMm / 2) * Math.sin(a) + (area.larguraMm / 2) * Math.cos(a),
+  );
+  const provisoria: Escada = { id: '__gerador_de_escada__', uid: '__gerador_de_escada__', levelId: pedido.levelId, tipo: 'ESCADA', pontos: [centro, point(centro.x + 1, centro.y)], larguraMm: 1000, alvoEspelhoMm: 175, rotulo: null };
+  const H = Math.round(desnivelDaEscada(model, provisoria));
+  if (H <= 0) return { alturaMm: H, candidatos: [], faltando: 'Não há altura a vencer: não existe pavimento acima deste.' };
+
+  // Larguras: a pedida e a da população são o piso da busca.
+  const base = Math.max(pedido.larguraMinMm ?? 0, pedido.populacao ? larguraExigida(pedido.populacao.pessoas, pedido.populacao.divisao, 'escada').larguraMm : 0);
+  const larguras = [...new Set([...LARGURAS_DA_BUSCA_MM, base].filter((x) => x > 0 && x >= base).map((x) => x + (x % 2)))].sort((x, y) => x - y);
+
+  const nMin = Math.max(2, Math.ceil(H / ESPELHO_DA_BUSCA_MM.max));
+  const nMax = Math.max(nMin, Math.floor(H / ESPELHO_DA_BUSCA_MM.min));
+
+  // Para o "nada cabe": a menor caixa entre as combinações que passam nas regras.
+  let menorFalta: { falta: number; caixa: { c: number; l: number }; d: Desenho } | null = null;
+
+  for (const w of larguras) {
+    // ── 1. PROPORÇÕES: quais (forma, n, P) as regras aceitam (posição de referência, cabendo ou não) ──────────
+    const aceitas = new Map<string, { forma: FormaDaEscada; n: number; lances: number; pisos: number[] }>();
+    const blondels: number[] = [];
+    for (const forma of FORMAS) {
+      for (let n = nMin; n <= nMax; n++) {
+        const E = H / n;
+        const alvo = Math.round(E);
+        // A reta em um lance e em dois (com patamar); L e U pela divisão mais equilibrada.
+        const referencias = forma === 'RETA' ? divisoes('RETA', n) : [divisoes(forma, n)[0]];
+        for (let P = Math.ceil(BLONDEL_DA_BUSCA_MM.min - 2 * E); P <= Math.floor(BLONDEL_DA_BUSCA_MM.max - 2 * E); P++) {
+          for (const ls of referencias) {
+            const d = desenhar(forma, ls, P, w);
+            if (!avaliarEscada(model, pedido, regras, d, noDesenho(d, VARIANTES[0], area), w, alvo)) continue;
+            const chave = `${forma}|${ls.length}|${n}`;
+            const item = aceitas.get(chave) ?? { forma, n, lances: ls.length, pisos: [] };
+            item.pisos.push(P);
+            aceitas.set(chave, item);
+            blondels.push(2 * E + P);
+            // As duas orientações (os espelhos não mudam a caixa).
+            for (const v of [VARIANTES[0], VARIANTES[4]]) {
+              const caixa = caixaNaArea(d, v);
+              const falta = Math.max(0, caixa.c - area.comprimentoMm) + Math.max(0, caixa.l - area.larguraMm);
+              if (!menorFalta || falta < menorFalta.falta) menorFalta = { falta, caixa, d };
+            }
+          }
+        }
+      }
+    }
+    if (aceitas.size === 0) continue;
+    const centroDoBlondel = (Math.min(...blondels) + Math.max(...blondels)) / 2;
+
+    // ── 2. ENCAIXE: a pisada do centro da faixa aceita; divisões e posições que cabem, conferidas de novo ──────
+    const melhores = new Map<string, CandidatoDeEscada>();
+    for (const { forma, n, lances, pisos } of aceitas.values()) {
+      const meio = (Math.min(...pisos) + Math.max(...pisos)) / 2;
+      const P = pisos.reduce((m, x) => (Math.abs(x - meio) < Math.abs(m - meio) ? x : m), pisos[0]);
+      const E = H / n;
+      const candidatasDeDivisao = forma === 'RETA' ? [divisoes('RETA', n)[lances - 1]] : divisoes(forma, n);
+      for (const v of VARIANTES) {
+        for (const ls of candidatasDeDivisao) {
+          const d = desenhar(forma, ls, P, w);
+          if (!cabe(d, v, area)) continue;
+          const pontos = noDesenho(d, v, area);
+          const av = avaliarEscada(model, pedido, regras, d, pontos, w, Math.round(E));
+          if (!av) continue;
+          const { c, l } = caixaNaArea(d, v);
+          const cand: CandidatoDeEscada = {
+            forma,
+            comando: {
+              type: 'AddEscada',
+              levelId: pedido.levelId,
+              pontos,
+              larguraMm: w,
+              alvoEspelhoMm: Math.round(E),
+              ...(ls.length > 1 ? { comPatamares: true } : {}),
+              ...(pedido.protecao ? { protecao: pedido.protecao } : {}),
+            },
+            espelhos: n,
+            espelhoMm: E,
+            pisoMm: P,
+            blondelMm: 2 * E + P,
+            lances: ls,
+            patamares: ls.length - 1,
+            larguraMm: w,
+            ocupacao: { comprimentoMm: c, larguraMm: l },
+            conforme: av.avisos.length === 0,
+            avisos: av.avisos,
+          };
+          // Uma por forma, número de lances e posição: a de melhor ordem (n diferentes competem aqui).
+          const chave = `${forma}|${ls.length}|${v.orient}${v.fx}${v.fy}`;
+          const atual = melhores.get(chave);
+          if (!atual || comparar(cand, atual, centroDoBlondel) < 0) melhores.set(chave, cand);
+          break;
+        }
+      }
+    }
+    if (melhores.size === 0) continue;
+
+    const vistos = new Set<string>();
+    const candidatos = [...melhores.values()]
+      .sort((x, y) => comparar(x, y, centroDoBlondel))
+      .filter((c) => {
+        const k = JSON.stringify(c.comando.pontos);
+        if (vistos.has(k)) return false;
+        vistos.add(k);
+        return true;
+      });
+    return { alturaMm: H, candidatos, faltando: null };
+  }
+
+  if (!menorFalta) {
+    return { alturaMm: H, candidatos: [], faltando: `Nenhuma combinação de espelho e piso atende às regras para vencer ${metros(H)} m.` };
+  }
+  const { caixa, d } = menorFalta;
+  const c = Math.max(0, caixa.c - area.comprimentoMm);
+  const l = Math.max(0, caixa.l - area.larguraMm);
+  const partes = [c > 0 ? `${Math.ceil(c / 10)} cm de comprimento` : null, l > 0 ? `${Math.ceil(l / 10)} cm de largura` : null].filter(Boolean);
+  return {
+    alturaMm: H,
+    candidatos: [],
+    faltando: `Nenhuma escada cabe em ${metros(area.comprimentoMm)} × ${metros(area.larguraMm)} m: a menor (${NOME_DA_FORMA[d.forma]}, ${d.lances.join(' + ')} espelhos) pede ${metros(caixa.c)} × ${metros(caixa.l)} m — faltam ${partes.join(' e ')}.`,
+  };
+}
+
+/** A ORDEM do plano: conforme primeiro; depois Blondel mais perto do centro da faixa aceita, menos patamares, menor área. */
+function comparar(a: CandidatoDeEscada, b: CandidatoDeEscada, centroDoBlondel: number): number {
+  return (
+    a.avisos.length - b.avisos.length ||
+    Math.round(Math.abs(a.blondelMm - centroDoBlondel)) - Math.round(Math.abs(b.blondelMm - centroDoBlondel)) ||
+    a.patamares - b.patamares ||
+    a.ocupacao.comprimentoMm * a.ocupacao.larguraMm - b.ocupacao.comprimentoMm * b.ocupacao.larguraMm
+  );
+}

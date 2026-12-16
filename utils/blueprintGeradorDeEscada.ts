@@ -11,6 +11,8 @@ import {
 } from './blueprintKernel';
 import { avaliarRegrasDaEscada, REGRAS_SEMENTE, type Regra, type ResultadoDeRegra } from './blueprintRegras';
 import { larguraExigida } from './blueprintSaidasIncendio';
+import { ambienteNoPonto } from './blueprintAmbienteNoPonto';
+import { anelInternoDoAmbiente } from './blueprintMobiliario';
 
 /**
  * GERADOR DE ESCADAS (F2 do plano `docs/planos/2026-12-16-gerador-de-escadas.md`, 16/12/2026).
@@ -222,8 +224,8 @@ export function gerarEscadas(model: BlueprintModel, pedido: PedidoDeEscada): Res
   // A altura pelo kernel, com a escada provisória no centro da caixa (as camadas de piso dos ambientes de lá).
   const a = (area.anguloGraus * Math.PI) / 180;
   const centro = point(
-    area.origem.x + (area.comprimentoMm / 2) * Math.cos(a) - (area.larguraMm / 2) * Math.sin(a),
-    area.origem.y + (area.comprimentoMm / 2) * Math.sin(a) + (area.larguraMm / 2) * Math.cos(a),
+    Math.round(area.origem.x + (area.comprimentoMm / 2) * Math.cos(a) - (area.larguraMm / 2) * Math.sin(a)),
+    Math.round(area.origem.y + (area.comprimentoMm / 2) * Math.sin(a) + (area.larguraMm / 2) * Math.cos(a)),
   );
   const provisoria: Escada = { id: '__gerador_de_escada__', uid: '__gerador_de_escada__', levelId: pedido.levelId, tipo: 'ESCADA', pontos: [centro, point(centro.x + 1, centro.y)], larguraMm: 1000, alvoEspelhoMm: 175, rotulo: null };
   const H = Math.round(desnivelDaEscada(model, provisoria));
@@ -352,4 +354,65 @@ function comparar(a: CandidatoDeEscada, b: CandidatoDeEscada, centroDoBlondel: n
     a.patamares - b.patamares ||
     a.ocupacao.comprimentoMm * a.ocupacao.larguraMm - b.ocupacao.comprimentoMm * b.ocupacao.larguraMm
   );
+}
+
+/** A caixa por DOIS CANTOS (a tela, como o shaft): alinhada aos eixos, origem no menor canto. */
+export function areaDaCaixa(a: Point, b: Point): AreaDaEscada {
+  return {
+    origem: point(Math.min(a.x, b.x), Math.min(a.y, b.y)),
+    anguloGraus: 0,
+    comprimentoMm: Math.abs(b.x - a.x),
+    larguraMm: Math.abs(b.y - a.y),
+  };
+}
+
+/**
+ * A caixa pelo AMBIENTE (duplo clique dentro dele): só quando o anel é um retângulo — girado ou não, com vértices no
+ * meio dos lados descontados. Outro formato devolve `null` (a escada não cabe "no ambiente" sem saber em que parte).
+ */
+export function areaDoAmbiente(anel: readonly Point[]): AreaDaEscada | null {
+  // Tira os vértices alinhados (o ambiente costuma ter um onde uma parede encosta no meio do lado).
+  const cantos = anel.filter((p, i) => {
+    const a = anel[(i - 1 + anel.length) % anel.length];
+    const b = anel[(i + 1) % anel.length];
+    const lab = Math.hypot(b.x - a.x, b.y - a.y);
+    const desvio = lab > 0 ? Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / lab : 0;
+    return desvio > 1;
+  });
+  if (cantos.length !== 4) return null;
+  for (let i = 0; i < 4; i++) {
+    const a = cantos[i];
+    const b = cantos[(i + 1) % 4];
+    const c = cantos[(i + 2) % 4];
+    const u = { x: b.x - a.x, y: b.y - a.y };
+    const v = { x: c.x - b.x, y: c.y - b.y };
+    const lu = Math.hypot(u.x, u.y);
+    const lv = Math.hypot(v.x, v.y);
+    if (lu < 1 || lv < 1 || Math.abs(u.x * v.x + u.y * v.y) / (lu * lv) > 0.002) return null;
+  }
+  // Anti-horário: a normal à esquerda do primeiro lado aponta para dentro.
+  const dobro = cantos.reduce((t, p, i) => {
+    const q = cantos[(i + 1) % 4];
+    return t + p.x * q.y - q.x * p.y;
+  }, 0);
+  const [p0, p1, p2] = dobro > 0 ? cantos : [...cantos].reverse();
+  return {
+    origem: point(p0.x, p0.y),
+    anguloGraus: (Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180) / Math.PI,
+    comprimentoMm: Math.floor(Math.hypot(p1.x - p0.x, p1.y - p0.y)),
+    larguraMm: Math.floor(Math.hypot(p2.x - p1.x, p2.y - p1.y)),
+  };
+}
+
+/**
+ * O duplo clique da tela: o ambiente sob o ponto vira a caixa — pela FACE das paredes (o anel do ambiente é o eixo
+ * delas; a escada no eixo entraria meia parede). Sem ambiente ou ambiente não retangular: o motivo, para a tela dizer.
+ */
+export function caixaDoAmbienteNoPonto(model: BlueprintModel, levelId: ObjectId, ponto: Point): { area: AreaDaEscada; titulo: string } | { motivo: string } {
+  const amb = ambienteNoPonto(model.spaces.filter((s) => s.levelId === levelId), ponto);
+  if (!amb) return { motivo: 'Nenhum ambiente nesse ponto. Marque a caixa da escada por dois cantos.' };
+  const nome = amb.name || 'O ambiente';
+  const area = areaDoAmbiente(anelInternoDoAmbiente(amb, model.walls.filter((w) => w.levelId === levelId)));
+  if (!area) return { motivo: `${nome} não é retangular. Marque a caixa da escada por dois cantos.` };
+  return { area, titulo: nome };
 }

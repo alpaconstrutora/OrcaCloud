@@ -32,6 +32,7 @@ import {
   projecaoNoSegmento,
   type BlueprintModel,
   type Command,
+  type Escada,
   type GuardaCorpo,
   type ObjectId,
   type Point,
@@ -114,7 +115,7 @@ function temParedeSobre(p: Point, paredes: Wall[], folgaMm: number): boolean {
   return false;
 }
 
-function jaCoberto(existentes: GuardaCorpo[], tipo: GuardaCorpo['tipo'], a: Point, b: Point): boolean {
+function jaCoberto(existentes: readonly GuardaCorpo[], tipo: GuardaCorpo['tipo'], a: Point, b: Point): boolean {
   const perto = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y) <= TOLERANCIA_MM;
   return existentes.some((g) => {
     if (g.tipo !== tipo) return false;
@@ -122,6 +123,47 @@ function jaCoberto(existentes: GuardaCorpo[], tipo: GuardaCorpo['tipo'], a: Poin
     const fim = g.pontos[g.pontos.length - 1];
     return (perto(ini, a) && perto(fim, b)) || (perto(ini, b) && perto(fim, a));
   });
+}
+
+/**
+ * Os corrimãos de UMA escada ou rampa (NBR 9050 6.9.2): a meia largura, dos dois lados, um por segmento do eixo. A
+ * escada pode ainda não existir no modelo (o gerador de escadas aplica a escada e os corrimãos num lote só).
+ */
+export function corrimaosDaEscada(
+  e: Pick<Escada, 'levelId' | 'pontos' | 'larguraMm' | 'tipo' | 'rotulo'> & { id?: ObjectId },
+  existentes: readonly GuardaCorpo[],
+  hip: HipotesesDeGuardaCorpo = HIPOTESES_DE_GUARDA_CORPO_PADRAO,
+): { sugestoes: SugestaoDeGuardaCorpo[]; jaExistentes: number } {
+  const sugestoes: SugestaoDeGuardaCorpo[] = [];
+  let jaExistentes = 0;
+  for (let i = 1; i < e.pontos.length; i++) {
+    const a = e.pontos[i - 1];
+    const b = e.pontos[i];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const L = Math.hypot(dx, dy);
+    if (L < 1) continue;
+    const nx = (-dy / L) * (e.larguraMm / 2);
+    const ny = (dx / L) * (e.larguraMm / 2);
+    const lados: [number, string][] = hip.corrimaoNosDoisLados ? [[1, 'esquerdo'], [-1, 'direito']] : [[1, 'esquerdo']];
+    for (const [s, nome] of lados) {
+      const p1 = { x: Math.round(a.x + nx * s), y: Math.round(a.y + ny * s) };
+      const p2 = { x: Math.round(b.x + nx * s), y: Math.round(b.y + ny * s) };
+      if (jaCoberto(existentes, 'CORRIMAO', p1, p2)) {
+        jaExistentes++;
+        continue;
+      }
+      const rotulo = `${e.rotulo || (e.tipo === 'RAMPA' ? 'Rampa' : 'Escada')} · corrimão ${nome}${e.pontos.length > 2 ? ` · lance ${i}` : ''}`;
+      sugestoes.push({
+        origem: 'ESCADA',
+        origemId: e.id ?? '',
+        rotulo,
+        comprimentoMm: L,
+        comando: { type: 'AddGuardaCorpo', levelId: e.levelId, tipo: 'CORRIMAO', pontos: [p1, p2], alturaMm: hip.alturaCorrimaoMm, material: 'METALICO', rotulo, sugerido: true },
+      });
+    }
+  }
+  return { sugestoes, jaExistentes };
 }
 
 /**
@@ -181,33 +223,9 @@ export function sugerirGuardaCorpos(model: BlueprintModel, levelId: ObjectId, hi
   // 2. Escadas e rampas: corrimão a meia largura, dos dois lados, por segmento do eixo.
   const escadas = (model.stairs ?? []).filter((e) => e.levelId === levelId);
   for (const e of escadas) {
-    for (let i = 1; i < e.pontos.length; i++) {
-      const a = e.pontos[i - 1];
-      const b = e.pontos[i];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const L = Math.hypot(dx, dy);
-      if (L < 1) continue;
-      const nx = (-dy / L) * (e.larguraMm / 2);
-      const ny = (dx / L) * (e.larguraMm / 2);
-      const lados: [number, string][] = hip.corrimaoNosDoisLados ? [[1, 'esquerdo'], [-1, 'direito']] : [[1, 'esquerdo']];
-      for (const [s, nome] of lados) {
-        const p1 = { x: Math.round(a.x + nx * s), y: Math.round(a.y + ny * s) };
-        const p2 = { x: Math.round(b.x + nx * s), y: Math.round(b.y + ny * s) };
-        if (jaCoberto(existentes, 'CORRIMAO', p1, p2)) {
-          jaExistentes++;
-          continue;
-        }
-        const rotulo = `${e.rotulo || (e.tipo === 'RAMPA' ? 'Rampa' : 'Escada')} · corrimão ${nome}${e.pontos.length > 2 ? ` · lance ${i}` : ''}`;
-        sugestoes.push({
-          origem: 'ESCADA',
-          origemId: e.id,
-          rotulo,
-          comprimentoMm: L,
-          comando: { type: 'AddGuardaCorpo', levelId, tipo: 'CORRIMAO', pontos: [p1, p2], alturaMm: hip.alturaCorrimaoMm, material: 'METALICO', rotulo, sugerido: true },
-        });
-      }
-    }
+    const r = corrimaosDaEscada(e, existentes, hip);
+    sugestoes.push(...r.sugestoes);
+    jaExistentes += r.jaExistentes;
   }
   if (escadas.length === 0) motivos.push(`sem escada ou rampa partindo de ${nivel.name}`);
 

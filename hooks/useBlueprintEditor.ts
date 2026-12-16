@@ -166,6 +166,8 @@ export type BlueprintTool =
    * ou rampa) e a largura são estado da barra, como a inclinação do telhado.
    */
   | 'escada'
+  /** GERAR ESCADA (F3, 16/12/2026): a caixa livre por dois cantos (ou duplo clique num ambiente retangular); o gerador propõe. */
+  | 'gerar-escada'
   /** NÚCLEO VERTICAL (E2.4): shaft/elevador por dois cantos, como o retângulo. */
   | 'nucleo'
   /** SUB-REGIÃO DO TERRENO (P2.19): polígono com material de superfície; fecha voltando ao 1º vértice. */

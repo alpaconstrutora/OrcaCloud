@@ -4,10 +4,10 @@
  * do escopo ESCADA que a escada viola — a semente (IT 08 do CBMMG, NBR 9050) e as da organização/município.
  */
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import PainelEscadaSelecionada from '../../components/blueprint/PainelEscadaSelecionada';
-import { applyCommand, emptyModel, point, type BlueprintModel } from '../../utils/blueprintKernel';
+import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../../utils/blueprintKernel';
 import { REGRAS_SEMENTE, type Regra } from '../../utils/blueprintRegras';
 
 /** Térreo 0 e Pavimento 1 em 2920; escada coletiva (proteção NE) com o comprimento dado. */
@@ -44,5 +44,45 @@ describe('PainelEscadaSelecionada · regras da escada', () => {
   it('sem a lista de regras, usa a semente', () => {
     montar(modelo(1600));
     expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
+  });
+});
+
+/** L (2840 + 2560) num hall de cada pavimento; `pisos` = espessura das camadas do piso (null = sem camadas). */
+function emL(pisos: [number | null, number | null], comPatamares = false): BlueprintModel {
+  let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+  m = applyCommand(m, { type: 'AddLevel', name: 'Pavimento 1', elevationMm: 2920, defaultHeightMm: 2800 }).model;
+  for (const [i, nivel] of m.levels.entries()) {
+    const c = [point(-1000, -1000), point(7000, -1000), point(7000, 3000), point(-1000, 3000)];
+    m = applyBatch(m, c.map((a, k): Command => ({ type: 'AddWall', levelId: nivel.id, a, b: c[(k + 1) % 4], thicknessMm: 150, heightMm: 2800 }))).model;
+    const e = pisos[i];
+    const space = m.spaces.find((s) => s.levelId === nivel.id)!;
+    m = applyCommand(m, { type: 'NameSpace', spaceId: space.id, name: `Hall ${i}`, ...(e ? { acabamentos: { piso: [{ espessuraMm: e, itemCode: '', descricao: '', funcao: 'ACABAMENTO' as const }] } } : {}) }).model;
+  }
+  return applyCommand(m, { type: 'AddEscada', levelId: m.levels[0].id, pontos: [point(0, 0), point(2840, 0), point(2840, 2560)], larguraMm: 1200, protecao: 'NE', comPatamares: comPatamares || undefined }).model;
+}
+
+describe('PainelEscadaSelecionada · piso acabado e patamares (F1, 0.128.0)', () => {
+  it('diz a espessura do piso acabado nas duas pontas, e "sem camadas" quando falta', () => {
+    montar(emL([50, null]));
+    expect(screen.getByText(/Piso acabado/)).toHaveTextContent('Piso acabado — partida 50 mm · chegada sem camadas (altura em osso)');
+  });
+
+  it('com patamares, a frase conta os lances', () => {
+    // 17 espelhos: 9 + 8, pisada 280 nos dois.
+    montar(emL([null, null], true));
+    expect(screen.getByText(/degraus de/)).toHaveTextContent('17 degraus de 172 mm em 2 lances (9 + 8) · piso de 280 mm');
+  });
+
+  it('a caixa "Patamares nos vértices" liga e desliga pelo SetEscadaProps', () => {
+    const onProps = vi.fn();
+    const m = emL([null, null]);
+    render(<PainelEscadaSelecionada model={m} escada={m.stairs[0]} onProps={onProps} onExcluir={vi.fn()} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Patamares nos vértices/ }));
+    expect(onProps).toHaveBeenCalledWith({ comPatamares: true });
+  });
+
+  it('lance reto sem vértice no meio: não há onde pôr patamar, a caixa não aparece', () => {
+    montar(modelo(4600));
+    expect(screen.queryByRole('checkbox', { name: /Patamares nos vértices/ })).toBeNull();
   });
 });

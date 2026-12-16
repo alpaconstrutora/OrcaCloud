@@ -133,4 +133,22 @@ describe('semente: IT 08 do CBMMG e NBR 9050', () => {
     expect(r.every((x) => x.regra.escopo === 'ESCADA' && x.alvoId === m.stairs[0].id)).toBe(true);
     expect(r.filter((x) => x.estado === 'VIOLADA')).toHaveLength(3);
   });
+
+  it('com patamar (0.128.0): cada lance conta — o lance mais alto, o mais curto, a menor e a maior pisada', () => {
+    // Reta com patamar de 1200 no meio: lances 2320 e 2100. 17 espelhos (E = 171,76); P = 4420/15 = 294,67;
+    // pedidos 8,87 e 8,13 → 8 + 8 = 16, o 17º ao maior resto: 9 e 8. Pisadas 2320/8 = 290 e 2100/7 = 300.
+    // Blondel: 343,53 + 290 = 633,5 (passa) e 343,53 + 300 = 643,5 — o lance de 300 passa dos 64 cm da IT 08.
+    const m = comEscada({ protecao: 'NE', comPatamares: true, pontos: [point(0, 0), point(2920, 0), point(5620, 0)] });
+    const vars = alvosDoEscopo(m, 'ESCADA', {})[0].vars;
+    expect(vars.piso as number).toBeCloseTo(0.29, 9);
+    expect(vars.piso_max as number).toBeCloseTo(0.3, 9);
+    expect(vars.blondel as number).toBeCloseTo(0.63353, 5);
+    expect(vars.blondel_max as number).toBeCloseTo(0.64353, 5);
+    expect(vars.altura_lance_max as number).toBeCloseTo((9 * 2.92) / 17, 9);
+    expect(vars.degraus_lance_min).toBe(8);
+    expect(vars.patamar_min).toBe(1.2);
+    expect(violadas(m)).toContain('IT 08 CBMMG 5.7.3.1 b');
+    // Sem patamar não há `patamar_min` (a regra que o usar fica não avaliada, nunca conforme em silêncio).
+    expect(alvosDoEscopo(comEscada({ protecao: 'NE' }), 'ESCADA', {})[0].vars).not.toHaveProperty('patamar_min');
+  });
 });

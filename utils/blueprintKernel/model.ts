@@ -2203,6 +2203,15 @@ export interface Escada {
    * aviso da NBR não vale. Ausente = rampa de pedestre.
    */
   veicular?: boolean;
+  /**
+   * PATAMAR REAL (0.128.0, F1 do gerador de escadas): cada vértice INTERNO do eixo vira patamar plano — na dobra, um
+   * quadrado com a largura (IT 08 CBMMG 5.7.3.3 b); no vértice alinhado, `patamarMm`. Os degraus de cada lance saem da
+   * geometria (`medirEscada().lances`). Ausente = a escada de sempre: degraus espalhados pelo eixo inteiro, dobras
+   * incluídas. Só `true`. A rampa ainda o ignora.
+   */
+  comPatamares?: true;
+  /** Comprimento do patamar no VÉRTICE ALINHADO (mm inteiro > 0), só com `comPatamares`. Ausente = a largura. */
+  patamarMm?: number;
 }
 
 /**
@@ -7331,6 +7340,9 @@ export function assertModelInvariants(model: BlueprintModel): void {
   // Rampa de veículos (0.104.0): só rampa.
   for (const e of model.stairs ?? []) {
     if (e.veicular !== undefined && (e.veicular !== true || e.tipo !== 'RAMPA')) throw new KernelError('BAD_STAIR_TYPE', `Escada ${e.id}: só a rampa pode ser de veículos`);
+    // Patamar real (0.128.0): a marca só `true`; o comprimento, mm inteiro positivo.
+    if (e.comPatamares !== undefined && e.comPatamares !== true) throw new KernelError('BAD_STAIR', `Escada ${e.id}: comPatamares só pode ser true`);
+    if (e.patamarMm !== undefined && !(Number.isInteger(e.patamarMm) && e.patamarMm > 0)) throw new KernelError('BAD_STAIR', `Escada ${e.id}: o patamar tem de ser mm inteiro positivo`);
     assertMateriaisNaFormaNormal(e.materiais, PARTES_DA_ESCADA, `Escada ${e.id}`, 'BAD_STAIR');
   }
   // Escada de acesso (0.103.0): cota inteira, diferente do piso, e sem chegada declarada.

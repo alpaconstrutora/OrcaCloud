@@ -189,3 +189,21 @@ Exemplo para o teste:
 - **Garden:** só leitura, por SELECT mais um script esbuild, com `gerarEscadas` sobre a caixa da escada da Torre B
   (nada gravado).
 - **Publicação:** CI todo verde, main parado, merge com `--match-head-commit`, `conferir-producao.sh`.
+
+## Andamento
+
+- **F0 — no ar (#1136, 16/12/2026).** Escopo ESCADA no motor de Legislação, sementes IT 08 CBMMG e NBR 9050, painel
+  da escada com as violadas. Casa (planta sem unidade e escada sem proteção) é A-1, isenta da IT 08 (IT 01 A.4.1 a):
+  fica só a faixa de conforto, como aviso.
+- **F1 — kernel 0.128.0.** Decisões tomadas na implementação:
+  - **Pisada por lance.** A contagem de cada lance é inteira, então a pisada pode diferir entre lances numa escada
+    desenhada à mão (o gerador da F2 as faz iguais). As regras recebem `piso`/`blondel` (do lance de menor pisada) e
+    `piso_max`/`blondel_max` (do de maior); as sementes conferem as duas pontas da faixa.
+  - **Patamar no vértice alinhado** sem `patamarMm` = a largura (a mesma medida da dobra). O mínimo da norma é regra
+    (`patamar_min`), não valor gravado.
+  - **U:** dois patamares separados por menos de meia largura viram um só — a faixa entre eles é o vão entre os lances
+    (IT 08 5.7.2.1 c), não um lance.
+  - **Rampa** ainda ignora `comPatamares`; a **escada de acesso** (terreno → piso) não soma camada (o terreno não tem
+    piso de ambiente). Sem pavimento acima, a altura é o pé-direito menos o piso da partida: o topo fica onde estava.
+  - O furo da laje passou a contar o topo no piso acabado de cima (com a base): com o piso da partida mais grosso que
+    o da chegada, a laje de cima deixava de ser furada.

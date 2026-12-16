@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.127.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.128.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -1486,11 +1486,6 @@ function sobreposicoesDoModelo(model) {
 }
 
 // utils/blueprintKernel/escada.ts
-var BLONDEL_MIN_MM = 630;
-var BLONDEL_MAX_MM = 650;
-var ESPELHO_MIN_MM = 160;
-var ESPELHO_MAX_MM = 180;
-var RAMPA_INCLINACAO_MAX_PCT = 8.33;
 function nivelDeChegada(model, escada) {
   const partida = model.levels.find((l) => l.id === escada.levelId);
   if (!partida) return null;
@@ -1506,18 +1501,36 @@ function nivelDeChegada(model, escada) {
   }
   return melhor;
 }
+function pisoAcabadoEm(model, levelId, p) {
+  const space = (model.spaces ?? []).find((s2) => s2.levelId === levelId && pointInPolygon(s2.ring, p) && !s2.holes.some((h) => pointInPolygon(h, p)));
+  if (!space) return null;
+  const camadas = acabamentosDoAmbiente(model, space)?.piso;
+  if (!camadas || camadas.length === 0) return null;
+  return camadas.reduce((t, c) => t + c.espessuraMm, 0);
+}
+function pisosAcabadosDaEscada(model, escada) {
+  if (ehEscadaDeAcesso(escada) || escada.pontos.length === 0) return { partidaMm: null, chegadaMm: null };
+  const chegada = nivelDeChegada(model, escada);
+  return {
+    partidaMm: pisoAcabadoEm(model, escada.levelId, escada.pontos[0]),
+    chegadaMm: chegada ? pisoAcabadoEm(model, chegada.id, escada.pontos[escada.pontos.length - 1]) : null
+  };
+}
 function desnivelDaEscada(model, escada) {
   const partida = model.levels.find((l) => l.id === escada.levelId);
   if (!partida) return 0;
   if (ehEscadaDeAcesso(escada)) return Math.abs(partida.elevationMm - escada.desdeCotaMm);
   const chegada = nivelDeChegada(model, escada);
-  return chegada ? chegada.elevationMm - partida.elevationMm : partida.defaultHeightMm;
+  const pisos = pisosAcabadosDaEscada(model, escada);
+  const naPartida = pisos.partidaMm ?? 0;
+  if (!chegada) return partida.defaultHeightMm - naPartida;
+  return chegada.elevationMm + (pisos.chegadaMm ?? 0) - (partida.elevationMm + naPartida);
 }
 function ehEscadaDeAcesso(escada) {
   return escada.desdeCotaMm !== void 0 && escada.desdeCotaMm !== null;
 }
 function baseDaEscadaMm(model, escada) {
-  if (!ehEscadaDeAcesso(escada)) return 0;
+  if (!ehEscadaDeAcesso(escada)) return pisosAcabadosDaEscada(model, escada).partidaMm ?? 0;
   const piso = model.levels.find((l) => l.id === escada.levelId);
   if (!piso) return 0;
   return Math.min(0, escada.desdeCotaMm - piso.elevationMm);
@@ -1591,19 +1604,86 @@ function degrausDaEscada(model, escada) {
   if (m.degraus < 2) return [];
   const meia = escada.larguraMm / 2;
   const saida = [];
-  for (let i = 0; i < m.degraus; i++) {
-    const u = i * m.pisoMm;
-    const { p, dir } = noPercurso(escada.pontos, u);
-    const n4 = { x: -dir.y, y: dir.x };
-    saida.push({
-      indice: i,
-      uMm: u,
-      cotaMm: (i + 1) * m.espelhoMm,
-      a: { x: p.x + n4.x * meia, y: p.y + n4.y * meia },
-      b: { x: p.x - n4.x * meia, y: p.y - n4.y * meia }
-    });
+  for (const lance of m.lances) {
+    for (let j = 0; j < lance.degraus; j++) {
+      const i = saida.length;
+      const u = lance.inicioMm + j * lance.pisoMm;
+      const { p, dir } = noPercurso(escada.pontos, u);
+      const n4 = { x: -dir.y, y: dir.x };
+      saida.push({
+        indice: i,
+        uMm: u,
+        cotaMm: (i + 1) * m.espelhoMm,
+        a: { x: p.x + n4.x * meia, y: p.y + n4.y * meia },
+        b: { x: p.x - n4.x * meia, y: p.y - n4.y * meia }
+      });
+    }
   }
   return saida;
+}
+function trechosDePatamar(escada) {
+  if (!escada.comPatamares || escada.tipo === "RAMPA") return [];
+  const pts = escada.pontos;
+  const total = comprimentoDoPercurso(pts);
+  const brutos = [];
+  let u = 0;
+  for (let k = 1; k + 1 < pts.length; k++) {
+    u += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y);
+    const c1 = Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y);
+    const c2 = Math.hypot(pts[k + 1].x - pts[k].x, pts[k + 1].y - pts[k].y);
+    if (c1 === 0 || c2 === 0) continue;
+    const d1 = { x: (pts[k].x - pts[k - 1].x) / c1, y: (pts[k].y - pts[k - 1].y) / c1 };
+    const d2 = { x: (pts[k + 1].x - pts[k].x) / c2, y: (pts[k + 1].y - pts[k].y) / c2 };
+    const alinhado = Math.abs(d1.x * d2.y - d1.y * d2.x) < 0.05 && d1.x * d2.x + d1.y * d2.y > 0;
+    const meio = (alinhado ? escada.patamarMm ?? escada.larguraMm : escada.larguraMm) / 2;
+    brutos.push({ inicioMm: Math.max(0, u - meio), fimMm: Math.min(total, u + meio) });
+  }
+  const juntos = [];
+  for (const t of brutos) {
+    const ultimo = juntos[juntos.length - 1];
+    if (ultimo && t.inicioMm - ultimo.fimMm < escada.larguraMm / 2) ultimo.fimMm = Math.max(ultimo.fimMm, t.fimMm);
+    else juntos.push({ ...t });
+  }
+  return juntos;
+}
+function repartirEspelhos(comprimentos, n4) {
+  if (comprimentos.length === 1) return [n4];
+  const pisadas = n4 - comprimentos.length;
+  const soma = comprimentos.reduce((t, x) => t + x, 0);
+  if (pisadas <= 0 || soma <= 0) {
+    const k2 = comprimentos.map(() => Math.max(1, Math.floor(n4 / comprimentos.length)));
+    k2[0] += n4 - k2.reduce((t, x) => t + x, 0);
+    return k2;
+  }
+  const P = soma / pisadas;
+  const pedidos = comprimentos.map((L) => L / P + 1);
+  const k = pedidos.map((x) => Math.max(1, Math.floor(x + 1e-9)));
+  let sobra = n4 - k.reduce((t, x) => t + x, 0);
+  const ordem = pedidos.map((x, i) => ({ i, resto: x - Math.floor(x + 1e-9) })).sort((a, b) => b.resto - a.resto || a.i - b.i);
+  for (let j = 0; sobra > 0; j = (j + 1) % ordem.length, sobra--) k[ordem[j].i]++;
+  for (let j = ordem.length - 1; sobra < 0; j = (j - 1 + ordem.length) % ordem.length) {
+    if (k[ordem[j].i] > 1) {
+      k[ordem[j].i]--;
+      sobra++;
+    }
+  }
+  return k;
+}
+function fechoHorario(pontos) {
+  const ps = [...new Map(pontos.map((p) => [`${p.x},${p.y}`, p])).values()].sort((a, b) => a.x - b.x || a.y - b.y);
+  if (ps.length < 3) return ps;
+  const cruz = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const baixo = [];
+  for (const p of ps) {
+    while (baixo.length >= 2 && cruz(baixo[baixo.length - 2], baixo[baixo.length - 1], p) <= 0) baixo.pop();
+    baixo.push(p);
+  }
+  const cima = [];
+  for (const p of [...ps].reverse()) {
+    while (cima.length >= 2 && cruz(cima[cima.length - 2], cima[cima.length - 1], p) <= 0) cima.pop();
+    cima.push(p);
+  }
+  return [...baixo.slice(0, -1), ...cima.slice(0, -1)].reverse();
 }
 function medirEscada(model, escada) {
   const desnivelMm = desnivelDaEscada(model, escada);
@@ -1612,15 +1692,16 @@ function medirEscada(model, escada) {
   const chegada = nivelDeChegada(model, escada);
   const inclinacaoPct = comprimentoMm2 > 0 ? desnivelMm / comprimentoMm2 * 100 : 0;
   const comprimentoInclinadoMm = Math.hypot(comprimentoMm2, desnivelMm);
-  const avisos = [];
+  const pisos = pisosAcabadosDaEscada(model, escada);
+  const pisoNaPartidaMm = pisos.partidaMm;
+  const pisoNaChegadaMm = pisos.chegadaMm;
   if (escada.tipo === "RAMPA") {
-    if (!escada.veicular && inclinacaoPct > RAMPA_INCLINACAO_MAX_PCT) {
-      avisos.push(
-        `Inclina\xE7\xE3o de ${inclinacaoPct.toFixed(1).replace(".", ",")}% passa dos ${String(RAMPA_INCLINACAO_MAX_PCT).replace(".", ",")}% que a NBR 9050 admite \u2014 alongue a rampa ou acrescente patamar.`
-      );
-    }
     return {
       desnivelMm,
+      pisoNaPartidaMm,
+      pisoNaChegadaMm,
+      lances: [],
+      patamares: [],
       nivelDeChegada: chegada,
       degraus: 0,
       espelhoMm: 0,
@@ -1630,26 +1711,40 @@ function medirEscada(model, escada) {
       inclinacaoPct,
       blondelMm: 0,
       contorno,
-      areaPlantaMm2: contorno.length >= 3 ? Math.round(polygonArea(contorno)) : 0,
-      avisos
+      areaPlantaMm2: contorno.length >= 3 ? Math.round(polygonArea(contorno)) : 0
     };
   }
   const degraus = Math.max(2, Math.round(desnivelMm / escada.alvoEspelhoMm) || 2);
   const espelhoMm = desnivelMm / degraus;
-  const pisoMm = comprimentoMm2 / (degraus - 1);
+  const trechos = trechosDePatamar(escada);
+  const limites = [];
+  let de = 0;
+  for (const t of trechos) {
+    limites.push({ inicioMm: de, fimMm: Math.max(de, t.inicioMm) });
+    de = t.fimMm;
+  }
+  limites.push({ inicioMm: de, fimMm: Math.max(de, comprimentoMm2) });
+  const contagens = repartirEspelhos(limites.map((l) => l.fimMm - l.inicioMm), degraus);
+  const lances = limites.map((l, i) => ({
+    ...l,
+    degraus: contagens[i],
+    pisoMm: contagens[i] > 1 ? (l.fimMm - l.inicioMm) / (contagens[i] - 1) : 0,
+    alturaMm: contagens[i] * espelhoMm
+  }));
+  let acumulado = 0;
+  const patamares = trechos.map((t, i) => {
+    acumulado += contagens[i];
+    return { ...t, cotaMm: acumulado * espelhoMm };
+  });
+  const somaDosLances = lances.reduce((t, l) => t + (l.fimMm - l.inicioMm), 0);
+  const pisoMm = degraus > lances.length ? somaDosLances / (degraus - lances.length) : 0;
   const blondelMm = 2 * espelhoMm + pisoMm;
-  if (espelhoMm < ESPELHO_MIN_MM || espelhoMm > ESPELHO_MAX_MM) {
-    avisos.push(
-      `Espelho de ${Math.round(espelhoMm)} mm fora da faixa de ${ESPELHO_MIN_MM} a ${ESPELHO_MAX_MM} mm da NBR 9050.`
-    );
-  }
-  if (blondelMm < BLONDEL_MIN_MM || blondelMm > BLONDEL_MAX_MM) {
-    avisos.push(
-      `Blondel em ${Math.round(blondelMm)} mm \u2014 a escada fica ${blondelMm < BLONDEL_MIN_MM ? "curta e apressada" : "esticada e cansativa"}. O confort\xE1vel \xE9 de ${BLONDEL_MIN_MM} a ${BLONDEL_MAX_MM} mm (2 \xD7 espelho + piso); ${blondelMm < BLONDEL_MIN_MM ? "alongue" : "encurte"} o percurso.`
-    );
-  }
   return {
     desnivelMm,
+    pisoNaPartidaMm,
+    pisoNaChegadaMm,
+    lances,
+    patamares,
     nivelDeChegada: chegada,
     degraus,
     espelhoMm,
@@ -1659,8 +1754,7 @@ function medirEscada(model, escada) {
     inclinacaoPct,
     blondelMm,
     contorno,
-    areaPlantaMm2: contorno.length >= 3 ? Math.round(polygonArea(contorno)) : 0,
-    avisos
+    areaPlantaMm2: contorno.length >= 3 ? Math.round(polygonArea(contorno)) : 0
   };
 }
 function furosDaEscada(model) {
@@ -1672,7 +1766,7 @@ function furosDaEscada(model) {
     if (ehEscadaDeAcesso(escada)) continue;
     const partida = cotaDoNivel(escada.levelId);
     if (partida === null) continue;
-    const chegada = partida + desnivelDaEscada(model, escada);
+    const chegada = partida + baseDaEscadaMm(model, escada) + desnivelDaEscada(model, escada);
     const pegada = contornoDaEscada(escada);
     if (pegada.length < 3) continue;
     for (const laje of lajes) {
@@ -1717,15 +1811,44 @@ function fatiasDaEscada(model, escada) {
     return saida2;
   }
   const degraus = degrausDaEscada(model, escada);
+  let ultimoDoLance = -1;
+  const fimDoLance = /* @__PURE__ */ new Set();
+  for (const l of m.lances) {
+    ultimoDoLance += l.degraus;
+    fimDoLance.add(ultimoDoLance);
+  }
   const saida = [];
   for (let i = 0; i + 1 < degraus.length; i++) {
     const de = degraus[i];
     const ate = degraus[i + 1];
+    if (fimDoLance.has(i) && m.patamares.length > 0) {
+      const cantos = fechoHorario(bordasEntre(escada, de.uMm, ate.uMm));
+      saida.push({ indice: i, cantos, cotasMm: cantos.map(() => de.cotaMm) });
+      continue;
+    }
     saida.push({
       indice: i,
       cantos: [de.a, ate.a, ate.b, de.b],
       cotasMm: [de.cotaMm, de.cotaMm, de.cotaMm, de.cotaMm]
     });
+  }
+  return saida;
+}
+function bordasEntre(escada, u0, u1) {
+  const meia = escada.larguraMm / 2;
+  const lados = (u) => {
+    const { p, dir } = noPercurso(escada.pontos, u);
+    const n4 = { x: -dir.y, y: dir.x };
+    return [point(roundToMm(p.x + n4.x * meia), roundToMm(p.y + n4.y * meia)), point(roundToMm(p.x - n4.x * meia), roundToMm(p.y - n4.y * meia))];
+  };
+  const saida = [...lados(u0), ...lados(u1)];
+  const { esquerda, direita } = bordasDaEscada(escada);
+  if (esquerda.length === escada.pontos.length) {
+    let u = 0;
+    for (let k = 1; k + 1 < escada.pontos.length; k++) {
+      u += Math.hypot(escada.pontos[k].x - escada.pontos[k - 1].x, escada.pontos[k].y - escada.pontos[k - 1].y);
+      if (u > u0 && u < u1) saida.push(esquerda[k], direita[k]);
+    }
   }
   return saida;
 }
@@ -2624,6 +2747,9 @@ function projetar(model) {
       desdeCotaMm: e.desdeCotaMm,
       // RAMPA DE VEÍCULOS (0.104.0): só quando marcada.
       veicular: e.veicular ? true : void 0,
+      // PATAMAR REAL (0.128.0): só quando marcados.
+      comPatamares: e.comPatamares ? true : void 0,
+      patamarMm: e.patamarMm,
       // MODELO (0.120.0): só quando há.
       modelo: e.modelo,
       // MATERIAL POR PARTE (0.121.0): só quando há.
@@ -3594,6 +3720,8 @@ function modelFromCanonicalPayload(payload) {
       ...e.protecao ? { protecao: e.protecao } : {},
       ...typeof e.desdeCotaMm === "number" ? { desdeCotaMm: e.desdeCotaMm } : {},
       ...e.veicular === true && e.tipo === "RAMPA" ? { veicular: true } : {},
+      ...e.comPatamares === true ? { comPatamares: true } : {},
+      ...typeof e.patamarMm === "number" ? { patamarMm: e.patamarMm } : {},
       ...e.modelo ? { modelo: e.modelo } : {},
       // ⚠️ Relido do JSONB, as chaves vêm na ordem do Postgres (comprimento, bytes): volta à ordem das partes.
       ...comMateriaisRelidos(e.materiais, PARTES_DA_ESCADA, "a escada", "BAD_STAIR")

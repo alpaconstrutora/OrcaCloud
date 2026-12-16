@@ -1,6 +1,6 @@
-import { point, polygonArea, type Point } from './geom';
+import { point, pointInPolygon, polygonArea, type Point } from './geom';
 import { roundToMm } from './units';
-import { contornoEmPlanta, type BlueprintModel, type Escada, type Level, type ObjectId } from './model';
+import { acabamentosDoAmbiente, contornoEmPlanta, type BlueprintModel, type Escada, type Level, type ObjectId } from './model';
 import { recorteComum } from './sobreposicao';
 
 /**
@@ -36,23 +36,59 @@ export interface DegrauDaEscada {
   indice: number;
   /** Distância percorrida em planta até o pé deste espelho, em mm. */
   uMm: number;
-  /** Cota do PISO deste degrau — o topo do espelho —, relativa ao pavimento. */
+  /** Cota do PISO deste degrau — o topo do espelho —, relativa à BASE do lance (`baseDaEscadaMm`). */
   cotaMm: number;
   /** As duas pontas da linha transversal, de uma borda à outra da escada. */
   a: Point;
   b: Point;
 }
 
+/** Um LANCE: o trecho do eixo entre dois patamares (ou entre a partida/chegada e um patamar). */
+export interface LanceDaEscada {
+  /** Onde começa e termina no eixo, em mm percorridos em planta. O 1º espelho fica no início; o último, no fim. */
+  inicioMm: number;
+  fimMm: number;
+  /** Espelhos deste lance (≥ 1). */
+  degraus: number;
+  /** A pisada deste lance: `(fim − início) / (degraus − 1)`. Zero com 1 espelho. Igual em todo o lance. */
+  pisoMm: number;
+  /** Altura vencida pelo lance: `degraus × espelho`. */
+  alturaMm: number;
+}
+
+/** Um PATAMAR plano: o trecho do eixo sem degrau, na cota do topo do lance anterior. */
+export interface PatamarDaEscada {
+  inicioMm: number;
+  fimMm: number;
+  /** Cota do patamar relativa à base do lance. */
+  cotaMm: number;
+}
+
 export interface MedidaEscada {
-  /** Altura vencida, em mm. Vem do pavimento de CIMA — ver `nivelDeChegada`. */
+  /**
+   * Altura vencida, em mm, de PISO ACABADO a piso acabado: a cota do pavimento é a laje, e as camadas do piso do
+   * ambiente ficam por cima (ver `pisosAcabadosDaEscada`). Vem do pavimento de CIMA — ver `nivelDeChegada`.
+   */
   desnivelMm: number;
+  /** Espessura do piso acabado onde a escada PARTE (Σ camadas do ambiente). `null` = sem camadas: altura em osso. */
+  pisoNaPartidaMm: number | null;
+  /** Espessura do piso acabado onde ela CHEGA. `null` = sem camadas (ou sem pavimento acima). */
+  pisoNaChegadaMm: number | null;
+  /** Os lances, na ordem do eixo. Um só sem `comPatamares`. Vazio na rampa. */
+  lances: LanceDaEscada[];
+  /** Os patamares, na ordem do eixo. Vazio sem `comPatamares` e na rampa. */
+  patamares: PatamarDaEscada[];
   /** Para onde ela sobe. `null` = não há pavimento acima; caiu no pé-direito. */
   nivelDeChegada: Level | null;
   /** Número de ESPELHOS. Sempre ≥ 2. Zero na rampa. */
   degraus: number;
   /** Espelho REAL: `desnivel / degraus`. Fecha exato, por construção. */
   espelhoMm: number;
-  /** Piso (a pisada): `comprimento / (degraus − 1)`. Zero na rampa. */
+  /**
+   * Piso (a pisada) de projeto: o comprimento dos LANCES dividido pelas pisadas, `Σlance / (degraus − nº de lances)`
+   * — sem patamar, `comprimento / (degraus − 1)`. O de cada lance (que o arredondamento da contagem pode afastar
+   * deste) está em `lances[].pisoMm`. Zero na rampa.
+   */
   pisoMm: number;
   /** Comprimento do percurso em PLANTA, em mm. */
   comprimentoMm: number;
@@ -99,20 +135,48 @@ export function nivelDeChegada(model: BlueprintModel, escada: Escada): Level | n
   return melhor;
 }
 
+/** Σ das camadas do PISO do ambiente que contém `p` no pavimento. `null` = fora de ambiente ou ambiente sem camadas. */
+function pisoAcabadoEm(model: BlueprintModel, levelId: ObjectId, p: Point): number | null {
+  const space = (model.spaces ?? []).find((s) => s.levelId === levelId && pointInPolygon(s.ring, p) && !s.holes.some((h) => pointInPolygon(h, p)));
+  if (!space) return null;
+  const camadas = acabamentosDoAmbiente(model, space)?.piso;
+  if (!camadas || camadas.length === 0) return null;
+  return camadas.reduce((t, c) => t + c.espessuraMm, 0);
+}
+
 /**
- * A altura a vencer.
+ * O PISO ACABADO nas duas pontas (16/12/2026, F1 do gerador de escadas): a espessura das camadas do piso do ambiente
+ * onde a escada parte (o 1º ponto do eixo, no pavimento de partida) e onde chega (o último, no de chegada).
  *
- * Com pavimento acima, é a diferença de cota entre os dois pisos. SEM pavimento
- * acima, cai no pé-direito do de partida — que é o palpite honesto: a escada
- * está subindo para um andar que ainda não foi desenhado, e o pé-direito é a
- * altura que o próprio pavimento declara.
+ * ⚠️ Nada de espessura padrão ("nada será fixo", pedido do usuário): sem camadas é `null`, a soma vale 0 e a altura
+ * fica em osso — quem mostra a escada diz isso. A escada de ACESSO liga o terreno, que não tem piso de ambiente: `null`.
+ */
+export function pisosAcabadosDaEscada(model: BlueprintModel, escada: Escada): { partidaMm: number | null; chegadaMm: number | null } {
+  if (ehEscadaDeAcesso(escada) || escada.pontos.length === 0) return { partidaMm: null, chegadaMm: null };
+  const chegada = nivelDeChegada(model, escada);
+  return {
+    partidaMm: pisoAcabadoEm(model, escada.levelId, escada.pontos[0]),
+    chegadaMm: chegada ? pisoAcabadoEm(model, chegada.id, escada.pontos[escada.pontos.length - 1]) : null,
+  };
+}
+
+/**
+ * A altura a vencer, de PISO ACABADO a piso acabado.
+ *
+ * Com pavimento acima: `(cota de chegada + piso de chegada) − (cota de partida + piso de partida)` — as cotas são das
+ * lajes, e as camadas do piso de cada ambiente ficam por cima (`pisosAcabadosDaEscada`). SEM pavimento acima, cai no
+ * pé-direito do de partida — o palpite honesto: a escada sobe para um andar ainda não desenhado, e o pé-direito é a
+ * altura que o próprio pavimento declara; o topo fica onde sempre ficou (o lance começa no piso acabado).
  */
 export function desnivelDaEscada(model: BlueprintModel, escada: Escada): number {
   const partida = model.levels.find((l) => l.id === escada.levelId);
   if (!partida) return 0;
   if (ehEscadaDeAcesso(escada)) return Math.abs(partida.elevationMm - escada.desdeCotaMm!);
   const chegada = nivelDeChegada(model, escada);
-  return chegada ? chegada.elevationMm - partida.elevationMm : partida.defaultHeightMm;
+  const pisos = pisosAcabadosDaEscada(model, escada);
+  const naPartida = pisos.partidaMm ?? 0;
+  if (!chegada) return partida.defaultHeightMm - naPartida;
+  return chegada.elevationMm + (pisos.chegadaMm ?? 0) - (partida.elevationMm + naPartida);
 }
 
 /** Escada de ACESSO (0.103.0): liga o terreno (`desdeCotaMm`) ao piso do pavimento — não liga pavimentos. */
@@ -121,12 +185,13 @@ export function ehEscadaDeAcesso(escada: Pick<Escada, 'desdeCotaMm'>): boolean {
 }
 
 /**
- * Onde o lance COMEÇA, relativo ao piso do pavimento da escada, mm: 0 numa escada entre pavimentos (sobe do piso); na de
- * acesso com a calçada abaixo do piso, negativo (sobe da calçada até o piso); com a calçada acima, 0 (sobe do piso até
- * a calçada — os pontos vão do baixo para o alto). Quem põe a escada em cota absoluta soma isto ao piso.
+ * Onde o lance COMEÇA, relativo à cota do pavimento da escada (a laje), mm: numa escada entre pavimentos, o piso
+ * ACABADO da partida (as camadas do ambiente; 0 sem camadas); na de acesso com a calçada abaixo do piso, negativo (sobe
+ * da calçada até o piso); com a calçada acima, 0 (sobe do piso até a calçada — os pontos vão do baixo para o alto).
+ * Quem põe a escada em cota absoluta soma isto ao pavimento; as cotas dos degraus e das fatias são relativas a isto.
  */
 export function baseDaEscadaMm(model: BlueprintModel, escada: Escada): number {
-  if (!ehEscadaDeAcesso(escada)) return 0;
+  if (!ehEscadaDeAcesso(escada)) return pisosAcabadosDaEscada(model, escada).partidaMm ?? 0;
   const piso = model.levels.find((l) => l.id === escada.levelId);
   if (!piso) return 0;
   return Math.min(0, escada.desdeCotaMm! - piso.elevationMm);
@@ -233,11 +298,11 @@ export function bordasDaEscada(escada: Escada): { esquerda: Point[]; direita: Po
 }
 
 /**
- * Os espelhos do lance, distribuídos ao longo do percurso.
+ * Os espelhos, distribuídos ao longo do percurso, LANCE a lance.
  *
- * São `n` linhas transversais, em `u = 0, piso, 2·piso, …, (n−1)·piso` — a
- * última exatamente no fim do percurso, porque o topo do último espelho É o
- * piso de cima. Rampa não tem degrau: devolve lista vazia.
+ * Em cada lance de `k` espelhos, as linhas transversais ficam em `u = início, início + piso, …, fim` — a última no fim
+ * do lance, porque o topo dela é o patamar (ou, no último lance, o piso de cima). Sem patamar há um lance só, do 0 ao
+ * fim do eixo: `u = 0, piso, …, (n−1)·piso`, como sempre foi. Rampa não tem degrau: devolve lista vazia.
  */
 export function degrausDaEscada(model: BlueprintModel, escada: Escada): DegrauDaEscada[] {
   if (escada.tipo === 'RAMPA') return [];
@@ -247,19 +312,107 @@ export function degrausDaEscada(model: BlueprintModel, escada: Escada): DegrauDa
 
   const meia = escada.larguraMm / 2;
   const saida: DegrauDaEscada[] = [];
-  for (let i = 0; i < m.degraus; i++) {
-    const u = i * m.pisoMm;
-    const { p, dir } = noPercurso(escada.pontos, u);
-    const n = { x: -dir.y, y: dir.x };
-    saida.push({
-      indice: i,
-      uMm: u,
-      cotaMm: (i + 1) * m.espelhoMm,
-      a: { x: p.x + n.x * meia, y: p.y + n.y * meia },
-      b: { x: p.x - n.x * meia, y: p.y - n.y * meia },
-    });
+  for (const lance of m.lances) {
+    for (let j = 0; j < lance.degraus; j++) {
+      const i = saida.length;
+      const u = lance.inicioMm + j * lance.pisoMm;
+      const { p, dir } = noPercurso(escada.pontos, u);
+      const n = { x: -dir.y, y: dir.x };
+      saida.push({
+        indice: i,
+        uMm: u,
+        cotaMm: (i + 1) * m.espelhoMm,
+        a: { x: p.x + n.x * meia, y: p.y + n.y * meia },
+        b: { x: p.x - n.x * meia, y: p.y - n.y * meia },
+      });
+    }
   }
   return saida;
+}
+
+/**
+ * Os trechos do eixo que são PATAMAR (0.128.0), em ordem. Vazio sem `comPatamares` (e na rampa, por ora).
+ *
+ * Cada vértice interno vira um patamar centrado nele: na DOBRA, meia largura para cada lado — o quadrado da largura
+ * (IT 08 CBMMG 5.7.3.3 b); no vértice ALINHADO, `patamarMm` (ausente = a largura). Dois patamares separados por menos
+ * de meia largura viram um só: a faixa entre eles é o vão entre os lances do U (IT 08 5.7.2.1 c pede 10 cm), não um
+ * lance — um "lance" mais curto que meia largura não cabe nem um degrau honesto.
+ *
+ * ⚠️ Dobras de 90° e 180° (L e U, as do gerador). Num ângulo agudo, o recorte do patamar deixa de ser retângulo.
+ */
+function trechosDePatamar(escada: Escada): { inicioMm: number; fimMm: number }[] {
+  if (!escada.comPatamares || escada.tipo === 'RAMPA') return [];
+  const pts = escada.pontos;
+  const total = comprimentoDoPercurso(pts);
+  const brutos: { inicioMm: number; fimMm: number }[] = [];
+  let u = 0;
+  for (let k = 1; k + 1 < pts.length; k++) {
+    u += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y);
+    const c1 = Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y);
+    const c2 = Math.hypot(pts[k + 1].x - pts[k].x, pts[k + 1].y - pts[k].y);
+    if (c1 === 0 || c2 === 0) continue;
+    const d1 = { x: (pts[k].x - pts[k - 1].x) / c1, y: (pts[k].y - pts[k - 1].y) / c1 };
+    const d2 = { x: (pts[k + 1].x - pts[k].x) / c2, y: (pts[k + 1].y - pts[k].y) / c2 };
+    const alinhado = Math.abs(d1.x * d2.y - d1.y * d2.x) < 0.05 && d1.x * d2.x + d1.y * d2.y > 0;
+    const meio = (alinhado ? escada.patamarMm ?? escada.larguraMm : escada.larguraMm) / 2;
+    brutos.push({ inicioMm: Math.max(0, u - meio), fimMm: Math.min(total, u + meio) });
+  }
+  const juntos: { inicioMm: number; fimMm: number }[] = [];
+  for (const t of brutos) {
+    const ultimo = juntos[juntos.length - 1];
+    if (ultimo && t.inicioMm - ultimo.fimMm < escada.larguraMm / 2) ultimo.fimMm = Math.max(ultimo.fimMm, t.fimMm);
+    else juntos.push({ ...t });
+  }
+  return juntos;
+}
+
+/**
+ * Reparte `n` espelhos pelos lances de comprimentos `L`: a pisada comum é `P = ΣL / (n − lances)` (cada lance de `k`
+ * espelhos tem `k − 1` pisadas), cada lance pede `L/P + 1`, e os espelhos que o arredondamento para baixo deixa sobrar
+ * vão para os maiores restos (empate: o lance de baixo). A soma fecha em `n` por construção.
+ */
+function repartirEspelhos(comprimentos: number[], n: number): number[] {
+  if (comprimentos.length === 1) return [n];
+  const pisadas = n - comprimentos.length;
+  const soma = comprimentos.reduce((t, x) => t + x, 0);
+  if (pisadas <= 0 || soma <= 0) {
+    // Degenerado (menos espelhos que lances): um por lance enquanto houver, o resto no primeiro.
+    const k = comprimentos.map(() => Math.max(1, Math.floor(n / comprimentos.length)));
+    k[0] += n - k.reduce((t, x) => t + x, 0);
+    return k;
+  }
+  const P = soma / pisadas;
+  const pedidos = comprimentos.map((L) => L / P + 1);
+  const k = pedidos.map((x) => Math.max(1, Math.floor(x + 1e-9)));
+  let sobra = n - k.reduce((t, x) => t + x, 0);
+  const ordem = pedidos.map((x, i) => ({ i, resto: x - Math.floor(x + 1e-9) })).sort((a, b) => b.resto - a.resto || a.i - b.i);
+  for (let j = 0; sobra > 0; j = (j + 1) % ordem.length, sobra--) k[ordem[j].i]++;
+  for (let j = ordem.length - 1; sobra < 0; j = (j - 1 + ordem.length) % ordem.length) {
+    if (k[ordem[j].i] > 1) {
+      k[ordem[j].i]--;
+      sobra++;
+    }
+  }
+  return k;
+}
+
+/** Fecho convexo em anel HORÁRIO (área com sinal negativa) — o mesmo sentido do degrau: esquerda na ida, direita na volta. */
+function fechoHorario(pontos: Point[]): Point[] {
+  const ps = [...new Map(pontos.map((p) => [`${p.x},${p.y}`, p])).values()].sort((a, b) => a.x - b.x || a.y - b.y);
+  if (ps.length < 3) return ps;
+  const cruz = (o: Point, a: Point, b: Point) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const baixo: Point[] = [];
+  for (const p of ps) {
+    while (baixo.length >= 2 && cruz(baixo[baixo.length - 2], baixo[baixo.length - 1], p) <= 0) baixo.pop();
+    baixo.push(p);
+  }
+  const cima: Point[] = [];
+  for (const p of [...ps].reverse()) {
+    while (cima.length >= 2 && cruz(cima[cima.length - 2], cima[cima.length - 1], p) <= 0) cima.pop();
+    cima.push(p);
+  }
+  // Monotone chain dá o anel anti-horário; invertido, fica horário.
+  return [...baixo.slice(0, -1), ...cima.slice(0, -1)].reverse();
 }
 
 /**
@@ -280,9 +433,17 @@ export function medirEscada(model: BlueprintModel, escada: Escada): MedidaEscada
   const inclinacaoPct = comprimentoMm > 0 ? (desnivelMm / comprimentoMm) * 100 : 0;
   const comprimentoInclinadoMm = Math.hypot(comprimentoMm, desnivelMm);
 
+  const pisos = pisosAcabadosDaEscada(model, escada);
+  const pisoNaPartidaMm = pisos.partidaMm;
+  const pisoNaChegadaMm = pisos.chegadaMm;
+
   if (escada.tipo === 'RAMPA') {
     return {
       desnivelMm,
+      pisoNaPartidaMm,
+      pisoNaChegadaMm,
+      lances: [],
+      patamares: [],
       nivelDeChegada: chegada,
       degraus: 0,
       espelhoMm: 0,
@@ -304,11 +465,40 @@ export function medirEscada(model: BlueprintModel, escada: Escada): MedidaEscada
   // cima: um lance de `n` espelhos tem `n − 1` pisadas.
   const degraus = Math.max(2, Math.round(desnivelMm / escada.alvoEspelhoMm) || 2);
   const espelhoMm = desnivelMm / degraus;
-  const pisoMm = comprimentoMm / (degraus - 1);
+
+  // ── LANCES E PATAMARES (0.128.0) ─────────────────────────────────────────
+  // Os lances são o eixo MENOS os patamares; a contagem de cada um sai da geometria (`repartirEspelhos`), e o patamar
+  // fica na cota do topo do lance de baixo. Sem `comPatamares`, um lance só do 0 ao fim — a conta de sempre.
+  const trechos = trechosDePatamar(escada);
+  const limites: { inicioMm: number; fimMm: number }[] = [];
+  let de = 0;
+  for (const t of trechos) {
+    limites.push({ inicioMm: de, fimMm: Math.max(de, t.inicioMm) });
+    de = t.fimMm;
+  }
+  limites.push({ inicioMm: de, fimMm: Math.max(de, comprimentoMm) });
+  const contagens = repartirEspelhos(limites.map((l) => l.fimMm - l.inicioMm), degraus);
+  const lances: LanceDaEscada[] = limites.map((l, i) => ({
+    ...l,
+    degraus: contagens[i],
+    pisoMm: contagens[i] > 1 ? (l.fimMm - l.inicioMm) / (contagens[i] - 1) : 0,
+    alturaMm: contagens[i] * espelhoMm,
+  }));
+  let acumulado = 0;
+  const patamares: PatamarDaEscada[] = trechos.map((t, i) => {
+    acumulado += contagens[i];
+    return { ...t, cotaMm: acumulado * espelhoMm };
+  });
+  const somaDosLances = lances.reduce((t, l) => t + (l.fimMm - l.inicioMm), 0);
+  const pisoMm = degraus > lances.length ? somaDosLances / (degraus - lances.length) : 0;
   const blondelMm = 2 * espelhoMm + pisoMm;
 
   return {
     desnivelMm,
+    pisoNaPartidaMm,
+    pisoNaChegadaMm,
+    lances,
+    patamares,
     nivelDeChegada: chegada,
     degraus,
     espelhoMm,
@@ -371,7 +561,8 @@ export function furosDaEscada(model: BlueprintModel): FuroDaEscada[] {
     if (ehEscadaDeAcesso(escada)) continue;
     const partida = cotaDoNivel(escada.levelId);
     if (partida === null) continue;
-    const chegada = partida + desnivelDaEscada(model, escada);
+    // O topo é o piso ACABADO de cima (0.128.0): o lance começa no piso acabado da partida (`baseDaEscadaMm`).
+    const chegada = partida + baseDaEscadaMm(model, escada) + desnivelDaEscada(model, escada);
     const pegada = contornoDaEscada(escada);
     if (pegada.length < 3) continue;
 
@@ -453,15 +644,50 @@ export function fatiasDaEscada(model: BlueprintModel, escada: Escada): FatiaDaEs
   }
 
   const degraus = degrausDaEscada(model, escada);
+  // O último espelho de cada lance: dele até o 1º do lance seguinte, a fatia é o PATAMAR.
+  let ultimoDoLance = -1;
+  const fimDoLance = new Set<number>();
+  for (const l of m.lances) {
+    ultimoDoLance += l.degraus;
+    fimDoLance.add(ultimoDoLance);
+  }
   const saida: FatiaDaEscada[] = [];
   for (let i = 0; i + 1 < degraus.length; i++) {
     const de = degraus[i];
     const ate = degraus[i + 1];
+    if (fimDoLance.has(i) && m.patamares.length > 0) {
+      // PATAMAR: o fecho convexo das bordas entre os dois espelhos, com as mitras dos vértices do meio. Na dobra de 90°
+      // (L) é o quadrado da largura; no U, o retângulo que junta os dois lances. Convexo, em anel horário: as vistas e o
+      // IFC o tratam como mais um degrau, só que mais comprido.
+      const cantos = fechoHorario(bordasEntre(escada, de.uMm, ate.uMm));
+      saida.push({ indice: i, cantos, cotasMm: cantos.map(() => de.cotaMm) });
+      continue;
+    }
     saida.push({
       indice: i,
       cantos: [de.a, ate.a, ate.b, de.b],
       cotasMm: [de.cotaMm, de.cotaMm, de.cotaMm, de.cotaMm],
     });
+  }
+  return saida;
+}
+
+/** As bordas da escada entre `u0` e `u1` do eixo: as duas pontas transversais e as mitras dos vértices no meio. */
+function bordasEntre(escada: Escada, u0: number, u1: number): Point[] {
+  const meia = escada.larguraMm / 2;
+  const lados = (u: number): Point[] => {
+    const { p, dir } = noPercurso(escada.pontos, u);
+    const n = { x: -dir.y, y: dir.x };
+    return [point(roundToMm(p.x + n.x * meia), roundToMm(p.y + n.y * meia)), point(roundToMm(p.x - n.x * meia), roundToMm(p.y - n.y * meia))];
+  };
+  const saida = [...lados(u0), ...lados(u1)];
+  const { esquerda, direita } = bordasDaEscada(escada);
+  if (esquerda.length === escada.pontos.length) {
+    let u = 0;
+    for (let k = 1; k + 1 < escada.pontos.length; k++) {
+      u += Math.hypot(escada.pontos[k].x - escada.pontos[k - 1].x, escada.pontos[k].y - escada.pontos[k - 1].y);
+      if (u > u0 && u < u1) saida.push(esquerda[k], direita[k]);
+    }
   }
   return saida;
 }

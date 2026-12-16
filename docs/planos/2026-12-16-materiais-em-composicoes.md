@@ -113,6 +113,15 @@ o kernel não muda nesta parte.
     "unidade diferente da composição" e **sem preço**, até alguém conferir (evita total errado calado).
   - Cancelar não envia.
 
+### C4b — Piso, forro e revestimento: composição do modelo no orçamento (sem kernel)
+- Pedido em 16/12/2026 ("criar fase nova para cobertura?" → sim, separada). O modelo dessas famílias está no RÓTULO do
+  ambiente (`acabamentos.piso/forro/parede.modelo`), não no quantitativo: a medida por modelo sai da área do ambiente
+  (piso/forro) e dos trechos de revestimento, no mesmo envio por nível da C4 (`cmp~…`), com a mesma pergunta de unidade.
+
+### C4c — Laje e cobertura: composição por camada (kernel)
+- O kernel não dá quantidade por camada de laje/telhado: precisa de bump de kernel (sai SOZINHA e pequena — outra
+  sessão mexe na Planta). Depois, o mesmo caminho da C4/C4b.
+
 ### C5 — A Planta usa só o catálogo
 - Todo seletor de material da Planta (camadas, acabamentos, guarda-corpo, partes de componente) busca INSUMOS em
   Composições (SINAPI + base própria); escolher mostra as propriedades de desenho e permite completá-las ali.
@@ -167,4 +176,16 @@ o kernel não muda nesta parte.
   preço conferido. Sem contagem dupla: a parede de modelo com composição sai do de-para de área/volume de parede, e a
   camada com composição sai das linhas de insumo por camada ("Itens do desenho"). **Fora da C4:** piso, forro e
   revestimento (o modelo está no ambiente, não no quantitativo) e laje/cobertura (sem quantidade por camada no kernel)
-  — a composição escolhida no modelo dessas famílias ainda não vai ao orçamento. Próximo: C5.
+  — a composição escolhida no modelo dessas famílias ainda não vai ao orçamento (viraram as fases C4b e C4c, pedidas
+  pelo usuário em 16/12). Próximo: C5.
+- 16/12/2026: C5 — a biblioteca da Planta É o catálogo: `blueprintMaterialService` lê os INSUMOS de `custom_items`
+  das bases que a org vê (dela, compartilhadas com ela, avulsos dela; "Todas" = RLS), com nome/unidade/preço do item e
+  o desenho de `propriedades_desenho` (`materialDoItem`). Conferido antes: os 66 materiais da Planta estão todos no
+  catálogo, nenhum com custo, nenhum novo desde 14/12. Gerenciar › Materiais ficou SÓ LEITURA (uso no desenho +
+  "Abrir Composições" numa aba nova + "Recarregar" + "Criar padrões") — uma operação, um lugar: criar/editar/aparência
+  é em Composições (C1); por isso o "completar as propriedades no seletor" do plano NÃO foi feito. "Criar padrões" (e
+  semear modelos de parede) cria na base própria só os insumos que a org não vê, com nome/unidade de insumo (os da C2);
+  sem base visível nasce "Base própria"; código de outra org (UNIQUE global) vira erro com o código, nunca
+  `<código>-XXXX`. `resolverItens` perdeu a terceira fonte de preço (e o parâmetro de organização, que só ela usava).
+  `blueprint_materials` ficou sem leitor nem escritor no app (só `materialDaLinha`/tipo, que saem na C6). Próximo: C6
+  (com OK) ou C4b.

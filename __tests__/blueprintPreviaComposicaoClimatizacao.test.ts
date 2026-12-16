@@ -29,7 +29,6 @@ vi.mock('../services/blueprintService', () => ({
 }));
 vi.mock('../services/blueprintComposicaoService', () => ({ listarComposicoes: async () => composicoes }));
 vi.mock('../services/blueprintArmaduraService', () => ({ blueprintArmaduraService: { get: async () => null } }));
-vi.mock('../services/blueprintMaterialService', () => ({ blueprintMaterialService: { byCodigos: async () => [] } }));
 vi.mock('../lib/supabase', () => {
   const vazio = { data: [], error: null };
   const cadeia: Record<string, unknown> = {};

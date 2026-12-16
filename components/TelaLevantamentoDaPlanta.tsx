@@ -460,7 +460,7 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
     let item = doCatalogo;
     let semReferencia = false;
     try {
-      const achado = (await resolverItens([doCatalogo.code], planta.study.organization_id, pronto.referencia)).get(doCatalogo.code);
+      const achado = (await resolverItens([doCatalogo.code], pronto.referencia)).get(doCatalogo.code);
       if (achado) item = achado;
       else semReferencia = true;
     } catch (e) {

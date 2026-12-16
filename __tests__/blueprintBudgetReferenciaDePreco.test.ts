@@ -10,7 +10,6 @@ vi.mock('../services/sinapiService', async (importOriginal) => {
   const real = await importOriginal<typeof import('../services/sinapiService')>();
   return { ...real, sinapiService: { getItemsByCodes: (...a: unknown[]) => getItemsByCodes(...a), getReferences: () => getReferences() } };
 });
-vi.mock('../services/blueprintMaterialService', () => ({ blueprintMaterialService: { byCodigos: vi.fn(async () => []) } }));
 
 // Hoisted: o `sinapiService` real (importOriginal) já consulta o banco ao ser importado.
 const banco = vi.hoisted(() => {
@@ -41,12 +40,12 @@ describe('preço da Planta = preço do orçamento de destino', () => {
   });
 
   it('resolverItens repassa UF, encargos e competência ao catálogo', async () => {
-    await resolverItens(['87251'], 'org-1', { state: 'MG', chargeType: 'DESONERADO', referenceDate: '2026-10-01' });
+    await resolverItens(['87251'], { state: 'MG', chargeType: 'DESONERADO', referenceDate: '2026-10-01' });
     expect(getItemsByCodes).toHaveBeenCalledWith(['87251'], 'MG', 'DESONERADO', '2026-10-01');
   });
 
   it('sem referência, o catálogo recebe o padrão (undefined), como antes', async () => {
-    await resolverItens(['87251'], 'org-1');
+    await resolverItens(['87251']);
     expect(getItemsByCodes).toHaveBeenCalledWith(['87251'], undefined, undefined, undefined);
   });
 

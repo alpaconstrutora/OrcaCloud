@@ -15,7 +15,7 @@ import ActionIconButton from '../ui/ActionIconButton';
 import DatabasePickerModal from '../DatabasePickerModal';
 import { useConfirm } from '../ui/confirm';
 import type { NovoMaterial } from '../../services/blueprintMaterialService';
-import { ESCALA_MAX_DA_HACHURA_PCT, ESCALA_MIN_DA_HACHURA_PCT, FUNCOES_DE_CAMADA, PADROES_DE_MATERIAL, ROTULO_DO_PADRAO_DE_MATERIAL, type FuncaoCamada, type HachuraDaCamada, type PadraoDeMaterial } from '../../utils/blueprintKernel';
+import CamposDeDesenhoDoMaterial, { ROTULO_DA_FUNCAO as ROTULO_FUNCAO } from './CamposDeDesenhoDoMaterial';
 import { MATERIAIS_SEMENTE, UNIDADES_DE_MATERIAL, resumirUso, validarMaterial, type Material, type UsoDeMaterial } from '../../utils/blueprintMateriais';
 import MoneyCentsInput from '../ui/MoneyCentsInput';
 
@@ -32,7 +32,6 @@ interface Props {
   onSemear: (lista: NovoMaterial[]) => Promise<void>;
 }
 
-const ROTULO_FUNCAO: Record<FuncaoCamada, string> = { ESTRUTURAL: 'Estrutural', VEDACAO: 'Vedação', REVESTIMENTO: 'Revestimento', ISOLAMENTO: 'Isolamento', ACABAMENTO: 'Acabamento', CAMARA_AR: 'Câmara de ar' };
 const COLUNAS: StandardTableColumn[] = [
   { key: 'codigo', label: 'Código', width: 130 },
   { key: 'nome', label: 'Material', width: 240 },
@@ -92,16 +91,8 @@ export default function TelaMateriais({ materiais, carregando, indisponivel, uso
   }
 
   const campo = 'h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400';
-  const num = (v: number | null | undefined) => (v == null ? '' : String(v));
-  // APARÊNCIA (3a, 10/12/2026): hachura e opacidade moram em `propriedades`; trocar uma chave preserva as outras.
-  const hachuraDoForm = (form?.propriedades?.hachura ?? null) as HachuraDaCamada | null;
-  const superficieDoForm = (form?.propriedades?.hachuraSuperficie ?? null) as HachuraDaCamada | null;
-  const comPropriedade = (chave: string, valor: unknown) => {
-    if (!form) return;
-    const { [chave]: _antiga, ...resto } = form.propriedades ?? {};
-    setForm({ ...form, propriedades: valor === undefined ? resto : { ...resto, [chave]: valor } });
-  };
-  const opacidadeDoForm = form?.propriedades?.opacidadePct;
+  // Fabricante, densidade, λ, função, espessura, cor, hachuras e opacidade: `CamposDeDesenhoDoMaterial` (o mesmo de
+  // Engenharia › Composições › insumo, 16/12/2026).
 
   return (
     <div className="space-y-4" data-testid="tela-materiais">
@@ -152,76 +143,7 @@ export default function TelaMateriais({ materiais, carregando, indisponivel, uso
               Custo (R$ / unidade)
               <MoneyCentsInput value={form.custo} onChange={(v) => setForm({ ...form, custo: v === '' ? 0 : Number(v) })} aria-label="Custo do material" className={campo} />
             </label>
-            <label className="col-span-2 flex flex-col gap-1 text-xs font-medium text-slate-600">
-              Fabricante
-              <input value={form.fabricante ?? ''} onChange={(e) => setForm({ ...form, fabricante: e.target.value || null })} aria-label="Fabricante do material" className={campo} />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-              Densidade (kg/m³)
-              <input type="number" min={0} step={1} value={num(form.densidadeKgM3)} onChange={(e) => setForm({ ...form, densidadeKgM3: e.target.value === '' ? null : Number(e.target.value) })} aria-label="Densidade do material" className={campo} />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-              Condutividade λ (W/m·K)
-              <input type="number" min={0} step={0.001} value={num(form.condutividadeWmK)} onChange={(e) => setForm({ ...form, condutividadeWmK: e.target.value === '' ? null : Number(e.target.value) })} aria-label="Condutividade do material" className={campo} />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-              Função construtiva
-              <select value={form.funcao ?? ''} onChange={(e) => setForm({ ...form, funcao: (e.target.value || null) as FuncaoCamada | null })} aria-label="Função construtiva do material" className={campo}>
-                <option value="">—</option>
-                {FUNCOES_DE_CAMADA.map((f) => (
-                  <option key={f} value={f}>{ROTULO_FUNCAO[f]}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-              Espessura padrão (mm)
-              <input type="number" min={1} step={1} value={num(form.espessuraPadraoMm)} onChange={(e) => setForm({ ...form, espessuraPadraoMm: e.target.value === '' ? null : Number(e.target.value) })} aria-label="Espessura padrão do material" className={campo} />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-              Cor no desenho
-              <span className="flex items-center gap-2">
-                <input type="color" value={form.cor ?? '#e2e8f0'} onChange={(e) => setForm({ ...form, cor: e.target.value })} aria-label="Cor do material" className="h-9 w-12 rounded border border-slate-300" />
-                <button type="button" onClick={() => setForm({ ...form, cor: null })} className="text-xs text-slate-500 underline-offset-2 hover:underline">padrão da função</button>
-              </span>
-            </label>
-            {/* Padrão de CORTE (planta e corte) e padrão de SUPERFÍCIE (fachada e 3D), como no Revit — mesma forma, chaves próprias. */}
-            {([
-              { chave: 'hachura', nome: 'corte', atual: hachuraDoForm },
-              { chave: 'hachuraSuperficie', nome: 'superfície', atual: superficieDoForm },
-            ] as const).map(({ chave, nome, atual }) => (
-              <React.Fragment key={chave}>
-                <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-                  Padrão de {nome}
-                  <select
-                    value={atual?.padrao ?? ''}
-                    onChange={(e) => comPropriedade(chave, e.target.value ? { padrao: e.target.value as PadraoDeMaterial, escalaPct: atual?.escalaPct ?? 100, rotacaoGraus: atual?.rotacaoGraus ?? 0 } : undefined)}
-                    aria-label={`Padrão de ${nome} do material`}
-                    className={campo}
-                  >
-                    <option value="">Nenhum</option>
-                    {PADROES_DE_MATERIAL.map((p) => (
-                      <option key={p} value={p}>{ROTULO_DO_PADRAO_DE_MATERIAL[p]}</option>
-                    ))}
-                  </select>
-                </label>
-                {atual && (
-                  <>
-                    <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-                      Escala do padrão de {nome} (%)
-                      <input type="number" min={ESCALA_MIN_DA_HACHURA_PCT} max={ESCALA_MAX_DA_HACHURA_PCT} step={1} value={num(atual.escalaPct)} onChange={(e) => comPropriedade(chave, { ...atual, escalaPct: Number(e.target.value) })} aria-label={`Escala do padrão de ${nome} (%)`} className={campo} />
-                    </label>
-                    <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-                      Giro do padrão de {nome} (°)
-                      <input type="number" min={0} max={359} step={1} value={num(atual.rotacaoGraus)} onChange={(e) => comPropriedade(chave, { ...atual, rotacaoGraus: Number(e.target.value) })} aria-label={`Giro do padrão de ${nome} (°)`} className={campo} />
-                    </label>
-                  </>
-                )}
-              </React.Fragment>
-            ))}
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-              Opacidade no 3D (%)
-              <input type="number" min={10} max={100} step={1} value={typeof opacidadeDoForm === 'number' ? String(opacidadeDoForm) : ''} onChange={(e) => comPropriedade('opacidadePct', e.target.value === '' ? undefined : Number(e.target.value))} aria-label="Opacidade no 3D (%)" placeholder="100" className={campo} />
-            </label>
+            <CamposDeDesenhoDoMaterial valor={form} onMudar={(d) => setForm({ ...form, ...d })} />
           </div>
           {erros.length > 0 && (
             <ul className="mt-2 list-disc pl-5 text-xs text-red-700" data-testid="erros-do-material">

@@ -284,6 +284,29 @@ export const customDatabaseService = {
         }
     },
 
+    // --- Propriedades de desenho (16/12/2026, materiais em Composições — C1) ---
+    // O insumo da base própria leva o que a Planta desenha (cor, hachura, λ…) em `propriedades_desenho`.
+    // Ida e volta do JSON, e só: ler/validar mora em `utils/blueprintMateriais.ts` (dados de desenho) — o
+    // serviço não importa a regra para não puxar o kernel da Planta para quem só lista itens.
+    // Plano: docs/planos/2026-12-16-materiais-em-composicoes.md.
+
+    async getPropriedadesDeDesenho(code: string, databaseId?: string | null): Promise<unknown> {
+        let query = supabase.from('custom_items').select('propriedades_desenho').eq('code', code);
+        query = databaseId ? query.eq('database_id', databaseId) : query.is('database_id', null);
+        const { data, error } = await query.maybeSingle();
+        if (error) throw error;
+        return data?.propriedades_desenho ?? null;
+    },
+
+    async salvarPropriedadesDeDesenho(code: string, databaseId: string | null | undefined, json: Record<string, unknown> | null): Promise<void> {
+        let query = supabase.from('custom_items').update({ propriedades_desenho: json }).eq('code', code);
+        query = databaseId ? query.eq('database_id', databaseId) : query.is('database_id', null);
+        const { data, error } = await query.select('id');
+        if (error) throw error;
+        // A RLS recusa em silêncio (0 linhas): sem isto a tela diria "salvo" sem ter gravado.
+        if (!data || data.length === 0) throw new Error('O item não está na base própria ou você não pode editá-lo.');
+    },
+
     // --- Group Management ---
 
     async renameGroup(oldName: string, newName: string, databaseId?: string) {

@@ -26,7 +26,7 @@
  * ar ventilada, sem ponte térmica, sem umidade.
  */
 import type { BlueprintMaterialRow } from '../types/blueprint';
-import { assertHachuraDaCamada, type CamadaParede, type FuncaoCamada, type HachuraDaCamada } from './blueprintKernel';
+import { assertHachuraDaCamada, FUNCOES_DE_CAMADA, type CamadaParede, type FuncaoCamada, type HachuraDaCamada } from './blueprintKernel';
 
 export type FonteDoMaterial = 'SINAPI' | 'INTERNA';
 
@@ -83,6 +83,35 @@ export function validarMaterial(m: { codigo: string; nome: string; unidade: stri
   if (!m.nome.trim()) erros.push('nome é obrigatório');
   if (!m.unidade.trim()) erros.push('unidade é obrigatória');
   if (!Number.isFinite(m.custo) || m.custo < 0) erros.push('custo tem de ser zero ou positivo');
+  return [...erros, ...validarDadosDeDesenho(m)];
+}
+
+/*
+ * DADOS DE DESENHO (16/12/2026, materiais em Composições — C1; plano docs/planos/2026-12-16-materiais-em-composicoes.md).
+ * O que o material diz ao DESENHO, e não ao orçamento: fabricante, densidade, condutividade, função, espessura padrão,
+ * cor e as `propriedades` de aparência (hachura de corte e de superfície, opacidade no 3D). É o pedaço que o insumo de
+ * Engenharia › Composições passa a levar em `custom_items.propriedades_desenho` — nome, unidade e preço são do item.
+ *
+ * No banco o JSON é PLANO (`{ cor, funcao, …, hachura, opacidadePct }`): as chaves de `propriedades` sobem ao nível de
+ * cima. A leitura é TOLERANTE (valor inválido = ausente, o desenho cai no padrão); a gravação passa pela validação.
+ */
+export type DadosDeDesenho = Pick<Material, 'fabricante' | 'densidadeKgM3' | 'condutividadeWmK' | 'funcao' | 'espessuraPadraoMm' | 'cor' | 'propriedades'>;
+
+export const DADOS_DE_DESENHO_VAZIOS: DadosDeDesenho = {
+  fabricante: null,
+  densidadeKgM3: null,
+  condutividadeWmK: null,
+  funcao: null,
+  espessuraPadraoMm: null,
+  cor: null,
+  propriedades: {},
+};
+
+const CHAVES_DE_CAMPO = ['fabricante', 'densidadeKgM3', 'condutividadeWmK', 'funcao', 'espessuraPadraoMm', 'cor'] as const;
+
+/** Erros legíveis dos dados de desenho; vazio = pode gravar. As mesmas regras (e frases) de `validarMaterial`. */
+export function validarDadosDeDesenho(m: Partial<Pick<DadosDeDesenho, 'densidadeKgM3' | 'condutividadeWmK' | 'cor' | 'espessuraPadraoMm' | 'propriedades'>>): string[] {
+  const erros: string[] = [];
   if (m.densidadeKgM3 != null && !(m.densidadeKgM3 > 0)) erros.push('densidade tem de ser positiva');
   if (m.condutividadeWmK != null && !(m.condutividadeWmK > 0)) erros.push('condutividade tem de ser positiva');
   if (m.cor && !/^#[0-9a-fA-F]{6}$/.test(m.cor)) erros.push('cor tem de ser #rrggbb');
@@ -92,6 +121,42 @@ export function validarMaterial(m: { codigo: string; nome: string; unidade: stri
   if (p.hachuraSuperficie !== undefined && hachuraValida(p.hachuraSuperficie) === null) erros.push('padrão de superfície inválido');
   if (p.opacidadePct !== undefined && opacidadePctValida(p.opacidadePct) === null) erros.push('opacidade tem de ser inteira entre 10 e 100 %');
   return erros;
+}
+
+const positivo = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
+
+/** Lê `custom_items.propriedades_desenho` (ou qualquer JSON): tolerante — o que não vale fica ausente. */
+export function dadosDeDesenhoDoJson(json: unknown): DadosDeDesenho {
+  if (json == null || typeof json !== 'object' || Array.isArray(json)) return { ...DADOS_DE_DESENHO_VAZIOS, propriedades: {} };
+  const o = json as Record<string, unknown>;
+  const propriedades: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o)) if (!(CHAVES_DE_CAMPO as readonly string[]).includes(k)) propriedades[k] = v;
+  if (propriedades.hachura !== undefined && hachuraValida(propriedades.hachura) === null) delete propriedades.hachura;
+  if (propriedades.hachuraSuperficie !== undefined && hachuraValida(propriedades.hachuraSuperficie) === null) delete propriedades.hachuraSuperficie;
+  if (propriedades.opacidadePct !== undefined && opacidadePctValida(propriedades.opacidadePct) === null) delete propriedades.opacidadePct;
+  const esp = positivo(o.espessuraPadraoMm);
+  return {
+    fabricante: typeof o.fabricante === 'string' && o.fabricante.trim() ? o.fabricante.trim() : null,
+    densidadeKgM3: positivo(o.densidadeKgM3),
+    condutividadeWmK: positivo(o.condutividadeWmK),
+    funcao: typeof o.funcao === 'string' && (FUNCOES_DE_CAMADA as readonly string[]).includes(o.funcao) ? (o.funcao as FuncaoCamada) : null,
+    espessuraPadraoMm: esp !== null && Number.isInteger(esp) ? esp : null,
+    cor: typeof o.cor === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.cor) ? o.cor : null,
+    propriedades,
+  };
+}
+
+/** O JSON plano para gravar; `null` quando não há nada declarado (a coluna volta a NULL). */
+export function jsonDosDadosDeDesenho(d: DadosDeDesenho): Record<string, unknown> | null {
+  const saida: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(d.propriedades ?? {})) if (v !== undefined && v !== null) saida[k] = v;
+  const fabricante = d.fabricante?.trim();
+  if (fabricante) saida.fabricante = fabricante;
+  for (const k of ['densidadeKgM3', 'condutividadeWmK', 'funcao', 'espessuraPadraoMm', 'cor'] as const) {
+    const v = d[k];
+    if (v !== null && v !== undefined && v !== '') saida[k] = v;
+  }
+  return Object.keys(saida).length > 0 ? saida : null;
 }
 
 /*

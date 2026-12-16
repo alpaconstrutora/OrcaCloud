@@ -75,7 +75,9 @@ o kernel não muda nesta parte.
 - Seção nova no item de Engenharia › Composições (só para insumo da base própria).
 - Insumo do SINAPI ganha propriedades pelo caminho que já existe: "Copiar para a base própria" (a cópia sobrepõe o
   oficial pelo mesmo código) — um lugar só para personalizar, como já é para o preço.
-- A Planta passa a ler as propriedades por código no catálogo (`useBlueprintMateriais`), sem mudar o desenho.
+- Os campos de desenho são UM componente (`CamposDeDesenhoDoMaterial`), usado aqui e em Planta › Materiais até a C5.
+- A Planta continua lendo `blueprint_materials` até a C5 (que troca a leitura para o catálogo): depois da C2 os valores
+  são os mesmos nos dois lugares, então não há janela com desenho diferente.
 
 ### C2 — Migração dos 30 códigos para "Base: ALPA"
 - Cada código vira UM insumo de "Base: ALPA" (compartilhada com as 4 organizações), **com o mesmo código**, sem preço
@@ -142,4 +144,6 @@ o kernel não muda nesta parte.
 - 16/12/2026: plano aprovado pelo usuário (tabela de C2 e "Enviar na unidade da Planta" incluídos). Revisto no mesmo
   dia: C0 deixa de mexer na unicidade do código (base compartilhada) e passa a só acrescentar `propriedades_desenho`.
 - 16/12/2026: **C0 aplicada no banco** com OK do usuário (`aplicar_20271216100000_custom_items_propriedades_desenho.sql`):
-  coluna JSONB + CHECK objeto; 0 de 25 itens preenchidos. Próximo: C1.
+  coluna JSONB + CHECK objeto; 0 de 25 itens preenchidos (PR #1137).
+- 16/12/2026: C1 — seção "Propriedades de desenho" no insumo de Composições (grava sozinha; SINAPI sem cópia fica
+  desligado com o motivo); JSON plano lido/validado em `utils/blueprintMateriais.ts` (dados de desenho). Próximo: C2.

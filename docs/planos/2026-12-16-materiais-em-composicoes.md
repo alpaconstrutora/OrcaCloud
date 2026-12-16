@@ -189,3 +189,13 @@ o kernel não muda nesta parte.
   `<código>-XXXX`. `resolverItens` perdeu a terceira fonte de preço (e o parâmetro de organização, que só ela usava).
   `blueprint_materials` ficou sem leitor nem escritor no app (só `materialDaLinha`/tipo, que saem na C6). Próximo: C6
   (com OK) ou C4b.
+- 16/12/2026: C4b — `levantamento-3`: as medidas por modelo valem também para PISO (`PISO~<nome>`) e FORRO
+  (`FORRO~<nome>`) — uma linha por ambiente cuja etiqueta declara o modelo, com a área de piso líquida e o perímetro —
+  e REVESTIMENTO (`REVESTIMENTO~<nome>`) — a faixa declarada no ambiente (área e perímetro) e cada trecho desenhado
+  (área e comprimento; o trecho de um ambiente chega ao AMBIENTE). `pecasComModelo` é a lista única de peças com
+  modelo, usada pelo levantamento e pelo orçamento. A camada é a do modelo (só a parede inverte). Mesma pergunta de
+  unidade e mesmos grupos por família ("Camadas de piso/forro/revestimento"). Sem contagem dupla: a camada com
+  composição sai do acabamento por material ("Itens do desenho", `porAcabamentoSem`), e o ambiente com modelo de piso
+  com composição sai do de-para de `AREA_PISO`/`AREA_PISO_COM_PERDA` (de-para = o que não tem modelo, decisão de 16/12).
+  "Medir em" comprimento: piso e forro = perímetro do ambiente; revestimento do ambiente = perímetro; trecho = o
+  comprimento dele. Próximo: C4c (kernel) ou C6 (com OK).

@@ -229,8 +229,8 @@ export function TelaLevantamentoDaPlanta({ planta, orcamentoId, budget, onVoltar
   }, [snapshotId, orcamentoId, recarga, tentativa]);
 
   const pronto = carga.estado === 'pronto' ? carga : null;
-  // C4 (materiais-em-composicoes): a medida de um modelo de parede só aparece quando alguma camada dele tem composição
-  // — sem ela, a área já está em "Área de parede" e a linha não teria item.
+  // C4/C4b (materiais-em-composicoes): a medida de um modelo (parede, piso, forro, revestimento) só aparece quando alguma
+  // camada dele tem composição — sem ela, a área já está nas medidas do catálogo e a linha não teria item.
   const levantamento = useMemo<Levantamento | null>(() => {
     if (!pronto) return null;
     const comComposicao = new Set(pronto.previa.mapeamentosDasCamadas.map((m) => m.medida));

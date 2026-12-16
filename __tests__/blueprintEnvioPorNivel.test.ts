@@ -31,7 +31,7 @@ const linha = (x: Partial<LinhaDoLevantamento> & Pick<LinhaDoLevantamento, 'medi
 });
 
 const LEV: Levantamento = {
-  versao: 'levantamento-2',
+  versao: 'levantamento-3',
   pavimentos: [
     { uid: 'p0', nome: 'Térreo', elevacaoMm: 0, situacao: { tipo: 'COMPARTILHADO', torres: [] } as never },
     { uid: 'p1', nome: 'Pavimento 1', elevacaoMm: 3000, situacao: { tipo: 'SEM_TORRE' } },

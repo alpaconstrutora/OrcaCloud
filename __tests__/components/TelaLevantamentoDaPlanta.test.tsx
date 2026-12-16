@@ -57,7 +57,7 @@ import { TelaLevantamentoDaPlanta } from '../../components/TelaLevantamentoDaPla
 import { ConfirmProvider } from '../../components/ui/confirm';
 
 const LEV: Levantamento = {
-  versao: 'levantamento-2',
+  versao: 'levantamento-3',
   pavimentos: [{ uid: 'p0', nome: 'Térreo', elevacaoMm: 0, situacao: { tipo: 'SEM_TORRE' } }],
   torres: [
     { id: 'tA', nome: 'Torre A' },
@@ -336,7 +336,7 @@ describe('TelaLevantamentoDaPlanta', () => {
                 item: ALV,
                 conversao: { dimensao: 'M2', fator: 1 },
                 refs: null,
-                camada: { indice: 0, medirEm: 'AREA', camadasDoModelo: [{ codigo: 'I-BLOCO', mm: 140 }] },
+                camada: { familia: 'PAREDE', indice: 0, medirEm: 'AREA', camadasDoModelo: [{ codigo: 'I-BLOCO', mm: 140 }] },
                 unidadeDiferente: { unidadeDaPlanta: 'M2', equivalencia: null },
               }]
             : []),

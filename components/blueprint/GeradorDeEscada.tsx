@@ -4,15 +4,15 @@
  * Recebe a caixa livre (dois cantos no canvas, ou o ambiente retangular do duplo clique) e mostra as escadas que cabem
  * nela, na ordem do gerador (`gerarEscadas`: conforme primeiro). Cada uma: a prévia em planta — a caixa tracejada, o
  * contorno, os degraus e o PONTO DE PARTIDA, que é o que distingue as variantes de mesma forma — e uma linha de
- * medidas. Aplicar entrega UM lote ao editor: o `AddEscada` do candidato e os corrimãos dos dois lados de cada
- * segmento do eixo (`corrimaosDaEscada`, NBR 9050 6.9.2), para um Ctrl+Z desfazer tudo.
+ * medidas. Aplicar entrega UM lote ao editor: o `AddEscada` do candidato, os corrimãos dos lances e o guarda-corpo
+ * do furo nos lados abertos do pavimento de cima (`protecoesDaEscada`, F4a), para um Ctrl+Z desfazer tudo.
  *
  * O gerador leva ~1 s numa caixa de prédio: roda DEPOIS de a gaveta abrir ("Procurando…"), nunca no clique.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { applyCommand, degrausDaEscada, medirEscada, PROTECOES_DE_ESCADA, type BlueprintModel, type Command, type ObjectId, type Point, type ProtecaoDaEscada } from '../../utils/blueprintKernel';
 import { gerarEscadas, type AreaDaEscada, type CandidatoDeEscada, type ResultadoDoGerador } from '../../utils/blueprintGeradorDeEscada';
-import { corrimaosDaEscada, HIPOTESES_DE_GUARDA_CORPO_PADRAO, type HipotesesDeGuardaCorpo } from '../../utils/blueprintGuardaCorpo';
+import { HIPOTESES_DE_GUARDA_CORPO_PADRAO, protecoesDaEscada, type HipotesesDeGuardaCorpo } from '../../utils/blueprintGuardaCorpo';
 import { fraseDoResultado, type Regra } from '../../utils/blueprintRegras';
 import { ROTULO_DA_PROTECAO } from '../../utils/blueprintSaidasIncendio';
 import { Sheet, SheetHeader, SheetPanel, SheetTitle } from '../ui/sheet';
@@ -21,6 +21,8 @@ interface Props {
   model: BlueprintModel;
   levelId: ObjectId;
   area: AreaDaEscada;
+  /** A caixa é um ambiente: piso livre na partida e na chegada, dentro dela (`PedidoDeEscada.comAcesso`). */
+  comAcesso?: boolean;
   /** "Caixa 2,40 × 3,57 m" ou o nome do ambiente. */
   titulo: string;
   /** Semente + regras da organização (as da tela Legislação). Ausente = só a semente. */
@@ -118,21 +120,23 @@ function LinhaDoCandidato({ model, area, candidato, indice, onAplicar }: { model
   );
 }
 
-export default function GeradorDeEscada({ model, levelId, area, titulo, regras, hipotesesDeGuardaCorpo = HIPOTESES_DE_GUARDA_CORPO_PADRAO, onAplicar, onFechar }: Props) {
+export default function GeradorDeEscada({ model, levelId, area, comAcesso = false, titulo, regras, hipotesesDeGuardaCorpo = HIPOTESES_DE_GUARDA_CORPO_PADRAO, onAplicar, onFechar }: Props) {
   const [protecao, setProtecao] = useState<ProtecaoDaEscada | ''>('');
   const [resultado, setResultado] = useState<ResultadoDoGerador | null>(null);
 
   useEffect(() => {
     setResultado(null);
     // Depois de pintar a gaveta: o gerador é síncrono e leva ~1 s numa caixa de prédio.
-    const t = setTimeout(() => setResultado(gerarEscadas(model, { levelId, area, ...(protecao ? { protecao } : {}), ...(regras ? { regras } : {}) })), 0);
+    const t = setTimeout(() => setResultado(gerarEscadas(model, { levelId, area, comAcesso, ...(protecao ? { protecao } : {}), ...(regras ? { regras } : {}) })), 0);
     return () => clearTimeout(t);
-  }, [model, levelId, area, protecao, regras]);
+  }, [model, levelId, area, comAcesso, protecao, regras]);
 
   function aplicar(c: CandidatoDeEscada) {
-    const existentes = (model.guardaCorpos ?? []).filter((g) => g.levelId === levelId);
-    const { sugestoes } = corrimaosDaEscada({ levelId, pontos: c.comando.pontos, larguraMm: c.larguraMm, tipo: 'ESCADA', rotulo: c.comando.rotulo ?? null }, existentes, hipotesesDeGuardaCorpo);
-    onAplicar([c.comando, ...sugestoes.map((s) => s.comando)]);
+    // As proteções saem da escada JÁ no modelo (os lances e patamares do kernel, o furo no pavimento de cima): a mesma
+    // função da casa automática e do prédio (`protecoesDaEscada`, F4a).
+    const m = applyCommand(model, c.comando).model;
+    const nova = m.stairs[m.stairs.length - 1];
+    onAplicar([c.comando, ...protecoesDaEscada(m, nova.id, hipotesesDeGuardaCorpo)]);
   }
 
   return (

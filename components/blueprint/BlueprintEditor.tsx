@@ -8831,7 +8831,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   }
 
   /** GERAR ESCADA (F3): a caixa que a gaveta recebe; `null` = gaveta fechada. */
-  const [caixaDaEscada, setCaixaDaEscada] = useState<{ area: AreaDaEscada; titulo: string } | null>(null);
+  const [caixaDaEscada, setCaixaDaEscada] = useState<{ area: AreaDaEscada; titulo: string; comAcesso?: boolean } | null>(null);
 
   function abrirGeradorDeEscada(c: { cantos: [Point, Point] } | { ponto: Point }) {
     if (!levelId) return;
@@ -8850,7 +8850,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     if (criados.length === 0) return;
     setCaixaDaEscada(null);
     selecionar([criados[0]]);
-    setAvisoConexaoT(`Escada gerada com ${comandos.length - 1} corrimão${comandos.length - 1 === 1 ? '' : 's'}. Ctrl+Z desfaz tudo.`);
+    const pecas = comandos.filter((c) => c.type === 'AddGuardaCorpo');
+    const corrimaos = pecas.filter((c) => c.type === 'AddGuardaCorpo' && c.tipo === 'CORRIMAO').length;
+    const guardas = pecas.length - corrimaos;
+    setAvisoConexaoT(`Escada gerada com ${corrimaos} corrimão${corrimaos === 1 ? '' : 's'}${guardas ? ` e ${guardas} guarda-corpo${guardas === 1 ? '' : 's'} no furo, no pavimento de cima` : ''}. Ctrl+Z desfaz tudo.`);
   }
 
   function adicionarEscada(pontos: Point[]) {
@@ -24074,6 +24077,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           model={editor.model}
           levelId={levelId}
           area={caixaDaEscada.area}
+          comAcesso={caixaDaEscada.comAcesso ?? false}
           titulo={caixaDaEscada.titulo}
           regras={regrasDaEscada}
           hipotesesDeGuardaCorpo={hipotesesDeGuardaCorpo}

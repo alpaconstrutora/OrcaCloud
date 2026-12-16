@@ -37,6 +37,11 @@ import {
   type Command,
   type Escada,
 } from '../utils/blueprintKernel';
+import { avaliarRegrasDaEscada, fraseDoResultado, REGRAS_SEMENTE } from '../utils/blueprintRegras';
+
+/** A escada se julga no motor de regras (F0 do gerador de escadas, 16/12/2026): as violadas da semente, em frase. */
+const violadas = (m: BlueprintModel, e: Escada) =>
+  avaliarRegrasDaEscada(m, e, REGRAS_SEMENTE).filter((r) => r.estado === 'VIOLADA').map(fraseDoResultado);
 
 const PE_DIREITO = 2800;
 /** Cota do piso de cima: pé-direito + 120 mm de laje. */
@@ -171,7 +176,7 @@ describe('escada · 2. o lance FECHA no piso de cima', () => {
 
   it('dentro das faixas da norma, nenhum aviso', () => {
     const { model, escada } = lanceReto();
-    expect(medirEscada(model, escada).avisos).toEqual([]);
+    expect(violadas(model, escada)).toEqual([]);
   });
 
   it('percurso curto demais dispara Blondel, e NÃO recusa o desenho', () => {
@@ -187,7 +192,7 @@ describe('escada · 2. o lance FECHA no piso de cima', () => {
     const m = medirEscada(r.model, r.model.stairs[0]);
 
     expect(m.pisoMm).toBe(100);
-    expect(m.avisos.some((a) => a.includes('Blondel'))).toBe(true);
+    expect(violadas(r.model, r.model.stairs[0]).some((a) => a.includes('Blondel'))).toBe(true);
     // O desenho existe: aviso não é recusa.
     expect(r.model.stairs).toHaveLength(1);
   });
@@ -205,7 +210,7 @@ describe('escada · 2. o lance FECHA no piso de cima', () => {
 
     expect(m.degraus).toBe(7);
     expect(m.espelhoMm).toBeCloseTo(417.142, 2);
-    expect(m.avisos.some((a) => a.includes('Espelho'))).toBe(true);
+    expect(violadas(r.model, r.model.stairs[0]).some((a) => /espelho/i.test(a))).toBe(true);
   });
 });
 
@@ -293,7 +298,7 @@ describe('escada · 4. a RAMPA', () => {
     expect(m.espelhoMm).toBe(0);
     expect(m.pisoMm).toBe(0);
     expect(m.inclinacaoPct).toBeCloseTo(7.3, 4);
-    expect(m.avisos).toEqual([]);
+    expect(violadas(r.model, r.model.stairs[0])).toEqual([]);
     expect(degrausDaEscada(r.model, r.model.stairs[0])).toEqual([]);
   });
 
@@ -308,7 +313,7 @@ describe('escada · 4. a RAMPA', () => {
     const m = medirEscada(r.model, r.model.stairs[0]);
 
     expect(m.inclinacaoPct).toBeCloseTo(63.478, 3);
-    expect(m.avisos.some((a) => a.includes('9050'))).toBe(true);
+    expect(violadas(r.model, r.model.stairs[0]).some((a) => a.includes('9050'))).toBe(true);
   });
 
   it('alternar para RAMPA e voltar NÃO perde o alvo de espelho', () => {

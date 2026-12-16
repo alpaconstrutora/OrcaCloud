@@ -26,16 +26,9 @@ import { recorteComum } from './sobreposicao';
  * mesmo entre duas vistas da mesma escada.
  */
 
-/** Faixa de Blondel: `2 × espelho + piso`, em mm. Fora dela a escada cansa. */
-export const BLONDEL_MIN_MM = 630;
-export const BLONDEL_MAX_MM = 650;
-
-/** Espelho confortável pela NBR 9050, em mm. */
-export const ESPELHO_MIN_MM = 160;
-export const ESPELHO_MAX_MM = 180;
-
-/** Inclinação máxima de rampa acessível pela NBR 9050, em por cento. */
-export const RAMPA_INCLINACAO_MAX_PCT = 8.33;
+// ⚠️ A escada NÃO se julga aqui (16/12/2026, F0 do gerador de escadas): Blondel, faixa de espelho e piso, largura,
+// lance e inclinação da rampa são regras do escopo ESCADA no motor de Legislação (`utils/blueprintRegras.ts` — IT 08
+// do CBMMG e NBR 9050 na semente; município e organização em `blueprint_rule_sets`). O kernel só MEDE.
 
 /** Um espelho do lance, já posicionado no percurso. */
 export interface DegrauDaEscada {
@@ -78,14 +71,6 @@ export interface MedidaEscada {
   /** Pegada em planta, como polígono fechado. */
   contorno: Point[];
   areaPlantaMm2: number;
-  /**
-   * O que está fora da norma, em português, pronto para a tela.
-   *
-   * O texto mora no kernel pela razão de `nomeDoTipoEstrutural`: escrito à mão
-   * em cada tela, o mesmo aviso aparece com número diferente em metade delas.
-   * São AVISOS, não recusas — ver o cabeçalho dos invariantes em `model.ts`.
-   */
-  avisos: string[];
 }
 
 /**
@@ -294,17 +279,8 @@ export function medirEscada(model: BlueprintModel, escada: Escada): MedidaEscada
 
   const inclinacaoPct = comprimentoMm > 0 ? (desnivelMm / comprimentoMm) * 100 : 0;
   const comprimentoInclinadoMm = Math.hypot(comprimentoMm, desnivelMm);
-  const avisos: string[] = [];
 
   if (escada.tipo === 'RAMPA') {
-    // A rampa de veículos (0.104.0) segue o código de obras, não a NBR 9050 — a conferência é da casa/do estudo.
-    if (!escada.veicular && inclinacaoPct > RAMPA_INCLINACAO_MAX_PCT) {
-      avisos.push(
-        `Inclinação de ${inclinacaoPct.toFixed(1).replace('.', ',')}% passa dos ` +
-          `${String(RAMPA_INCLINACAO_MAX_PCT).replace('.', ',')}% que a NBR 9050 admite — ` +
-          `alongue a rampa ou acrescente patamar.`,
-      );
-    }
     return {
       desnivelMm,
       nivelDeChegada: chegada,
@@ -317,7 +293,6 @@ export function medirEscada(model: BlueprintModel, escada: Escada): MedidaEscada
       blondelMm: 0,
       contorno,
       areaPlantaMm2: contorno.length >= 3 ? Math.round(polygonArea(contorno)) : 0,
-      avisos,
     };
   }
 
@@ -332,21 +307,6 @@ export function medirEscada(model: BlueprintModel, escada: Escada): MedidaEscada
   const pisoMm = comprimentoMm / (degraus - 1);
   const blondelMm = 2 * espelhoMm + pisoMm;
 
-  if (espelhoMm < ESPELHO_MIN_MM || espelhoMm > ESPELHO_MAX_MM) {
-    avisos.push(
-      `Espelho de ${Math.round(espelhoMm)} mm fora da faixa de ` +
-        `${ESPELHO_MIN_MM} a ${ESPELHO_MAX_MM} mm da NBR 9050.`,
-    );
-  }
-  if (blondelMm < BLONDEL_MIN_MM || blondelMm > BLONDEL_MAX_MM) {
-    avisos.push(
-      `Blondel em ${Math.round(blondelMm)} mm — a escada fica ` +
-        `${blondelMm < BLONDEL_MIN_MM ? 'curta e apressada' : 'esticada e cansativa'}. ` +
-        `O confortável é de ${BLONDEL_MIN_MM} a ${BLONDEL_MAX_MM} mm ` +
-        `(2 × espelho + piso); ${blondelMm < BLONDEL_MIN_MM ? 'alongue' : 'encurte'} o percurso.`,
-    );
-  }
-
   return {
     desnivelMm,
     nivelDeChegada: chegada,
@@ -359,7 +319,6 @@ export function medirEscada(model: BlueprintModel, escada: Escada): MedidaEscada
     blondelMm,
     contorno,
     areaPlantaMm2: contorno.length >= 3 ? Math.round(polygonArea(contorno)) : 0,
-    avisos,
   };
 }
 

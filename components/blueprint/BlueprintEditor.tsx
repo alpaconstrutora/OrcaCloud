@@ -3423,6 +3423,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     recarregarRegras();
   }, [recarregarRegras]);
   const regrasDaOrganizacao = useMemo(() => conjuntosDeRegras.flatMap((c) => c.regras), [conjuntosDeRegras]);
+  // O painel da escada se confere pelas MESMAS regras da tela Legislação (semente + organização/município).
+  const regrasDaEscada = useMemo(() => [...REGRAS_SEMENTE, ...regrasDaOrganizacao], [regrasDaOrganizacao]);
   const NOME_DO_CONJUNTO_DA_ORG = 'Regras da organização';
   const salvarRegraDaOrganizacao = orgId
     ? async (regra: Regra) => {
@@ -13205,6 +13207,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       <PainelEscadaSelecionada
         model={editor.model}
         escada={escadaSel}
+        regras={regrasDaEscada}
         onProps={(campos) =>
           escadaSel &&
           editor.run({ type: 'SetEscadaProps', escadaId: escadaSel.id, ...campos })

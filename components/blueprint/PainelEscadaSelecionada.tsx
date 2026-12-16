@@ -9,6 +9,7 @@ import {
   type Escada,
   type TipoCirculacao,
 } from '../../utils/blueprintKernel';
+import { avaliarRegrasDaEscada, fraseDoResultado, REGRAS_SEMENTE, type Regra } from '../../utils/blueprintRegras';
 import { CampoMedida } from './PainelParedeSelecionada';
 import IdentificadorDoElemento from './IdentificadorDoElemento';
 
@@ -26,11 +27,14 @@ import IdentificadorDoElemento from './IdentificadorDoElemento';
  * mudar o alvo de espelho ou a cota do pavimento. Um campo editável de degraus
  * aqui seria a porta exata que a família fechou: a escada que não chega ao piso.
  *
- * ─── OS AVISOS FICAM VISÍVEIS, E NÃO BLOQUEIAM ──────────────────────────────
+ * ─── AS REGRAS VIOLADAS FICAM VISÍVEIS, E NÃO BLOQUEIAM ─────────────────────
  *
- * Blondel e a faixa da NBR 9050 aparecem como aviso âmbar, com o número. Quem
- * está estudando pode desenhar uma escada ruim de propósito — para ver que não
- * cabe — e a tela tem de deixar, dizendo o que está errado.
+ * Desde 16/12/2026 (F0 do gerador de escadas) a escada se julga no motor de
+ * Legislação: cada regra do escopo ESCADA que ela viola — IT 08 do CBMMG e
+ * NBR 9050 na semente, município e organização em `regras` — vira uma linha
+ * âmbar com a fonte, o artigo e o valor. Quem está estudando pode desenhar uma
+ * escada ruim de propósito — para ver que não cabe — e a tela tem de deixar,
+ * dizendo o que está errado.
  */
 interface Props {
   model: BlueprintModel;
@@ -53,14 +57,17 @@ interface Props {
   comAMesmaAssinatura?: number;
   /** Frente 3c (opção B): "Aplicar <modelo> às N escadas deste tipo sem modelo". */
   lote?: React.ComponentProps<typeof SeletorDeTipo>['lote'];
+  /** Semente + regras da organização (as da tela Legislação). Ausente = só a semente. */
+  regras?: readonly Regra[];
 }
 
 const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 
-export default function PainelEscadaSelecionada({ model, escada, onProps, onExcluir, onAplicarTipo, comAMesmaAssinatura, lote }: Props) {
+export default function PainelEscadaSelecionada({ model, escada, onProps, onExcluir, onAplicarTipo, comAMesmaAssinatura, lote, regras }: Props) {
   if (!escada) return null;
 
   const med = medirEscada(model, escada);
+  const violadas = avaliarRegrasDaEscada(model, escada, regras ?? REGRAS_SEMENTE).filter((r) => r.estado === 'VIOLADA');
   const ehRampa = escada.tipo === 'RAMPA';
   const chegada = med.nivelDeChegada
     ? `até ${med.nivelDeChegada.name}`
@@ -94,14 +101,14 @@ export default function PainelEscadaSelecionada({ model, escada, onProps, onExcl
         </button>
       </div>
 
-      {med.avisos.map((aviso) => (
+      {violadas.map((r) => (
         <p
-          key={aviso}
+          key={r.regraId}
           role="status"
           className="mt-2 flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800"
         >
           <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-          <span>{aviso}</span>
+          <span>{fraseDoResultado(r)}</span>
         </p>
       ))}
 

@@ -21,6 +21,7 @@ import type { PlanoDaCasa, ResumoDoSobrado } from './hipoteses';
 import { paraMundo } from './quadroEImplantacao';
 import { GRAVE, problemasGraves, escolherSemente, comandosLocaisNoMundo, gruposDoTuboDeQueda, coletoresForaDoShaft } from './escolhaEShaft';
 import type { ContextoDaCasa } from './contexto';
+import { avaliarRegrasDaEscada, fraseDoResultado, REGRAS_SEMENTE } from '../blueprintRegras';
 import { PASSO_DO_PRIMEIRO_EM_VOLTA_DO_SEGUNDO_MM, VOLTAS_DO_PRIMEIRO_RECUADO } from './orquestrador';
 
 /** O bloco `if (divididos)` de `planejarComPavimentos`: devolve o plano (o `return` de lá) ou `undefined` (segue). */
@@ -308,7 +309,10 @@ export function planejarOSobrado(ctx: ContextoDaCasa): PlanoDaCasa | undefined {
           ? { nivelId: G, retangulo: retDoSegundo, porta: pg.porta?.vizinho ?? null, terracoM2: Math.round((((retDoPrimeiro ?? rl).x1 - (retDoPrimeiro ?? rl).x0) * ((retDoPrimeiro ?? rl).y1 - (retDoPrimeiro ?? rl).y0) - (retDoSegundo.x1 - retDoSegundo.x0) * (retDoSegundo.y1 - retDoSegundo.y0)) / 1e4) / 100 }
           : null,
     };
-    for (const a of med.avisos) pendencias.push({ grupo: 'VERIFICACAO', texto: `Escada: ${a}` });
+    // A escada se confere pelas regras do escopo ESCADA (IT 08 e NBR 9050 na semente), as mesmas do painel dela.
+    for (const r of avaliarRegrasDaEscada(ctx.m, ctx.m.stairs[ctx.m.stairs.length - 1], REGRAS_SEMENTE)) {
+      if (r.estado === 'VIOLADA') pendencias.push({ grupo: 'VERIFICACAO', texto: `Escada: ${fraseDoResultado(r)}` });
+    }
   } catch (e) {
     const texto = `as paredes geradas não entraram no desenho: ${e instanceof Error ? e.message : String(e)}`;
     etapa('ARQUITETURA', ROTULO_DA_ETAPA_DA_CASA.ARQUITETURA, 'NAO_RODOU', 0, texto);

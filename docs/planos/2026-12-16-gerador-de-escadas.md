@@ -1,0 +1,191 @@
+# Gerador de escadas da Planta Inteligente
+
+## Pedido original
+
+> Faça um plano para geração de escadas.
+> O gerador deve levar em conta o espaço disponível,( largura e comprimento) e gerar a escada considerando a altura do pé entre pavimentos com acabamento ( contra piso e piso).
+> Seguir as normas de acessibilidade nbr 9050..
+> Seguir A Fórmula de Blondel calcula as dimensões ideais dos degraus de uma escada para garantir conforto e segurança: 2E + P = 63 cm a 65 cm (sendo E a altura do espelho e P a profundidade do piso).
+>
+> Medidas recomendadas (NBR 9050)
+>
+> • Espelho (E): entre 16 cm e 18 cm (altura vertical de cada degrau).
+> • Piso / Pisada (P): entre 26 cm e 32 cm (largura onde se apoia o pé; geralmente entre 28 cm e 32 cm).
+> • Total de espelhos: Altura total do piso ao piso (H) ÷ E (arredonde para um número inteiro e recalcule o E exato).
+> • Total de pisos (degraus): Número de espelhos − 1 (considerando que o piso superior já faz parte da chegada)
+> Instrução técnica dos bombeiros
+> Demais normas locais prefeitura
+> Demais nbr
+
+Sessão de 16/12/2026. Respostas às perguntas do plano: o usuário envia o Código de Obras de Cambuí; acabamento:
+*"Não vai perguntar nada, o usuário vai criar as camadas como é feito com paredes. Veja a planta inteligente e para
+funcionar como revit, ou seja o prédio vai ser gerado como se fosse real, então tudo vai ser criado e nada será fixo"*.
+
+## Context
+
+Pedido de 16/12/2026: gerar a escada pelo espaço disponível (largura × comprimento), pela altura **entre pisos
+acabados** (contrapiso + piso) e pelas normas: NBR 9050, Blondel, IT do Corpo de Bombeiros, código de obras da
+prefeitura e demais NBR.
+
+Respostas do usuário:
+- **Prefeitura:** ele envia o Código de Obras de Cambuí, onde ficam 14 dos 15 empreendimentos.
+- **Acabamento:** *"não vai perguntar nada, o usuário vai criar as camadas como é feito com paredes … como Revit …
+  nada será fixo"*.
+
+### O que já existe (origin/main 86d42637a)
+
+**A escada** é a família `stairs` no kernel (`utils/blueprintKernel/model.ts:2142`, `escada.ts`):
+- O eixo é uma polilinha (2 pontos = reta, 3 = L, 4 = U) com `larguraMm` e `alvoEspelhoMm`.
+- O número de degraus é derivado: `medirEscada` (`escada.ts:289`) usa round(desnível / alvo).
+- Comandos: `AddEscada` e `SetEscadaProps`. O painel é `PainelEscadaSelecionada`.
+
+**Lacunas que o gerador não pode herdar:**
+1. **Patamar não existe.** `degrausDaEscada` (`escada.ts:257`) espalha os degraus por igual ao longo do eixo
+   inteiro, inclusive nas dobras do L e do U.
+2. **Desnível em osso.** `desnivelDaEscada` (`escada.ts:125`) é só a diferença de `Level.elevationMm`.
+   - As camadas de piso já existem por ambiente (`AcabamentosDoAmbiente.piso`, de baixo para cima, com
+     `modeloDoPiso`).
+   - `peDireitoUtilMm` (`blueprintAcabamentos.ts:134`) mostra que a cota do pavimento é a laje e que o piso fica
+     por cima.
+3. **Regras fixas.** Blondel 630–650 e espelho 160–180 estão em constantes de `escada.ts:35` e só avisam.
+   - Não há regra de piso 28–32, largura, patamar, lance máximo nem bocel.
+   - O motor de Legislação (`utils/blueprintRegras.ts`, tabela `blueprint_rule_sets` por município) não tem
+     escopo de escada.
+4. **Nenhuma função encaixa a escada num retângulo.** Casa automática (`blueprintSobrado.comandoDaEscada`, U
+   fixo 1820/1000/1000) e pavimento tipo (`blueprintPavimentoTipoDaMassa`, reta de 1200) usam medidas fixas.
+
+**IT 08 do CBMMG** (PDF em `C:\D\ORÇACLOUD\Instruções Técnicas`, lido na imagem):
+- 5.7.3.1:
+  - espelho de 16 a 18 cm, com 0,5 cm de tolerância;
+  - **63 ≤ 2h+b ≤ 64 cm** (mais estreito que os 63–65 da NBR 9050);
+  - degraus iguais no lance;
+  - bocel ≥ 1,5 cm.
+- 5.7.3.2: lance com no mínimo 3 degraus e no máximo 3,70 m de altura.
+- 5.7.3.3: patamar reto p = (2h+b)·n + b; na mudança de direção, patamar ≥ largura.
+- 5.7.2.1 c: 10 cm entre lances paralelos.
+- 5.7.1.1 i: pé-direito ≥ 2,0 m sobre a linha dos bocéis.
+- 5.7.1.1 d: corrimão em todos os lados.
+- 5.7.5, acesso restrito (privativa, até 20 pessoas):
+  - largura de 80 cm;
+  - h até 20 cm nas ocupações A a G;
+  - patamar de 80 cm;
+  - um corrimão até 1,10 m de largura.
+- A largura por unidade de passagem já está no código: `larguraExigida` em `blueprintSaidasIncendio.ts`.
+
+## Decisões
+
+1. **Altura entre pisos acabados, derivada do modelo e sem pergunta.**
+   - H = (cota de chegada + Σ camadas do piso do ambiente onde a escada chega) − (cota de partida + Σ camadas do
+     piso onde ela parte).
+   - Sem camadas, a soma é 0 e o painel diz "piso sem camadas na partida/chegada: altura em osso". Não há valor
+     padrão.
+   - Isso entra em `desnivelDaEscada`, a fonte única. Toda escada passa a vencer a altura acabada, e o diff mostra
+     "17 → 18 degraus", princípio já aceito em 05/09.
+2. **Patamar real, sem gravar contagem.**
+   - Campo novo `Escada.comPatamares?: true` (kernel 0.128.0). Sem ele, a escada antiga fica como está.
+   - Com ele, cada vértice interno do eixo é patamar:
+     - na dobra, o patamar é quadrado com a largura (IT 5.7.3.3 b);
+     - no vértice alinhado, o patamar tem `patamarMm`, campo novo com o mínimo pela fórmula.
+     - Um trecho inteiro dentro de patamar (o meio do U) é só patamar.
+   - Os degraus de cada lance saem da geometria: P = ΣLᵢ / (n − nº de lances), kᵢ = Lᵢ/P + 1, com o maior resto
+     fechando Σk = n.
+   - `medirEscada` passa a devolver `lances[] {degraus, pisoMm, alturaMm}` e `patamares[]`.
+   - `degrausDaEscada` e `fatiasDaEscada` desenham o patamar plano na cota acumulada. As vistas (planta, corte,
+     3D) e o IFC seguem sozinhos.
+3. **Regras de escada no motor de Legislação**, não em constantes.
+   - Escopo novo `ESCADA` com as variáveis `espelho`, `piso`, `blondel`, `largura`, `altura_lance_max`,
+     `patamar_min`, `degraus_lance_min`, `altura_livre`, `bocel`, `acesso_restrito`, `protecao`, `pessoas` e
+     `largura_exigida`.
+   - **Semente IT 08 CBMMG:** os itens acima, transcritos em `docs/normas/incendio-mg/it08-escadas.txt`, com um
+     teste que relê o `.txt`, como as outras IT.
+   - **Semente NBR 9050:2020** (`quando: nao acesso_restrito`):
+     - valores do pedido: E 16–18, P 28–32, Blondel 63–65;
+     - patamar a cada 3,20 m, patamar ≥ 1,20 m, largura ≥ 1,20 m, marcados `CONFERIR` até eu ler o texto (o PDF
+       não está na pasta).
+   - **Município:** o conjunto "Cambuí" é a Fase 5.
+   - `escada.ts` perde as constantes de aviso. O `PainelEscadaSelecionada` mostra o resultado das regras daquela
+     escada (violada / conforme / não avaliada), agrupado por fonte.
+   - Uma regra de aviso não impede de desenhar.
+   - `acesso_restrito` sai do modelo: a escada dentro de uma Unidade é restrita; a de área comum, ou com
+     `protecao`, é coletiva.
+4. **Gerador puro** em `utils/blueprintGeradorDeEscada.ts`:
+   - **Função:** `gerarEscadas(model, { area: retângulo orientado, levelId, ateLevelId?, larguraMinMm? })` devolve
+     os candidatos ordenados.
+   - **Formas:** reta (com patamar se o lance passar do máximo das regras), L e U, nas 4 rotações e 2 sentidos.
+     Leque e caracol ficam fora.
+   - **Espelhos:** para cada n com E = H/n na faixa, P sai do centro da faixa de Blondel válida, em mm inteiro.
+   - **Divisão em lances:** respeita no mínimo 3 degraus e a altura máxima do lance.
+   - **Conferência:** cada candidato passa pelo **mesmo motor de regras**. ERRO descarta; AVISO só rebaixa.
+   - **Largura:** a maior entre a das regras, a `larguraExigida` pela população (quando há divisão e população) e
+     a pedida.
+   - **Ordem:** conforme primeiro; depois Blondel mais perto do centro, menos patamares e menor área ocupada.
+   - **Nenhum cabe:** devolve o mais próximo dizendo o que falta, por exemplo "faltam 35 cm de comprimento".
+5. **Tela.** Botão "Gerar escada" junto da ferramenta Escada, em Componentes.
+   - Clique num ambiente (a caixa) ou desenho de um retângulo.
+   - Abre o drawer padrão com os candidatos: prévia (`PreviaDaEscada`) e, em uma linha, nº de espelhos, E, P,
+     2E+P, lances, patamares, largura e regras.
+   - "Aplicar" roda num `runBatch` (um Ctrl+Z): `AddEscada` com `comPatamares`, mais os corrimãos de todos os
+     lados (`sugerirGuardaCorpos`) e o guarda-corpo dos lados abertos.
+   - Uma linha de menu e uma de botões; a explicação fica na Ajuda (?), sem dica fixa.
+6. **Um gerador só.** A casa automática (`comandoDaEscada`) e o pavimento tipo passam a chamar `gerarEscadas`.
+
+Exemplo para o teste:
+- A cota sobe 3,00 m e o acabamento é igual nos dois pisos, então H = 3,00 m.
+- Com n = 17, E = 176,5 mm. A faixa de P é 280–287 (IT 63–64 cruzada com NBR 28–32), e P = 287.
+- Reta: 16 × 287 = 4,59 m.
+- U com 8 + 9 espelhos e largura 1,20: caixa de 3,50 × 2,50 m (2,30 de lance + 1,20 de patamar; 1,20 + 0,10 +
+  1,20).
+
+## Fases (um PR por fase, cada uma numa frente nova, de origin/main)
+
+- **F0 — regras.**
+  - Transcrever a IT 08 das escadas.
+  - Escopo `ESCADA` em `blueprintRegras.ts`, com as variáveis em `variaveisDoAlvo`.
+  - Sementes IT 08 e NBR 9050.
+  - O painel da escada passa a mostrar as regras; saem as constantes de aviso de `escada.ts`.
+  - Testes: `incendioEscadasMG.test.ts` (relê o `.txt`) e casos em `blueprintRegras*.test.ts`.
+- **F1 — kernel 0.128.0.**
+  - Altura entre pisos acabados em `desnivelDaEscada`.
+  - `comPatamares` e `patamarMm`: `AddEscada` e `SetEscadaProps`, invariantes, canônico/hash.
+  - `medirEscada` com lances e patamares; `degrausDaEscada` e `fatiasDaEscada` com patamar plano.
+  - Furo da laje, corte, 3D e IFC pela fonte única.
+  - Testes em `blueprintEscada.test.ts` e `blueprintEscadaVistas.test.ts`:
+    - L e U com patamar plano;
+    - Σ espelhos = H acabado;
+    - camada de piso muda H;
+    - escada antiga intacta.
+  - Bump de versão e a lista das travas *Guard.
+- **F2 — gerador puro** `blueprintGeradorDeEscada.ts` + `__tests__/blueprintGeradorDeEscada.test.ts`:
+  - o exemplo acima;
+  - retângulo curto que só cabe em U;
+  - nada cabe (diz quanto falta);
+  - acesso restrito aceita 80 cm;
+  - população que exige 3 unidades de passagem alarga;
+  - lance acima de 3,20/3,70 ganha patamar.
+- **F3 — tela "Gerar escada"** no editor (`BlueprintEditor.tsx`, `MenuComponentes.tsx`, componente novo
+  `GeradorDeEscada.tsx`).
+  - Testes de componente.
+  - `check-ui-standard.sh`.
+  - Conferência no app com planta descartável, e print para o usuário antes do merge.
+- **F4 — consolidação.**
+  - `blueprintSobrado.comandoDaEscada` e o pavimento tipo chamam o gerador.
+  - Sonda das casas automáticas: a escada continua cabendo no núcleo; se não couber, o núcleo cresce, e isso fica
+    dito no PR.
+- **F5 — Cambuí** (quando o usuário enviar o código).
+  - Transcrever os artigos de escada em `docs/normas/cambui/`.
+  - Criar o conjunto "Cambuí" na Legislação da org: pela tela, ou por mim com autorização explícita para gravar
+    no banco.
+  - O gerador passa a respeitá-lo sem mudar código.
+
+## Verificação
+
+- **Por fase:**
+  - tsc limpo;
+  - `vitest --changed origin/main`;
+  - `vitest run Guard guard`;
+  - `check-ui-standard.sh` nos `.tsx` tocados.
+- **F1 e F3:** conferência no app com planta descartável de 2 pavimentos com camadas de piso diferentes; gerar
+  reta, L e U; conferir corte e 3D. Print para o usuário.
+- **Garden:** só leitura, por SELECT mais um script esbuild, com `gerarEscadas` sobre a caixa da escada da Torre B
+  (nada gravado).
+- **Publicação:** CI todo verde, main parado, merge com `--match-head-commit`, `conferir-producao.sh`.

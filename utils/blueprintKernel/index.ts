@@ -44,11 +44,6 @@ export {
 export type { AguaGeometrica, MedidaDaAgua, PlanoDaAgua } from './telhado';
 
 export {
-  BLONDEL_MAX_MM,
-  BLONDEL_MIN_MM,
-  ESPELHO_MAX_MM,
-  ESPELHO_MIN_MM,
-  RAMPA_INCLINACAO_MAX_PCT,
   baseDaEscadaMm,
   bordasDaEscada,
   comprimentoDoPercurso,

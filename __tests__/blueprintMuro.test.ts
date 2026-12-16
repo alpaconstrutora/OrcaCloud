@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { resumoDasMedidas } from '../utils/blueprintBudget';
+import { avaliarRegrasDaEscada, REGRAS_SEMENTE } from '../utils/blueprintRegras';
 import { gerarIfc } from '../utils/blueprintIfc';
 import { gerarDxf } from '../utils/blueprintDxf';
 import {
@@ -215,10 +216,10 @@ describe('rampa de veículos (Escada.veicular, 0.104.0)', () => {
     const v = rampa(true);
     expect(v.stairs[0].veicular).toBe(true);
     expect(medirEscada(v, v.stairs[0]).inclinacaoPct).toBeCloseTo(20, 6);
-    expect(medirEscada(v, v.stairs[0]).avisos).toEqual([]);
+    expect(avaliarRegrasDaEscada(v, v.stairs[0], REGRAS_SEMENTE).filter((r) => r.estado === 'VIOLADA')).toEqual([]);
     const p = rampa(false);
     expect(p.stairs[0].veicular).toBeUndefined();
-    expect(medirEscada(p, p.stairs[0]).avisos.some((a) => /NBR 9050/.test(a))).toBe(true);
+    expect(avaliarRegrasDaEscada(p, p.stairs[0], REGRAS_SEMENTE).some((r) => r.estado === 'VIOLADA' && /NBR 9050/.test(r.regra.fonte))).toBe(true);
   });
 
   it('virou escada: a marca cai; o canônico a leva e devolve', () => {

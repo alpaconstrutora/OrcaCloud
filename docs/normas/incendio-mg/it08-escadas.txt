@@ -1,0 +1,29 @@
+// TRANSCRIÇÃO da IT 08 do CBMMG (Saídas de Emergência em Edificações, 2ª ed., alterada pela Portaria 69/2022) — os itens de
+// ESCADA, lidos no PDF em 16/12/2026 (pp. 10–14; a faixa de Blondel pela IMAGEM da p. 11, que o texto extraído não traz).
+// Fonte da verdade do teste `incendioEscadasMG.test.ts`: cada linha "E" é uma regra da semente (`REGRAS_SEMENTE`, escopo
+// ESCADA) com o mesmo artigo, e os números da linha têm de aparecer na expressão da regra.
+//
+// E <artigo> | <números em m, separados por espaço> | <texto do item>
+E 5.7.3.1 a | 0.155 0.185 | ter altura h compreendida entre 16,0 cm e 18,0 cm, com tolerância de 0,5 cm
+E 5.7.3.1 b | 0.63 0.64 | ter largura b dimensionada pela fórmula de Blondel: 63,0 cm ≤ (2h + b) ≤ 64,0 cm (p. 11, imagem)
+E 5.7.3.2 | 3 3.7 | O lanço mínimo deve ser de três degraus e o lanço máximo, entre dois patamares consecutivos, não deve ultrapassar 3,70 m de altura
+E 5.4.2.1 a | 1.1 | larguras mínimas: 1,10 m (2 UP de 55 cm) em geral
+E 5.7.5.1 b | 0.8 | [escadas de acesso restrito — mezaninos e áreas privativas, população ≤ 20] ter a largura mínima de 80,0 cm
+E 5.7.5.1 a | 3.7 | [acesso restrito] ter altura da escada não superior a 3,70 m
+E 5.7.5.2 a | 0.2 | [acesso restrito] alturas máximas h dos degraus, respeitando-se sempre a lei de Blondel: ocupações A até G: h = 20,0 cm
+//
+// Itens lidos e ainda SEM regra (falta o dado no modelo; entram com o patamar real, fase F1 do plano
+// docs/planos/2026-12-16-gerador-de-escadas.md):
+// 5.7.3.1 d) num mesmo lanço, larguras e alturas iguais e, em lanços sucessivos de uma mesma escada, diferenças entre as
+//            alturas de degraus de, no máximo 0,5 cm;
+// 5.7.3.1 e) ter bocel (nariz) de 1,5 cm, no mínimo, ou, quando este inexistir, balanço da quina do degrau sobre o
+//            imediatamente inferior com este mesmo valor mínimo;
+// 5.7.3.3 a) comprimento dos patamares p = (2h + b) n + b (n = 1, 2 ou 3 na escada reta); b) no mínimo igual à largura da
+//            escada quando há mudança de direção sem degraus ingrauxidos;
+// 5.7.3.4   em ambos os lados de vão da porta, patamares com comprimento mínimo igual à largura da folha da porta;
+// 5.7.2.1 c) lanços paralelos: espaço mínimo de 10,0 cm entre lanços;
+// 5.7.1.1 d) corrimãos em todos os lados; i) pé direito mínimo de 2,0 m, medido verticalmente da parte inferior do teto
+//            a uma linha que una as pontas dos bocéis;
+// 5.7.5.1 d) [acesso restrito] apenas um corrimão nas escadas com até 1,10 m de largura; f) patamar com mínimo de 80,0 cm;
+// 5.7.5.2 b) ocupações H: h = 19,0 cm; c) ocupações I até M: h = 23,0 cm (a ocupação não está no desenho; a semente usa
+//            a do grupo residencial, A até G).

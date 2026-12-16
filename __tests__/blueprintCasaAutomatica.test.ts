@@ -6,6 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyBatch, applyCommand, conflitosDoModelo, emptyModel, furosDaEscada, medirEscada, point, pointInPolygon, snapshotHash, type BlueprintModel, type Command, type Point } from '../utils/blueprintKernel';
 import { ROTULO_DO_ALIMENTADOR } from '../utils/blueprintAlimentador';
+import { avaliarRegrasDaEscada, REGRAS_SEMENTE } from '../utils/blueprintRegras';
 import { medirTerreno, type Recuos } from '../utils/blueprintTerreno';
 import { ZONA_DA_MASSA_VAZIA, type ZonaDaMassa } from '../utils/blueprintMassa';
 import { SUBIDA_DO_ALIMENTADOR_DA_CASA, esgotoDaCasaNoModelo, faixaDaAguaQuenteDaCasa, faixaDaAguaQuenteDaCasaNoModelo, forroDaAguaDaCasa, forroEletricoDaCasa, conferirPlanoDaCasa, problemasDoPlano, HIPOTESES_DO_FORRO_DA_CASA_PADRAO, rebaixoDoForroMm, HIPOTESES_DA_ELETRICA_DA_CASA_PADRAO, HIPOTESES_DA_PRESSAO_DA_CASA_PADRAO, HIPOTESES_DA_ESTRUTURA_DA_CASA_PADRAO, motivoParaNaoGerar, planejarCasa, type EntradaDaCasa } from '../utils/blueprintCasaAutomatica';
@@ -2010,7 +2011,7 @@ describe('F25 — terreno inclinado: o platô único', () => {
     const med = medirEscada(p.resultado, rampa[0]);
     expect(med.desnivelMm).toBe(t.elevacaoDoTerreoMm - rampa[0].desdeCotaMm!);
     expect(med.inclinacaoPct).toBeLessThanOrEqual(20 + 1e-6);
-    expect(med.avisos).toEqual([]);
+    expect(avaliarRegrasDaEscada(p.resultado, rampa[0], REGRAS_SEMENTE).filter((r) => r.estado === 'VIOLADA')).toEqual([]);
     // A casa saiu do recuo de 3 m da zona: a rampa pede mais de 10 m da frente à fachada.
     expect(p.implantacao!.retanguloLocal.y0).toBeGreaterThan(10000);
     expect(p.decisoes.some((d) => /^Garagem: a rampa de veículos pede .* a casa recua/.test(d))).toBe(true);

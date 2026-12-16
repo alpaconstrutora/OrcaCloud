@@ -268,7 +268,7 @@ export function useBlueprintMedicoes(
         const projectId = destino.orcamento.id;
         const codigos = formas.map((f) => f.itemCode).filter((c): c is string => !!c);
         // O preço do orçamento de destino (UF, encargos, competência), como no derivado.
-        const itens = await resolverItens(codigos, null, await referenciaDoOrcamento(projectId));
+        const itens = await resolverItens(codigos, await referenciaDoOrcamento(projectId));
 
         const { entries, semCatalogo } = lancamentosDeMedicao(formas, itens, {
           studyId,

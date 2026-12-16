@@ -202,18 +202,17 @@ vi.mock('../../services/blueprintProgramService', () => ({
   },
 }));
 
-// Biblioteca de materiais (E7.4): lista controlável; gravação registrada.
+// Biblioteca de materiais (E7.4; C5: o catálogo de Composições): lista controlável (linhas de `custom_items`); "Criar
+// padrões" registrado.
 const listMateriais = vi.fn(async () => [] as unknown[]);
-const createMaterial = vi.fn(async (_org: string, m: Record<string, unknown>) => ({ id: 'mat_novo', organization_id: _org, active: true, created_at: '', updated_at: '', ...m }));
+const criarInsumosQueFaltam = vi.fn(async (_org: string, lista: unknown[]) => lista.length);
 vi.mock('../../services/blueprintMaterialService', async () => {
   const puro = await import('../../utils/blueprintMateriais');
   return {
     blueprintMaterialService: {
-      list: async (...a: unknown[]) => (await listMateriais(...(a as []))).map((r) => puro.materialDaLinha(r as never)),
+      list: async (...a: unknown[]) => (await listMateriais(...(a as []))).map((r) => puro.materialDoItem(r as never)),
       byCodigos: async () => [],
-      create: async (org: string, m: Record<string, unknown>) => puro.materialDaLinha((await createMaterial(org, m)) as never),
-      update: vi.fn(async () => ({})),
-      deactivate: vi.fn(async () => {}),
+      criarInsumosQueFaltam: (org: string, lista: unknown[]) => criarInsumosQueFaltam(org, lista),
     },
   };
 });
@@ -3343,9 +3342,9 @@ describe('BlueprintEditor · quantitativos', () => {
     catalogoDeTipos.splice(catalogoDeTipos.findIndex((x) => x.id === 'tp_par'), 1);
   }, 60000);
 
-  it('biblioteca de materiais (E7.4): a tela lista os materiais e o uso no desenho; criar valida e grava; o seletor da biblioteca põe o código na camada do piso; o quantitativo mostra massa e custo; o ribbon conta os códigos fora da biblioteca', async () => {
-    const porcelanato = { id: 'mat_1', organization_id: 'org_1', codigo: 'INT-PORCELANATO', nome: 'Porcelanato', fonte: 'INTERNA', unidade: 'm²', custo: 120, fabricante: 'Portobello', densidade_kg_m3: 2300, condutividade_w_mk: 1.05, cor: '#f1f5f9', funcao: 'ACABAMENTO', espessura_padrao_mm: 10, propriedades: {}, active: true, created_at: '', updated_at: '' };
-    const contrapiso = { ...porcelanato, id: 'mat_2', codigo: 'INT-CONTRAPISO', nome: 'Contrapiso', unidade: 'm³', custo: 600, densidade_kg_m3: 2000, condutividade_w_mk: 1.15, funcao: 'REVESTIMENTO', espessura_padrao_mm: 40 };
+  it('biblioteca de materiais (E7.4; C5 = catálogo de Composições, só leitura): a tela lista os insumos e o uso no desenho, abre Composições e cria os padrões que faltam; o seletor da biblioteca põe o código na camada do piso; o quantitativo mostra massa e custo; o ribbon conta os códigos fora da biblioteca', async () => {
+    const porcelanato = { id: 'ci_1', organization_id: 'org_1', code: 'INT-PORCELANATO', description: 'Porcelanato', unit: 'M2', price: 120, created_at: '', propriedades_desenho: { fabricante: 'Portobello', densidadeKgM3: 2300, condutividadeWmK: 1.05, cor: '#f1f5f9', funcao: 'ACABAMENTO', espessuraPadraoMm: 10 } };
+    const contrapiso = { ...porcelanato, id: 'ci_2', code: 'INT-CONTRAPISO', description: 'Contrapiso', unit: 'M3', price: 600, propriedades_desenho: { densidadeKgM3: 2000, condutividadeWmK: 1.15, funcao: 'REVESTIMENTO', espessuraPadraoMm: 40 } };
     listMateriais.mockResolvedValue([porcelanato, contrapiso]);
     // Gravar passa por `resolveWriteOrg` (REGRA #5): com UMA organização na loja o alvo não é ambíguo e não abre modal.
     const { useStore } = await import('../../store/useStore');
@@ -3373,21 +3372,20 @@ describe('BlueprintEditor · quantitativos', () => {
     await waitFor(() => expect(botao()).toHaveTextContent('1'));
     await user.click(botao());
     const tela = await screen.findByTestId('tela-materiais');
-    expect(within(tela).getByTestId('resumo-dos-materiais')).toHaveTextContent(/2 material\(is\) na biblioteca · 2 código\(s\) em uso no desenho · 1 código\(s\) do desenho fora da biblioteca: X-FORA/);
+    expect(within(tela).getByTestId('resumo-dos-materiais')).toHaveTextContent(/2 insumo\(s\) no catálogo · 2 código\(s\) em uso no desenho · 1 código\(s\) do desenho fora do catálogo: X-FORA/);
     // Uso no desenho: contrapiso 10,97 m² × 0,04 = 0,439 m³ → 878 kg (ρ 2000) e R$ 263,35 (m³ × 600).
     const linhaContrapiso = within(tela).getAllByRole('row').find((r) => /INT-CONTRAPISO/.test(r.textContent ?? ''))!;
     expect(linhaContrapiso).toHaveTextContent(/10,97 m² · 0,439 m³ · ≈ 878 kg · R\$ 263,34/);
-    // Criar: validação e gravação.
-    await user.click(within(tela).getByTestId('novo-material'));
-    await user.click(within(tela).getByTestId('salvar-material'));
-    expect(within(tela).getByTestId('erros-do-material')).toHaveTextContent(/código é obrigatório/);
-    await user.type(within(tela).getByLabelText('Código do material'), 'INT-GESSO');
-    await user.type(within(tela).getByLabelText('Nome do material'), 'Gesso acartonado');
-    await user.clear(within(tela).getByLabelText('Custo do material'));
-    await user.type(within(tela).getByLabelText('Custo do material'), '4500');
-    await user.click(within(tela).getByTestId('salvar-material'));
-    await waitFor(() => expect(createMaterial).toHaveBeenCalledTimes(1));
-    expect(createMaterial.mock.calls[0][1]).toMatchObject({ codigo: 'INT-GESSO', nome: 'Gesso acartonado', custo: 45, unidade: 'm²' });
+    // C5: só leitura — editar é em Composições (atalho numa aba nova); "Criar padrões" cria os 28 insumos que faltam.
+    expect(within(tela).queryByTestId('novo-material')).toBeNull();
+    expect(within(tela).queryByRole('button', { name: 'Editar material' })).toBeNull();
+    expect(within(tela).getByTestId('abrir-composicoes')).toHaveAttribute('href', expect.stringMatching(/#\/explorer$/));
+    expect(within(tela).getByTestId('semear-materiais')).toHaveTextContent('Criar padrões (28)');
+    await user.click(within(tela).getByTestId('semear-materiais'));
+    await waitFor(() => expect(criarInsumosQueFaltam).toHaveBeenCalledTimes(1));
+    expect(criarInsumosQueFaltam.mock.calls[0][0]).toBe('org_1');
+    expect((criarInsumosQueFaltam.mock.calls[0][1] as { codigo: string }[]).map((m) => m.codigo)).not.toContain('INT-PORCELANATO');
+    expect(criarInsumosQueFaltam.mock.calls[0][1]).toHaveLength(28);
     // Quantitativos › Resumo: o contrapiso (m³) sai com massa e custo.
     await user.click(within(tela.closest('[data-tela="materiais"]') as HTMLElement).getByRole('button', { name: /^voltar ao editor$/i }));
     const quant = await abrirTelaDeQuantitativos();

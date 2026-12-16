@@ -12,7 +12,6 @@ vi.mock('../services/sinapiService', async (importOriginal) => {
   const real = await importOriginal<typeof import('../services/sinapiService')>();
   return { ...real, sinapiService: { getItemsByCodes: vi.fn(async () => []), getReferences: vi.fn(async () => []) } };
 });
-vi.mock('../services/blueprintMaterialService', () => ({ blueprintMaterialService: { byCodigos: vi.fn(async () => []) } }));
 
 // O banco: o orçamento (budget + cronograma), os filhos dele e as tabelas que citam linha por id.
 const banco = vi.hoisted(() => {

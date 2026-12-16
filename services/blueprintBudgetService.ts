@@ -73,9 +73,7 @@ import {
   type Quantitativos,
 } from '../utils/blueprintKernel';
 import { garantirCaminhosNaWbs } from '../utils/wbsFromBudget';
-import { SinapiType, type BudgetEntry, type SinapiItem } from '../types/budget';
-import { blueprintMaterialService } from './blueprintMaterialService';
-import { itemDoMaterial } from '../utils/blueprintMateriais';
+import { type BudgetEntry, type SinapiItem } from '../types/budget';
 import type { ProjectSchedule, ProjectSettings, WBSGroup } from '../types';
 import { medidasCobertasPorCodigo, sugerirItensDasMedidas, type CandidatoDoCatalogo, type ResultadoDaSugestao } from '../utils/blueprintSugestaoDeItem';
 import { termoDeBuscaDaMedida } from '../utils/blueprintCoberturaOrcamento';
@@ -186,7 +184,6 @@ export async function referenciaDoOrcamento(projectId: string): Promise<Referenc
  */
 export async function resolverItens(
   codes: string[],
-  organizationId: string | null = null,
   ref: ReferenciaDePreco = {},
 ): Promise<Map<string, SinapiItem>> {
   const unicos = [...new Set(codes.map((c) => c.trim()).filter(Boolean))];
@@ -220,19 +217,8 @@ export async function resolverItens(
     });
   }
 
-  // BIBLIOTECA DE MATERIAIS (E7.4): o código interno ("INT-PORC-60") só existe
-  // nela, e o SINAPI importado com custo preenchido é o preço que a ORGANIZAÇÃO
-  // paga. Regra: material com custo > 0 SOBREPÕE o oficial/próprio; com custo
-  // zero só preenche o que ninguém resolveu (importado sem preço não pode zerar
-  // um item que o SINAPI cota). Indisponível (migration ausente) = segue sem.
-  try {
-    const materiais = await blueprintMaterialService.byCodigos(organizationId, unicos);
-    for (const m of materiais) {
-      if (m.custo > 0 || !mapa.has(m.codigo)) mapa.set(m.codigo, itemDoMaterial(m, SinapiType.INPUT));
-    }
-  } catch (e) {
-    console.warn('blueprintBudget/resolverItens: biblioteca de materiais indisponível', e);
-  }
+  // Um preço só (C5 de materiais-em-composicoes, 16/12/2026): o material da Planta É o insumo da base própria, então
+  // não há mais uma terceira fonte de preço — a biblioteca antiga (`blueprint_materials`) deixou de ser lida.
 
   return mapa;
 }
@@ -387,7 +373,7 @@ export async function preverLancamentos(
     ...codigosDosComponentes(model),
     // Frente 3c, entrega 2: o material do degrau e do espelho de cada escada.
     ...codigosDasPartesDaEscada(model),
-  ], snapshot.organization_id, ref);
+  ], ref);
 
   // Equivalência de unidades (21/11/2026): medida numa grandeza, item cotado noutra, converte pelo
   // cadastro global. Falha de leitura = sem conversão (a trava recusa como sempre).

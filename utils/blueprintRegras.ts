@@ -177,13 +177,16 @@ export const VARIAVEIS_DO_ESCOPO: Record<EscopoDaRegra, { nome: string; descrica
   ESCADA: [
     { nome: 'tipo', descricao: "'ESCADA' ou 'RAMPA'" },
     { nome: 'espelho', descricao: 'altura de cada degrau (m) — desnível ÷ espelhos, exata' },
-    { nome: 'piso', descricao: 'profundidade da pisada (m)' },
-    { nome: 'blondel', descricao: '2 × espelho + piso (m)' },
+    { nome: 'piso', descricao: 'profundidade da pisada (m) — a do lance de menor pisada' },
+    { nome: 'piso_max', descricao: 'a pisada do lance de maior pisada (m); sem patamar, igual a piso' },
+    { nome: 'blondel', descricao: '2 × espelho + piso (m) — com a menor pisada' },
+    { nome: 'blondel_max', descricao: '2 × espelho + piso_max (m); sem patamar, igual a blondel' },
     { nome: 'degraus', descricao: 'número de espelhos (0 na rampa)' },
     { nome: 'desnivel', descricao: 'altura vencida (m)' },
     { nome: 'largura', descricao: 'largura da escada (m)' },
     { nome: 'altura_lance_max', descricao: 'altura do lance mais alto entre patamares (m)' },
     { nome: 'degraus_lance_min', descricao: 'espelhos do lance mais curto' },
+    { nome: 'patamar_min', descricao: 'comprimento do menor patamar, no eixo (m) — só na escada com patamares' },
     { nome: 'inclinacao', descricao: 'inclinação média da rampa (%)' },
     { nome: 'veicular', descricao: 'rampa de veículos (sim/não)' },
     { nome: 'protecao', descricao: "proteção declarada: 'NE', 'EP', 'PF', 'PRESSURIZADA' ou '' (nenhuma)" },
@@ -245,16 +248,16 @@ export const REGRAS_SEMENTE: readonly Regra[] = [
   // município dizer a dele. NBR 9050: as faixas do pedido do usuário (16/12/2026) para a escada coletiva — o artigo
   // fica em branco até o texto da norma ser conferido.
   { id: 'it08-escada-espelho', nome: 'Escada: espelho de 16 a 18 cm', escopo: 'ESCADA', quando: COLETIVA, expressao: 'espelho >= 0.155 e espelho <= 0.185', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.1 a', descricao: 'Altura do degrau entre 16,0 e 18,0 cm, com tolerância de 0,5 cm' },
-  { id: 'it08-escada-blondel', nome: 'Escada: Blondel 63 a 64 cm', escopo: 'ESCADA', quando: ESCADA_IT, expressao: 'blondel >= 0.63 e blondel <= 0.64', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.1 b', descricao: '63,0 cm ≤ 2 × espelho + piso ≤ 64,0 cm' },
+  { id: 'it08-escada-blondel', nome: 'Escada: Blondel 63 a 64 cm', escopo: 'ESCADA', quando: ESCADA_IT, expressao: 'blondel >= 0.63 e blondel_max <= 0.64', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.1 b', descricao: '63,0 cm ≤ 2 × espelho + piso ≤ 64,0 cm' },
   { id: 'it08-escada-lance', nome: 'Escada: lance de 3 degraus a 3,70 m', escopo: 'ESCADA', quando: ESCADA_IT, expressao: 'degraus_lance_min >= 3 e altura_lance_max <= 3.7', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.2', descricao: 'Lance com ao menos três degraus e no máximo 3,70 m de altura entre patamares' },
   { id: 'it08-escada-largura', nome: 'Escada: largura mínima de 1,10 m', escopo: 'ESCADA', quando: COLETIVA, expressao: 'largura >= 1.1', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.4.2.1 a', descricao: 'Largura ≥ 1,10 m (2 unidades de passagem); a exigida pela população está em Saídas de incêndio' },
   { id: 'it08-restrita-largura', nome: 'Escada privativa: largura mínima de 80 cm', escopo: 'ESCADA', quando: RESTRITA, expressao: 'largura >= 0.8', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.5.1 b', descricao: 'Escada de acesso restrito (mezanino, área privativa, até 20 pessoas): largura ≥ 80 cm' },
   { id: 'it08-restrita-altura', nome: 'Escada privativa: até 3,70 m de altura', escopo: 'ESCADA', quando: RESTRITA, expressao: 'desnivel <= 3.7', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.5.1 a', descricao: 'Escada de acesso restrito com altura ≤ 3,70 m' },
   { id: 'it08-restrita-espelho', nome: 'Escada privativa: espelho até 20 cm', escopo: 'ESCADA', quando: RESTRITA, expressao: 'espelho <= 0.2', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.5.2 a', descricao: 'Ocupações A até G: h ≤ 20 cm (H: 19 cm; I até M: 23 cm — ajuste na regra da organização)' },
-  { id: 'nbr9050-escada-espelho-piso', nome: 'Escada: espelho 16–18 cm e piso 28–32 cm', escopo: 'ESCADA', quando: COLETIVA, expressao: 'espelho >= 0.16 e espelho <= 0.18 e piso >= 0.28 e piso <= 0.32', severidade: 'ERRO', fonte: NBR_9050, descricao: 'Espelho entre 16 e 18 cm; piso entre 28 e 32 cm' },
-  { id: 'nbr9050-escada-blondel', nome: 'Escada: Blondel 63 a 65 cm', escopo: 'ESCADA', quando: COLETIVA, expressao: 'blondel >= 0.63 e blondel <= 0.65', severidade: 'ERRO', fonte: NBR_9050, descricao: '63 cm ≤ 2 × espelho + piso ≤ 65 cm' },
-  { id: 'sem-escada-casa-espelho-piso', nome: 'Escada da casa: espelho 16–18 cm e piso 26–32 cm', escopo: 'ESCADA', quando: CASA, expressao: 'espelho >= 0.16 e espelho <= 0.18 e piso >= 0.26 e piso <= 0.32', severidade: 'AVISO', fonte: FONTE_SEMENTE, descricao: 'Faixas de conforto do pedido de 16/12/2026 (o código de obras do município substitui)' },
-  { id: 'sem-escada-casa-blondel', nome: 'Escada da casa: Blondel 63 a 65 cm', escopo: 'ESCADA', quando: CASA, expressao: 'blondel >= 0.63 e blondel <= 0.65', severidade: 'AVISO', fonte: FONTE_SEMENTE, descricao: '63 cm ≤ 2 × espelho + piso ≤ 65 cm' },
+  { id: 'nbr9050-escada-espelho-piso', nome: 'Escada: espelho 16–18 cm e piso 28–32 cm', escopo: 'ESCADA', quando: COLETIVA, expressao: 'espelho >= 0.16 e espelho <= 0.18 e piso >= 0.28 e piso_max <= 0.32', severidade: 'ERRO', fonte: NBR_9050, descricao: 'Espelho entre 16 e 18 cm; piso entre 28 e 32 cm' },
+  { id: 'nbr9050-escada-blondel', nome: 'Escada: Blondel 63 a 65 cm', escopo: 'ESCADA', quando: COLETIVA, expressao: 'blondel >= 0.63 e blondel_max <= 0.65', severidade: 'ERRO', fonte: NBR_9050, descricao: '63 cm ≤ 2 × espelho + piso ≤ 65 cm' },
+  { id: 'sem-escada-casa-espelho-piso', nome: 'Escada da casa: espelho 16–18 cm e piso 26–32 cm', escopo: 'ESCADA', quando: CASA, expressao: 'espelho >= 0.16 e espelho <= 0.18 e piso >= 0.26 e piso_max <= 0.32', severidade: 'AVISO', fonte: FONTE_SEMENTE, descricao: 'Faixas de conforto do pedido de 16/12/2026 (o código de obras do município substitui)' },
+  { id: 'sem-escada-casa-blondel', nome: 'Escada da casa: Blondel 63 a 65 cm', escopo: 'ESCADA', quando: CASA, expressao: 'blondel >= 0.63 e blondel_max <= 0.65', severidade: 'AVISO', fonte: FONTE_SEMENTE, descricao: '63 cm ≤ 2 × espelho + piso ≤ 65 cm' },
   { id: 'nbr9050-rampa-inclinacao', nome: 'Rampa: inclinação até 8,33 %', escopo: 'ESCADA', quando: "tipo == 'RAMPA' e nao veicular", expressao: 'inclinacao <= 8.33', severidade: 'AVISO', fonte: NBR_9050, descricao: 'Inclinação ≤ 8,33 % (rampa de veículos segue o código de obras)' },
   { id: 'sem-amb-ventilacao-cruzada', nome: 'Sala/dormitório: ventilação cruzada', escopo: 'AMBIENTE', quando: "tipo == 'SALA_DORMITORIO'", expressao: 'ventilacao_cruzada', severidade: 'INFO', fonte: 'NBR 15575-1:2021', artigo: '11 (desempenho térmico)', descricao: 'Aberturas para fora em fachadas não paralelas' },
 ];
@@ -576,7 +579,14 @@ export function alvosDoEscopo(model: BlueprintModel, escopo: EscopoDaRegra, ctx:
         const ambiente = model.spaces.find((s) => s.levelId === e.levelId && dentroDoAmbiente(s, partida));
         const naUnidade = !!(ambiente?.labelUid && unidadeDe.has(ambiente.labelUid));
         const ehEscada = e.tipo === 'ESCADA';
-        // Sem patamar real no kernel (o plano o traz na F1), o lance é a escada inteira.
+        // LANCE A LANCE (0.128.0): com patamar, a pisada pode diferir entre lances (a contagem de cada um é inteira) —
+        // `piso`/`blondel` são os do lance de MENOR pisada e `piso_max`/`blondel_max` os do de maior; a faixa se confere
+        // pelas duas pontas. Sem patamar, um lance só e os dois iguais.
+        const comPisada = med.lances.filter((x) => x.degraus > 1);
+        const pisos = comPisada.length > 0 ? comPisada.map((x) => x.pisoMm) : [med.pisoMm];
+        const pisoMin = Math.min(...pisos);
+        const pisoMax = Math.max(...pisos);
+        const lances = med.lances.length > 0 ? med.lances : [{ alturaMm: med.desnivelMm, degraus: med.degraus }];
         return {
           id: e.id,
           rotulo: e.rotulo ? `${ehEscada ? 'Escada' : 'Rampa'} ${e.rotulo}` : `${ehEscada ? 'Escada' : 'Rampa'} ${i + 1}`,
@@ -585,13 +595,16 @@ export function alvosDoEscopo(model: BlueprintModel, escopo: EscopoDaRegra, ctx:
           vars: so({
             tipo: e.tipo,
             espelho: med.espelhoMm / 1000,
-            piso: med.pisoMm / 1000,
-            blondel: med.blondelMm / 1000,
+            piso: pisoMin / 1000,
+            piso_max: pisoMax / 1000,
+            blondel: (2 * med.espelhoMm + pisoMin) / 1000,
+            blondel_max: (2 * med.espelhoMm + pisoMax) / 1000,
             degraus: med.degraus,
             desnivel: med.desnivelMm / 1000,
             largura: e.larguraMm / 1000,
-            altura_lance_max: med.desnivelMm / 1000,
-            degraus_lance_min: med.degraus,
+            altura_lance_max: Math.max(...lances.map((x) => x.alturaMm)) / 1000,
+            degraus_lance_min: Math.min(...lances.map((x) => x.degraus)),
+            patamar_min: med.patamares.length > 0 ? Math.min(...med.patamares.map((p) => p.fimMm - p.inicioMm)) / 1000 : null,
             inclinacao: med.inclinacaoPct,
             veicular: !!e.veicular,
             protecao: e.protecao ?? '',

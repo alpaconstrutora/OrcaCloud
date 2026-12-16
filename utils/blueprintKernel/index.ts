@@ -55,8 +55,9 @@ export {
   furosDaEscada,
   medirEscada,
   nivelDeChegada,
+  pisosAcabadosDaEscada,
 } from './escada';
-export type { DegrauDaEscada, FatiaDaEscada, FuroDaEscada, MedidaEscada } from './escada';
+export type { DegrauDaEscada, FatiaDaEscada, FuroDaEscada, LanceDaEscada, MedidaEscada, PatamarDaEscada } from './escada';
 
 export { mitraDaPonta, poligonoDaJuncao, pontasNaJuncao } from './juncoes';
 export type { MitraDaPonta, PontaNaJuncao } from './juncoes';

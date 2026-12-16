@@ -606,6 +606,10 @@ export type Command =
       desdeCotaMm?: number | null;
       /** RAMPA DE VEÍCULOS (0.104.0), só com `tipo: 'RAMPA'`. Ver `Escada.veicular`. */
       veicular?: boolean;
+      /** PATAMAR REAL (0.128.0). Ver `Escada.comPatamares`. */
+      comPatamares?: boolean;
+      /** Comprimento do patamar no vértice alinhado (0.128.0). Ver `Escada.patamarMm`. */
+      patamarMm?: number | null;
       /** MODELO (0.120.0): o nome do modelo do cadastro. Vazio/nulo = sem modelo. */
       modelo?: string | null;
       /** MATERIAL POR PARTE (0.121.0): `{ DEGRAU, ESPELHO }`. Vazio/nulo = sem materiais. */
@@ -626,6 +630,10 @@ export type Command =
       desdeCotaMm?: number | null;
       /** RAMPA DE VEÍCULOS (0.104.0): `false`/`null` volta à rampa de pedestre. */
       veicular?: boolean | null;
+      /** PATAMAR REAL (0.128.0): `false`/`null` volta à escada sem patamar. */
+      comPatamares?: boolean | null;
+      /** Comprimento do patamar no vértice alinhado (0.128.0); `null` volta à largura. */
+      patamarMm?: number | null;
       /** MODELO (0.120.0): o nome do modelo do cadastro; `null`/`''` limpa. */
       modelo?: string | null;
       /** MATERIAL POR PARTE (0.121.0): substitui os materiais; `null`/`{}` limpa. */
@@ -4062,6 +4070,8 @@ function aplicarSemHash(
           ...(command.protecao != null ? { protecao: protecaoValida(command.protecao) } : {}),
           ...(command.desdeCotaMm != null ? { desdeCotaMm: assertIntegerMm(roundToMm(command.desdeCotaMm), 'desdeCotaMm') } : {}),
           ...(command.veicular ? { veicular: true } : {}),
+          ...(command.comPatamares ? { comPatamares: true as const } : {}),
+          ...(command.patamarMm != null ? { patamarMm: assertIntegerMm(roundToMm(command.patamarMm), 'patamarMm') } : {}),
           ...comModelo(command.modelo),
           ...comMateriais(normalizarMateriaisDaPeca(command.materiais, PARTES_DA_ESCADA, 'a escada', 'BAD_STAIR')),
         },
@@ -4549,6 +4559,14 @@ function aplicarSemHash(
       }
       // Virou escada: a marca de veículos (só de rampa) cai junto — o clique de ida e volta a pede de novo.
       if (escada.tipo !== 'RAMPA') delete escada.veicular;
+      if (command.comPatamares !== undefined) {
+        if (command.comPatamares) escada.comPatamares = true;
+        else delete escada.comPatamares;
+      }
+      if (command.patamarMm !== undefined) {
+        if (command.patamarMm === null) delete escada.patamarMm;
+        else escada.patamarMm = assertIntegerMm(roundToMm(command.patamarMm), 'patamarMm');
+      }
       if (command.modelo !== undefined) trocarModelo(escada, command.modelo);
       // 0.121.0: escada ↔ rampa NÃO apaga os materiais (a rampa guarda o espelho e o ignora, como o `alvoEspelhoMm`).
       if (command.materiais !== undefined) {

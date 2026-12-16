@@ -936,7 +936,19 @@
  * divisas do LOTE (`TERRENO`): o estudo tem um lote só. Modelo sem os campos novos: payload idêntico.
  * Plano: `docs/planos/2026-12-14-lote-topografia-e-origem.md`.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.127.0';
+/**
+ * ─── 0.127.0 → 0.128.0 (16/12/2026) — ESCADA: PISO ACABADO E PATAMAR REAL ─────────────────────────────────────────
+ *
+ * F1 do gerador de escadas (`docs/planos/2026-12-16-gerador-de-escadas.md`). (1) A altura da escada passa a ser de PISO
+ * ACABADO a piso acabado: `desnivelDaEscada` soma as camadas do piso do ambiente em cada ponta (`pisosAcabadosDaEscada`),
+ * e `baseDaEscadaMm` sobe o lance para o piso acabado da partida — sem camadas, 0 (altura em osso; nada de espessura
+ * padrão). Desenho com camadas de piso nas pontas da escada MUDA de contagem (ex.: 17 → 18 espelhos) — é a correção.
+ * (2) `Escada.comPatamares?` e `patamarMm?`: cada vértice interno do eixo vira patamar plano (na dobra, o quadrado da
+ * largura; no alinhado, `patamarMm`, ausente = a largura); `medirEscada` devolve `lances[]` e `patamares[]`, e os
+ * degraus de cada lance saem da geometria. `degrausDaEscada`/`fatiasDaEscada` desenham o patamar — as vistas e o IFC
+ * seguem pela fonte única. Escada sem os campos e sem camadas de piso: payload e geometria idênticos.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.128.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

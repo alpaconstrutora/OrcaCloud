@@ -4,6 +4,7 @@ import { modelosParaAPeca } from '../../utils/blueprintAplicarModelo';
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import {
+  ehEscadaDeAcesso,
   medirEscada,
   type BlueprintModel,
   type Escada,
@@ -35,6 +36,14 @@ import IdentificadorDoElemento from './IdentificadorDoElemento';
  * âmbar com a fonte, o artigo e o valor. Quem está estudando pode desenhar uma
  * escada ruim de propósito — para ver que não cabe — e a tela tem de deixar,
  * dizendo o que está errado.
+ *
+ * ─── PISO ACABADO E PATAMARES (0.128.0, F1) ─────────────────────────────────
+ *
+ * A altura é de piso ACABADO a piso acabado, pelas camadas do piso do ambiente
+ * em cada ponta; a linha "Piso acabado" diz quanto entrou de cada lado — e
+ * "sem camadas", quando a altura ficou em osso (nada de espessura padrão).
+ * Com "Patamares nos vértices", cada vértice do eixo vira patamar e a frase de
+ * cima conta os lances.
  */
 interface Props {
   model: BlueprintModel;
@@ -47,6 +56,8 @@ interface Props {
     rotulo?: string | null;
     /** Escada multiandares (E2.4): `null` = o próximo pavimento acima. */
     ateLevelId?: string | null;
+    /** Patamar real nos vértices do eixo (0.128.0). */
+    comPatamares?: boolean;
   }) => void;
   onExcluir: () => void;
   /**
@@ -72,6 +83,12 @@ export default function PainelEscadaSelecionada({ model, escada, onProps, onExcl
   const chegada = med.nivelDeChegada
     ? `até ${med.nivelDeChegada.name}`
     : 'até o pé-direito (não há pavimento acima)';
+  const pisadas = med.lances.filter((l) => l.degraus > 1).map((l) => Math.round(l.pisoMm));
+  const menor = pisadas.length > 0 ? Math.min(...pisadas) : Math.round(med.pisoMm);
+  const maior = pisadas.length > 0 ? Math.max(...pisadas) : menor;
+  const piso = menor === maior ? `piso de ${menor} mm` : `piso de ${menor} a ${maior} mm`;
+  const lances = med.lances.length > 1 ? ` em ${med.lances.length} lances (${med.lances.map((l) => l.degraus).join(' + ')})` : '';
+  const acabado = (v: number | null) => (v === null ? 'sem camadas (altura em osso)' : `${v} mm`);
 
   return (
     <div className="border-b border-slate-200 px-4 py-3">
@@ -87,9 +104,15 @@ export default function PainelEscadaSelecionada({ model, escada, onProps, onExcl
           <p className="mt-0.5 text-[11px] text-slate-500">
             {ehRampa
               ? `${med.inclinacaoPct.toFixed(1).replace('.', ',')}% de inclinação`
-              : `${med.degraus} degraus de ${Math.round(med.espelhoMm)} mm · piso de ${Math.round(med.pisoMm)} mm`}
+              : `${med.degraus} degraus de ${Math.round(med.espelhoMm)} mm${lances} · ${piso}`}
             , vencendo {m(med.desnivelMm)} m {chegada}.
           </p>
+          {!ehEscadaDeAcesso(escada) && (
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Piso acabado — partida {acabado(med.pisoNaPartidaMm)} · chegada{' '}
+              {med.nivelDeChegada ? acabado(med.pisoNaChegadaMm) : 'sem pavimento acima'}
+            </p>
+          )}
           <IdentificadorDoElemento uid={escada.uid} familia="stair" />
         </div>
         <button
@@ -158,6 +181,19 @@ export default function PainelEscadaSelecionada({ model, escada, onProps, onExcl
         aoAplicar={(mts) => onProps({ larguraMm: Math.round(mts * 1000) })}
         ariaLabel={`Largura da ${ehRampa ? 'rampa' : 'escada'}, em metros. Agora: ${m(escada.larguraMm)}`}
       />
+
+      {/* PATAMAR REAL (0.128.0): só faz sentido com vértice no meio do eixo (L, U ou reta com vértice). */}
+      {!ehRampa && escada.pontos.length > 2 && (
+        <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-500">
+          <input
+            type="checkbox"
+            checked={!!escada.comPatamares}
+            onChange={(e) => onProps({ comPatamares: e.target.checked })}
+            className="h-4 w-4 rounded border-gray-300"
+          />
+          Patamares nos vértices
+        </label>
+      )}
 
       {/* O ALVO de espelho, e não o espelho: o real sai do desnível e está na
           frase de cima. Some na rampa — rampa não tem degrau —, mas o valor

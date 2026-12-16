@@ -67,6 +67,8 @@ export interface PedidoDeEscada {
    * (os dois cantos da tela: quem desenha decide onde fica o acesso).
    */
   comAcesso?: boolean;
+  /** Só estas formas (F4b: o núcleo da casa é de escada em U). Ausente = reta, L e U. */
+  formas?: readonly FormaDaEscada[];
 }
 
 export type FormaDaEscada = 'RETA' | 'L' | 'U';
@@ -255,7 +257,7 @@ export function gerarEscadas(model: BlueprintModel, pedido: PedidoDeEscada): Res
     // ── 1. PROPORÇÕES: quais (forma, n, P) as regras aceitam (posição de referência, cabendo ou não) ──────────
     const aceitas = new Map<string, { forma: FormaDaEscada; n: number; lances: number; pisos: number[] }>();
     const blondels: number[] = [];
-    for (const forma of FORMAS) {
+    for (const forma of pedido.formas ?? FORMAS) {
       for (let n = nMin; n <= nMax; n++) {
         const E = H / n;
         const alvo = Math.round(E);

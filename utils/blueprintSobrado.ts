@@ -20,11 +20,12 @@
  * Tudo no QUADRO LOCAL da frente (o mesmo do gerador): quem chama leva ao mundo com `comandosNoMundoDe`.
  */
 import type { BlueprintModel, Command, ObjectId, Point, Wall } from './blueprintKernel';
-import { applyBatch, contornoDoComponente, pavimentosDoNucleo, point, pointInPolygon, signedArea, uidDeterministico } from './blueprintKernel';
+import { applyBatch, contornoDoComponente, emptyModel, pavimentosDoNucleo, point, pointInPolygon, signedArea, uidDeterministico } from './blueprintKernel';
 import { semEspiculas } from './blueprintDistribuicao';
 import { HIPOTESES_PILARES_PADRAO, idsPrevistosDeEstrutura, pilaresExistentesNoNivel, planejarPilares, proximoNumeroDePilar, proximoNumeroDoRotulo, type HipotesesDePilares } from './blueprintPilaresAutomaticos';
 import { alturaDaViga, HIPOTESES_VIGAS_PADRAO, type HipotesesDeVigas } from './blueprintVigasLajesAutomaticas';
-import { HIPOTESES_DE_GUARDA_CORPO_PADRAO, sugerirGuardaCorpos } from './blueprintGuardaCorpo';
+import { HIPOTESES_DE_GUARDA_CORPO_PADRAO, protecoesDaEscada } from './blueprintGuardaCorpo';
+import { gerarEscadas, type AreaDaEscada } from './blueprintGeradorDeEscada';
 import { usoDoNome, type Programa, type UsoDoAmbiente } from './blueprintPrograma';
 import type { AmbienteGerado, Retangulo } from './blueprintGerador';
 
@@ -41,8 +42,6 @@ export interface HipotesesDoSobrado {
   paredeDoNucleoMm: number;
   /** A faixa do patamar de partida e chegada (alinhada com o corredor de cima). */
   patamarMm: number;
-  /** Cada lance da escada em U (ao longo da profundidade do núcleo). */
-  lanceMm: number;
   larguraDaEscadaMm: number;
   alvoEspelhoMm: number;
   larguraDaPortaMm: number;
@@ -99,7 +98,6 @@ export const HIPOTESES_DO_SOBRADO_PADRAO: HipotesesDoSobrado = {
   nucleoProfundidadeMm: 3600,
   paredeDoNucleoMm: 150,
   patamarMm: 1000,
-  lanceMm: 1820,
   larguraDaEscadaMm: 1000,
   alvoEspelhoMm: 175,
   larguraDaPortaMm: 900,
@@ -768,28 +766,63 @@ export function pavimentoComNucleo(
   return { comandos: out, porta };
 }
 
+const mm2 = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
+
+/** As escadas em U do gerador (com patamar e o acesso de uma largura junto do corredor) numa caixa do núcleo. */
+function escadasEmU(model: BlueprintModel, levelId: ObjectId, area: AreaDaEscada, hip: HipotesesDoSobrado) {
+  return gerarEscadas(model, { levelId, area, larguraMinMm: hip.larguraDaEscadaMm, comAcesso: true, formas: ['U'] }).candidatos;
+}
+
 /**
- * A escada em U do núcleo (no térreo; chega no pavimento de cima): o primeiro lance na metade da fachada, saindo do
- * patamar; a virada no outro extremo; o segundo lance na metade de dentro, chegando ao patamar de cima — que fica
- * sobre o corredor.
+ * F4b (16/12/2026): o núcleo do tamanho da escada. A escada em U do GERADOR (patamar na virada, acesso de uma largura
+ * na partida e na chegada, as regras da semente) para um andar de `andarMm`, numa caixa folgada; o núcleo é o que ela
+ * ocupa mais a parede, na malha de 5 cm. As medidas das hipóteses são o MÍNIMO: o núcleo só cresce. `cresceu` diz o
+ * quanto (para as decisões do plano); `null` = coube nas hipóteses.
  */
-export function comandoDaEscada(levelId: ObjectId, n: NucleoDaEscada, hip: HipotesesDoSobrado = HIPOTESES_DO_SOBRADO_PADRAO): Command {
+export function nucleoParaAEscada(hip: HipotesesDoSobrado, andarMm: number): { hip: HipotesesDoSobrado; cresceu: string | null } {
+  const m = applyBatch(emptyModel(), [
+    { type: 'AddLevel', name: 'Baixo', elevationMm: 0, defaultHeightMm: andarMm },
+    { type: 'AddLevel', name: 'Cima', elevationMm: andarMm, defaultHeightMm: andarMm },
+  ]).model;
+  const folga = { origem: point(0, 0), anguloGraus: 0, comprimentoMm: 4 * andarMm, larguraMm: 3 * hip.larguraDaEscadaMm };
+  const c = escadasEmU(m, m.levels[0].id, folga, hip)[0];
+  if (!c) return { hip, cresceu: null };
+  const naMalha = (x: number) => Math.ceil(x / 50) * 50;
+  const fundo = Math.max(hip.nucleoProfundidadeMm, naMalha(c.ocupacao.comprimentoMm + hip.paredeDoNucleoMm));
+  const largura = Math.max(hip.nucleoLarguraMm, naMalha(c.ocupacao.larguraMm + hip.paredeDoNucleoMm));
+  if (fundo === hip.nucleoProfundidadeMm && largura === hip.nucleoLarguraMm) return { hip, cresceu: null };
+  const mudou = [
+    fundo !== hip.nucleoProfundidadeMm ? `fundo ${mm2(hip.nucleoProfundidadeMm)} → ${mm2(fundo)} m` : '',
+    largura !== hip.nucleoLarguraMm ? `largura ${mm2(hip.nucleoLarguraMm)} → ${mm2(largura)} m` : '',
+  ].filter(Boolean);
+  return {
+    hip: { ...hip, nucleoProfundidadeMm: fundo, nucleoLarguraMm: largura },
+    cresceu: `Núcleo da escada: ${mudou.join(', ')} — a escada em U com patamar (${c.lances.join(' + ')} espelhos de ${(c.espelhoMm / 10).toFixed(1).replace('.', ',')} cm, piso ${(c.pisoMm / 10).toFixed(1).replace('.', ',')} cm) e o acesso junto do corredor não cabiam.`,
+  };
+}
+
+/**
+ * A escada em U do núcleo (no térreo; chega no pavimento de cima), pelo GERADOR (F4b): a caixa é a face interna do
+ * núcleo, com o acesso de uma largura na ponta do corredor; das escadas da melhor medida, a que parte na metade da
+ * FACHADA junto do corredor — o primeiro lance ao longo da fachada, a virada (patamar) no outro extremo, o segundo
+ * lance na metade de dentro, chegando ao patamar de cima, sobre o corredor. `null` = a U não cabe no núcleo.
+ */
+export function comandoDaEscada(model: BlueprintModel, levelId: ObjectId, n: NucleoDaEscada, hip: HipotesesDoSobrado = HIPOTESES_DO_SOBRADO_PADRAO): Command | null {
   const r = n.ret;
   const meiaParede = hip.paredeDoNucleoMm / 2;
-  const meia = hip.larguraDaEscadaMm / 2;
-  const xFora = n.lado === 'DIREITA' ? r.x1 - meiaParede - meia : r.x0 + meiaParede + meia;
-  const xDentro = n.lado === 'DIREITA' ? r.x0 + meiaParede + meia : r.x1 - meiaParede - meia;
-  const s = n.paraOsFundos ? 1 : -1;
-  const yPartida = n.paraOsFundos ? r.y0 + hip.patamarMm : r.y1 - hip.patamarMm;
-  const yVirada = yPartida + s * hip.lanceMm;
-  return {
-    type: 'AddEscada',
-    levelId,
-    pontos: [point(xFora, yPartida), point(xFora, yVirada), point(xDentro, yVirada), point(xDentro, yPartida)],
-    larguraMm: hip.larguraDaEscadaMm,
-    alvoEspelhoMm: hip.alvoEspelhoMm,
-    rotulo: 'Escada',
-  } as Command;
+  const area: AreaDaEscada = { origem: point(r.x0 + meiaParede, r.y0 + meiaParede), anguloGraus: 0, comprimentoMm: r.x1 - r.x0 - 2 * meiaParede, larguraMm: r.y1 - r.y0 - 2 * meiaParede };
+  const todas = escadasEmU(model, levelId, area, hip);
+  if (!todas.length) return null;
+  const chave = (c: (typeof todas)[number]) => `${c.espelhos}|${c.pisoMm}|${c.larguraMm}|${c.lances.join('+')}`;
+  const melhores = todas.filter((c) => chave(c) === chave(todas[0]));
+  const w = todas[0].larguraMm;
+  const alvo = point(
+    n.lado === 'DIREITA' ? r.x1 - meiaParede - w / 2 : r.x0 + meiaParede + w / 2,
+    n.paraOsFundos ? r.y0 + meiaParede + w : r.y1 - meiaParede - w,
+  );
+  const dist = (c: (typeof todas)[number]) => Math.hypot(c.comando.pontos[0].x - alvo.x, c.comando.pontos[0].y - alvo.y);
+  const melhor = melhores.reduce((a, b) => (dist(b) < dist(a) ? b : a));
+  return { ...melhor.comando, levelId, rotulo: 'Escada' };
 }
 
 /** Os uids das paredes (e das aberturas que as referenciam) trocados por uids do pavimento — o gerador repete os seus. */
@@ -1253,27 +1286,14 @@ export function vigasDeTransicao(
 }
 
 /**
- * O guarda-corpo e os corrimãos da escada em U do núcleo. Corrimão dos dois lados dos LANCES (o sugeridor do app;
- * o segmento da virada fica de fora — o corrimão dele atravessaria os lances). Guarda-corpo no superior, na borda do
- * furo sobre o primeiro lance: quem chega ao patamar de cima tem o vão do lance que sai do térreo ao lado. F27-D3: sem
- * `comGuardaDoFuro` no pavimento do meio da casa de 3 — ali o lance que sobe ao 2º sai justamente da borda do furo.
+ * O guarda-corpo e os corrimãos da escada em U do núcleo do pavimento `T` — `protecoesDaEscada` (F4a, a mesma da tela
+ * "Gerar escada"): corrimão dos dois lados dos lances (a virada, só patamar, fica de fora) e o guarda-corpo do furo no
+ * pavimento de chegada, nos lados sem parede por cima, fora da chegada. F27-D3 sai sozinho: no pavimento do meio da
+ * casa de 3, a escada que sobe ao 2º ocupa a borda do furo de baixo — ali não vai guarda-corpo.
  */
-export function guardaCorpoDaEscada(model: BlueprintModel, T: ObjectId, S: ObjectId, comGuardaDoFuro = true): Command[] {
-  const e = (model.stairs ?? []).find((x) => x.levelId === T && x.pontos.length === 4);
-  if (!e) return [];
-  const corrimaos = sugerirGuardaCorpos(model, T, HIPOTESES_DE_GUARDA_CORPO_PADRAO)
-    .sugestoes.filter((x) => x.origem === 'ESCADA' && x.origemId === e.id && !/lance 2$/.test(x.rotulo))
-    .map((x) => x.comando);
-  const [p0, , , p3] = e.pontos;
-  const L = Math.hypot(p0.x - p3.x, p0.y - p3.y) || 1;
-  const u = { x: (p0.x - p3.x) / L, y: (p0.y - p3.y) / L };
-  const meio = point(Math.round((p0.x + p3.x) / 2), Math.round((p0.y + p3.y) / 2));
-  const fora = point(Math.round(p0.x + (u.x * e.larguraMm) / 2), Math.round(p0.y + (u.y * e.larguraMm) / 2));
-  if (!comGuardaDoFuro) return corrimaos;
-  return [
-    ...corrimaos,
-    { type: 'AddGuardaCorpo', levelId: S, tipo: 'GUARDA_CORPO', pontos: [meio, fora], alturaMm: HIPOTESES_DE_GUARDA_CORPO_PADRAO.alturaGuardaCorpoMm, material: 'METALICO', rotulo: `${e.rotulo || 'Escada'} · guarda-corpo do furo`, sugerido: true },
-  ];
+export function guardaCorpoDaEscada(model: BlueprintModel, T: ObjectId): Command[] {
+  const e = (model.stairs ?? []).find((x) => x.levelId === T && x.pontos.length === 4 && x.desdeCotaMm == null);
+  return e ? protecoesDaEscada(model, e.id, HIPOTESES_DE_GUARDA_CORPO_PADRAO) : [];
 }
 
 // ─── F12c: o SHAFT das instalações ─────────────────────────────────────────

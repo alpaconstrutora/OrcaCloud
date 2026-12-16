@@ -91,7 +91,7 @@ import { entradaDoQuadro, padraoDeEntrada } from '../blueprintEntradaDeEnergia';
 import type { LocalDaPendencia, PendenciaDoPpci, SituacaoDaEtapa } from '../blueprintGeradorPpci';
 import { localDoConflito, localDoElemento } from '../blueprintLocalDaPendencia';
 import { HIPOTESES_DE_GUARDA_CORPO_PADRAO } from '../blueprintGuardaCorpo';
-import { comandoDaEscada, comUidsDoPavimento, alinharSegundoAoPatamar, banheiroAlemDoNucleo, lavaboForaDoNucleo, dividirEmTres, dividirPrograma, escolherNucleo, guardaCorpoDaEscada, lajesComRebaixo, shaftDoGrupo, zonasMolhadasDoBanheiro, HIPOTESES_DO_SOBRADO_PADRAO, pavimentoComNucleo, portaParaOTerraco, contornoDoTerraco, pilaresDoTerceiro, retanguloDoSegundo, pilaresDoSobrado, semPortaDeEntrada, prumadasPeloMeioDoComodo, shaftsDoSobrado, alinharJanelasDoSuperior, trechosDeTransicao, vigasDeTransicao } from '../blueprintSobrado';
+import { comandoDaEscada, nucleoParaAEscada, comUidsDoPavimento, alinharSegundoAoPatamar, banheiroAlemDoNucleo, lavaboForaDoNucleo, dividirEmTres, dividirPrograma, escolherNucleo, guardaCorpoDaEscada, lajesComRebaixo, shaftDoGrupo, zonasMolhadasDoBanheiro, HIPOTESES_DO_SOBRADO_PADRAO, pavimentoComNucleo, portaParaOTerraco, contornoDoTerraco, pilaresDoTerceiro, retanguloDoSegundo, pilaresDoSobrado, semPortaDeEntrada, prumadasPeloMeioDoComodo, shaftsDoSobrado, alinharJanelasDoSuperior, trechosDeTransicao, vigasDeTransicao } from '../blueprintSobrado';
 import { HIPOTESES_DA_IMPLANTACAO_PADRAO, comLocal, comLocais, m2, pct, f2, piso, ROTULO_DA_ETAPA_DA_CASA, ORDEM_DAS_ETAPAS, HIPOTESES_DA_ESTRUTURA_DA_CASA_PADRAO, SUBIDA_DO_ALIMENTADOR_DA_CASA, USOS_DE_PERMANENCIA, SUBIDA_DO_QUADRO_MM, HIPOTESES_DA_PRESSAO_DA_CASA_PADRAO, HIPOTESES_DA_ELETRICA_DA_CASA_PADRAO, HIPOTESES_DA_CASA_PADRAO, ESTRUTURA_ZERADA, ELETRICA_ZERADA, CLIMATIZACAO_ZERADA, HIDRAULICA_ZERADA, MARCA_DA_REDE, ROTULO_DA_DISCIPLINA_DA_REDE, ROTULO_DA_DISCIPLINA_DO_AR } from './hipoteses';
 import type { HipotesesDaImplantacao, EtapaDaCasaId, EtapaDaCasa, EntradaDaCasa, HipotesesDaCasa, PlanoDaCasa, ResumoDoSobrado, OpcoesDoPlanoDaCasa } from './hipoteses';
 import { paraLocal, paraMundo, implantacaoDaCasa, resumoDaImplantacao } from './quadroEImplantacao';
@@ -439,6 +439,12 @@ export function planejarComPavimentos(original: BlueprintModel, entrada: Entrada
   // F12: no sobrado, o retângulo é o do pavimento MAIOR mais o núcleo da escada; a altura conta os dois pés-direitos.
   const peDireitoMm = hipGerador.peDireitoMm ?? HIPOTESES_DO_GERADOR_PADRAO.peDireitoMm;
   const andarMm = peDireitoMm + hip.sobrado.lajeEntrePavimentosMm;
+  // F4b: o núcleo do tamanho da escada do gerador (U com patamar e acesso) para este andar — as hipóteses são o mínimo.
+  if (hip.pavimentos === 2 || hip.pavimentos === 3) {
+    const doNucleo = nucleoParaAEscada(hip.sobrado, andarMm);
+    hip.sobrado = doNucleo.hip;
+    if (doNucleo.cresceu) decisoes.push(doNucleo.cresceu);
+  }
   // F27-D: em 3, o pavimento maior é o térreo ou o 1º (o 2º é recuado, com o terraço) — o retângulo é o dele.
   // F27-D: em 3, o `superior` é o 1º pavimento e o `segundo`, o de cima (recuado, com o terraço).
   const divididos: { terreo: Programa; superior: Programa; segundo: Programa | null } | null =

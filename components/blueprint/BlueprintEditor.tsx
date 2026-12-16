@@ -233,6 +233,8 @@ import { COR_DO_CONFLITO_3D, classificarArq, classificarMep, contarStatus, index
 import PainelEletrica from './PainelEletrica';
 import PainelAguaSelecionada from './PainelAguaSelecionada';
 import PainelEscadaSelecionada from './PainelEscadaSelecionada';
+import GeradorDeEscada from './GeradorDeEscada';
+import { areaDaCaixa, caixaDoAmbienteNoPonto, type AreaDaEscada } from '../../utils/blueprintGeradorDeEscada';
 import PainelNucleoSelecionado from './PainelNucleoSelecionado';
 import PainelSubRegiaoSelecionada from './PainelSubRegiaoSelecionada';
 import PainelVagaSelecionada from './PainelVagaSelecionada';
@@ -1497,6 +1499,7 @@ const ROTULO_DA_FERRAMENTA: Partial<Record<BlueprintTool, string>> = {
   corte: 'Corte',
   eixo: 'Eixo da malha',
   telhado: 'Água de telhado',
+  'gerar-escada': 'Gerar escada',
   rede: 'Trecho de rede',
   terminal: 'Ponto',
   quadro: 'Quadro de distribuição',
@@ -8825,6 +8828,29 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     if (!levelId) return;
     const criados = editor.run({ type: 'AddNucleo', levelId, tipo: tipoDeNucleo, ring, ...(tipoDeNucleo === 'SHAFT' && disciplinaDoNucleo ? { disciplina: disciplinaDoNucleo } : {}) });
     if (criados.length > 0) selecionar(criados);
+  }
+
+  /** GERAR ESCADA (F3): a caixa que a gaveta recebe; `null` = gaveta fechada. */
+  const [caixaDaEscada, setCaixaDaEscada] = useState<{ area: AreaDaEscada; titulo: string } | null>(null);
+
+  function abrirGeradorDeEscada(c: { cantos: [Point, Point] } | { ponto: Point }) {
+    if (!levelId) return;
+    if ('cantos' in c) {
+      const area = areaDaCaixa(c.cantos[0], c.cantos[1]);
+      setCaixaDaEscada({ area, titulo: `caixa ${(area.comprimentoMm / 1000).toFixed(2).replace('.', ',')} × ${(area.larguraMm / 1000).toFixed(2).replace('.', ',')} m` });
+      return;
+    }
+    const r = caixaDoAmbienteNoPonto(editor.model, levelId, c.ponto);
+    if ('motivo' in r) setAvisoConexaoT(r.motivo);
+    else setCaixaDaEscada(r);
+  }
+
+  function aplicarEscadaGerada(comandos: Command[]) {
+    const criados = editor.runBatch(comandos);
+    if (criados.length === 0) return;
+    setCaixaDaEscada(null);
+    selecionar([criados[0]]);
+    setAvisoConexaoT(`Escada gerada com ${comandos.length - 1} corrimão${comandos.length - 1 === 1 ? '' : 's'}. Ctrl+Z desfaz tudo.`);
   }
 
   function adicionarEscada(pontos: Point[]) {
@@ -19444,6 +19470,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   onAddEscada={adicionarEscada}
                   nucleos={nucleosDoNivelAtivo}
                   onAddNucleo={adicionarNucleo}
+                  onCaixaDaEscada={abrirGeradorDeEscada}
                   rodapes={editor.model.rodapes ?? []}
                   onAddRodape={adicionarRodape}
                   subRegioes={(editor.model.subRegioes ?? []).filter((s) => s.levelId === levelId)}
@@ -24041,6 +24068,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             )}
           </SheetPanel>
         </Sheet>
+      )}
+      {caixaDaEscada && levelId && (
+        <GeradorDeEscada
+          model={editor.model}
+          levelId={levelId}
+          area={caixaDaEscada.area}
+          titulo={caixaDaEscada.titulo}
+          regras={regrasDaEscada}
+          hipotesesDeGuardaCorpo={hipotesesDeGuardaCorpo}
+          onAplicar={aplicarEscadaGerada}
+          onFechar={() => setCaixaDaEscada(null)}
+        />
       )}
       {relatorioNoDrawer && (
       <Sheet open onClose={() => setRelatorio(null)} size="2xl">

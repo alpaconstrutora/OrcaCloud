@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, medirEscada, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
-import { gerarEscadas, type AreaDaEscada } from '../utils/blueprintGeradorDeEscada';
+import { areaDaCaixa, areaDoAmbiente, caixaDoAmbienteNoPonto, gerarEscadas, type AreaDaEscada } from '../utils/blueprintGeradorDeEscada';
 import { avaliarRegrasDaEscada, REGRAS_SEMENTE } from '../utils/blueprintRegras';
 import { larguraExigida } from '../utils/blueprintSaidasIncendio';
 
@@ -123,5 +123,86 @@ describe('gerador de escadas · forma, largura e altura', () => {
       expect(p.y).toBeGreaterThanOrEqual(0);
       expect(p.y).toBeLessThanOrEqual(3500);
     }
+  });
+});
+
+/** Os 4 cantos da área no desenho, para comparar com o anel do ambiente. */
+function cantos(a: AreaDaEscada): { x: number; y: number }[] {
+  const r = (a.anguloGraus * Math.PI) / 180;
+  const ux = { x: Math.cos(r), y: Math.sin(r) };
+  const uy = { x: -Math.sin(r), y: Math.cos(r) };
+  return [
+    [0, 0],
+    [a.comprimentoMm, 0],
+    [a.comprimentoMm, a.larguraMm],
+    [0, a.larguraMm],
+  ].map(([X, Y]) => ({ x: a.origem.x + X * ux.x + Y * uy.x, y: a.origem.y + X * ux.y + Y * uy.y }));
+}
+const mesmosCantos = (a: { x: number; y: number }[], b: { x: number; y: number }[]) =>
+  a.every((p) => b.some((q) => Math.hypot(p.x - q.x, p.y - q.y) <= 1.5)) && b.every((p) => a.some((q) => Math.hypot(p.x - q.x, p.y - q.y) <= 1.5));
+
+describe('gerador de escadas · a caixa vinda da tela (F3)', () => {
+  it('dois cantos em qualquer ordem: a caixa alinhada aos eixos, origem no menor canto', () => {
+    expect(areaDaCaixa(point(1000, 5000), point(-1400, 1430))).toEqual({ origem: point(-1400, 1430), anguloGraus: 0, comprimentoMm: 2400, larguraMm: 3570 });
+  });
+
+  it('ambiente retangular (anti-horário, com vértice no meio de um lado): a caixa é o próprio retângulo', () => {
+    const anel = [point(0, 0), point(1200, 0), point(2400, 0), point(2400, 3570), point(0, 3570)];
+    const a = areaDoAmbiente(anel)!;
+    expect(a).not.toBeNull();
+    expect(mesmosCantos(cantos(a), [point(0, 0), point(2400, 0), point(2400, 3570), point(0, 3570)])).toBe(true);
+  });
+
+  it('anel horário dá a mesma caixa (a largura cresce para dentro do ambiente)', () => {
+    const anel = [point(0, 0), point(0, 3570), point(2400, 3570), point(2400, 0)];
+    const a = areaDoAmbiente(anel)!;
+    expect(a.comprimentoMm * a.larguraMm).toBe(2400 * 3570);
+    expect(mesmosCantos(cantos(a), anel)).toBe(true);
+  });
+
+  it('ambiente retangular girado 30°: a caixa segue o giro', () => {
+    const c = Math.cos(Math.PI / 6);
+    const s = Math.sin(Math.PI / 6);
+    const g = (x: number, y: number) => point(Math.round(5000 + x * c - y * s), Math.round(2000 + x * s + y * c));
+    const anel = [g(0, 0), g(3600, 0), g(3600, 2400), g(0, 2400)];
+    const a = areaDoAmbiente(anel)!;
+    expect(a).not.toBeNull();
+    expect(mesmosCantos(cantos(a), anel)).toBe(true);
+    // E o gerador acha escada nela, dentro do anel.
+    const { model, terreo } = doisPavimentos(3000);
+    const r = gerarEscadas(model, { levelId: terreo, area: a, protecao: 'NE' });
+    expect(r.candidatos.length).toBeGreaterThan(0);
+  });
+
+  it('ambiente em L ou trapézio: não é caixa (null — a tela pede os dois cantos)', () => {
+    expect(areaDoAmbiente([point(0, 0), point(3000, 0), point(3000, 1000), point(1000, 1000), point(1000, 3000), point(0, 3000)])).toBeNull();
+    expect(areaDoAmbiente([point(0, 0), point(3000, 0), point(2500, 2000), point(500, 2000)])).toBeNull();
+  });
+});
+
+describe('gerador de escadas · a caixa pelo duplo clique no ambiente (F3)', () => {
+  // Paredes de 15 cm no eixo 0…3600 × 0…2400: o anel do ambiente é o EIXO; a caixa é a FACE (75…3525 × 75…2325).
+  function sala(): { model: BlueprintModel; terreo: string } {
+    const { model, terreo } = doisPavimentos(2920);
+    const c = [point(0, 0), point(3600, 0), point(3600, 2400), point(0, 2400)];
+    let m = applyBatch(model, c.map((a, j): Command => ({ type: 'AddWall', levelId: terreo, a, b: c[(j + 1) % 4], thicknessMm: 150, heightMm: 2800 }))).model;
+    const sp = m.spaces.find((s) => s.levelId === terreo)!;
+    m = applyCommand(m, { type: 'NameSpace', spaceId: sp.id, name: 'Caixa da escada' }).model;
+    return { model: m, terreo };
+  }
+
+  it('a caixa é a face interna das paredes, com o nome do ambiente', () => {
+    const { model, terreo } = sala();
+    const r = caixaDoAmbienteNoPonto(model, terreo, point(1800, 1200));
+    expect('area' in r).toBe(true);
+    if (!('area' in r)) return;
+    expect(r.titulo).toBe('Caixa da escada');
+    expect(mesmosCantos(cantos(r.area), [point(75, 75), point(3525, 75), point(3525, 2325), point(75, 2325)])).toBe(true);
+  });
+
+  it('fora de qualquer ambiente: diz o motivo', () => {
+    const { model, terreo } = sala();
+    const r = caixaDoAmbienteNoPonto(model, terreo, point(9000, 9000));
+    expect('motivo' in r && r.motivo).toMatch(/Nenhum ambiente/);
   });
 });

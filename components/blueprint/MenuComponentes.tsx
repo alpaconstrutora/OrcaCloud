@@ -22,6 +22,7 @@ import {
   SquareStack,
   Triangle,
   Footprints,
+  WandSparkles,
   TrendingUp,
   ArrowUpDown,
   SquareDashed,
@@ -155,6 +156,7 @@ export type EscolhaComponente =
   | { tool: 'estrutural'; estrutural: StructuralKind }
   | { tool: 'telhado' | 'cobertura-extrusao' }
   | { tool: 'escada'; circulacao: TipoCirculacao }
+  | { tool: 'gerar-escada' }
   | { tool: 'guardacorpo'; guardaCorpo: TipoDeGuardaCorpo }
   | { tool: 'rodape' }
   | { tool: 'muro' }
@@ -629,6 +631,16 @@ const GRUPOS: { titulo: string; itens: ItemComponente[] }[] = [
         escolha: { tool: 'escada', circulacao: 'ESCADA' },
       },
       {
+        chave: 'GERAR_ESCADA',
+        rotulo: 'Gerar escada',
+        icone: WandSparkles,
+        ajuda:
+          'Dois cantos da caixa livre — ou duplo clique dentro de um ambiente retangular. A gaveta mostra as escadas ' +
+          'que cabem (reta, L, U), pela altura entre pisos acabados e pelas regras da Legislação; Aplicar cria a ' +
+          'escada e os corrimãos num Ctrl+Z.',
+        escolha: { tool: 'gerar-escada' },
+      },
+      {
         chave: 'RAMPA',
         rotulo: 'Rampa',
         icone: TrendingUp,
@@ -980,6 +992,7 @@ const TOOLS_DE_COMPONENTE: BlueprintTool[] = [
   'telhado',
   'cobertura-extrusao',
   'escada',
+  'gerar-escada',
   'nucleo',
   'guardacorpo',
   'muro',
@@ -1066,6 +1079,7 @@ function chaveAtiva(p: Props): string | null {
   }
   if (tool === 'estrutural') return p.tipoEstrutural;
   if (tool === 'escada') return p.tipoCirculacao ?? 'ESCADA';
+  if (tool === 'gerar-escada') return 'GERAR_ESCADA';
   if (tool === 'nucleo') return (p.tipoDeNucleo ?? 'SHAFT') === 'SHAFT' && p.disciplinaDoNucleo === 'MECANICA' ? 'SHAFT_MECANICO' : p.tipoDeNucleo ?? 'SHAFT';
   if (tool === 'guardacorpo') return p.tipoDeGuardaCorpo ?? 'GUARDA_CORPO';
   if (tool === 'vaga') return `VAGA_${p.tipoDeVaga ?? 'COMUM'}`;

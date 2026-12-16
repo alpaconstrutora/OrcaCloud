@@ -207,7 +207,7 @@ Exemplo para o teste:
     piso de ambiente). Sem pavimento acima, a altura é o pé-direito menos o piso da partida: o topo fica onde estava.
   - O furo da laje passou a contar o topo no piso acabado de cima (com a base): com o piso da partida mais grosso que
     o da chegada, a laje de cima deixava de ser furada.
-- **F2 — gerador puro** (`utils/blueprintGeradorDeEscada.ts`). Decisões tomadas na implementação:
+- **F2 — gerador puro** (`utils/blueprintGeradorDeEscada.ts`), no ar (#1141, 16/12/2026). Decisões tomadas na implementação:
   - **Mesmo motor de regras.** Cada candidato vira uma escada virtual e passa por `avaliarRegrasDaEscada` (o alvo
     sai da própria escada, sem precisar estar no modelo); ERRO descarta, AVISO só rebaixa. `medirEscada` tem de
     devolver os lances prometidos, senão o candidato cai.
@@ -225,3 +225,16 @@ Exemplo para o teste:
     9 + 8, piso 283, 2E+P 636, largura 1,10 m, ocupa 3,36 × 2,30 m, conforme, ~0,9 s por caixa. H = 3,00 m em
     osso (o Garden não tem camadas de piso). O tempo é para um clique; a F4, que chama o gerador em lote, mede
     de novo antes de usar.
+- **F3 — tela "Gerar escada"** (Componentes › Circulação, depois de Escada). Decisões tomadas na implementação:
+  - **A caixa:** dois cantos, como o shaft; ou duplo clique (dois cliques no mesmo ponto) dentro de um ambiente
+    retangular — girado ou não. A caixa do ambiente é a FACE das paredes (`anelInternoDoAmbiente`): o anel do
+    ambiente no kernel é o EIXO, e a escada no eixo entrava meia parede (achado na conferência). Ambiente em L ou
+    trapézio: o aviso pede os dois cantos.
+  - **Gaveta** (drawer padrão): campo Proteção (escada comum ou NE/EP/PF/pressurizada — muda as regras e vai no
+    comando) e a altura entre pisos acabados; cada escada com a prévia em planta (caixa tracejada, contorno, degraus
+    e o PONTO DE PARTIDA, que distingue as variantes) e uma linha de medidas. O gerador roda depois de a gaveta abrir.
+  - **Aplicar:** um lote (um Ctrl+Z) com a escada e os corrimãos dos dois lados de cada segmento do eixo
+    (`corrimaosDaEscada`, extraído de `sugerirGuardaCorpos`). O **guarda-corpo dos lados abertos** do plano ficou
+    fora: saber o lado aberto pede as paredes em volta, e a sugestão de guarda-corpo (Arquitetura › Guarda-corpos)
+    já cobre a borda livre de laje.
+  - O centro provisório da caixa girada (ângulo não múltiplo de 90°) não era mm inteiro e o kernel recusava: corrigido.

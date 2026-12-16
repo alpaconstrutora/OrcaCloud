@@ -1766,6 +1766,11 @@ interface Props {
   nucleos?: Nucleo[];
   /** Retângulo por dois cantos opostos; o editor põe tipo e pavimentos. */
   onAddNucleo?: (ring: Point[]) => void;
+  /**
+   * GERAR ESCADA (F3, 16/12/2026): a caixa livre por dois cantos, ou o ponto de um duplo clique (o ambiente de lá).
+   * O canvas só entrega; quem gera é o editor.
+   */
+  onCaixaDaEscada?: (c: { cantos: [Point, Point] } | { ponto: Point }) => void;
   /** TRECHOS DE RODAPÉ (P2.21) do pavimento. */
   rodapes?: TrechoDeRodape[];
   onAddRodape?: (a: Point, b: Point) => void;
@@ -1996,6 +2001,7 @@ export default function BlueprintCanvas({
   onAddAnotacao,
   nucleos: nucleosReais = SEM_NUCLEOS,
   onAddNucleo,
+  onCaixaDaEscada,
   rodapes: rodapesReais = SEM_RODAPES,
   onAddRodape,
   vagas: vagasReais = SEM_VAGAS,
@@ -8615,7 +8621,7 @@ export default function BlueprintCanvas({
     }
     meioTom(false);
     // Prévia do núcleo em curso: retângulo tracejado do primeiro canto ao cursor.
-    if (tool === 'nucleo' && pontoNucleo && cursor) {
+    if ((tool === 'nucleo' || tool === 'gerar-escada') && pontoNucleo && cursor) {
       const a = paraTela(pontoNucleo);
       const z = paraTela(cursor);
       ctx.strokeStyle = COR_NUCLEO;
@@ -10411,6 +10417,7 @@ export default function BlueprintCanvas({
         tool === 'rodape' ||
         tool === 'anotacao' ||
         tool === 'nucleo' ||
+        tool === 'gerar-escada' ||
         tool === 'subregiao' ||
         tool === 'vaga' ||
         tool === 'componente')
@@ -11258,7 +11265,7 @@ export default function BlueprintCanvas({
       return;
     }
 
-    if (tool === 'nucleo' || tool === 'vaga' || tool === 'componente') {
+    if (tool === 'nucleo' || tool === 'gerar-escada' || tool === 'vaga' || tool === 'componente') {
       setCursor(capturarTracado(paraMundo(px, py)));
       return;
     }
@@ -11780,6 +11787,25 @@ export default function BlueprintCanvas({
       const y1 = Math.max(pontoNucleo.y, ponto.y);
       onAddNucleo?.([{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]);
       setPontoNucleo(null);
+      return;
+    }
+
+    // GERAR ESCADA: o primeiro canto mora no mesmo estado do núcleo (o Esc e a troca de ferramenta já o zeram).
+    if (tool === 'gerar-escada') {
+      const ponto = capturarTracado(mundo);
+      if (!pontoNucleo) {
+        setPontoNucleo(ponto);
+        return;
+      }
+      if (ponto.x === pontoNucleo.x && ponto.y === pontoNucleo.y) {
+        setPontoNucleo(null);
+        onCaixaDaEscada?.({ ponto });
+        return;
+      }
+      // Caixa sem área (mesmo x ou mesmo y): espera o outro canto, como o núcleo.
+      if (ponto.x === pontoNucleo.x || ponto.y === pontoNucleo.y) return;
+      setPontoNucleo(null);
+      onCaixaDaEscada?.({ cantos: [pontoNucleo, ponto] });
       return;
     }
 

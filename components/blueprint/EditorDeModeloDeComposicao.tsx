@@ -15,10 +15,13 @@
  *   - a PRÉVIA: o corte da composição em SVG com a cor e a hachura do MATERIAL (`aparenciaDaCamada`, a mesma da planta,
  *     do PDF e do 3D) e a cota de cada camada; na parede e no revestimento, um 3D pequeno de um trecho de parede;
  *   - o RESUMO: espessura, U, kg/m², R$/m² e os avisos de orçamento.
+ * C3 de `docs/planos/2026-12-16-materiais-em-composicoes.md` (16/12/2026): cada camada escolhe a COMPOSIÇÃO de orçamento
+ * (só composição/serviço do catálogo) e em que a Planta a mede (m², m³ ou m) — guardadas no modelo, não na peça.
  * O Gravar desligado diz o motivo; ao gravar, a tela pergunta se atualiza as peças do desenho.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Search, Trash2, X } from 'lucide-react';
+import DatabasePickerModal from '../DatabasePickerModal';
 import EditorDeModeloComVariacoes from './EditorDeModeloComVariacoes';
 import CampoDeHachura, { camadaComHachura } from './CampoDeHachura';
 import SeletorDeMaterial from './SeletorDeMaterial';
@@ -43,10 +46,15 @@ import { resolverUnidadeDaMedida } from '../../utils/blueprintBudget';
 import { equivalenciaUnidadesService } from '../../services/equivalenciaUnidadesService';
 import type { EquivalenciasPorItem } from '../../utils/equivalenciaUnidades';
 import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
-import { FUNCOES_DA_PAREDE, ROTULO_DA_FUNCAO_DA_PAREDE, type FuncaoDaParede, type PropriedadesDoTipo } from '../../utils/blueprintTipos';
+import { FUNCOES_DA_PAREDE, ROTULO_DA_FUNCAO_DA_PAREDE, type ComposicaoDaCamada, type FuncaoDaParede, type MedirCamadaEm, type PropriedadesDoTipo } from '../../utils/blueprintTipos';
 import {
   DADOS_DA_FAMILIA_DE_COMPOSICAO,
+  MEDIDAS_DA_CAMADA,
+  ROTULO_DA_MEDIDA_DA_CAMADA,
   camadasDaVariacao,
+  composicoesDoModelo,
+  medidaDaUnidade,
+  unidadeDiferenteDaComposicao,
   propriedadesDasVariacoesDeComposicao,
   resumoDaComposicao,
   validarGrupoDeComposicao,
@@ -94,6 +102,12 @@ function comumDe(familia: FamiliaDeComposicao, p: PropriedadesDoTipo | null | un
     return base;
   }
   const camadas = 'camadas' in p && p.camadas ? p.camadas.map((c) => ({ ...c })) : [];
+  const comum = comumDasCamadasDe(p, camadas);
+  return { ...comum, composicoes: composicoesDoModelo(p, comum.camadas.length) };
+}
+
+function comumDasCamadasDe(p: PropriedadesDoTipo, camadas: CamadaParede[]): ComumDaComposicao {
+  const base: ComumDaComposicao = { camadas: [], camadaQueVaria: null };
   switch (p.familia) {
     case 'PAREDE':
       return { camadas, camadaQueVaria: p.camadaQueVaria ?? null, funcaoDaParede: p.funcaoDaParede, marca: p.marca ?? '' };
@@ -230,19 +244,26 @@ export default function EditorDeModeloDeComposicao({ familia, tipos, inicial, co
     setLinhas((ls) => renomear(ls, grupo, c));
   };
   const camadas = comum.camadas;
-  const mudarCamadas = (novas: CamadaParede[], varia = comum.camadaQueVaria) => mudarComum({ ...comum, camadas: novas, camadaQueVaria: varia !== null && varia < novas.length ? varia : null });
+  const composicoes = camadas.map((_x, i) => comum.composicoes?.[i] ?? null);
+  const [escolhendoComposicaoDe, setEscolhendoComposicaoDe] = useState<number | null>(null);
+  // A composição anda com a camada: subir, descer e excluir levam a dela junto.
+  const mudarCamadas = (novas: CamadaParede[], varia = comum.camadaQueVaria, comps = composicoes) =>
+    mudarComum({ ...comum, camadas: novas, composicoes: comps.slice(0, novas.length), camadaQueVaria: varia !== null && varia < novas.length ? varia : null });
+  const mudarComposicao = (i: number, c: ComposicaoDaCamada | null) => mudarComum({ ...comum, composicoes: composicoes.map((x, k) => (k === i ? c : x)) });
   const trocar = (i: number, parte: Partial<CamadaParede>) => mudarCamadas(camadas.map((c, k) => (k === i ? { ...c, ...parte } : c)));
   const mover = (i: number, d: -1 | 1) => {
     const j = i + d;
     if (j < 0 || j >= camadas.length) return;
     const novas = [...camadas];
     [novas[i], novas[j]] = [novas[j], novas[i]];
+    const comps = [...composicoes];
+    [comps[i], comps[j]] = [comps[j], comps[i]];
     const varia = comum.camadaQueVaria === i ? j : comum.camadaQueVaria === j ? i : comum.camadaQueVaria;
-    mudarCamadas(novas, varia);
+    mudarCamadas(novas, varia, comps);
   };
   const excluirCamada = (i: number) => {
     const varia = comum.camadaQueVaria === null || comum.camadaQueVaria === i ? null : comum.camadaQueVaria > i ? comum.camadaQueVaria - 1 : comum.camadaQueVaria;
-    mudarCamadas(camadas.filter((_x, k) => k !== i), varia);
+    mudarCamadas(camadas.filter((_x, k) => k !== i), varia, composicoes.filter((_x, k) => k !== i));
   };
   const adicionarCamada = () => mudarCamadas([...camadas, { espessuraMm: 10, itemCode: '', descricao: '', funcao: 'REVESTIMENTO' }]);
   const marcarVaria = (i: number) => {
@@ -343,6 +364,40 @@ export default function EditorDeModeloDeComposicao({ familia, tipos, inicial, co
               <span title="Hachura própria da camada; sem ela, vale a do material">
                 <CampoDeHachura hachura={c.hachura} onMudar={(h) => mudarCamadas(camadas.map((x, k) => (k === i ? camadaComHachura(x, h) : x)))} rotulo={`da camada ${i + 1}`} />
               </span>
+              {composicoes[i] ? (
+                <span className="flex items-center gap-1" data-testid={`composicao-da-camada-${i + 1}`}>
+                  <button
+                    type="button"
+                    onClick={() => setEscolhendoComposicaoDe(i)}
+                    aria-label={`Composição da camada ${i + 1}`}
+                    title={`${composicoes[i]!.codigo} — ${composicoes[i]!.descricao} (${composicoes[i]!.unidade}). Clique para trocar.`}
+                    className="h-9 max-w-56 truncate rounded-[6px] border border-gray-300 bg-white px-2 text-left text-sm text-slate-800 hover:bg-slate-50"
+                  >
+                    {composicoes[i]!.codigo} · {composicoes[i]!.descricao}
+                  </button>
+                  <select
+                    value={composicoes[i]!.medirEm}
+                    onChange={(e) => mudarComposicao(i, { ...composicoes[i]!, medirEm: e.target.value as MedirCamadaEm })}
+                    aria-label={`Medir a camada ${i + 1} em`}
+                    title={unidadeDiferenteDaComposicao(composicoes[i]!) ? `A composição está em ${composicoes[i]!.unidade}: ao enviar ao orçamento, você escolhe usar a equivalência ou enviar na unidade da Planta` : undefined}
+                    className={`h-9 rounded-[6px] border bg-white px-2 text-sm text-slate-800 ${unidadeDiferenteDaComposicao(composicoes[i]!) ? 'border-amber-400' : 'border-gray-300'}`}
+                  >
+                    {MEDIDAS_DA_CAMADA.map((m) => (
+                      <option key={m} value={m}>{ROTULO_DA_MEDIDA_DA_CAMADA[m]}</option>
+                    ))}
+                  </select>
+                  <button type="button" onClick={() => mudarComposicao(i, null)} title="Tirar a composição" aria-label={`Tirar a composição da camada ${i + 1}`} className="rounded p-1.5 pointer-coarse:p-2 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEscolhendoComposicaoDe(i)}
+                  aria-label={`Composição da camada ${i + 1}`}
+                  className="inline-flex h-9 items-center gap-1 rounded-[6px] border border-dashed border-gray-300 bg-white px-2 text-sm text-slate-700 hover:bg-slate-50"
+                >
+                  <Search className="h-3.5 w-3.5" /> Composição
+                </button>
+              )}
               {familia === 'PAREDE' && (
                 <label className="flex items-center gap-1 text-sm text-slate-700" title="A espessura desta camada muda de variação para variação (ex.: bloco 9, 14, 19)">
                   <input type="checkbox" checked={comum.camadaQueVaria === i} onChange={() => marcarVaria(i)} aria-label={`A camada ${i + 1} varia entre as variações`} />
@@ -358,6 +413,20 @@ export default function EditorDeModeloDeComposicao({ familia, tipos, inicial, co
           ))}
         </ul>
       )}
+      <DatabasePickerModal
+        isOpen={escolhendoComposicaoDe !== null}
+        onClose={() => setEscolhendoComposicaoDe(null)}
+        title={`Composição da camada ${(escolhendoComposicaoDe ?? 0) + 1}`}
+        subtitle="SINAPI ou base própria"
+        somenteServicos
+        termoInicial={escolhendoComposicaoDe !== null ? camadas[escolhendoComposicaoDe]?.descricao : undefined}
+        onSelect={(item) => {
+          if (escolhendoComposicaoDe !== null) {
+            mudarComposicao(escolhendoComposicaoDe, { codigo: item.code, descricao: item.description, unidade: item.unit, medirEm: medidaDaUnidade(item.unit) });
+          }
+          setEscolhendoComposicaoDe(null);
+        }}
+      />
     </div>
   );
 
@@ -448,7 +517,7 @@ export default function EditorDeModeloDeComposicao({ familia, tipos, inicial, co
         <>
           <label className="block">
             <span className={rotulo}>Tipo de peça</span>
-            <select value={comum.kind ?? 'LAJE'} onChange={(e) => mudarComum({ ...comum, kind: e.target.value as StructuralKind, ...(e.target.value !== 'LAJE' ? { camadas: [], camadaQueVaria: null } : {}) })} aria-label="Tipo de peça" className={campo}>
+            <select value={comum.kind ?? 'LAJE'} onChange={(e) => mudarComum({ ...comum, kind: e.target.value as StructuralKind, ...(e.target.value !== 'LAJE' ? { camadas: [], composicoes: [], camadaQueVaria: null } : {}) })} aria-label="Tipo de peça" className={campo}>
               {KINDS.map((k) => (
                 <option key={k} value={k}>{nomeDoTipoEstrutural(k)}</option>
               ))}

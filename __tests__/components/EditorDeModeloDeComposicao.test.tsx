@@ -22,6 +22,17 @@ vi.mock('../../components/blueprint/Previa3dDoDesenho', () => ({ default: () => 
 vi.mock('../../services/equivalenciaUnidadesService', () => ({
   equivalenciaUnidadesService: { listarPorCodigos: vi.fn(async () => new Map()) },
 }));
+// O catálogo (C3): um falso que mostra o que recebeu e devolve uma composição sintética em M2.
+vi.mock('../../components/DatabasePickerModal', () => ({
+  default: (p: { isOpen: boolean; title?: string; termoInicial?: string; somenteServicos?: boolean; onSelect: (i: unknown) => void }) =>
+    p.isOpen ? (
+      <div data-testid="catalogo-falso">
+        <span data-testid="catalogo-termo">{p.termoInicial}</span>
+        <span data-testid="catalogo-so-servicos">{String(!!p.somenteServicos)}</span>
+        <button type="button" onClick={() => p.onSelect({ code: 'C-REBOCO', description: 'Reboco sintético', unit: 'M2', type: 'COMPOSITION' })}>escolher</button>
+      </div>
+    ) : null,
+}));
 
 function montar(familia: FamiliaDeComposicao, inicial: TipoDoCatalogo | null = null, copiaDe: PropriedadesDoTipo | null = null, tipos: TipoDoCatalogo[] = []) {
   const onGravar = vi.fn(async (_g: GravacaoDeComposicao) => {});
@@ -126,5 +137,54 @@ describe('EditorDeModeloDeComposicao', () => {
     const g = onGravar.mock.calls[0][0];
     expect(g.criar).toEqual([]);
     expect(g.atualizar[0]).toMatchObject({ id: 'p1' });
+  });
+
+  it('C3: a camada escolhe a composição (só serviços, buscando pela descrição), mede em m³ e a composição anda com a camada', async () => {
+    const { onGravar, user } = montar('PAREDE');
+    await user.type(screen.getByLabelText('Nome do modelo'), 'Interna');
+    for (let i = 0; i < 2; i++) await user.click(screen.getByRole('button', { name: /adicionar camada/i }));
+    await digitar(user, 'Descrição da camada 1', 'Bloco');
+    await digitar(user, 'Descrição da camada 2', 'Reboco');
+    await user.click(screen.getByLabelText('Composição da camada 2'));
+    expect(screen.getByTestId('catalogo-termo')).toHaveTextContent('Reboco');
+    expect(screen.getByTestId('catalogo-so-servicos')).toHaveTextContent('true');
+    await user.click(screen.getByRole('button', { name: 'escolher' }));
+    expect(screen.queryByTestId('catalogo-falso')).toBeNull();
+    expect(screen.getByTestId('composicao-da-camada-2')).toHaveTextContent('C-REBOCO · Reboco sintético');
+    // A grandeza começa na da unidade (M2 → área); medir em m³ marca a diferença e diz o que acontece no envio.
+    const medir = () => screen.getByLabelText('Medir a camada 2 em') as HTMLSelectElement;
+    expect(medir()).toHaveValue('AREA');
+    expect(medir()).not.toHaveAttribute('title');
+    await user.selectOptions(medir(), 'VOLUME');
+    expect(medir().title).toMatch(/está em M2.*equivalência/);
+    // Subir a camada leva a composição junto.
+    await user.click(screen.getByLabelText('Subir camada 2'));
+    expect(screen.getByTestId('composicao-da-camada-1')).toHaveTextContent('C-REBOCO');
+    expect(screen.queryByTestId('composicao-da-camada-2')).toBeNull();
+    await user.click(screen.getByTestId('gravar-modelo-de-parede'));
+    const p = onGravar.mock.calls[0][0].criar[0].propriedades;
+    expect(p).toMatchObject({ composicoesDasCamadas: [{ codigo: 'C-REBOCO', descricao: 'Reboco sintético', unidade: 'M2', medirEm: 'VOLUME' }, null] });
+  });
+
+  it('C3: editar abre com a composição gravada; tirar a composição grava o modelo sem o campo', async () => {
+    const parede: TipoDoCatalogo = {
+      id: 'p2',
+      organizationId: 'o1',
+      familia: 'PAREDE',
+      nome: 'Interna 14',
+      propriedades: {
+        familia: 'PAREDE',
+        funcaoDaParede: 'INTERNA',
+        camadas: [{ espessuraMm: 140, itemCode: '', descricao: 'Bloco 14', funcao: 'VEDACAO' }],
+        composicoesDasCamadas: [{ codigo: 'C-ALV', descricao: 'Alvenaria sintética', unidade: 'M2', medirEm: 'AREA' }],
+      },
+      active: true,
+    };
+    const { onGravar, user } = montar('PAREDE', parede, null, [parede]);
+    expect(screen.getByTestId('composicao-da-camada-1')).toHaveTextContent('C-ALV · Alvenaria sintética');
+    await user.click(screen.getByLabelText('Tirar a composição da camada 1'));
+    expect(screen.getByLabelText('Composição da camada 1')).toHaveTextContent('Composição');
+    await user.click(screen.getByTestId('gravar-modelo-de-parede'));
+    expect('composicoesDasCamadas' in onGravar.mock.calls[0][0].atualizar[0].propriedades).toBe(false);
   });
 });

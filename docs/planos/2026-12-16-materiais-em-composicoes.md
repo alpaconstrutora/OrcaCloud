@@ -149,4 +149,11 @@ o kernel não muda nesta parte.
   desligado com o motivo); JSON plano lido/validado em `utils/blueprintMateriais.ts` (dados de desenho) (PR #1138).
 - 16/12/2026: **C2 aplicada no banco** com OK do usuário (`aplicar_20271216200000_materiais_da_planta_na_base_propria.sql`):
   30 insumos em "Base: ALPA", categoria "Planta Inteligente", preço 0, 29 com propriedades de desenho (INT-GC-INOX
-  sem); unidades KG, L, M, M2, M3, UN. Na lista de Composições, preço 0 aparece como "sem preço". Próximo: C3.
+  sem); unidades KG, L, M, M2, M3, UN. Na lista de Composições, preço 0 aparece como "sem preço" (PR #1140).
+- 16/12/2026: C3 — no editor de modelo, cada camada escolhe a **Composição** (catálogo travado em "Serviços":
+  composição ou serviço, buscando pela descrição da camada) e **Medir em** (m² área da face, m³ área × espessura,
+  m comprimento; começa na grandeza da unidade da composição; unidade diferente fica com borda âmbar e o motivo).
+  Gravado em `composicoesDasCamadas` nas propriedades do modelo, alinhado às camadas (anda junto ao subir/descer/
+  excluir), só quando alguma camada tem composição e fora da assinatura do tipo. Sem kernel. Atenção para a C4: a
+  parede pode ter as camadas INVERTIDAS em relação ao modelo (`camadasOrientadas`) — casar pelo modelo, não pelo
+  índice cru. Próximo: C4.

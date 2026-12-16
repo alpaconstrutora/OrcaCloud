@@ -30,8 +30,11 @@ import {
 import { custoDe, desempenhoTermico, massaKg, type Material } from './blueprintMateriais';
 import type { TipoDoCatalogo } from './blueprintCatalogoDeTipos';
 import type { DepsDaGravacaoDoCatalogo, ModeloDoCatalogo } from './blueprintGravarModeloDoCatalogo';
+import { normalizarUnidade } from '../lib/unidadeDeMedida';
 import type {
+  ComposicaoDaCamada,
   FuncaoDaParede,
+  MedirCamadaEm,
   PropriedadesDeEstrutura,
   PropriedadesDeForro,
   PropriedadesDeParede,
@@ -145,6 +148,52 @@ export function resumoDaComposicao(
   };
 }
 
+// ─── Composição de cada camada (C3, 16/12/2026) ───────────────────────────────
+
+export const MEDIDAS_DA_CAMADA: readonly MedirCamadaEm[] = ['AREA', 'VOLUME', 'COMPRIMENTO'];
+/** A unidade em que a Planta entrega a quantidade de cada grandeza. */
+export const UNIDADE_DA_MEDIDA_DA_CAMADA: Record<MedirCamadaEm, string> = { AREA: 'M2', VOLUME: 'M3', COMPRIMENTO: 'M' };
+export const ROTULO_DA_MEDIDA_DA_CAMADA: Record<MedirCamadaEm, string> = {
+  AREA: 'm² — área da face',
+  VOLUME: 'm³ — área × espessura',
+  COMPRIMENTO: 'm — comprimento',
+};
+
+/** A unidade como a camada a lê: ML (metro linear) é o M da Planta. */
+const unidadeDaCamada = (unidade: string) => {
+  const u = normalizarUnidade(unidade);
+  return u === 'ML' ? 'M' : u;
+};
+
+/** A grandeza que a unidade da composição pede (M3 → volume, M → comprimento); qualquer outra começa em área. */
+export function medidaDaUnidade(unidade: string): MedirCamadaEm {
+  const u = unidadeDaCamada(unidade);
+  return u === 'M3' ? 'VOLUME' : u === 'M' ? 'COMPRIMENTO' : 'AREA';
+}
+
+/** A Planta mede numa unidade e a composição está em outra: o envio ao orçamento pergunta (C4). */
+export const unidadeDiferenteDaComposicao = (c: ComposicaoDaCamada) => unidadeDaCamada(c.unidade) !== UNIDADE_DA_MEDIDA_DA_CAMADA[c.medirEm];
+
+function composicaoValida(x: unknown): ComposicaoDaCamada | null {
+  if (!x || typeof x !== 'object') return null;
+  const c = x as Record<string, unknown>;
+  if (typeof c.codigo !== 'string' || !c.codigo.trim() || typeof c.unidade !== 'string') return null;
+  const medirEm = MEDIDAS_DA_CAMADA.includes(c.medirEm as MedirCamadaEm) ? (c.medirEm as MedirCamadaEm) : medidaDaUnidade(c.unidade);
+  return { codigo: c.codigo.trim(), descricao: typeof c.descricao === 'string' ? c.descricao : '', unidade: c.unidade, medirEm };
+}
+
+/** A composição de cada camada do modelo, alinhada às `n` camadas (null = sem); o que vier malformado do banco vira null. */
+export function composicoesDoModelo(p: PropriedadesDoTipo | null | undefined, n: number): (ComposicaoDaCamada | null)[] {
+  const lidas = p && 'composicoesDasCamadas' in p && Array.isArray(p.composicoesDasCamadas) ? p.composicoesDasCamadas : [];
+  return Array.from({ length: n }, (_x, i) => composicaoValida(lidas[i]));
+}
+
+/** O campo a gravar: só quando alguma camada tem composição (modelo antigo continua igual, byte a byte). */
+function composicoesGravaveis(comum: ComumDaComposicao, n: number): { composicoesDasCamadas?: (ComposicaoDaCamada | null)[] } {
+  const lista = Array.from({ length: n }, (_x, i) => comum.composicoes?.[i] ?? null);
+  return lista.some(Boolean) ? { composicoesDasCamadas: lista.map((c) => (c ? { ...c } : null)) } : {};
+}
+
 /** As camadas do modelo (qualquer família de composição); `[]` quando ele não as tem. */
 export function camadasDoModelo(p: PropriedadesDoTipo): CamadaParede[] {
   return 'camadas' in p && Array.isArray(p.camadas) ? p.camadas : [];
@@ -155,6 +204,8 @@ export function camadasDoModelo(p: PropriedadesDoTipo): CamadaParede[] {
 /** O que vale para todas as variações do grupo, por família. */
 export interface ComumDaComposicao {
   camadas: CamadaParede[];
+  /** C3: a composição de orçamento de cada camada, alinhada a `camadas`; vale para todas as variações. */
+  composicoes?: (ComposicaoDaCamada | null)[];
   /** Índice da camada cuja espessura cada variação troca; null = todas as variações com as mesmas camadas. */
   camadaQueVaria: number | null;
   funcaoDaParede?: FuncaoDaParede;
@@ -197,6 +248,7 @@ export function propriedadesDasVariacoesDeComposicao(
   return variacoes.map((v) => {
     const camadas = camadasDaVariacao(comum, v);
     const soma = somaDasCamadas(camadas);
+    const comp = composicoesGravaveis(comum, camadas.length);
     let p: PropriedadesDoTipo;
     switch (familia) {
       case 'PAREDE': {
@@ -204,6 +256,7 @@ export function propriedadesDasVariacoesDeComposicao(
           familia: 'PAREDE',
           funcaoDaParede: comum.funcaoDaParede ?? 'INTERNA',
           camadas,
+          ...comp,
           ...(comum.marca?.trim() ? { marca: comum.marca.trim() } : {}),
           ...(comum.camadaQueVaria !== null && comum.camadaQueVaria < camadas.length ? { camadaQueVaria: comum.camadaQueVaria } : {}),
           grupo: g,
@@ -212,17 +265,17 @@ export function propriedadesDasVariacoesDeComposicao(
         break;
       }
       case 'PISO': {
-        const x: PropriedadesDePiso = { familia: 'PISO', camadas, ...(comum.rodape !== undefined ? { rodape: comum.rodape } : {}), grupo: g };
+        const x: PropriedadesDePiso = { familia: 'PISO', camadas, ...comp, ...(comum.rodape !== undefined ? { rodape: comum.rodape } : {}), grupo: g };
         p = x;
         break;
       }
       case 'FORRO': {
-        const x: PropriedadesDeForro = { familia: 'FORRO', camadas, rebaixoMm: comum.rebaixoMm ?? 0, grupo: g };
+        const x: PropriedadesDeForro = { familia: 'FORRO', camadas, ...comp, rebaixoMm: comum.rebaixoMm ?? 0, grupo: g };
         p = x;
         break;
       }
       case 'REVESTIMENTO': {
-        const x: PropriedadesDeRevestimento = { familia: 'REVESTIMENTO', camadas, alturaMm: comum.alturaMm ?? null, grupo: g };
+        const x: PropriedadesDeRevestimento = { familia: 'REVESTIMENTO', camadas, ...comp, alturaMm: comum.alturaMm ?? null, grupo: g };
         p = x;
         break;
       }
@@ -232,7 +285,7 @@ export function propriedadesDasVariacoesDeComposicao(
           inclinacaoPct: comum.inclinacaoPct ?? 30,
           baseMm: comum.baseMm ?? 0,
           espessuraMm: soma || 100,
-          ...(camadas.length ? { camadas } : {}),
+          ...(camadas.length ? { camadas, ...comp } : {}),
           grupo: g,
         };
         p = x;
@@ -249,7 +302,7 @@ export function propriedadesDasVariacoesDeComposicao(
           alturaMm: kind === 'LAJE' && camadas.length ? soma : comum.alturaDaPecaMm ?? 0,
           baseMm: comum.baseMm ?? 0,
           circular: !!comum.circular,
-          ...(kind === 'LAJE' && camadas.length ? { camadas } : {}),
+          ...(kind === 'LAJE' && camadas.length ? { camadas, ...comp } : {}),
           ...(comum.itemCode?.trim() ? { itemCode: comum.itemCode.trim(), descricao: (comum.descricao ?? '').trim() } : {}),
           grupo: g,
         };

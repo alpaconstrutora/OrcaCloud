@@ -74,6 +74,22 @@ export const ROTULO_DA_FAMILIA_DE_TIPO: Record<FamiliaDeTipo, string> = {
   REVESTIMENTO: 'revestimento de parede',
 };
 
+/**
+ * COMPOSIÇÃO DA CAMADA (C3 de `docs/planos/2026-12-16-materiais-em-composicoes.md`, 16/12/2026): o "código de
+ * classificação" da camada, como no tipo de parede do Revit — a composição de Engenharia › Composições (SINAPI ou base
+ * própria) que o orçamento usa para a camada, e em que grandeza a Planta a mede. É do CADASTRO do modelo: a peça
+ * desenhada não a tem (fica fora da assinatura) e o kernel nunca a vê.
+ */
+export type MedirCamadaEm = 'AREA' | 'VOLUME' | 'COMPRIMENTO';
+export interface ComposicaoDaCamada {
+  codigo: string;
+  /** Cache de tela, como a `descricao` da camada. */
+  descricao: string;
+  /** A unidade da composição no catálogo (M2, M3, M…). */
+  unidade: string;
+  medirEm: MedirCamadaEm;
+}
+
 export interface PropriedadesDeEstrutura {
   familia: 'ESTRUTURA';
   kind: Structural['kind'];
@@ -84,6 +100,8 @@ export interface PropriedadesDeEstrutura {
   circular: boolean;
   /** MODELOS DE COMPOSIÇÃO (13/12/2026): só na LAJE, de cima para baixo. Ausente = o modelo não declara. */
   camadas?: CamadaParede[];
+  /** C3 de materiais-em-composicoes (16/12/2026): a composição de orçamento de cada camada, na ordem de `camadas`. */
+  composicoesDasCamadas?: (ComposicaoDaCamada | null)[];
   /** O material da peça ("Concreto fck 30"): item de orçamento e descrição. Ausente = o de-para de sempre. */
   itemCode?: string;
   descricao?: string;
@@ -137,6 +155,8 @@ export interface PropriedadesDeTelhado {
   espessuraMm: number;
   /** MODELOS DE COMPOSIÇÃO (13/12/2026): a composição de cima para baixo; a soma é a espessura. */
   camadas?: CamadaParede[];
+  /** C3 de materiais-em-composicoes (16/12/2026): a composição de orçamento de cada camada, na ordem de `camadas`. */
+  composicoesDasCamadas?: (ComposicaoDaCamada | null)[];
   grupo?: string;
 }
 export interface PropriedadesDeComponente {
@@ -171,12 +191,16 @@ export interface PropriedadesDeComponente {
 export interface PropriedadesDePiso {
   familia: 'PISO';
   camadas: CamadaParede[];
+  /** C3 de materiais-em-composicoes (16/12/2026): a composição de orçamento de cada camada, na ordem de `camadas`. */
+  composicoesDasCamadas?: (ComposicaoDaCamada | null)[];
   rodape?: Rodape | null;
   grupo?: string;
 }
 export interface PropriedadesDeForro {
   familia: 'FORRO';
   camadas: CamadaParede[];
+  /** C3 de materiais-em-composicoes (16/12/2026): a composição de orçamento de cada camada, na ordem de `camadas`. */
+  composicoesDasCamadas?: (ComposicaoDaCamada | null)[];
   rebaixoMm: number;
   grupo?: string;
 }
@@ -199,6 +223,8 @@ export interface PropriedadesDeParede {
   familia: 'PAREDE';
   funcaoDaParede: FuncaoDaParede;
   camadas: CamadaParede[];
+  /** C3 de materiais-em-composicoes (16/12/2026): a composição de orçamento de cada camada, na ordem de `camadas`. */
+  composicoesDasCamadas?: (ComposicaoDaCamada | null)[];
   marca?: string;
   camadaQueVaria?: number;
   grupo?: string;
@@ -210,6 +236,8 @@ export interface PropriedadesDeParede {
 export interface PropriedadesDeRevestimento {
   familia: 'REVESTIMENTO';
   camadas: CamadaParede[];
+  /** C3 de materiais-em-composicoes (16/12/2026): a composição de orçamento de cada camada, na ordem de `camadas`. */
+  composicoesDasCamadas?: (ComposicaoDaCamada | null)[];
   alturaMm: number | null;
   grupo?: string;
 }
@@ -325,8 +353,8 @@ export function assinaturaDoTipo(p: PropriedadesDoTipo): string {
   return Object.keys(plano)
     // `pecas` (guarda-corpo) fica fora: é detalhe do modelo, não o que diz "esta peça é deste modelo". `grupo` (3c) é
     // do cadastro — a peça não o tem.
-    // `marca` e `camadaQueVaria` (paredes) também: são do cadastro.
-    .filter((k) => plano[k] !== undefined && k !== 'pecas' && k !== 'grupo' && k !== 'marca' && k !== 'camadaQueVaria')
+    // `marca` e `camadaQueVaria` (paredes) também: são do cadastro. `composicoesDasCamadas` (C3, 16/12/2026) idem.
+    .filter((k) => plano[k] !== undefined && k !== 'pecas' && k !== 'grupo' && k !== 'marca' && k !== 'camadaQueVaria' && k !== 'composicoesDasCamadas')
     .sort()
     // Composições (piso/forro) são arrays de objetos: `String()` daria
     // "[object Object]" e todo piso teria a mesma assinatura. JSON com as

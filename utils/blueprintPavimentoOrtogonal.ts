@@ -994,7 +994,7 @@ export function montarPavimentoTipoOrtogonal(model: BlueprintModel, b: Bloco, d:
   aplicar(copias);
   // UMA ESCADA POR ANDAR (F4c-2b): a do tipo vence um andar e cada cópia viva ganha a sua (kernel 0.129.0).
   if (caixaDaEscada) {
-    const r = escadaNaCaixa(m, tipo, caixaDaEscada, { larguraMinMm: hip.larguraDaEscadaMm, rotulo: `${b.nome} · escada` });
+    const r = escadaNaCaixa(m, tipo, caixaDaEscada, { larguraMinMm: hip.larguraDaEscadaMm, rotulo: `${b.nome} · escada`, ...(opcoes.regras ? { regras: opcoes.regras } : {}) });
     // Escada e proteções juntas, como no "Aplicar" da tela: os corrimãos dela vão às cópias pela cópia viva.
     if ('comando' in r) {
       const antes = new Set((m.stairs ?? []).map((e) => e.id));

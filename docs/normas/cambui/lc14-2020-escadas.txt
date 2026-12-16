@@ -1,0 +1,39 @@
+// TRANSCRIÇÃO do Código de Edificações do Município de Cambuí/MG — Lei Complementar nº 14, de 2020 — os itens de
+// ESCADA e circulação vertical, lidos em 16/12/2026 no texto consolidado do leis.org
+// (https://leis.org/prefeitura/mg/cambui/lei/lei-complementar/2020/14/lei-complementar-n-14-2020-institui-o-codigo-de-edificacoes-do-municipio-de-cambui-e-da-outras),
+// que avisa: "Este texto não substitui o original publicado no Diário Oficial".
+// O Plano Diretor (LC 12/2020) e a Lei de Parcelamento, Ocupação e Uso do Solo (LC 13/2020) foram lidos também: não têm
+// regra de escada de edificação (só escadarias de logradouro e degrau em calçada).
+//
+// Cada linha "E" é uma regra do conjunto de Cambuí com o mesmo artigo, e os números da linha têm de aparecer na
+// expressão da regra.
+//
+// E <artigo> | <números em m, separados por espaço> | <texto do item>
+E Art. 57, I | 0.19 0.27 0.62 0.64 | a altura do degrau não deve ser maior que 0,19m (dezenove centímetros), e o piso não deve ter menos de 0,27m (vinte e sete centímetros), não podendo o somatório da largura do piso mais duas vezes a altura do degrau ser menor que 0,62m (sessenta e dois centímetros) nem maior que 0,64m (sessenta e quatro centímetros), ressalvadas as normas de segurança para as escadas coletivas
+E Anexo VI | 1.2 | [áreas de uso comum] Escada — dimensão mínima 1,20 m; pé-direito mínimo 2,30 m; largura mínima dos vãos de acesso 0,80 m; havendo passagem sob escada, altura do vão h ≥ 2,10 m
+E Anexo III | 0.8 | [unidades privativas das edificações de uso residencial multifamiliar] Escada — dimensão mínima 0,80 m; pé-direito mínimo 2,30 m; havendo passagem sob escada, altura do vão h ≥ 2,10 m
+E Art. 56 | 11 | É obrigatória a instalação de elevadores ou escadas rolantes quando a circulação vertical de qualquer unidade privativa atingir desnível superior a 11m (onze metros) em relação: I - ao acesso da edificação mais próximo à unidade; II - à garagem vinculada à unidade
+//
+// Itens lidos e ainda SEM regra (falta o dado no modelo, ou não é escada):
+// Art. 57, II  os degraus em leque ou de escada helicoidal terão, no mínimo, 0,27m (vinte e sete centímetros) na parte
+//              média do piso; (o kernel não desenha leque nem caracol)
+// Art. 57, III os pisos não devem ser escorregadios, nem apresentar ressaltos em sua superfície;
+// Art. 57, IV  em todas as habitações coletivas, as caixas de escada deverão ser iluminadas e ventiladas conforme o Anexo VI
+//              desta Lei, excetuadas as escadas de incêndio, que deverão obedecer à legislação específica.
+// Art. 57, parágrafo único  Nas edificações coletivas com dois ou mais pavimentos, não será permitido o emprego exclusivo
+//              de escada helicoidal para o acesso aos demais níveis.
+// Anexo V      [unidades privativas das edificações de uso não residencial] Escada — dimensão mínima 0,80 m; pé-direito
+//              mínimo 2,30 m; havendo passagem sob escada, altura do vão h ≥ 2,10 m (a ocupação não está no desenho: vale
+//              a do Anexo III, com o mesmo número)
+// Anexo II     [residencial unifamiliar] não tem linha de escada: a casa só segue o Art. 57.
+// Art. 48, III é obrigatória a instalação de guarda-corpo com altura mínima de 0,90m (noventa centímetros), sempre que
+//              houver desnível superior a 1,00m (um metro) entre pisos; (as proteções da escada seguem a hipótese de altura)
+// Art. 55      As circulações horizontais e verticais e os halls das edificações serão classificados como de uso privativo
+//              quando pertencerem a unidades autônomas, e como de uso comum quando destinadas ao acesso a mais de uma
+//              unidade autônoma, ou quando houver uso público ou coletivo. Parágrafo único. [...] obedecerão ao disposto nos
+//              Anexos III, V e VI desta Lei e à legislação e às normas técnicas pertinentes.
+// Art. 58      A construção, modificação e ampliação de edifício público ou privado obedecerão às disposições previstas
+//              nas legislações federal, estadual e municipal referentes à acessibilidade [...] bem como às normas técnicas
+//              pertinentes. (a NBR 9050 e a IT 08 seguem valendo junto)
+// Art. 59      É obrigatória a comunicação entre o hall do elevador e a escada de incêndio. [dispensa: elevador com acesso
+//              direto a cada unidade e cada unidade com acesso à escada de incêndio]

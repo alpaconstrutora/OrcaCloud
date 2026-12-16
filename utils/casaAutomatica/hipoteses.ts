@@ -11,7 +11,7 @@ import type { ContextoDaMassa } from '../blueprintMassa';
 import type { HipotesesDoGerador, Retangulo } from '../blueprintGerador';
 import { HIPOTESES_DO_PROGRAMA_DA_CASA_PADRAO } from '../blueprintPrograma';
 import type { HipotesesDoProgramaDaCasa, Programa, ProgramaCurtoDaCasa } from '../blueprintPrograma';
-import type { ContextoDeRegras } from '../blueprintRegras';
+import type { ContextoDeRegras, Regra } from '../blueprintRegras';
 import { HIPOTESES_EIXOS_PADRAO } from '../blueprintEixosAutomaticos';
 import type { HipotesesDeEixos } from '../blueprintEixosAutomaticos';
 import { HIPOTESES_PILARES_PADRAO } from '../blueprintPilaresAutomaticos';
@@ -219,6 +219,11 @@ export interface EntradaDaCasa {
   programa?: Programa | null;
   /** A zona inteira para as regras (testada mínima, área mínima do lote…). Ausente = só o que `ctx.zona` tem. */
   zonaDasRegras?: ContextoDeRegras['zona'];
+  /**
+   * F5 do gerador de escadas (16/12/2026): as regras do LUGAR da planta (`regrasDoLugar`) — a escada e a conferência
+   * da casa. Ausente = só a semente.
+   */
+  regras?: readonly Regra[] | null;
   rotacaoNorteDeg: number | null;
   latitudeGraus: number;
   /**

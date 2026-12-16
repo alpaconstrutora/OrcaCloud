@@ -19,6 +19,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, HelpCircle, Plus, Trash2 } from 'lucide-react';
 import {
   ESCOPOS_DA_REGRA,
+  legislacaoDoLugar,
   problemasDaRegra,
   REGRAS_SEMENTE,
   resumirRegras,
@@ -26,6 +27,7 @@ import {
   VARIAVEIS_DO_ESCOPO,
   type EscopoDaRegra,
   type EstadoDaRegra,
+  type LugarDaPlanta,
   type Regra,
   type ResultadoDeRegra,
   type SeveridadeDaRegra,
@@ -40,6 +42,8 @@ interface Props {
   resultados: ResultadoDeRegra[];
   /** As regras da organização em vigor (todas as fontes fora a semente). */
   regrasDaOrganizacao: Regra[];
+  /** F5 (16/12/2026): o lugar da planta — as leis transcritas que valem nele entram na lista. `null` = cidade não definida. */
+  lugar?: LugarDaPlanta | null;
   /** Nome do pavimento por id, para a coluna. */
   nomeDoPavimento: (levelId: string | null) => string;
   onSelecionar: (id: string) => void;
@@ -99,7 +103,7 @@ function Estado({ estado, severidade }: { estado: EstadoDaRegra; severidade: Sev
   );
 }
 
-export default function TelaLegislacao({ resultados, regrasDaOrganizacao, nomeDoPavimento, onSelecionar, onSalvarRegra, onRemoverRegra, carregando = false, avisoDePersistencia = null, conferencia = null, onAbrirPrograma }: Props) {
+export default function TelaLegislacao({ resultados, regrasDaOrganizacao, lugar = null, nomeDoPavimento, onSelecionar, onSalvarRegra, onRemoverRegra, carregando = false, avisoDePersistencia = null, conferencia = null, onAbrirPrograma }: Props) {
   const [aba, setAba] = usePersistedState<Aba>('blueprint:legislacao:aba', 'resultados');
   const [filtro, setFiltro] = useState<FiltroDeEstado>('TODOS');
   const [fonte, setFonte] = useState<string>('');
@@ -109,9 +113,11 @@ export default function TelaLegislacao({ resultados, regrasDaOrganizacao, nomeDo
     () => resultados.filter((r) => (filtro === 'TODOS' || r.estado === filtro) && (!fonte || r.regra.fonte === fonte)),
     [resultados, filtro, fonte],
   );
+  const leis = useMemo(() => legislacaoDoLugar(lugar), [lugar]);
+  const regrasDasLeis = useMemo(() => leis.flatMap((l) => l.regras), [leis]);
   const abas: TabsBarItem[] = [
     { id: 'resultados', label: 'Resultados', badge: resultados.length },
-    { id: 'regras', label: 'Regras', badge: REGRAS_SEMENTE.length + regrasDaOrganizacao.length },
+    { id: 'regras', label: 'Regras', badge: REGRAS_SEMENTE.length + regrasDasLeis.length + regrasDaOrganizacao.length },
     { id: 'programa', label: 'Programa', badge: conferencia ? conferencia.resumo.faltas + conferencia.resumo.avisos : undefined },
   ];
   const ordemDoEstado: Record<EstadoDaRegra, number> = { VIOLADA: 0, NAO_AVALIADA: 1, CONFORME: 2 };
@@ -125,6 +131,17 @@ export default function TelaLegislacao({ resultados, regrasDaOrganizacao, nomeDo
         <p className="mt-1 text-xs text-slate-500">
           Regra declarativa avaliada contra cada alvo do escopo (lote, edificação, pavimento, unidade, ambiente, porta) com o motor de fórmulas. "Não avaliada" é falta de dado (a zona não
           disse, a frente não está marcada, o ambiente não tem tipo) — nunca vira conforme em silêncio. Nada aqui trava o desenho.
+        </p>
+        <p className="mt-1 text-xs text-gray-700" data-testid="lugar-da-legislacao">
+          {!lugar?.uf ? (
+            <>Cidade não definida: leis municipais e estaduais não avaliadas. Defina a cidade na zona (Mapa Regulatório) ou na ficha do empreendimento.</>
+          ) : (
+            <>
+              Lugar da planta: <strong>{lugar.cidade ? `${lugar.cidade}/${lugar.uf}` : lugar.uf}</strong>
+              {leis.length ? <> · valem também: {leis.map((l) => l.nome).join('; ')}</> : <> · nenhuma lei estadual ou municipal transcrita para este lugar</>}
+              {!lugar.cidade && <> · cidade não definida: leis municipais não avaliadas</>}
+            </>
+          )}
         </p>
       </div>
 
@@ -213,6 +230,7 @@ export default function TelaLegislacao({ resultados, regrasDaOrganizacao, nomeDo
           aba={aba}
           onAba={setAba}
           regrasDaOrganizacao={regrasDaOrganizacao}
+          regrasDasLeis={regrasDasLeis}
           onSalvarRegra={onSalvarRegra}
           onRemoverRegra={onRemoverRegra}
           carregando={carregando}
@@ -228,6 +246,7 @@ function Regras({
   aba,
   onAba,
   regrasDaOrganizacao,
+  regrasDasLeis,
   onSalvarRegra,
   onRemoverRegra,
   carregando,
@@ -237,6 +256,7 @@ function Regras({
   aba: Aba;
   onAba: (a: Aba) => void;
   regrasDaOrganizacao: Regra[];
+  regrasDasLeis: Regra[];
   onSalvarRegra: Props['onSalvarRegra'];
   onRemoverRegra: Props['onRemoverRegra'];
   carregando: boolean;
@@ -246,7 +266,8 @@ function Regras({
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const problemas = problemasDaRegra(nova).concat(nova.fonte.trim() ? [] : ['Diga a fonte (lei, decreto, norma).']);
-  const todas: (Regra & { semente: boolean })[] = [...REGRAS_SEMENTE.map((r) => ({ ...r, semente: true })), ...regrasDaOrganizacao.map((r) => ({ ...r, semente: false }))];
+  // A semente e as leis do lugar são só leitura (transcritas no código); as da organização, editáveis.
+  const todas: (Regra & { semente: boolean })[] = [...[...REGRAS_SEMENTE, ...regrasDasLeis].map((r) => ({ ...r, semente: true })), ...regrasDaOrganizacao.map((r) => ({ ...r, semente: false }))];
   const salvar = async () => {
     if (!onSalvarRegra || problemas.length > 0) return;
     setSalvando(true);

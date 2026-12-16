@@ -59,7 +59,7 @@ export interface PedidoDeEscada {
   populacao?: { pessoas: number; divisao: string | null };
   /** Escada de emergência: a proteção (NE, EP…). Ausente = escada comum (casa, ou privativa dentro de unidade). */
   protecao?: ProtecaoDaEscada;
-  /** Semente + regras da organização/município. Ausente = só a semente. */
+  /** As regras do LUGAR da planta (`regrasDoLugar`: semente, leis do estado/município, organização). Ausente = só a semente. */
   regras?: readonly Regra[];
   /**
    * A caixa é um AMBIENTE ou um NÚCLEO (F4a, 16/12/2026): reserva dentro dela piso livre da largura da escada antes do
@@ -463,11 +463,11 @@ export function escadaNaCaixa(
   model: BlueprintModel,
   levelId: ObjectId,
   anel: readonly Point[],
-  opcoes: { larguraMinMm?: number; rotulo: string },
+  opcoes: { larguraMinMm?: number; rotulo: string; regras?: readonly Regra[] },
 ): { comando: Extract<Command, { type: 'AddEscada' }> } | { motivo: string } {
   const area = areaDoAmbiente(anel);
   if (!area) return { motivo: 'A caixa da escada não é retangular.' };
-  const r = gerarEscadas(model, { levelId, area, comAcesso: true, ...(opcoes.larguraMinMm ? { larguraMinMm: opcoes.larguraMinMm } : {}) });
+  const r = gerarEscadas(model, { levelId, area, comAcesso: true, ...(opcoes.larguraMinMm ? { larguraMinMm: opcoes.larguraMinMm } : {}), ...(opcoes.regras ? { regras: opcoes.regras } : {}) });
   const melhor = r.candidatos[0];
   if (!melhor) return { motivo: r.faltando ?? 'Nenhuma escada coube na caixa.' };
   return { comando: { ...melhor.comando, levelId, rotulo: opcoes.rotulo } };

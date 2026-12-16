@@ -8,7 +8,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import PainelEscadaSelecionada from '../../components/blueprint/PainelEscadaSelecionada';
 import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../../utils/blueprintKernel';
-import { REGRAS_SEMENTE, type Regra } from '../../utils/blueprintRegras';
+import { regrasDoLugar, type Regra } from '../../utils/blueprintRegras';
+
+/** F5 (16/12/2026): planta de Minas — IT 08 + NBR 9050. */
+const REGRAS_MG = regrasDoLugar({ cidade: null, uf: 'MG' });
 
 /** Térreo 0 e Pavimento 1 em 2920; escada coletiva (proteção NE) com o comprimento dado. */
 function modelo(comprimentoMm: number): BlueprintModel {
@@ -23,13 +26,13 @@ function montar(m: BlueprintModel, regras?: readonly Regra[]) {
 
 describe('PainelEscadaSelecionada · regras da escada', () => {
   it('dentro das faixas: nenhuma regra violada aparece', () => {
-    montar(modelo(4600), REGRAS_SEMENTE);
+    montar(modelo(4600), REGRAS_MG);
     expect(screen.queryAllByRole('status')).toHaveLength(0);
   });
 
   it('percurso curto: cada regra violada numa linha, com a fonte e o artigo', () => {
     // 17 espelhos em 1600 mm: piso 100 mm, Blondel 443,5 mm.
-    montar(modelo(1600), REGRAS_SEMENTE);
+    montar(modelo(1600), REGRAS_MG);
     const linhas = screen.getAllByRole('status').map((l) => l.textContent ?? '');
     expect(linhas.some((t) => /Blondel 63 a 64 cm \(IT 08 CBMMG, 5\.7\.3\.1 b\)/.test(t))).toBe(true);
     expect(linhas.some((t) => /NBR 9050:2020/.test(t))).toBe(true);
@@ -37,7 +40,7 @@ describe('PainelEscadaSelecionada · regras da escada', () => {
 
   it('regra da organização (município) entra junto com a semente', () => {
     const doMunicipio: Regra = { id: 'mun-largura', nome: 'Escada: largura mínima de 1,50 m', escopo: 'ESCADA', expressao: 'largura >= 1.5', severidade: 'ERRO', fonte: 'Código de Obras (teste)', artigo: 'art. 1' };
-    montar(modelo(4600), [...REGRAS_SEMENTE, doMunicipio]);
+    montar(modelo(4600), [...REGRAS_MG, doMunicipio]);
     expect(screen.getByRole('status')).toHaveTextContent('Escada: largura mínima de 1,50 m (Código de Obras (teste), art. 1)');
   });
 

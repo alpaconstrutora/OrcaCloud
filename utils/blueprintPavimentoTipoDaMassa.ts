@@ -39,6 +39,7 @@ import { divisasDoLote, medirTerreno } from './blueprintTerreno';
 import { azimuteDaDirecao, pontoCardeal, type PontoCardeal } from './blueprintGrafoEspacial';
 import { FICHA_DO_ELEVADOR } from './blueprintNucleoVertical';
 import { escadaNaCaixa } from './blueprintGeradorDeEscada';
+import type { Regra } from './blueprintRegras';
 import { protecoesDasEscadas } from './blueprintGuardaCorpo';
 import type { Produto } from './blueprintProduto';
 import type { PlanoOrtogonal } from './blueprintPavimentoOrtogonal';
@@ -363,6 +364,8 @@ function paredeNoPonto(paredes: readonly Wall[], p: Point): { w: Wall; off: numb
  */
 export interface OpcoesDaMontagem {
   pisos?: number[];
+  /** F5 do gerador de escadas: as regras do lugar da planta para a escada do núcleo. Ausente = só a semente. */
+  regras?: readonly Regra[];
 }
 
 /** As cotas de TODOS os pavimentos do bloco (absolutas), de baixo para cima — os abaixo do solo também. */
@@ -561,7 +564,7 @@ export function montarPavimentoTipo(model: BlueprintModel, b: Bloco, d: DivisaoD
   // UMA ESCADA POR ANDAR (F4c-2b, decisão do usuário 16/12/2026): a do tipo vence um andar e cada cópia viva ganha a sua
   // (kernel 0.129.0) — sai a escada única do tipo ao último andar (`ateLevelId`, PA9).
   if (caixaDaEscada) {
-    const r = escadaNaCaixa(m, tipo, caixaDaEscada, { larguraMinMm: hip.larguraDaEscadaMm, rotulo: `${b.nome} · escada` });
+    const r = escadaNaCaixa(m, tipo, caixaDaEscada, { larguraMinMm: hip.larguraDaEscadaMm, rotulo: `${b.nome} · escada`, ...(opcoes.regras ? { regras: opcoes.regras } : {}) });
     // Escada e proteções juntas, como no "Aplicar" da tela: os corrimãos dela vão às cópias pela cópia viva.
     if ('comando' in r) {
       const antes = new Set((m.stairs ?? []).map((e) => e.id));

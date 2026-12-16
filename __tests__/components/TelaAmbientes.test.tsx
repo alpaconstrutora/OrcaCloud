@@ -1935,11 +1935,39 @@ describe('TelaAmbientes · tela enxuta', () => {
     const { props } = montar({ model: comVao, levelId: comVao.levels[0].id, onPlanoDeExcluirVaos });
     await user.click(within(ribbon()).getByRole('button', { name: 'Excluir vão' }));
     expect(canvas.props?.tool).toBe('selecionar');
-    act(() => canvas.props?.onSelecionar?.([vao, parede]));
-    const botao = screen.getByRole('button', { name: 'Excluir vão (1)' });
-    await user.click(botao);
+    // 15/12/2026 (prints do Garden): clicar no vão JÁ pergunta — não há um segundo botão para achar.
+    await act(async () => canvas.props?.onSelecionar?.([vao, parede]));
     expect(onPlanoDeExcluirVaos).toHaveBeenCalledWith([vao]);
     expect(props.onRunBatch).toHaveBeenCalledWith(lote);
+    expect(screen.queryByRole('button', { name: /^Excluir vão \(/ })).toBeNull();
+  });
+
+  it('"Excluir vão": Cancelar na pergunta não roda nada e solta o vão', async () => {
+    const user = userEvent.setup();
+    const { m } = cena();
+    const parede = m.walls.find((w) => w.a.x === 0 && w.b.x === 8000)!.id;
+    const comVao = applyCommand(m, { type: 'AddOpening', wallId: parede, kind: 'passage', offsetMm: 1000, widthMm: 900, heightMm: 2100, sillMm: 0 }).model;
+    const vao = comVao.openings[0].id;
+    const { props } = montar({ model: comVao, levelId: comVao.levels[0].id, onPlanoDeExcluirVaos: vi.fn(async () => null) });
+    await user.click(within(ribbon()).getByRole('button', { name: 'Excluir vão' }));
+    await act(async () => canvas.props?.onSelecionar?.([vao]));
+    expect(props.onRunBatch).not.toHaveBeenCalled();
+    expect(canvas.props?.selectedIds).toEqual([]);
+  });
+
+  // Prints do Garden (15/12/2026): a Circulação estava MARCADA e o vão selecionado; o "Excluir" vermelho do ribbon tirou
+  // o uso da Circulação e o vão ficou. Ligar "Excluir vão" desmarca os ambientes — o Excluir de ambiente não age por baixo.
+  it('ligar "Excluir vão" desmarca os ambientes: o Excluir de ambiente fica desligado', async () => {
+    const user = userEvent.setup();
+    const { m, sala } = cena();
+    const parede = m.walls.find((w) => w.a.x === 0 && w.b.x === 8000)!.id;
+    const comVao = applyCommand(m, { type: 'AddOpening', wallId: parede, kind: 'passage', offsetMm: 1000, widthMm: 900, heightMm: 2100, sillMm: 0 }).model;
+    const salaNova = comVao.spaces.find((s) => s.id === sala)?.id ?? comVao.spaces[0].id;
+    montar({ model: comVao, levelId: comVao.levels[0].id, onPlanoDeExcluirVaos: vi.fn(async () => null) });
+    act(() => canvas.props!.onClicarAmbiente!(salaNova));
+    expect(within(ribbon()).getByRole('button', { name: 'Excluir ambiente' })).toBeEnabled();
+    await user.click(within(ribbon()).getByRole('button', { name: 'Excluir vão' }));
+    expect(within(ribbon()).getByRole('button', { name: 'Excluir ambiente' })).toBeDisabled();
   });
 
   // 15/12/2026: *"não consigo selecionar o vão, não mostra o vão selecionado"* — com a ferramenta ligada, a planta pinta

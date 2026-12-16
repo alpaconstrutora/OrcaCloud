@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, medirEscada, point, pointInPolygon, type BlueprintModel, type Command } from '../utils/blueprintKernel';
-import { areaDaCaixa, areaDoAmbiente, caixaDoAmbienteNoPonto, gerarEscadas, type AreaDaEscada } from '../utils/blueprintGeradorDeEscada';
+import { areaDaCaixa, areaDoAmbiente, caixaDoAmbienteNoPonto, copiaDaEscada, escadaNaCaixa, gerarEscadas, type AreaDaEscada } from '../utils/blueprintGeradorDeEscada';
 import { avaliarRegrasDaEscada, REGRAS_SEMENTE } from '../utils/blueprintRegras';
 import { larguraExigida } from '../utils/blueprintSaidasIncendio';
 
@@ -250,5 +250,41 @@ describe('gerador de escadas · só as formas pedidas (F4b)', () => {
     const r = gerarEscadas(model, { levelId: terreo, area: area(8000, 3000), larguraMinMm: 1000, formas: ['U'] });
     expect(r.candidatos.length).toBeGreaterThan(0);
     expect(r.candidatos.every((c) => c.forma === 'U')).toBe(true);
+  });
+});
+
+describe('copiaDaEscada (F4c-2b): a mesma escada noutro pavimento, com TODOS os campos', () => {
+  it('leva pontos, largura, espelho, rótulo, proteção, patamares, modelo e materiais; não leva destino nem acesso', () => {
+    const { model, terreo } = doisPavimentos(3000);
+    const m = applyCommand(model, {
+      type: 'AddEscada', levelId: terreo, pontos: [point(0, 0), point(3000, 0), point(3000, 2300)], larguraMm: 1100, alvoEspelhoMm: 170,
+      rotulo: 'E1', protecao: 'EP', comPatamares: true, patamarMm: 1300, modelo: 'Concreto', materiais: { DEGRAU: 'GRANITO' },
+    } as Command).model;
+    const e = m.stairs![0];
+    const c = copiaDaEscada(e, 'lvl_x');
+    expect(c).toEqual({
+      type: 'AddEscada', levelId: 'lvl_x', tipo: e.tipo, pontos: e.pontos, larguraMm: 1100, alvoEspelhoMm: 170, rotulo: 'E1',
+      protecao: 'EP', comPatamares: true, patamarMm: 1300, modelo: 'Concreto', materiais: { DEGRAU: 'GRANITO' },
+    });
+    expect(c.pontos).not.toBe(e.pontos);
+  });
+});
+
+describe('escadaNaCaixa (F4c-2b): a melhor escada do gerador num anel de 4 cantos, girado ou não', () => {
+  it('cabe: devolve o AddEscada do 1º candidato, com o rótulo pedido, dentro da caixa', () => {
+    const { model, terreo } = doisPavimentos(3000);
+    // Caixa girada 90°: 2,0 m × 7,5 m em pé.
+    const anel = [point(0, 0), point(2000, 0), point(2000, 7500), point(0, 7500)];
+    const r = escadaNaCaixa(model, terreo, anel, { larguraMinMm: 1200, rotulo: 'Torre · escada' });
+    if (!('comando' in r)) throw new Error(r.motivo);
+    expect(r.comando.rotulo).toBe('Torre · escada');
+    expect(r.comando.larguraMm).toBeGreaterThanOrEqual(1200);
+    expect(r.comando.pontos.every((p) => p.x >= 0 && p.x <= 2000 && p.y >= 0 && p.y <= 7500)).toBe(true);
+  });
+
+  it('não cabe: devolve o motivo do gerador', () => {
+    const { model, terreo } = doisPavimentos(3000);
+    const r = escadaNaCaixa(model, terreo, [point(0, 0), point(1000, 0), point(1000, 2000), point(0, 2000)], { larguraMinMm: 1200, rotulo: 'x' });
+    expect('motivo' in r && r.motivo).toMatch(/falta/i);
   });
 });

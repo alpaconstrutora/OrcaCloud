@@ -9,7 +9,7 @@ import type { PendenciaDoPpci, SituacaoDaEtapa } from '../blueprintGeradorPpci';
 import type { EsquemaDoPavimento } from '../blueprintPavimentoTipoDaMassa';
 import type { CompatibilizacaoDoPredio } from './compatibilizacao';
 
-export type EtapaDoPredioId = 'PAVIMENTO_TIPO' | 'TERREO' | 'ESTRUTURA' | 'SUBSOLOS' | 'FUNDACOES' | 'PLANTAS' | 'COBERTURA' | 'RESERVATORIOS' | 'ELETRICA' | 'CLIMATIZACAO' | 'LOUCAS' | 'AGUA_FRIA' | 'ESGOTO' | 'PLUVIAL' | 'ELETRODUTOS' | 'DRENAGEM_DA_GARAGEM' | 'EQUIPAMENTOS_DE_INCENDIO' | 'HIDRANTES' | 'INSTALACOES_NO_TIPO' | 'PRESSAO_DA_AGUA' | 'INCENDIO' | 'CONFERENCIA';
+export type EtapaDoPredioId = 'PAVIMENTO_TIPO' | 'TERREO' | 'ESTRUTURA' | 'SUBSOLOS' | 'FUNDACOES' | 'PLANTAS' | 'COBERTURA' | 'PROTECOES_DAS_ESCADAS' | 'RESERVATORIOS' | 'ELETRICA' | 'CLIMATIZACAO' | 'LOUCAS' | 'AGUA_FRIA' | 'ESGOTO' | 'PLUVIAL' | 'ELETRODUTOS' | 'DRENAGEM_DA_GARAGEM' | 'EQUIPAMENTOS_DE_INCENDIO' | 'HIDRANTES' | 'INSTALACOES_NO_TIPO' | 'PRESSAO_DA_AGUA' | 'INCENDIO' | 'CONFERENCIA';
 
 /** Rótulo de cada etapa, na ordem em que rodam (a tela e o relatório leem daqui). */
 export const ROTULO_DA_ETAPA_DO_PREDIO: Record<EtapaDoPredioId, string> = {
@@ -20,6 +20,7 @@ export const ROTULO_DA_ETAPA_DO_PREDIO: Record<EtapaDoPredioId, string> = {
   FUNDACOES: 'Fundações (blocos e estacas sob os pilares — pré-dimensionamento, exige cálculo)',
   PLANTAS: 'Planta interna das unidades (cômodos, portas e janelas)',
   COBERTURA: 'Cobertura (laje, platibanda, área técnica; a escada e o shaft chegam nela)',
+  PROTECOES_DAS_ESCADAS: 'Proteções das escadas (corrimãos nos lances; guarda-corpo do furo onde a escada não continua)',
   RESERVATORIOS: 'Reservatórios inferior (casa de bombas) e superior (sobre o núcleo)',
   ELETRICA: 'Elétrica coletiva (pontos, QD por unidade, QGBT e medidores, quadro de serviço, DR)',
   CLIMATIZACAO: 'Climatização no tipo (splits, linhas e drenos; o circuito no QD da unidade)',

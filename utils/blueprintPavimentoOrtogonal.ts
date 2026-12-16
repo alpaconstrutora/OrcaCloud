@@ -25,6 +25,8 @@
 import { applyBatch, pointInPolygon, signedArea, type BlueprintModel, type Bloco, type Command, type ObjectId, type Point, type Wall } from './blueprintKernel';
 import { azimuteDaDirecao, pontoCardeal } from './blueprintGrafoEspacial';
 import { FICHA_DO_ELEVADOR } from './blueprintNucleoVertical';
+import { escadaNaCaixa } from './blueprintGeradorDeEscada';
+import { protecoesDasEscadas } from './blueprintGuardaCorpo';
 import {
   ALEM_MM,
   dividirPavimento,
@@ -943,6 +945,7 @@ export function montarPavimentoTipoOrtogonal(model: BlueprintModel, b: Bloco, d:
 
   // 6. Núcleo: elevadores encostados no lado que dá para o corredor, shaft ao lado, escada no fundo.
   const n = plano.nucleo;
+  let caixaDaEscada: Point[] | null = null;
   if (n) {
     const lados: { lado: 'a0' | 'a1' | 'b0' | 'b1'; l: number }[] = (['a0', 'a1', 'b0', 'b1'] as const).map((lado) => ({
       lado,
@@ -975,8 +978,12 @@ export function montarPavimentoTipoOrtogonal(model: BlueprintModel, b: Bloco, d:
       s += ew + 100;
     }
     if (s + 1000 <= S - 200 && 1200 <= T) pecas.push({ type: 'AddNucleo', levelId: tipo, tipo: 'SHAFT', ring: anel(s, 200, s + 1000, 1200), rotulo: `${b.nome} · shaft`.slice(0, 40) });
-    const tEsc = T - 200 - hip.larguraDaEscadaMm / 2;
-    if (tEsc - hip.larguraDaEscadaMm / 2 > 200 + ed + 1500 && S > 2600) pecas.push({ type: 'AddEscada', levelId: tipo, pontos: [ao(300, tEsc), ao(S - 300, tEsc)], larguraMm: hip.larguraDaEscadaMm, rotulo: `${b.nome} · escada` });
+    // A escada sai do GERADOR (F4c-2b) no fundo, deixando 1,50 m de hall diante dos elevadores — depois das cópias
+    // (abaixo), para a altura a vencer ser a de um andar.
+    // A caixa pela FACE das paredes do núcleo (meia parede, a mais grossa das duas), como no bloco retangular.
+    const t0 = 200 + ed + 1500;
+    const meia = Math.max(hip.paredeExternaMm, hip.paredeInternaMm) / 2;
+    if (T - meia - hip.larguraDaEscadaMm > t0 && S > 2600) caixaDaEscada = [ao(meia, t0), ao(S - meia, t0), ao(S - meia, T - meia), ao(meia, T - meia)];
     else avisos.push('O núcleo é raso para escada e elevadores juntos: a escada ficou para o projetista.');
     aplicar(pecas);
   }
@@ -985,6 +992,17 @@ export function montarPavimentoTipoOrtogonal(model: BlueprintModel, b: Bloco, d:
   const copias: Command[] = [];
   for (let i = iTipo + 1; i < pisos.length; i++) copias.push({ type: 'AddLevel', name: `${b.nome} · ${i + 1}º pav`.slice(0, 60), elevationMm: pisos[i], defaultHeightMm: b.peDireitoMm, tipoDeId: tipo, uid: uidDaCopiaDoTipo(b, i + 1) });
   aplicar(copias);
+  // UMA ESCADA POR ANDAR (F4c-2b): a do tipo vence um andar e cada cópia viva ganha a sua (kernel 0.129.0).
+  if (caixaDaEscada) {
+    const r = escadaNaCaixa(m, tipo, caixaDaEscada, { larguraMinMm: hip.larguraDaEscadaMm, rotulo: `${b.nome} · escada` });
+    // Escada e proteções juntas, como no "Aplicar" da tela: os corrimãos dela vão às cópias pela cópia viva.
+    if ('comando' in r) {
+      const antes = new Set((m.stairs ?? []).map((e) => e.id));
+      aplicar([r.comando]);
+      aplicar(protecoesDasEscadas(m, undefined, (m.stairs ?? []).filter((e) => !antes.has(e.id) && e.levelId === tipo).map((e) => e.id)));
+    }
+    else avisos.push(`A escada não coube no núcleo (${r.motivo}): ficou para o projetista.`);
+  }
   if (iTipo > 0) avisos.push(`O ${iTipo === 1 ? '1º pavimento (térreo)' : 'pavimento abaixo do tipo'} ficou para o projetista: portaria, lazer, pilotis.`);
 
   const areasDesenhadas = d.unidades.map((u, k) => {

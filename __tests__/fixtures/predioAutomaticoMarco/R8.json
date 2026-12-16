@@ -1,5 +1,5 @@
 {
-  "modelo": "d55ac87a8248348f4b99ef66ea3c6fd5380a6cce3b6bd9edeedbc93119b63f76",
+  "modelo": "e6f76acc295be1836de8230f1449407a9dab5259da3f72138af9defb9105a8bd",
   "unidades": "5f228917bcb3aee5f02aa4964ec86fa55d03b67a463ed425efada7f131b42505",
   "pavimentos": 11,
   "copias": 6,
@@ -7,9 +7,9 @@
   "plantas": 5,
   "paredes": 389,
   "nucleos": 2,
-  "estruturas": 766,
+  "estruturas": 763,
   "quadros": 45,
-  "terminais": 4072,
+  "terminais": 4086,
   "trechosDeAgua": 2488,
   "agua": {
     "pontos": 85,
@@ -85,7 +85,7 @@
     "divisao": "A-2",
     "grupo": "A",
     "alturaM": 21,
-    "areaM2": 6836,
+    "areaM2": 6842,
     "exigidas": [
       "Acesso de viatura na edificação",
       "Segurança estrutural contra incêndio",
@@ -105,7 +105,7 @@
         "ambientes": 3,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 56.9
+        "piorM": 59
       },
       {
         "nome": "Torre · 1º pav (térreo)",
@@ -119,63 +119,63 @@
         "ambientes": 48,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 59.5
+        "piorM": 60.8
       },
       {
         "nome": "Torre · 3º pav",
         "ambientes": 48,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 67.4
+        "piorM": 69.5
       },
       {
         "nome": "Torre · 4º pav",
         "ambientes": 48,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 72
+        "piorM": 78.2
       },
       {
         "nome": "Torre · 5º pav",
         "ambientes": 48,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 76.5
+        "piorM": 86.9
       },
       {
         "nome": "Torre · 6º pav",
         "ambientes": 48,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 81
+        "piorM": 95.6
       },
       {
         "nome": "Torre · 7º pav",
         "ambientes": 48,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 85.6
+        "piorM": 104.3
       },
       {
         "nome": "Torre · 8º pav",
         "ambientes": 48,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 90.1
+        "piorM": 113
       },
       {
         "nome": "Torre · cobertura",
         "ambientes": 1,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 82.1
+        "piorM": 110.8
       }
     ],
     "equipamentos": {
       "EXTINTOR": 13,
-      "PLACA": 31,
-      "LUMINARIA_EMERGENCIA": 22,
-      "Alimentação da luminária de emergência": 22
+      "PLACA": 33,
+      "LUMINARIA_EMERGENCIA": 25,
+      "Alimentação da luminária de emergência": 25
     },
     "hidrantes": {
       "tipo": 1,
@@ -211,7 +211,7 @@
       "recalque": true
     },
     "pilaresDaTorre": 40,
-    "pilaresDaGaragem": 59
+    "pilaresDaGaragem": 58
   },
   "pilaresSobreVagaOuRampa": 0,
   "vagas": 59,

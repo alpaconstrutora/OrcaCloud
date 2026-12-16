@@ -13,6 +13,7 @@
  * O espaço que sobra é o dos apartamentos que a ficha não tem no andar 0 — o hall nasce onde um deles ia.
  */
 import { pointInPolygon } from '../blueprintKernel';
+import { copiaDaEscada } from '../blueprintGeradorDeEscada';
 import type { Command, ObjectId, Point, Trecho } from '../blueprintKernel';
 import { chaveDaUnidade, type UnidadeDoPiso } from '../blueprintEstruturaDaTorre';
 import type { AndarDoEmpreendimento } from './andaresDoEmpreendimento';
@@ -207,7 +208,7 @@ export function concluirTerreoDeApartamentos(
   // O lance da escada do andar 0 ao tipo (a cópia não o traz: a escada do tipo parte dele) — como no térreo de sempre.
   if (!ctx.m.stairs.some((e) => e.levelId === zeroLevelId)) {
     const doTipo = ctx.m.stairs.filter((e) => e.levelId === base.tipoLevelId);
-    n += ctx.aplicar(doTipo.map((e): Command => ({ type: 'AddEscada', levelId: zeroLevelId, pontos: e.pontos.map((p) => ({ ...p })), tipo: e.tipo, larguraMm: e.larguraMm, alvoEspelhoMm: e.alvoEspelhoMm, rotulo: e.rotulo ?? null })));
+    n += ctx.aplicar(doTipo.map((e) => copiaDaEscada(e, zeroLevelId)));
   }
   if (!tiradas.length && !corredor) avisos.push('Andar 0: a ficha tem nele os mesmos apartamentos do tipo — não sobra espaço para o hall de entrada; desenhe o acesso.');
 

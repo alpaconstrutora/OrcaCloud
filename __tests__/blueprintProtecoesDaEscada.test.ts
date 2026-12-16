@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
-import { protecoesDaEscada, sugerirGuardaCorpos } from '../utils/blueprintGuardaCorpo';
+import { protecoesDaEscada, protecoesDasEscadas, sugerirGuardaCorpos } from '../utils/blueprintGuardaCorpo';
 
 function doisPavimentos(): { m: BlueprintModel; t: string; s: string } {
   let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
@@ -122,5 +122,35 @@ describe('proteções da escada · guarda-corpo do furo (no pavimento de cima)',
     const primeira = protecoesDaEscada(m, m.stairs[0].id);
     const depois = applyBatch(m, primeira).model;
     expect(protecoesDaEscada(depois, depois.stairs[0].id)).toEqual([]);
+  });
+});
+
+describe('protecoesDasEscadas (F4c-2b): todas as escadas do desenho, sem tocar andar cópia', () => {
+  /** Tipo a 0 com uma reta (as cópias a 3000 e 6000 ganham a sua pela cópia viva) e a cobertura a 9000. */
+  function predio(): { m: BlueprintModel; t: string; cob: string; copias: string[] } {
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Tipo', elevationMm: 0, defaultHeightMm: 2880 }).model;
+    const t = m.levels[0].id;
+    m = applyBatch(m, [
+      { type: 'AddEscada', levelId: t, pontos: [point(0, 0), point(4500, 0)], larguraMm: 1200, rotulo: 'Escada' },
+      { type: 'AddLevel', name: '2º', elevationMm: 3000, defaultHeightMm: 2880, tipoDeId: t },
+      { type: 'AddLevel', name: '3º', elevationMm: 6000, defaultHeightMm: 2880, tipoDeId: t },
+      { type: 'AddLevel', name: 'Cobertura', elevationMm: 9000, defaultHeightMm: 2800 },
+    ]).model;
+    const id = (n: string) => m.levels.find((l) => l.name === n)!.id;
+    return { m, t, cob: id('Cobertura'), copias: [id('2º'), id('3º')] };
+  }
+
+  it('corrimãos no tipo (as cópias recebem pela cópia viva) e o guarda-corpo do furo só na cobertura', () => {
+    const { m, t, cob, copias } = predio();
+    const cs = protecoesDasEscadas(m);
+    const gcs = cs.filter((c): c is Extract<Command, { type: 'AddGuardaCorpo' }> => c.type === 'AddGuardaCorpo');
+    expect(gcs.some((g) => copias.includes(g.levelId))).toBe(false);
+    expect(gcs.filter((g) => g.levelId === t && g.tipo === 'CORRIMAO')).toHaveLength(2);
+    expect(guardas(gcs).every((g) => g.levelId === cob)).toBe(true);
+    expect(guardas(gcs).length).toBeGreaterThan(0);
+    // E aplicam sem recusa (nenhum mira andar cópia); de novo, nada a acrescentar.
+    const r = applyBatch(m, cs).model;
+    expect(copias.every((c) => (r.guardaCorpos ?? []).filter((g) => g.levelId === c && g.tipo === 'CORRIMAO').length === 2)).toBe(true);
+    expect(protecoesDasEscadas(r)).toEqual([]);
   });
 });

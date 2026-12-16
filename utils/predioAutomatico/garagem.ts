@@ -19,6 +19,7 @@
  * Fica para a PA8b: iluminação e exaustão no quadro de serviço, drenagem, caixa separadora e bombas.
  */
 import { aplicarLote, contornoDaEscada, contornoDaVaga, pegadaEmPlanta, pointInPolygon, polygonArea, recorteComum } from '../blueprintKernel';
+import { copiaDaEscada } from '../blueprintGeradorDeEscada';
 import type { BlueprintModel, Bloco, Command, ObjectId, Point, TipoDeVaga } from '../blueprintKernel';
 import { garagemLancada, nomeDoPiso, uidDoPisoDaGaragem, vagasDoContorno } from '../blueprintGaragemDaMassa';
 import { HIPOTESES_VAGAS_PADRAO, planejarVagas } from '../blueprintVagasAutomaticas';
@@ -348,7 +349,7 @@ export function lancarSubsolos(
   }
   lote.push(...doTerreo.map((x): Command => ({ type: 'DeleteNucleo', nucleoId: x.id })));
   const chegada = new Map(pisos.map((p, k) => [p.levelId, k === 0 ? terreoLevelId : pisos[k - 1].levelId]));
-  for (const p of pisos) for (const e of escadas) lote.push({ type: 'AddEscada', levelId: p.levelId, pontos: e.pontos.map((q) => ({ ...q })), tipo: e.tipo, larguraMm: e.larguraMm, alvoEspelhoMm: e.alvoEspelhoMm, rotulo: e.rotulo ?? null });
+  for (const p of pisos) for (const e of escadas) lote.push(copiaDaEscada(e, p.levelId));
 
   // ── A malha da torre: os pilares do térreo, em prumada, em cada subsolo. Sem as vigas: o teto do subsolo é laje lisa
   // apoiada nos pilares (a da garagem, que poupa altura e deixa a rampa atravessar o vão sem cortar viga).

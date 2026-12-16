@@ -5,7 +5,8 @@
  * das unidades") mais a marca do tipo.
  */
 import { describe, expect, it } from 'vitest';
-import { applyBatch, applyCommand, contornoDaEscada, contornoDaVaga, emptyModel, ModelHistory, pavimentosDoNucleo, pegadaEmPlanta, pointInPolygon, point, polygonArea, recorteComum, snapshotHash, type BlueprintModel, type Command, type Point } from '../utils/blueprintKernel';
+import { applyBatch, applyCommand, contornoDaEscada, contornoDaVaga, emptyModel, medirEscada, ModelHistory, nivelDeChegada, pavimentosDoNucleo, pegadaEmPlanta, pointInPolygon, point, polygonArea, recorteComum, snapshotHash, type BlueprintModel, type Command, type Point } from '../utils/blueprintKernel';
+import { avaliarRegrasDaEscada, REGRAS_SEMENTE } from '../utils/blueprintRegras';
 import { garagemLancada, lancarGaragem } from '../utils/blueprintGaragemDaMassa';
 import { entradaDoQuadro } from '../utils/blueprintEntradaDeEnergia';
 import { fazerChave } from '../utils/blueprintGrafoDeRede';
@@ -109,7 +110,7 @@ describe('prédio automático — o motor (PA2)', { timeout: 180_000 }, () => {
     const plano = planejarPredioDoPedido(p, { aoConcluirEtapa: (e, i, total) => avisos.push(`${i}/${total} ${e.id}`) });
     expect(plano.etapas.map((e) => e.id)).toEqual(ORDEM_DAS_ETAPAS_DO_PREDIO);
     expect(avisos).toEqual(ORDEM_DAS_ETAPAS_DO_PREDIO.map((id, i) => `${i + 1}/${ORDEM_DAS_ETAPAS_DO_PREDIO.length} ${id}`));
-    expect(plano.etapas.map((e) => `${e.id}:${e.situacao}`)).toEqual(['PAVIMENTO_TIPO:LANCOU', 'TERREO:NAO_EXIGIDA', 'ESTRUTURA:NAO_EXIGIDA', 'SUBSOLOS:NAO_EXIGIDA', 'FUNDACOES:NAO_EXIGIDA', 'PLANTAS:LANCOU', 'COBERTURA:NAO_EXIGIDA', 'RESERVATORIOS:NAO_EXIGIDA', 'ELETRICA:NAO_EXIGIDA', 'CLIMATIZACAO:NAO_EXIGIDA', 'LOUCAS:NAO_EXIGIDA', 'AGUA_FRIA:NAO_EXIGIDA', 'ESGOTO:NAO_EXIGIDA', 'PLUVIAL:NAO_EXIGIDA', 'ELETRODUTOS:NAO_EXIGIDA', 'DRENAGEM_DA_GARAGEM:NAO_EXIGIDA', 'EQUIPAMENTOS_DE_INCENDIO:NAO_EXIGIDA', 'HIDRANTES:NAO_EXIGIDA', 'INSTALACOES_NO_TIPO:LANCOU', 'PRESSAO_DA_AGUA:NAO_EXIGIDA', 'INCENDIO:NAO_EXIGIDA', 'CONFERENCIA:CALCULOU']);
+    expect(plano.etapas.map((e) => `${e.id}:${e.situacao}`)).toEqual(['PAVIMENTO_TIPO:LANCOU', 'TERREO:NAO_EXIGIDA', 'ESTRUTURA:NAO_EXIGIDA', 'SUBSOLOS:NAO_EXIGIDA', 'FUNDACOES:NAO_EXIGIDA', 'PLANTAS:LANCOU', 'COBERTURA:NAO_EXIGIDA', 'PROTECOES_DAS_ESCADAS:NADA_A_FAZER', 'RESERVATORIOS:NAO_EXIGIDA', 'ELETRICA:NAO_EXIGIDA', 'CLIMATIZACAO:NAO_EXIGIDA', 'LOUCAS:NAO_EXIGIDA', 'AGUA_FRIA:NAO_EXIGIDA', 'ESGOTO:NAO_EXIGIDA', 'PLUVIAL:NAO_EXIGIDA', 'ELETRODUTOS:NAO_EXIGIDA', 'DRENAGEM_DA_GARAGEM:NAO_EXIGIDA', 'EQUIPAMENTOS_DE_INCENDIO:NAO_EXIGIDA', 'HIDRANTES:NAO_EXIGIDA', 'INSTALACOES_NO_TIPO:LANCOU', 'PRESSAO_DA_AGUA:NAO_EXIGIDA', 'INCENDIO:NAO_EXIGIDA', 'CONFERENCIA:CALCULOU']);
     expect(snapshotHash(plano.resultado)).toBe(snapshotHash(peloPainelDoBloco(p)));
     const tipo = plano.resultado.levels.find((l) => l.id === plano.tipoLevelId)!;
     expect(tipo.copiaInstalacoes).toBe(true);
@@ -700,13 +701,28 @@ describe('prédio automático — a água fria e o esgoto (PA6, PA7a)', { timeou
     expect(plano.pendencias.some((x) => x.grupo === 'VERIFICACAO' && /Rota de fuga/.test(x.texto))).toBe(false);
   });
 
-  it('PA9a: a escada do tipo vai até a cobertura (sem isso, do 4º andar em diante não havia escada e a rota não saía)', () => {
+  it('PA9a + F4c-2b: UMA ESCADA POR ANDAR — o tipo e cada cópia têm a sua, de um andar, e a do último chega à cobertura', () => {
     const plano = r8();
     const m = plano.resultado;
     const cobertura = m.levels.find((l) => l.name === 'Torre · cobertura')!;
-    const doTipo = m.stairs.filter((e) => e.levelId === plano.tipoLevelId);
-    expect(doTipo.length).toBeGreaterThan(0);
-    for (const e of doTipo) expect(e.ateLevelId).toBe(cobertura.id);
+    const andares = m.levels.filter((l) => l.id === plano.tipoLevelId || l.tipoDeId === plano.tipoLevelId).sort((a, b) => a.elevationMm - b.elevationMm);
+    const daTorre = (levelId: string) => m.stairs.filter((e) => e.levelId === levelId && e.rotulo === 'Torre · escada');
+    for (const l of andares) {
+      const [e] = daTorre(l.id);
+      expect(e, l.name).toBeDefined();
+      expect(e.ateLevelId).toBeUndefined();
+      expect(medirEscada(m, e).desnivelMm).toBe(3000);
+    }
+    expect(nivelDeChegada(m, daTorre(andares.at(-1)!.id)[0])?.id).toBe(cobertura.id);
+    // As proteções saem com ela: corrimãos no tipo, os mesmos em cada cópia; o guarda-corpo do furo só na cobertura.
+    const corrimaos = (levelId: string) => (m.guardaCorpos ?? []).filter((g) => g.levelId === levelId && g.tipo === 'CORRIMAO').length;
+    expect(corrimaos(plano.tipoLevelId)).toBeGreaterThanOrEqual(2);
+    for (const l of andares) expect(corrimaos(l.id), l.name).toBe(corrimaos(plano.tipoLevelId));
+    const guardas = (m.guardaCorpos ?? []).filter((g) => g.tipo === 'GUARDA_CORPO' && andares.some((l) => l.id === g.levelId));
+    expect(guardas).toEqual([]);
+    expect((m.guardaCorpos ?? []).some((g) => g.tipo === 'GUARDA_CORPO' && g.levelId === cobertura.id)).toBe(true);
+    // Do gerador: nenhuma regra de escada violada (a reta única do tipo à cobertura violava Blondel, IT 08 e NBR 9050).
+    expect(avaliarRegrasDaEscada(m, daTorre(plano.tipoLevelId)[0], REGRAS_SEMENTE).filter((x) => x.estado === 'VIOLADA')).toEqual([]);
   });
 
   it('PA9b: extintores, placas e luminárias de emergência nas ÁREAS COMUNS do tipo — e cada andar copiado repete os do tipo', () => {

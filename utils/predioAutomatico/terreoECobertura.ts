@@ -8,6 +8,7 @@
  * - Reservatórios: o volume pela população contada nos dormitórios (todas as unidades), 60 % no inferior.
  */
 import { pointInPolygon, signedArea, uidDeterministico } from '../blueprintKernel';
+import { copiaDaEscada } from '../blueprintGeradorDeEscada';
 import type { BlueprintModel, Bloco, Command, ObjectId, Point, Wall } from '../blueprintKernel';
 import { uidDoTerreoDoBloco, type DivisaoDoPavimento } from '../blueprintPavimentoTipoDaMassa';
 import { dimensionarReservacao, HIPOTESES_RESERVATORIO_PADRAO } from '../blueprintReservacao';
@@ -136,7 +137,7 @@ export function montarTerreo(ctx: ContextoDoPredio, base: BaseDoPredio, hip: Hip
   n += ctx.aplicar([...novos, ...doTipo.map((x): Command => ({ type: 'DeleteNucleo', nucleoId: x.id }))]);
   // O lance da escada do térreo ao tipo: a mesma escada do tipo, no térreo.
   const escadas = ctx.m.stairs.filter((e) => e.levelId === tipo);
-  n += ctx.aplicar(escadas.map((e): Command => ({ type: 'AddEscada', levelId: terreo, pontos: e.pontos.map((p) => ({ ...p })), tipo: e.tipo, larguraMm: e.larguraMm, alvoEspelhoMm: e.alvoEspelhoMm, rotulo: e.rotulo ?? null })));
+  n += ctx.aplicar(escadas.map((e) => copiaDaEscada(e, terreo)));
 
   // PE4a (18/11/2026, "térreo de apartamentos"): só o esqueleto, o núcleo e a escada — os apartamentos e o hall entram no
   // fim (`concluirTerreoDeApartamentos`); o técnico do condomínio vai para a garagem.
@@ -242,8 +243,8 @@ export function montarCobertura(ctx: ContextoDoPredio, base: BaseDoPredio, hip: 
   const cotaMm = base.pisos[base.pisos.length - 1] + b.peDireitoMm;
   n += ctx.aplicar([{ type: 'AddLevel', name: `${b.nome} · cobertura`.slice(0, 60), elevationMm: cotaMm, defaultHeightMm: hip.peDireitoDaCoberturaMm, uid: uidDaCobertura(b) }]);
   const cob = ctx.m.levels.find((l) => l.uid === uidDaCobertura(b))!.id;
-  // A escada do tipo chega à cobertura (a área técnica tem de ter saída — PA9).
-  n += ctx.aplicar(ctx.m.stairs.filter((e) => e.levelId === base.tipoLevelId).map((e): Command => ({ type: 'SetEscadaProps', escadaId: e.id, ateLevelId: cob })));
+  // A escada chega à cobertura sozinha (a área técnica tem de ter saída — PA9): a do último andar, cópia viva da do tipo,
+  // sobe ao pavimento de cima — esta cobertura (F4c-2b, uma escada por andar).
   // Sem rótulo: a prancha escreve o da estrutura no centro da peça e o nome do ambiente no centro do espaço — aqui a laje
   // É o espaço, e os dois textos caíam um sobre o outro. A numeração das lajes (L1, L2…) vem com a estrutura (PA4).
   // PA4: com a estrutura lançada, a laje do último andar (o teto dele) JÁ é a da cobertura — outra aqui dobraria.

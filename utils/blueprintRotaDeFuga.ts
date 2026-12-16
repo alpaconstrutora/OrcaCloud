@@ -22,7 +22,7 @@
  * os ambientes de dentro das unidades não são medidos; o corredor comum, sim. Sem critérios, o
  * limite antigo por grupo (de memória, CONFERIR).
  */
-import { pointInPolygon, uidDaCopia, type BlueprintModel, type Escada, type ObjectId, type Point, type Space } from './blueprintKernel';
+import { pavimentosDaEscada, pointInPolygon, uidDaCopia, type BlueprintModel, type Escada, type ObjectId, type Point, type Space } from './blueprintKernel';
 import { construirGrafoEspacial } from './blueprintGrafoEspacial';
 import { usoDoNome } from './blueprintPrograma';
 import { FONTE_IT08_MG, limiteDaTabela5, type CriteriosDoPercursoMG } from './blueprintIncendioSaidasMG';
@@ -268,14 +268,6 @@ interface Aresta {
 
 const SAIDA = 'EXTERIOR';
 
-function pavimentosDaEscada(model: BlueprintModel, e: Escada): ObjectId[] {
-  const niveis = [...model.levels].sort((a, b) => a.elevationMm - b.elevationMm || a.id.localeCompare(b.id));
-  const i = niveis.findIndex((l) => l.id === e.levelId);
-  if (i < 0) return [];
-  // A escada de acesso (0.103.0) liga o terreno ao próprio pavimento — não serve outro.
-  const j = e.desdeCotaMm != null ? i : e.ateLevelId ? niveis.findIndex((l) => l.id === e.ateLevelId) : i + 1;
-  return niveis.slice(i, Math.max(i, Math.min(j, niveis.length - 1)) + 1).map((l) => l.id);
-}
 
 export interface RotaDoAmbiente {
   spaceId: ObjectId;

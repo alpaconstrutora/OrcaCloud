@@ -280,3 +280,15 @@ Exemplo para o teste:
   - `DeleteEscada` no tipo leva as cópias junto (depois de apagada, a sincronização não as reconheceria mais).
   - Prova: antes do bump, goldens, marcos (casa e os 4 prédios), plantaApi e pavimento tipo passaram sem mudança
     (10 arquivos, 61 testes); depois do bump, só hashes.
+- **F4c-2a — chegada da escada entre torres (kernel 0.130.0).** Achado ao começar a F4c-2: o prédio pelo empreendimento
+  põe as torres no MESMO desenho, cada uma com os seus pavimentos nas mesmas cotas. A escada sem destino declarado
+  chegava ao "próximo acima" — o primeiro do desenho, que podia ser o andar da outra torre. Sem resolver isso, "uma por
+  andar" só funcionaria com uma torre. Decisões:
+  - `nivelDeChegada`: no empate de cota, vale o pavimento com ambiente ou laje sobre o FIM da escada; nenhum cobre =
+    o primeiro do desenho (como antes). Só desempata: não salta para um andar mais alto.
+  - `pavimentosDaEscada` (novo, no kernel): fonte única dos pavimentos servidos. Rota de fuga, saídas, extintores e
+    iluminação de emergência tinham, cada um, uma cópia de "o próximo da lista ordenada"; agora leem do kernel. Cabine
+    e drenagem do prédio olham a chegada por `nivelDeChegada`, não só pelo `ateLevelId`.
+  - Marcos R8 e R12 mudaram (o resto, só hash): a escada do subsolo, declarada até o térreo da torre, servia também o
+    "Térreo" de referência da massa (cota 0, sem nada). Saem 2 (R8) e 3 (R12) luminárias de emergência e a rota de
+    fuga do subsolo encurta (R8 60,3 → 56,9 m; R12 56,1 → 51,5 e 46,0 → 41,4 m).

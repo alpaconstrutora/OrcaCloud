@@ -17,7 +17,7 @@
  * comum, DR de 30 mA com disjuntor de 10 A (5.5 e 5.5.1). Ela ADOTA a NBR 10898 (2.2) no resto: a
  * autonomia de 60 min segue CONFERIR NA NBR 10898 (não está entre os textos fornecidos).
  */
-import type { BlueprintModel, Command, Escada, ObjectId, Point } from './blueprintKernel';
+import { pavimentosDaEscada, type BlueprintModel, type Command, type Escada, type ObjectId, type Point } from './blueprintKernel';
 import type { PercursoDeFuga } from './blueprintRotaDeFuga';
 import { pontosDeSinalizacaoDaRota } from './blueprintSinalizacao';
 
@@ -78,15 +78,13 @@ const d2 = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 
 /** As bocas das escadas: o começo do eixo na partida e o fim em cada pavimento acima que ela serve. */
 function bocasDasEscadas(model: BlueprintModel): { levelId: ObjectId; at: Point }[] {
-  const niveis = [...model.levels].sort((a, b) => a.elevationMm - b.elevationMm || a.id.localeCompare(b.id));
   const bocas: { levelId: ObjectId; at: Point }[] = [];
   for (const e of (model.stairs ?? []) as Escada[]) {
-    const i = niveis.findIndex((l) => l.id === e.levelId);
-    if (i < 0) continue;
-    // A escada de acesso (0.103.0) liga o terreno ao próprio pavimento — não há boca em outro.
-    const j = e.desdeCotaMm != null ? i : e.ateLevelId ? niveis.findIndex((l) => l.id === e.ateLevelId) : i + 1;
-    bocas.push({ levelId: e.levelId, at: e.pontos[0] });
-    for (let k = i + 1; k <= Math.min(j, niveis.length - 1); k++) bocas.push({ levelId: niveis[k].id, at: e.pontos[e.pontos.length - 1] });
+    // Os pavimentos servidos pela fonte única do kernel (0.130.0); a escada de acesso só tem a boca do próprio.
+    const [partida, ...acima] = pavimentosDaEscada(model, e);
+    if (!partida) continue;
+    bocas.push({ levelId: partida, at: e.pontos[0] });
+    for (const levelId of acima) bocas.push({ levelId, at: e.pontos[e.pontos.length - 1] });
   }
   return bocas;
 }

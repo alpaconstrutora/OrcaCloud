@@ -132,7 +132,39 @@ export function nivelDeChegada(model: BlueprintModel, escada: Escada): Level | n
     if (l.elevationMm <= partida.elevationMm) continue;
     if (!melhor || l.elevationMm < melhor.elevationMm) melhor = l;
   }
-  return melhor;
+  return melhor ? naCotaSobreAEscada(model, melhor, escada) : null;
+}
+
+/**
+ * EMPATE NA COTA (0.130.0, F4c-2a): duas torres no mesmo desenho têm pavimentos nas mesmas cotas, e o "próximo acima"
+ * era o primeiro do desenho — o andar da OUTRA torre. Entre os pavimentos na cota de `primeiro`, vale o que tem ambiente
+ * ou laje sobre o FIM da escada (onde ela chega). Nenhum cobre: `primeiro` (o de sempre). Sem empate: `primeiro`.
+ */
+function naCotaSobreAEscada(model: BlueprintModel, primeiro: Level, escada: Escada): Level {
+  const empatados = model.levels.filter((l) => l.elevationMm === primeiro.elevationMm);
+  if (empatados.length < 2) return primeiro;
+  const fim = escada.pontos[escada.pontos.length - 1];
+  const cobre = (l: Level) =>
+    (model.spaces ?? []).some((s) => s.levelId === l.id && pointInPolygon(s.ring, fim)) ||
+    model.structures.some((s) => s.levelId === l.id && s.kind === 'LAJE' && pointInPolygon(contornoEmPlanta(s), fim));
+  return empatados.find(cobre) ?? primeiro;
+}
+
+/**
+ * Os pavimentos que a escada SERVE, de baixo para cima (0.130.0 — fonte única de rota de fuga, saídas, extintores e
+ * iluminação de emergência, que contavam "o próximo da lista ordenada" e, com outra torre na mesma cota, pegavam o
+ * pavimento dela). Acesso: só o próprio. Entre pavimentos: a partida, os do meio (cota entre as duas; no empate, o que
+ * está sobre a escada) e a chegada (`nivelDeChegada`). Sem chegada (último pavimento): só a partida.
+ */
+export function pavimentosDaEscada(model: BlueprintModel, escada: Escada): ObjectId[] {
+  const partida = model.levels.find((l) => l.id === escada.levelId);
+  if (!partida) return [];
+  if (ehEscadaDeAcesso(escada)) return [partida.id];
+  const chegada = nivelDeChegada(model, escada);
+  if (!chegada) return [partida.id];
+  const cotas = [...new Set(model.levels.map((l) => l.elevationMm).filter((z) => z > partida.elevationMm && z < chegada.elevationMm))].sort((a, b) => a - b);
+  const meio = cotas.map((z) => naCotaSobreAEscada(model, model.levels.find((l) => l.elevationMm === z)!, escada).id);
+  return [partida.id, ...meio, chegada.id];
 }
 
 /** Σ das camadas do PISO do ambiente que contém `p` no pavimento. `null` = fora de ambiente ou ambiente sem camadas. */

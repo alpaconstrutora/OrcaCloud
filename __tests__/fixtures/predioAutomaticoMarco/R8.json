@@ -1,5 +1,5 @@
 {
-  "modelo": "7291539efca86b35ee3ff7f09fce5b283c712bc183640eda262597d082ce380d",
+  "modelo": "d55ac87a8248348f4b99ef66ea3c6fd5380a6cce3b6bd9edeedbc93119b63f76",
   "unidades": "5f228917bcb3aee5f02aa4964ec86fa55d03b67a463ed425efada7f131b42505",
   "pavimentos": 11,
   "copias": 6,
@@ -9,7 +9,7 @@
   "nucleos": 2,
   "estruturas": 766,
   "quadros": 45,
-  "terminais": 4076,
+  "terminais": 4072,
   "trechosDeAgua": 2488,
   "agua": {
     "pontos": 85,
@@ -105,7 +105,7 @@
         "ambientes": 3,
         "semRota": 0,
         "naoAtendem": 0,
-        "piorM": 60.3
+        "piorM": 56.9
       },
       {
         "nome": "Torre · 1º pav (térreo)",
@@ -174,8 +174,8 @@
     "equipamentos": {
       "EXTINTOR": 13,
       "PLACA": 31,
-      "LUMINARIA_EMERGENCIA": 24,
-      "Alimentação da luminária de emergência": 24
+      "LUMINARIA_EMERGENCIA": 22,
+      "Alimentação da luminária de emergência": 22
     },
     "hidrantes": {
       "tipo": 1,

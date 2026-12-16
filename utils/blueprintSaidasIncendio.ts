@@ -18,7 +18,7 @@
  * população e capacidade por DIVISÃO (Tabela 4, área sem sanitários/escadas/corredores — nota E),
  * mínimo de UP (5.4.2.1), luz das portas (5.5.4.3), tipo de escada e número de saídas (Tabela 6).
  */
-import { pointInPolygon, type BlueprintModel, type Escada, type ObjectId, type ProtecaoDaEscada, type Space, type Wall } from './blueprintKernel';
+import { pavimentosDaEscada, pointInPolygon, type BlueprintModel, type Escada, type ObjectId, type ProtecaoDaEscada, type Space, type Wall } from './blueprintKernel';
 import { usoDoNome } from './blueprintPrograma';
 import { construirGrafoEspacial, ehCorredor } from './blueprintGrafoEspacial';
 import {
@@ -171,15 +171,6 @@ function larguraDoCorredor(s: Space, paredes: readonly Wall[]): number {
   return Math.min(lx, ly) - lado(c0) - lado(c1);
 }
 
-/** Os pavimentos que a escada serve, de baixo para cima (partida → chegada). */
-function pavimentosDaEscada(model: BlueprintModel, e: Escada): ObjectId[] {
-  const niveis = [...model.levels].sort((a, b) => a.elevationMm - b.elevationMm || a.id.localeCompare(b.id));
-  const i = niveis.findIndex((l) => l.id === e.levelId);
-  if (i < 0) return [];
-  // A escada de acesso (0.103.0) liga o terreno ao próprio pavimento — não serve outro.
-  const j = e.desdeCotaMm != null ? i : e.ateLevelId ? niveis.findIndex((l) => l.id === e.ateLevelId) : i + 1;
-  return niveis.slice(i, Math.max(i, Math.min(j, niveis.length - 1)) + 1).map((l) => l.id);
-}
 
 // ─── Proteção da escada (E6.2) ───────────────────────────────────────────────
 

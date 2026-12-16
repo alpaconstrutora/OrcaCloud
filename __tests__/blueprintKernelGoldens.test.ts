@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: 'c539276e1bdacfd3f4f450bca59f3631ba22b9c91f1dd1d1decda94be71e2d39',
+    hash: 'd274a3908137d816920653746b778b6dd25de8f4b6aa11da1e32ba15453f3852',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: '573ccab3e3f4cb5125bf45ad632b93993d475a72717114cf088c056cb7ff0629',
+    hash: '336a7a38d375859730b23a06b622458018a87a572ba5290c70b71591a18099fd',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: '6bade9841548d783281098c18e2e41d749c97e28fa5d3facc9a1995bef90a570',
+    hash: 'ff9ac462c5784d31d3367c1628716fe0f6a3e033ce1dc6edb49ec9125d7c4f7b',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: '1072e4142bfec458329ed8cb77a33eb76d3c163211f8cef82152b0331380db26',
+    hash: 'd7a29dfdfb0faca6783948b60c562b07f2ef5ad5df09f718a01fbff3c34c0fbd',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: 'b470c11e1b007264fa120f11c10aaa8c7d32f196ab1539b4cd2e2734343f5cdd',
+    hash: 'ac8a82f100af73d6f7a4a8b458a1b44453b2ae60f5a3910f34e5a1485b59f4ec',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '952ba10b6ee39d9d2d06bd3de5e47adb17599f01940e48150f200c5ca1cadef3',
+    hash: '67ee283ac75783b782d0e2c648514cf02fa6f78b8a2bf01f037f21831f20fac8',
   },
 };
 

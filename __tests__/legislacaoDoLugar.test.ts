@@ -117,10 +117,10 @@ describe('Cambuí na escada', () => {
   const violadas = (m: BlueprintModel, lugar: Parameters<typeof regrasDoLugar>[0]) =>
     avaliarRegras(m, regrasDoLugar(lugar)).filter((x) => x.regra.escopo === 'ESCADA' && x.estado === 'VIOLADA').map((x) => x.regra.id);
 
-  it('escada de uso comum de 1,10 m: passa em BH (IT 08), viola o Anexo VI em Cambuí', () => {
+  it('escada de uso comum de 1,10 m: a IT 08 aceita, a NBR 9050 (6.8.3) não; em Cambuí também o Anexo VI', () => {
     // 17 espelhos de 171,8 mm, piso 287,5 mm, Blondel 631 mm: dentro de Art. 57 I (≤ 190, ≥ 270, 620–640).
-    expect(violadas(coletiva(1100), BH)).toEqual([]);
-    expect(violadas(coletiva(1100), CAMBUI)).toEqual(['cambui-escada-comum-largura']);
+    expect(violadas(coletiva(1100), BH)).toEqual(['nbr9050-escada-largura']);
+    expect(violadas(coletiva(1100), CAMBUI).sort()).toEqual(['cambui-escada-comum-largura', 'nbr9050-escada-largura']);
     expect(violadas(coletiva(1200), CAMBUI)).toEqual([]);
   });
 

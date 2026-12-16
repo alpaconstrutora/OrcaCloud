@@ -141,3 +141,5 @@ o kernel não muda nesta parte.
 ## Estado
 - 16/12/2026: plano aprovado pelo usuário (tabela de C2 e "Enviar na unidade da Planta" incluídos). Revisto no mesmo
   dia: C0 deixa de mexer na unicidade do código (base compartilhada) e passa a só acrescentar `propriedades_desenho`.
+- 16/12/2026: **C0 aplicada no banco** com OK do usuário (`aplicar_20271216100000_custom_items_propriedades_desenho.sql`):
+  coluna JSONB + CHECK objeto; 0 de 25 itens preenchidos. Próximo: C1.

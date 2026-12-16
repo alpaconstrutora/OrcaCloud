@@ -57,7 +57,7 @@ import { TelaLevantamentoDaPlanta } from '../../components/TelaLevantamentoDaPla
 import { ConfirmProvider } from '../../components/ui/confirm';
 
 const LEV: Levantamento = {
-  versao: 'levantamento-3',
+  versao: 'levantamento-4',
   pavimentos: [{ uid: 'p0', nome: 'Térreo', elevacaoMm: 0, situacao: { tipo: 'SEM_TORRE' } }],
   torres: [
     { id: 'tA', nome: 'Torre A' },

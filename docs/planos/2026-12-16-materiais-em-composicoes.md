@@ -118,9 +118,11 @@ o kernel não muda nesta parte.
   ambiente (`acabamentos.piso/forro/parede.modelo`), não no quantitativo: a medida por modelo sai da área do ambiente
   (piso/forro) e dos trechos de revestimento, no mesmo envio por nível da C4 (`cmp~…`), com a mesma pergunta de unidade.
 
-### C4c — Laje e cobertura: composição por camada (kernel)
-- O kernel não dá quantidade por camada de laje/telhado: precisa de bump de kernel (sai SOZINHA e pequena — outra
-  sessão mexe na Planta). Depois, o mesmo caminho da C4/C4b.
+### C4c — Laje e cobertura: composição por camada (sem kernel, ao contrário do previsto)
+- Previsto com bump de kernel (o kernel não mede camada de laje/telhado). Na implementação (16/12/2026) não precisou:
+  a laje e a água GUARDAM `camadas` e `modelo` no desenho, e cada camada tem a área da peça — a do quantitativo (laje:
+  em planta menos os furos de escada e shaft; água: a real, inclinada). Então a quantidade da camada sai do desenho +
+  quantitativo, como no piso, e não houve conflito com a sessão das escadas no kernel.
 
 ### C5 — A Planta usa só o catálogo
 - Todo seletor de material da Planta (camadas, acabamentos, guarda-corpo, partes de componente) busca INSUMOS em
@@ -199,3 +201,10 @@ o kernel não muda nesta parte.
   com composição sai do de-para de `AREA_PISO`/`AREA_PISO_COM_PERDA` (de-para = o que não tem modelo, decisão de 16/12).
   "Medir em" comprimento: piso e forro = perímetro do ambiente; revestimento do ambiente = perímetro; trecho = o
   comprimento dele. Próximo: C4c (kernel) ou C6 (com OK).
+- 16/12/2026: C4c — `levantamento-4`: medidas `ESTRUTURA~<nome>` (a laje NOVA com modelo e camadas: área em planta −
+  furos, perímetro do contorno) e `TELHADO~<nome>` (a água com modelo e camadas: área real inclinada, beiral), uma linha
+  por peça, no nível PAVIMENTO (não é peça de um ambiente). Camada na ordem do modelo (de cima para baixo). Grupos
+  "Camadas de laje" e "Camadas de cobertura"; fórmula "uma laje · camada 2 (área × espessura)", "uma água · camada 1
+  (área inclinada)". Sem contagem dupla: a laje de modelo com composição sai de `VOLUME_CONCRETO_LAJE` (fôrma e aço
+  seguem pelo de-para: não são camada); a água, de `AREA_TELHADO` e `AREA_TELHADO_PROJETADA`. Camada de laje e de
+  cobertura nunca foi insumo nos "Itens do desenho" — nada a tirar ali. Sem kernel. Próximo: C6 (com OK).

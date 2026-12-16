@@ -147,7 +147,24 @@ const PALAVRA_E = new Set(['e']);
 const PALAVRA_NAO = new Set(['nao', 'não']);
 const CONSTANTES: Record<string, Valor> = { verdadeiro: true, falso: false, sim: true, nao_: false, pi: Math.PI };
 
+/**
+ * A árvore de cada texto já lido (16/12/2026): o motor de regras avalia a MESMA expressão milhares de vezes — o
+ * gerador de escadas confere cada candidata — e reler o texto era quase todo o tempo dele. A árvore é só dado (a
+ * avaliação não a altera). Só o que leu bem entra; o erro é relançado a cada vez. Limitado: zera ao encher.
+ */
+const ARVORES = new Map<string, No>();
+const ARVORES_MAX = 2000;
+
 export function parsear(src: string): No {
+  const pronta = ARVORES.get(src);
+  if (pronta) return pronta;
+  const no = parsearTexto(src);
+  if (ARVORES.size >= ARVORES_MAX) ARVORES.clear();
+  ARVORES.set(src, no);
+  return no;
+}
+
+function parsearTexto(src: string): No {
   const toks = lexar(src);
   let p = 0;
   const olhar = () => toks[p];

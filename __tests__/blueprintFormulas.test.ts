@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, point } from '../utils/blueprintKernel';
 import {
   ErroDeFormula,
+  parsear,
   avaliar,
   avaliarDefinicoes,
   erroDeSintaxe,
@@ -146,5 +147,18 @@ describe('avaliarDefinicoes', () => {
     expect(formatarValor(2500)).toBe('2500');
     expect(formatarValor(0.123456)).toBe('0,1235');
     expect(formatarValor(true)).toBe('sim');
+  });
+});
+
+describe('fórmulas · a mesma fórmula não é relida (gerador de escadas, 16/12/2026)', () => {
+  // O motor de regras avalia a MESMA expressão milhares de vezes (o gerador confere cada escada candidata); reler o
+  // texto a cada vez era quase todo o tempo do gerador.
+  it('parsear devolve a mesma árvore para o mesmo texto', () => {
+    expect(parsear('blondel >= 0.63 e blondel_max <= 0.64')).toBe(parsear('blondel >= 0.63 e blondel_max <= 0.64'));
+  });
+
+  it('a fórmula com erro continua acusando, sempre', () => {
+    expect(() => parsear('1 +')).toThrow(ErroDeFormula);
+    expect(() => parsear('1 +')).toThrow(ErroDeFormula);
   });
 });

@@ -44,6 +44,8 @@ import { FilterPopover } from './ui/FilterPopover';
 import ActionIconButton from './ui/ActionIconButton';
 import { useConfirm } from './ui/confirm';
 import EquivalenciasDoItem from './database/EquivalenciasDoItem';
+// Sob demanda: os campos de desenho trazem regras da Planta — só carregam quando um insumo é aberto (16/12/2026, C1).
+const PropriedadesDeDesenhoDoItem = React.lazy(() => import('./database/PropriedadesDeDesenhoDoItem'));
 import NovaUnidadeForm from './database/NovaUnidadeForm';
 import { CreatableCombobox } from './ui/CreatableCombobox';
 import { masterDataService, MasterUnit } from '../services/masterDataService';
@@ -1248,6 +1250,17 @@ const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({ budget, favorites, 
                                 )}
                                 {selectedItem.code && selectedItem.code !== 'NOVO' && (
                                     <EquivalenciasDoItem code={selectedItem.code} unidadeDoItem={selectedItem.unit} podeEditar={podeImportarSinapi} notify={notify} />
+                                )}
+                                {/* MATERIAIS EM COMPOSIÇÕES (C1, 16/12/2026): o insumo leva o que a Planta desenha. */}
+                                {selectedItem.type === SinapiType.INPUT && selectedItem.code && selectedItem.code !== 'NOVO' && (
+                                    <React.Suspense fallback={null}>
+                                        <PropriedadesDeDesenhoDoItem
+                                            code={selectedItem.code}
+                                            databaseId={selectedItem.database_id}
+                                            motivoSemEditar={editandoPropria || selectedItem.isOverride ? null : 'Insumo do SINAPI: copie para a base própria para definir as propriedades de desenho.'}
+                                            notify={notify}
+                                        />
+                                    </React.Suspense>
                                 )}
                                 {selectedItem.type === SinapiType.COMPOSITION || (selectedItem.composition && selectedItem.composition.length > 0) ? (
                                     <div className="space-y-6">

@@ -948,7 +948,16 @@
  * degraus de cada lance saem da geometria. `degrausDaEscada`/`fatiasDaEscada` desenham o patamar — as vistas e o IFC
  * seguem pela fonte única. Escada sem os campos e sem camadas de piso: payload e geometria idênticos.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.128.0';
+/**
+ * ─── 0.128.0 → 0.129.0 (16/12/2026) — ESCADA NAS CÓPIAS VIVAS DO PAVIMENTO TIPO ───────────────────────────────────
+ *
+ * F4c-1 do gerador de escadas. `sincronizarPavimentosVinculados` passa a copiar a escada do TIPO para cada cópia viva
+ * ("uma por andar": cada andar sobe do piso dele ao de cima). Não se copia a escada com outro destino (`ateLevelId`) nem
+ * a de acesso (`desdeCotaMm`). Na cópia, a reconciliação só toca as escadas derivadas (uid de cópia de uma escada do
+ * tipo) — a própria do andar fica e segue editável; a derivada recusa edição (`LEVEL_LINKED`). `DeleteEscada` no tipo
+ * leva as cópias. Modelo sem escada em tipo com cópias: payload idêntico.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.129.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

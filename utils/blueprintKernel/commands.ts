@@ -4673,8 +4673,12 @@ function aplicarSemHash(
 
     case 'DeleteEscada': {
       const escada = findEscada(next, command.escadaId);
-      next.stairs = (next.stairs ?? []).filter((e) => e.id !== escada.id);
-      diff.deleted.push(escada.id);
+      // 0.129.0: a escada do TIPO leva junto as cópias dela — depois de apagada, a sincronização não teria mais como
+      // reconhecê-las (o uid da cópia é um hash do da escada), e elas ficariam como escadas próprias de cada andar.
+      const copias = new Set(next.levels.filter((l) => l.tipoDeId === escada.levelId).map((l) => uidDaCopia(l.uid, escada.uid)));
+      const indo = (next.stairs ?? []).filter((e) => e.id === escada.id || (copias.has(e.uid) && next.levels.some((l) => l.id === e.levelId && l.tipoDeId === escada.levelId)));
+      next.stairs = (next.stairs ?? []).filter((e) => !indo.includes(e));
+      for (const e of indo) diff.deleted.push(e.id);
       break;
     }
 
@@ -7199,9 +7203,9 @@ const FAMILIAS_SINCRONIZADAS = ['wall', 'opening', 'structural', 'roof', 'label'
  * (pavimento cópia, E2.1; instância de grupo, E2.3). Comando fora da lista não
  * toca peça nenhuma (pavimentos, eixos, unidades…).
  */
-function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string[]; openingIds: string[]; structuralIds: string[]; aguaIds: string[]; labelIds: string[]; spaceIds: string[]; boundaryIds: string[]; guardaCorpoIds: string[]; revestimentoIds: string[] } {
+function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string[]; openingIds: string[]; structuralIds: string[]; aguaIds: string[]; labelIds: string[]; spaceIds: string[]; boundaryIds: string[]; guardaCorpoIds: string[]; revestimentoIds: string[]; escadaIds: string[] } {
   const c = command as Record<string, unknown> & { type: string };
-  const a = { levelIds: [] as string[], wallIds: [] as string[], openingIds: [] as string[], structuralIds: [] as string[], aguaIds: [] as string[], labelIds: [] as string[], spaceIds: [] as string[], boundaryIds: [] as string[], guardaCorpoIds: [] as string[], revestimentoIds: [] as string[] };
+  const a = { levelIds: [] as string[], wallIds: [] as string[], openingIds: [] as string[], structuralIds: [] as string[], aguaIds: [] as string[], labelIds: [] as string[], spaceIds: [] as string[], boundaryIds: [] as string[], guardaCorpoIds: [] as string[], revestimentoIds: [] as string[], escadaIds: [] as string[] };
   const str = (v: unknown) => (typeof v === 'string' ? [v] : []);
   const lista = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
   switch (c.type) {
@@ -7272,6 +7276,12 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
     case 'DeleteRevestimento':
       a.revestimentoIds = str(c.revestimentoId);
       break;
+    // ESCADA (0.129.0): só a COPIADA do tipo se recusa na cópia — a recusa confere; a própria do andar segue editável.
+    case 'SetEscadaProps':
+    case 'MoveEscadaVertex':
+    case 'DeleteEscada':
+      a.escadaIds = str(c.escadaId);
+      break;
     case 'NameSpace':
       a.spaceIds = str(c.spaceId);
       break;
@@ -7306,6 +7316,7 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
       else if (f === 'opening') a.openingIds = str(c.id);
       else if (f === 'structural') a.structuralIds = str(c.id);
       else if (f === 'roof') a.aguaIds = str(c.id);
+      else if (f === 'stair') a.escadaIds = str(c.id);
       break;
     }
     default:
@@ -7365,7 +7376,7 @@ function tocouArquiteturaDeTipo(model: BlueprintModel, next: BlueprintModel, dif
       paredesDoTipo.add(w.id);
     }
     for (const o of m.openings) if (ids.has(o.id) && paredesDoTipo.has(o.wallId)) return true;
-    for (const x of [...m.structures, ...(m.roofs ?? []), ...m.labels, ...(m.guardaCorpos ?? []), ...(m.revestimentos ?? [])]) if (ids.has(x.id) && tipos.has(x.levelId)) return true;
+    for (const x of [...m.structures, ...(m.roofs ?? []), ...m.labels, ...(m.guardaCorpos ?? []), ...(m.revestimentos ?? []), ...(m.stairs ?? [])]) if (ids.has(x.id) && tipos.has(x.levelId)) return true;
     // O separador do tipo também se copia (07/12/2026) — mover a ponta dele não toca etiqueta nem parede.
     for (const x of m.boundaries) if (x.kind === 'DIVISA' && ids.has(x.id) && tipos.has(x.levelId)) return true;
   }
@@ -7436,6 +7447,12 @@ function recusarEdicaoEmPavimentoVinculado(model: BlueprintModel, command: Comma
     ...al.guardaCorpoIds.map((id) => nivelDe((model.guardaCorpos ?? []).find((g) => g.id === id)?.levelId)),
     ...al.revestimentoIds.map((id) => nivelDe((model.revestimentos ?? []).find((r) => r.id === id)?.levelId)),
     ...al.spaceIds.map((id) => nivelDe(model.spaces.find((x) => x.id === id)?.levelId)),
+    ...al.escadaIds.map((id) => {
+      const e = (model.stairs ?? []).find((x) => x.id === id);
+      const nivel = nivelDe(e?.levelId);
+      const copiada = nivel && (model.stairs ?? []).some((s) => s.levelId === nivel.tipoDeId && uidDaCopia(nivel.uid, s.uid) === e!.uid);
+      return copiada ? nivel : null;
+    }),
     ...al.boundaryIds.map((id) => {
       const b = model.boundaries.find((x) => x.id === id);
       return b?.kind === 'DIVISA' ? nivelDe(b.levelId) : null;
@@ -7938,6 +7955,27 @@ export function sincronizarPavimentosVinculados(next: BlueprintModel, diff: Diff
           ...(spaceUid ? { spaceUid: uidDaCopia(nivel.uid, spaceUid) } : {}),
         };
       });
+    }
+    // ESCADA (0.129.0, F4c-1 do gerador de escadas): "uma por andar" — a do tipo vai a cada cópia e sobe do piso dela ao
+    // de cima. Não se copia a que é única por natureza: a que declara outro destino (`ateLevelId`) e a de acesso
+    // (`desdeCotaMm`). Na cópia, a reconciliação só toca as DERIVADAS (uid de cópia de qualquer escada do tipo): a escada
+    // própria do andar fica; a derivada de uma escada que ganhou destino some.
+    if ((next.stairs ?? []).length > 0) {
+      const derivadas = new Set(next.stairs!.filter((e) => e.levelId === tipo.id).map((e) => uidDaCopia(nivel.uid, e.uid)));
+      next.stairs = sincronizarLista(
+        next.stairs!,
+        'esc',
+        (e) => {
+          const { id: _i, uid: _u, levelId: _l, ...resto } = e;
+          return {
+            ...resto,
+            pontos: e.pontos.map((p) => ({ ...p })),
+            ...(e.parametros ? { parametros: { ...e.parametros } } : {}),
+            ...(e.materiais ? { materiais: { ...e.materiais } } : {}),
+          };
+        },
+        (e) => (e.levelId === tipo.id ? e.ateLevelId == null && e.desdeCotaMm === undefined : derivadas.has(e.uid)),
+      );
     }
     // ── INSTALAÇÕES (0.106.0, prédio automático PA1): só com o tipo marcado (`copiaInstalacoes`) ──
     if (tipo.copiaInstalacoes && comInstalacoes) sincronizarInstalacoesDaCopia(next, tipo, nivel, dePara, sincronizarLista, tocar, diff);

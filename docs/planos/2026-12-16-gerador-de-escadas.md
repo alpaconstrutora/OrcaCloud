@@ -268,3 +268,15 @@ Exemplo para o teste:
     (a folga de 15 cm da escada contra a parede de dentro do núcleo; o poço de 10 cm entre os lances). O trecho livre
     dobra as quinas: na casa, um guarda-corpo em L — sobre o lance que sai de baixo e o lado dele junto da chegada.
     A regra F27-D3 (nada no 1º da casa de 3) sai sozinha da escada empilhada.
+- **F4c — o prédio, em duas partes.** O usuário decidiu (16/12): **uma escada por andar**, e o gerador é GENÉRICO
+  (qualquer projeto, não o Garden). F4c-1 é o kernel; F4c-2, o prédio automático usando o gerador.
+- **F4c-1 — escada nas cópias vivas (kernel 0.129.0).** Decisões:
+  - `sincronizarPavimentosVinculados` copia a escada do TIPO a cada cópia viva, como a parede: cada andar ganha a sua,
+    do piso dele ao de cima. Editar ou mover a do tipo propaga com os mesmos ids.
+  - Não se copia a escada única por natureza: a que declara outro destino (`ateLevelId`) e a de acesso
+    (`desdeCotaMm`). Ganhar o destino depois apaga as cópias; perder, devolve.
+  - Na cópia, a reconciliação só toca as escadas DERIVADAS (uid de cópia de uma escada do tipo). A escada própria do
+    andar fica e segue editável; a derivada recusa edição (`LEVEL_LINKED`: "edite o tipo").
+  - `DeleteEscada` no tipo leva as cópias junto (depois de apagada, a sincronização não as reconheceria mais).
+  - Prova: antes do bump, goldens, marcos (casa e os 4 prédios), plantaApi e pavimento tipo passaram sem mudança
+    (10 arquivos, 61 testes); depois do bump, só hashes.

@@ -1,0 +1,93 @@
+/**
+ * PROTEÇÕES DA ESCADA (F4a do plano `docs/planos/2026-12-16-gerador-de-escadas.md`, 16/12/2026): uma função só para a
+ * tela "Gerar escada", a casa automática e o prédio — os corrimãos dos dois lados de cada LANCE (o segmento que é só
+ * patamar, a virada da U, fica sem: o corrimão dele atravessaria os lances) e o GUARDA-CORPO DO FURO no pavimento de
+ * cima, nos lados abertos: fora da parede de cima, fora da chegada (o último degrau) e fora da saída de outra escada.
+ */
+import { describe, expect, it } from 'vitest';
+import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
+import { protecoesDaEscada, sugerirGuardaCorpos } from '../utils/blueprintGuardaCorpo';
+
+function doisPavimentos(): { m: BlueprintModel; t: string; s: string } {
+  let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+  m = applyCommand(m, { type: 'AddLevel', name: 'Superior', elevationMm: 2920, defaultHeightMm: 2800 }).model;
+  return { m, t: m.levels[0].id, s: m.levels[1].id };
+}
+
+// U simétrica, largura 1,20: lance 1 em y = 0 (faixa −600…600), virada em x = 2840, lance 2 em y = 1300 (700…1900),
+// 10 cm entre os lances. Contorno: 0…3440 × −600…1900. Parte em (0, 0) e chega em (0, 1300).
+const U: Command = { type: 'AddEscada', levelId: '', pontos: [point(0, 0), point(2840, 0), point(2840, 1300), point(0, 1300)], larguraMm: 1200, comPatamares: true, rotulo: 'Escada' };
+const comU = (m: BlueprintModel, levelId: string, extra: Partial<Extract<Command, { type: 'AddEscada' }>> = {}) =>
+  applyCommand(m, { ...(U as Extract<Command, { type: 'AddEscada' }>), levelId, ...extra }).model;
+
+/** As paredes do núcleo no pavimento de cima: fundo, lateral e frente — a face em −600, 3440 e 1900. */
+function nucleoEmCima(m: BlueprintModel, s: string): BlueprintModel {
+  const w = (a: [number, number], b: [number, number]): Command => ({ type: 'AddWall', levelId: s, a: point(...a), b: point(...b), thicknessMm: 150, heightMm: 2800 });
+  return applyBatch(m, [w([-1000, -675], [3515, -675]), w([3515, -675], [3515, 1975]), w([3515, 1975], [-1000, 1975])]).model;
+}
+
+const guardas = (cs: Command[]) => cs.filter((c): c is Extract<Command, { type: 'AddGuardaCorpo' }> => c.type === 'AddGuardaCorpo' && c.tipo === 'GUARDA_CORPO');
+const corrimaos = (cs: Command[]) => cs.filter((c): c is Extract<Command, { type: 'AddGuardaCorpo' }> => c.type === 'AddGuardaCorpo' && c.tipo === 'CORRIMAO');
+
+describe('proteções da escada · corrimãos', () => {
+  it('U com patamar: dois lados de cada LANCE, nada no segmento da virada', () => {
+    const { m: m0, t } = doisPavimentos();
+    const m = comU(m0, t);
+    const c = corrimaos(protecoesDaEscada(m, m.stairs[0].id));
+    expect(c).toHaveLength(4);
+    // Nenhum corrimão ao longo de x = 2840 ± 600 (a virada corre em y).
+    expect(c.every((x) => x.pontos[0].x !== x.pontos[1].x)).toBe(true);
+    expect(c.every((x) => x.levelId === t)).toBe(true);
+  });
+
+  it('a sugestão de guarda-corpos do pavimento segue a mesma regra (U com patamar: 4); a U antiga, sem patamar, fica como era (6)', () => {
+    const { m: m0, t } = doisPavimentos();
+    const comPatamar = comU(m0, t);
+    expect(sugerirGuardaCorpos(comPatamar, t).sugestoes.filter((x) => x.origem === 'ESCADA')).toHaveLength(4);
+    const antiga = comU(m0, t, { comPatamares: undefined });
+    expect(sugerirGuardaCorpos(antiga, t).sugestoes.filter((x) => x.origem === 'ESCADA')).toHaveLength(6);
+  });
+});
+
+describe('proteções da escada · guarda-corpo do furo (no pavimento de cima)', () => {
+  it('no núcleo: só a borda aberta da frente, sem a chegada — o lance que sai de baixo e o vão entre os lances', () => {
+    const { m: m0, t, s } = doisPavimentos();
+    const m = nucleoEmCima(comU(m0, t), s);
+    const g = guardas(protecoesDaEscada(m, m.stairs[0].id));
+    expect(g).toHaveLength(1);
+    expect(g[0].levelId).toBe(s);
+    expect(g[0].rotulo).toBe('Escada · guarda-corpo do furo');
+    // Em x = 0, de y = −600 até o começo da chegada (1300 − 600 = 700): 1,30 m (largura + vão).
+    const [a, b] = g[0].pontos;
+    expect(a.x).toBe(0);
+    expect(b.x).toBe(0);
+    expect([Math.min(a.y, b.y), Math.max(a.y, b.y)]).toEqual([-600, 700]);
+  });
+
+  it('escada reta solta no salão: os dois lados e a partida; a chegada fica aberta', () => {
+    const { m: m0, t, s } = doisPavimentos();
+    const m = applyCommand(m0, { type: 'AddEscada', levelId: t, pontos: [point(0, 0), point(4500, 0)], larguraMm: 1200 }).model;
+    const g = guardas(protecoesDaEscada(m, m.stairs[0].id));
+    expect(g.every((x) => x.levelId === s)).toBe(true);
+    const total = g.reduce((acc, x) => acc + Math.hypot(x.pontos[1].x - x.pontos[0].x, x.pontos[1].y - x.pontos[0].y), 0);
+    // 4,50 + 4,50 + 1,20 (a partida); a chegada (x = 4500) sem guarda.
+    expect(total).toBeCloseTo(10200, -1);
+    expect(g.some((x) => x.pontos.every((p) => p.x === 4500))).toBe(false);
+  });
+
+  it('a escada que sai do pavimento de cima pela mesma caixa (casa de 3): nada de guarda-corpo ali', () => {
+    const { m: m0, t, s } = doisPavimentos();
+    let m = applyCommand(m0, { type: 'AddLevel', name: '2º', elevationMm: 5840, defaultHeightMm: 2800 }).model;
+    m = nucleoEmCima(comU(comU(m, t), s), s);
+    const deBaixo = m.stairs.find((e) => e.levelId === t)!;
+    expect(guardas(protecoesDaEscada(m, deBaixo.id))).toEqual([]);
+  });
+
+  it('não repete o que já existe', () => {
+    const { m: m0, t, s } = doisPavimentos();
+    const m = nucleoEmCima(comU(m0, t), s);
+    const primeira = protecoesDaEscada(m, m.stairs[0].id);
+    const depois = applyBatch(m, primeira).model;
+    expect(protecoesDaEscada(depois, depois.stairs[0].id)).toEqual([]);
+  });
+});

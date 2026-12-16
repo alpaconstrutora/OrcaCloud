@@ -61,6 +61,12 @@ export interface PedidoDeEscada {
   protecao?: ProtecaoDaEscada;
   /** Semente + regras da organização/município. Ausente = só a semente. */
   regras?: readonly Regra[];
+  /**
+   * A caixa é um AMBIENTE ou um NÚCLEO (F4a, 16/12/2026): reserva dentro dela piso livre da largura da escada antes do
+   * 1º degrau e depois do último — sem isso a partida e a chegada encostam na parede. Ausente = a caixa é só a escada
+   * (os dois cantos da tela: quem desenha decide onde fica o acesso).
+   */
+  comAcesso?: boolean;
 }
 
 export type FormaDaEscada = 'RETA' | 'L' | 'U';
@@ -111,13 +117,16 @@ interface Desenho {
   by: number;
 }
 
-/** O eixo de cada forma com lances de `(k − 1) × P` — ver o cabeçalho. `w` par: o eixo fica em mm inteiro. */
-function desenhar(forma: FormaDaEscada, lances: number[], P: number, w: number): Desenho {
+/**
+ * O eixo de cada forma com lances de `(k − 1) × P` — ver o cabeçalho. `w` par: o eixo fica em mm inteiro. `a` = o
+ * acesso (piso livre antes da partida e depois da chegada, dentro da caixa); 0 = a caixa é só a escada.
+ */
+function desenhar(forma: FormaDaEscada, lances: number[], P: number, w: number, a = 0): Desenho {
   const runs = lances.map((k) => (k - 1) * P);
   const h = w / 2;
   if (forma === 'RETA') {
-    const pontos: Point[] = [point(0, h)];
-    let x = 0;
+    const pontos: Point[] = [point(a, h)];
+    let x = a;
     runs.forEach((r, i) => {
       x += r;
       if (i < runs.length - 1) {
@@ -127,20 +136,21 @@ function desenhar(forma: FormaDaEscada, lances: number[], P: number, w: number):
       }
     });
     pontos.push(point(x, h));
-    return { forma, lances, pontos, bx: x, by: w };
+    return { forma, lances, pontos, bx: x + a, by: w };
   }
   const [r1, r2] = runs;
   if (forma === 'L') {
-    return { forma, lances, pontos: [point(0, h), point(r1 + h, h), point(r1 + h, w + r2)], bx: r1 + w, by: w + r2 };
+    return { forma, lances, pontos: [point(a, h), point(a + r1 + h, h), point(a + r1 + h, w + r2)], bx: a + r1 + w, by: w + r2 + a };
   }
-  // U: o 2º lance volta; se for mais longo que o 1º, a forma inteira anda para caber a partir do 0.
-  const desloca = Math.max(0, r2 - r1);
+  // U: o 2º lance volta; se for mais longo que o 1º, a forma inteira anda para caber a partir do 0. Partida e chegada
+  // ficam do mesmo lado: uma faixa de acesso serve as duas.
+  const desloca = a + Math.max(0, r2 - r1);
   const y2 = h + w + VAO_ENTRE_LANCES_MM;
   return {
     forma,
     lances,
     pontos: [point(desloca, h), point(desloca + r1 + h, h), point(desloca + r1 + h, y2), point(desloca + r1 - r2, y2)],
-    bx: Math.max(r1, r2) + w,
+    bx: a + Math.max(r1, r2) + w,
     by: 2 * w + VAO_ENTRE_LANCES_MM,
   };
 }
@@ -253,7 +263,7 @@ export function gerarEscadas(model: BlueprintModel, pedido: PedidoDeEscada): Res
         const referencias = forma === 'RETA' ? divisoes('RETA', n) : [divisoes(forma, n)[0]];
         for (let P = Math.ceil(BLONDEL_DA_BUSCA_MM.min - 2 * E); P <= Math.floor(BLONDEL_DA_BUSCA_MM.max - 2 * E); P++) {
           for (const ls of referencias) {
-            const d = desenhar(forma, ls, P, w);
+            const d = desenhar(forma, ls, P, w, pedido.comAcesso ? w : 0);
             if (!avaliarEscada(model, pedido, regras, d, noDesenho(d, VARIANTES[0], area), w, alvo)) continue;
             const chave = `${forma}|${ls.length}|${n}`;
             const item = aceitas.get(chave) ?? { forma, n, lances: ls.length, pisos: [] };
@@ -282,7 +292,7 @@ export function gerarEscadas(model: BlueprintModel, pedido: PedidoDeEscada): Res
       const candidatasDeDivisao = forma === 'RETA' ? [divisoes('RETA', n)[lances - 1]] : divisoes(forma, n);
       for (const v of VARIANTES) {
         for (const ls of candidatasDeDivisao) {
-          const d = desenhar(forma, ls, P, w);
+          const d = desenhar(forma, ls, P, w, pedido.comAcesso ? w : 0);
           if (!cabe(d, v, area)) continue;
           const pontos = noDesenho(d, v, area);
           const av = avaliarEscada(model, pedido, regras, d, pontos, w, Math.round(E));
@@ -406,13 +416,15 @@ export function areaDoAmbiente(anel: readonly Point[]): AreaDaEscada | null {
 
 /**
  * O duplo clique da tela: o ambiente sob o ponto vira a caixa — pela FACE das paredes (o anel do ambiente é o eixo
- * delas; a escada no eixo entraria meia parede). Sem ambiente ou ambiente não retangular: o motivo, para a tela dizer.
+ * delas; a escada no eixo entraria meia parede), COM ACESSO (piso livre na partida e na chegada). Sem ambiente ou
+ * ambiente não retangular: o motivo, para a tela dizer.
  */
-export function caixaDoAmbienteNoPonto(model: BlueprintModel, levelId: ObjectId, ponto: Point): { area: AreaDaEscada; titulo: string } | { motivo: string } {
+export function caixaDoAmbienteNoPonto(model: BlueprintModel, levelId: ObjectId, ponto: Point): { area: AreaDaEscada; titulo: string; comAcesso: true } | { motivo: string } {
   const amb = ambienteNoPonto(model.spaces.filter((s) => s.levelId === levelId), ponto);
   if (!amb) return { motivo: 'Nenhum ambiente nesse ponto. Marque a caixa da escada por dois cantos.' };
   const nome = amb.name || 'O ambiente';
   const area = areaDoAmbiente(anelInternoDoAmbiente(amb, model.walls.filter((w) => w.levelId === levelId)));
   if (!area) return { motivo: `${nome} não é retangular. Marque a caixa da escada por dois cantos.` };
-  return { area, titulo: nome };
+  // O cômodo inteiro: a escada deixa piso livre na partida e na chegada (`comAcesso`).
+  return { area, titulo: nome, comAcesso: true };
 }

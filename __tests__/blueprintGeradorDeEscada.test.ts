@@ -7,7 +7,7 @@
  * ⚠️ Valores calculados à mão no comentário de cada caso.
  */
 import { describe, expect, it } from 'vitest';
-import { applyBatch, applyCommand, emptyModel, medirEscada, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
+import { applyBatch, applyCommand, emptyModel, medirEscada, point, pointInPolygon, type BlueprintModel, type Command } from '../utils/blueprintKernel';
 import { areaDaCaixa, areaDoAmbiente, caixaDoAmbienteNoPonto, gerarEscadas, type AreaDaEscada } from '../utils/blueprintGeradorDeEscada';
 import { avaliarRegrasDaEscada, REGRAS_SEMENTE } from '../utils/blueprintRegras';
 import { larguraExigida } from '../utils/blueprintSaidasIncendio';
@@ -197,6 +197,8 @@ describe('gerador de escadas · a caixa pelo duplo clique no ambiente (F3)', () 
     expect('area' in r).toBe(true);
     if (!('area' in r)) return;
     expect(r.titulo).toBe('Caixa da escada');
+    // A caixa é o cômodo: a escada deixa piso livre na partida e na chegada (F4a).
+    expect(r.comAcesso).toBe(true);
     expect(mesmosCantos(cantos(r.area), [point(75, 75), point(3525, 75), point(3525, 2325), point(75, 2325)])).toBe(true);
   });
 
@@ -204,5 +206,38 @@ describe('gerador de escadas · a caixa pelo duplo clique no ambiente (F3)', () 
     const { model, terreo } = sala();
     const r = caixaDoAmbienteNoPonto(model, terreo, point(9000, 9000));
     expect('motivo' in r && r.motivo).toMatch(/Nenhum ambiente/);
+  });
+});
+
+describe('gerador de escadas · acesso na partida e na chegada (F4a)', () => {
+  // A caixa que é um AMBIENTE (ou o núcleo da casa) precisa de piso livre antes do 1º degrau e depois do último: sem
+  // isso a U encostava a partida e a chegada na parede (conferência de 16/12: dava para chegar só atravessando a parede).
+  const { model, terreo } = doisPavimentos(3000);
+  const caixa = area(4600, 2400);
+  const r = gerarEscadas(model, { levelId: terreo, area: caixa, comAcesso: true });
+
+  it('há escada, e diante da partida e depois da chegada sobra uma faixa livre da largura, dentro da caixa', () => {
+    expect(r.candidatos.length).toBeGreaterThan(0);
+    for (const c of r.candidatos) {
+      const m = applyCommand(model, c.comando).model;
+      const contorno = medirEscada(m, m.stairs[0]).contorno;
+      const ps = c.comando.pontos;
+      const fora = (de: { x: number; y: number }, para: { x: number; y: number }) => {
+        const L = Math.hypot(para.x - de.x, para.y - de.y);
+        return point(Math.round(para.x + ((para.x - de.x) / L) * (c.larguraMm - 20)), Math.round(para.y + ((para.y - de.y) / L) * (c.larguraMm - 20)));
+      };
+      for (const q of [fora(ps[1], ps[0]), fora(ps[ps.length - 2], ps[ps.length - 1])]) {
+        expect(cabe([q], caixa), `${c.forma} ${JSON.stringify(q)} na caixa`).toBe(true);
+        expect(pointInPolygon(contorno, q), `${c.forma} ${JSON.stringify(q)} fora da escada`).toBe(false);
+      }
+    }
+  });
+
+  it('a mesma caixa sem acesso (os dois cantos): a escada pode ocupá-la inteira, como no plano', () => {
+    const sem = gerarEscadas(model, { levelId: terreo, area: area(3500, 2500), protecao: 'NE' });
+    const com = gerarEscadas(model, { levelId: terreo, area: area(3500, 2500), protecao: 'NE', comAcesso: true });
+    expect(sem.candidatos.length).toBeGreaterThan(0);
+    expect(com.candidatos).toEqual([]);
+    expect(com.faltando).toMatch(/faltam/);
   });
 });

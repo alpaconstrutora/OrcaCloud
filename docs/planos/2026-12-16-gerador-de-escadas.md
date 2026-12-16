@@ -238,3 +238,18 @@ Exemplo para o teste:
     fora: saber o lado aberto pede as paredes em volta, e a sugestão de guarda-corpo (Arquitetura › Guarda-corpos)
     já cobre a borda livre de laje.
   - O centro provisório da caixa girada (ângulo não múltiplo de 90°) não era mm inteiro e o kernel recusava: corrigido.
+- **F4 — consolidação, em três PRs.** F4a: proteções da escada (uma função para a tela, a casa e o prédio). F4b: a
+  casa automática gera a escada pelo gerador (o núcleo cresce se preciso). F4c: o prédio (pavimento tipo, ortogonal,
+  garagem).
+- **F4a — `protecoesDaEscada`** (`blueprintGuardaCorpo.ts`), chamada no Aplicar. Decisões:
+  - **Corrimão só nos lances:** o segmento do eixo coberto inteiro por patamar (o meio da U) não ganha corrimão
+    (antes a U recebia 6, dois correndo ao longo da virada). Vale também para `sugerirGuardaCorpos`.
+  - **Guarda-corpo do furo** no pavimento de chegada: o contorno da escada (fecho convexo), amostrado a cada 5 cm;
+    trecho livre = sem parede PARALELA por cima (a perpendicular não rouba a ponta), fora da faixa de chegada e fora
+    de outra escada empilhada naquele pavimento. Escada de acesso (sem chegada) não ganha.
+  - **Acesso na partida e na chegada:** a caixa vinda de um AMBIENTE (duplo clique) reserva uma faixa livre da
+    largura da escada antes da partida e depois da chegada. Sem ela, a U encostava a partida e a chegada na parede, e
+    os guarda-corpos dividiam o ambiente de cima em dois (achado na conferência). A caixa por dois cantos continua
+    sem faixa: quem desenha a caixa decide o espaço.
+  - Conferência: sala 4,80 × 2,40 m dá a U 9 + 9, 4 corrimãos e 3 guarda-corpos no furo. Em cima, o ambiente fica um
+    só (a chegada aberta liga o furo ao resto).

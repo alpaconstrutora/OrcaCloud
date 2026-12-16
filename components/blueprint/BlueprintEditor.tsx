@@ -1560,7 +1560,7 @@ interface Props {
    * mapa escolhido em "Buscar por cidade" (`null` = abrir a lista). Ausente, o
    * painel não oferece o atalho. Quem monta decide para onde ir e como voltar.
    */
-  onAbrirMapaRegulatorio?: (mapaId: string | null) => void;
+  onAbrirMapaRegulatorio?: (mapaId: string | null, subAba?: 'mapas' | 'legislacao') => void;
   /** "Abrir no orçamento" (F3b dos 5 níveis): quem monta carrega o orçamento de destino; ausente, o painel não oferece. */
   onAbrirOrcamento?: (orcamentoId: string) => void;
 }
@@ -3430,23 +3430,6 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   useEffect(() => {
     recarregarRegras();
   }, [recarregarRegras]);
-  const regrasDaOrganizacao = useMemo(() => conjuntosDeRegras.flatMap((c) => c.regras), [conjuntosDeRegras]);
-  const NOME_DO_CONJUNTO_DA_ORG = 'Regras da organização';
-  const salvarRegraDaOrganizacao = orgId
-    ? async (regra: Regra) => {
-        const atual = conjuntosDeRegras.find((c) => c.nome === NOME_DO_CONJUNTO_DA_ORG && c.organizationId === orgId);
-        await blueprintRuleSetService.save(orgId, NOME_DO_CONJUNTO_DA_ORG, [...(atual?.regras ?? []), regra]);
-        recarregarRegras();
-      }
-    : null;
-  const removerRegraDaOrganizacao = orgId
-    ? async (regraId: string) => {
-        const dono = conjuntosDeRegras.find((c) => c.regras.some((r) => r.id === regraId));
-        if (!dono) return;
-        await blueprintRuleSetService.save(dono.organizationId, dono.nome, dono.regras.filter((r) => r.id !== regraId), { municipio: dono.municipio, leiReferencia: dono.leiReferencia });
-        recarregarRegras();
-      }
-    : null;
 
   /**
    * Empreendimentos do CONTEXTO DO TOPO — para a zona urbanística e para o
@@ -15353,15 +15336,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           <div>
             <TelaLegislacao
               resultados={resultadosDeRegras}
-              regrasDaOrganizacao={regrasDaOrganizacao}
+              conjuntosDaOrganizacao={conjuntosDeRegras}
               lugar={lugar}
               nomeDoPavimento={(id) => (id ? editor.model.levels.find((l) => l.id === id)?.name ?? '—' : '—')}
               onSelecionar={(id) => {
                 selecionarEAbrir([id]);
                 setTelaAberta(null);
               }}
-              onSalvarRegra={regrasIndisponiveis ? null : salvarRegraDaOrganizacao}
-              onRemoverRegra={regrasIndisponiveis ? null : removerRegraDaOrganizacao}
+              onEditarNoMapaRegulatorio={onAbrirMapaRegulatorio ? () => void sairDoEditor(() => onAbrirMapaRegulatorio(null, 'legislacao')) : undefined}
               avisoDePersistencia={regrasIndisponiveis ? 'Catálogo de regras indisponível (migration ausente ou sem permissão).' : null}
               conferencia={conferenciaDoPrograma}
               onAbrirPrograma={() => setTelaAberta('programa')}

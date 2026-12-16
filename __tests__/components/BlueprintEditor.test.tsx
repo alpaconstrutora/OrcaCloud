@@ -2225,7 +2225,7 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(screen.getByLabelText('Tipo da faixa restrita a desenhar')).toHaveTextContent(/APP \(Código Florestal\) · 30 m/);
   });
 
-  it('legislação (E3.2): a tela lista violadas/conformes/não avaliadas por fonte, filtra, o clique leva ao ambiente; a aba Regras mostra a semente e valida a regra nova', async () => {
+  it('legislação (E3.2): a tela lista violadas/conformes/não avaliadas por fonte, filtra, o clique leva ao ambiente; a aba Regras mostra a semente, só leitura (F5b: a regra nova nasce no Mapa Regulatório)', async () => {
     const k = await import('../../utils/blueprintKernel');
     const nivel = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2600 });
     const t = nivel.model.levels[0].id;
@@ -2267,16 +2267,13 @@ describe('BlueprintEditor · quantitativos', () => {
     await user.click(within(tela).getByText(/^Porta 0,70 m$/));
     expect(screen.queryByRole('heading', { level: 1, name: /verificar legislação/i })).toBeNull();
     expect(await screen.findByText(/^Abertura selecionada$/i)).toBeInTheDocument();
-    // Aba Regras: a semente está lá; a regra nova é validada antes de salvar.
+    // Aba Regras: a semente está lá, com o Vale para; o formulário de regra nova saiu (F5b — mora no Mapa Regulatório).
     await user.click(botaoLegislacao());
     const tela2 = (await screen.findByRole('heading', { level: 1, name: /verificar legislação/i })).closest('[data-tela="legislacao"]') as HTMLElement;
     await user.click(within(tela2).getByRole('tab', { name: /^Regras/ }));
     expect(within(tela2).getAllByText(/Código de obras genérico \(semente\)/).length).toBeGreaterThan(5);
-    const nova = within(tela2).getByTestId('nova-regra');
-    await user.type(within(nova).getByLabelText('Nome da regra'), 'Dormitório 9 m²');
-    await user.type(within(nova).getByLabelText('Expressão da regra'), 'largura >= 9');
-    expect(nova).toHaveTextContent(/variável "largura" não existe no escopo Ambiente/);
-    expect(within(nova).getByRole('button', { name: /adicionar regra/i })).toBeDisabled();
+    expect(within(tela2).getAllByText('Brasil').length).toBeGreaterThan(5);
+    expect(within(tela2).queryByTestId('nova-regra')).toBeNull();
   });
 
   it('envelope 3D (E3.3): Dados do lote mostra o envelope por pavimento com "cabe?"; a Legislação acusa o pavimento fora do envelope; o menu 3D tem o toggle', async () => {

@@ -15,6 +15,11 @@ import { regulatoryMapService } from '../../services/regulatoryMapService';
 import { RegulatoryMapWithCity, RegulatoryMapStatus } from '../../types';
 import RegulatoryMapForm from './RegulatoryMapForm';
 import RegulatoryMapDetail from './RegulatoryMapDetail';
+import LegislacaoDoMapa from './LegislacaoDoMapa';
+import { TabsBar } from '../ui/TabsBar';
+
+/** F5b (16/12/2026): Mapas · Legislação — a legislação de cada lugar mora aqui, ao lado dos mapas. */
+export type SubAbaDoMapaRegulatorio = 'mapas' | 'legislacao';
 
 interface Props {
     activeOrganizationId: string | null;
@@ -24,6 +29,9 @@ interface Props {
     /** Abrir direto o detalhe deste mapa (atalho do editor da Planta). Consumido uma vez: avisa por `onMapaAberto`. */
     abrirMapaId?: string | null;
     onMapaAberto?: () => void;
+    /** Abrir direto numa sub-aba (atalho do editor: "Editar no Mapa Regulatório"). Consumido uma vez: avisa por `onSubAbaAberta`. */
+    abrirSubAba?: SubAbaDoMapaRegulatorio | null;
+    onSubAbaAberta?: () => void;
     /** Veio do editor de uma planta: o "Voltar" (lista e detalhe) devolve a ela. */
     onVoltarParaPlanta?: (() => void) | null;
 }
@@ -96,7 +104,7 @@ function renderMapCell(key: string, item: RegulatoryMapWithCity): React.ReactNod
     }
 }
 
-export const RegulatoryMapModule: React.FC<Props> = ({ activeOrganizationId, tabsSlot, abrirMapaId, onMapaAberto, onVoltarParaPlanta }) => {
+export const RegulatoryMapModule: React.FC<Props> = ({ activeOrganizationId, tabsSlot, abrirMapaId, onMapaAberto, abrirSubAba, onSubAbaAberta, onVoltarParaPlanta }) => {
     const isAllOrgs = !activeOrganizationId || activeOrganizationId === 'all' || activeOrganizationId === 'TODAS';
     const orgIdParam = isAllOrgs ? undefined : activeOrganizationId as string;
 
@@ -109,6 +117,23 @@ export const RegulatoryMapModule: React.FC<Props> = ({ activeOrganizationId, tab
     const [isFormOpen, setIsFormOpen] = React.useState(false);
     const [editing, setEditing] = React.useState<RegulatoryMapWithCity | null>(null);
     const confirm = useConfirm();
+    const [subAba, setSubAba] = usePersistedState<SubAbaDoMapaRegulatorio>('regulatoryMap:subAba', 'mapas');
+    const [novaRegraAberta, setNovaRegraAberta] = React.useState(false);
+    React.useEffect(() => {
+        if (!abrirSubAba) return;
+        setSubAba(abrirSubAba);
+        onSubAbaAberta?.();
+    }, [abrirSubAba, onSubAbaAberta, setSubAba]);
+    const subAbas = (
+        <TabsBar<SubAbaDoMapaRegulatorio>
+            nivel={2}
+            bare
+            rotulo="Mapa Regulatório"
+            tabs={[{ id: 'mapas', label: 'Mapas', badge: items.length }, { id: 'legislacao', label: 'Legislação' }]}
+            value={subAba}
+            onChange={setSubAba}
+        />
+    );
     const { localToast, showToast } = useToast();
 
     const load = React.useCallback(async () => {
@@ -236,17 +261,31 @@ export const RegulatoryMapModule: React.FC<Props> = ({ activeOrganizationId, tab
                         Cadastre o mapa regulatório de cada cidade uma vez; os empreendimentos importam as zonas aplicáveis.
                     </p>
                 </div>
-                <button
-                    onClick={() => { setEditing(null); setIsFormOpen(true); }}
-                    title="Novo mapa regulatório"
-                    className="flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95 shrink-0"
-                >
-                    <Plus className="w-[15px] h-[15px]" /> Novo mapa
-                </button>
+                {subAba === 'legislacao' ? (
+                    <button
+                        onClick={() => setNovaRegraAberta(true)}
+                        title="Nova regra da organização"
+                        className="flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95 shrink-0"
+                    >
+                        <Plus className="w-[15px] h-[15px]" /> Nova regra
+                    </button>
+                ) : (
+                    <button
+                        onClick={() => { setEditing(null); setIsFormOpen(true); }}
+                        title="Novo mapa regulatório"
+                        className="flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95 shrink-0"
+                    >
+                        <Plus className="w-[15px] h-[15px]" /> Novo mapa
+                    </button>
+                )}
             </div>
             </div>
 
             {tabsSlot}
+
+            {subAba === 'legislacao' ? (
+                <LegislacaoDoMapa organizationId={orgIdParam ?? null} subAbas={subAbas} novaRegraAberta={novaRegraAberta} onFecharNovaRegra={() => setNovaRegraAberta(false)} />
+            ) : (<>
 
             {/* mb-3 — §20.1: entre KPIs e a toolbar acoplada o respiro é 12px (mesma
                 tarefa), não os 24px do space-y-6 que separa título de cromo. */}
@@ -266,6 +305,7 @@ export const RegulatoryMapModule: React.FC<Props> = ({ activeOrganizationId, tab
             <div className="flex flex-wrap gap-2.5 items-center">
                 {/* min-w-0: sem isso o flex-1 não encolhe abaixo do placeholder e a linha
                     estoura quando os grupos da direita entram ao lado. */}
+                {subAbas}
                 <div className="relative flex-[1_1_16rem] min-w-0">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                     <input
@@ -377,6 +417,7 @@ export const RegulatoryMapModule: React.FC<Props> = ({ activeOrganizationId, tab
                 );
             })()}
             </div>
+            </>)}
 
             {isFormOpen && (
                 <RegulatoryMapForm

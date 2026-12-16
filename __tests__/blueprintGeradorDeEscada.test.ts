@@ -6,13 +6,19 @@
  *
  * ⚠️ Valores calculados à mão no comentário de cada caso.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, medirEscada, point, pointInPolygon, type BlueprintModel, type Command } from '../utils/blueprintKernel';
 import { areaDaCaixa, areaDoAmbiente, caixaDoAmbienteNoPonto, copiaDaEscada, escadaNaCaixa, gerarEscadas, type AreaDaEscada } from '../utils/blueprintGeradorDeEscada';
 import { avaliarRegrasDaEscada, regrasDoLugar } from '../utils/blueprintRegras';
 
 /** F5 (16/12/2026): o exemplo do plano é uma planta de Minas — IT 08 + NBR 9050 (sem lugar, só a semente). */
 const REGRAS_MG = regrasDoLugar({ cidade: null, uf: 'MG' });
+
+// Cada `gerarEscadas` percorre larguras × formas × espelhos × pisadas e confere as regras de cada desenho: 0,2–0,3 s por
+// chamada nesta máquina (medido 16/12/2026). A CI, com 4 partes de testes disputando a CPU, roda 5–8× mais devagar —
+// "1,20 m em BH e em Cambuí" (3 gerações completas, nada cabe) levou 4,0 s no PR #1156 e 6,2 s no main, passando dos 5 s
+// do padrão. O prazo é do arquivo, não um teste lento escondido (o mesmo de `blueprintCasaAutomatica*.test.ts`).
+vi.setConfig({ testTimeout: 30_000 });
 import { larguraExigida } from '../utils/blueprintSaidasIncendio';
 
 function doisPavimentos(alturaMm: number): { model: BlueprintModel; terreo: string } {

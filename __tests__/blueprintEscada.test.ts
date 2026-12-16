@@ -33,6 +33,8 @@ import {
   parseCanonicalPayload,
   payloadDoHash,
   point,
+  polygonArea,
+  vaosDaEscadaNoPiso,
   type BlueprintModel,
   type Command,
   type Escada,
@@ -435,6 +437,42 @@ describe('escada · 5. o FURO sai na laje certa', () => {
       to: point(2300, 0),
     }).model;
     expect(furosDaEscada(menor)[0].areaMm2).toBe(2_760_000);
+  });
+});
+
+describe('escada · 5b. o VÃO no piso do pavimento (a laje fina do 3D, sem laje estrutural)', () => {
+  // 16/12/2026: sem LAJE estrutural, o 3D desenha o piso de cada pavimento inteiro no contorno do nível — e o piso do
+  // Pavimento 1 cobria o 2º lance da escada. O vão segue a MESMA conta de `furosDaEscada`: o piso cuja cota fica acima
+  // da partida e até a chegada.
+  const anel = [point(-1000, -1000), point(6000, -1000), point(6000, 2000), point(-1000, 2000)];
+  const comEscada = () => {
+    const { model, terreo, pav1 } = doisPavimentos();
+    const r = applyCommand(model, { type: 'AddEscada', levelId: terreo, pontos: [point(0, 0), point(4600, 0)], larguraMm: 1200 });
+    return { model: r.model, terreo, pav1 };
+  };
+
+  it('fura o piso do pavimento de CHEGADA com a pegada da escada, e não o de partida', () => {
+    const { model, terreo, pav1 } = comEscada();
+    const vaos = vaosDaEscadaNoPiso(model, pav1, anel);
+    expect(vaos).toHaveLength(1);
+    // 4600 × 1200, como o furo da laje de teto.
+    expect(Math.round(Math.abs(polygonArea(vaos[0])))).toBe(5_520_000);
+    expect(vaosDaEscadaNoPiso(model, terreo, anel)).toEqual([]);
+  });
+
+  it('o vão fica dentro do contorno do piso (recortado)', () => {
+    const { model, pav1 } = comEscada();
+    // O piso acaba em x = 2300: metade da escada fica fora dele.
+    const meio = [point(-1000, -1000), point(2300, -1000), point(2300, 2000), point(-1000, 2000)];
+    const [v] = vaosDaEscadaNoPiso(model, pav1, meio);
+    expect(Math.round(Math.abs(polygonArea(v)))).toBe(2_760_000);
+  });
+
+  it('a escada de ACESSO não fura piso nenhum (liga o terreno ao piso)', () => {
+    const { model, terreo, pav1 } = doisPavimentos();
+    const r = applyCommand(model, { type: 'AddEscada', levelId: terreo, pontos: [point(0, 0), point(0, 2240)], larguraMm: 1200, desdeCotaMm: -800 });
+    expect(vaosDaEscadaNoPiso(r.model, terreo, anel)).toEqual([]);
+    expect(vaosDaEscadaNoPiso(r.model, pav1, anel)).toEqual([]);
   });
 });
 

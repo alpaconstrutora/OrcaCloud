@@ -589,12 +589,9 @@ export function furosDaEscada(model: BlueprintModel): FuroDaEscada[] {
 
   const saida: FuroDaEscada[] = [];
   for (const escada of model.stairs ?? []) {
-    // A escada de acesso (0.103.0) fica no terreno: não atravessa laje.
-    if (ehEscadaDeAcesso(escada)) continue;
-    const partida = cotaDoNivel(escada.levelId);
-    if (partida === null) continue;
-    // O topo é o piso ACABADO de cima (0.128.0): o lance começa no piso acabado da partida (`baseDaEscadaMm`).
-    const chegada = partida + baseDaEscadaMm(model, escada) + desnivelDaEscada(model, escada);
+    const trecho = trechoVerticalDaEscada(model, escada);
+    if (!trecho) continue;
+    const { partida, chegada } = trecho;
     const pegada = contornoDaEscada(escada);
     if (pegada.length < 3) continue;
 
@@ -611,6 +608,39 @@ export function furosDaEscada(model: BlueprintModel): FuroDaEscada[] {
 
       saida.push({ escadaId: escada.id, structuralId: laje.id, areaMm2, contorno });
     }
+  }
+  return saida;
+}
+
+/**
+ * De que cota a que cota (absolutas) a escada sobe — a conta que decide o que ela atravessa. A escada de acesso
+ * (0.103.0) fica no terreno e não atravessa nada: `null`. O topo é o piso ACABADO de cima (0.128.0): o lance começa no
+ * piso acabado da partida (`baseDaEscadaMm`).
+ */
+function trechoVerticalDaEscada(model: BlueprintModel, escada: Escada): { partida: number; chegada: number } | null {
+  if (ehEscadaDeAcesso(escada)) return null;
+  const partida = model.levels.find((l) => l.id === escada.levelId)?.elevationMm;
+  if (partida === undefined) return null;
+  return { partida, chegada: partida + baseDaEscadaMm(model, escada) + desnivelDaEscada(model, escada) };
+}
+
+/**
+ * O VÃO das escadas no PISO de um pavimento (16/12/2026), recortado pelo contorno `anel` desse piso. É o furo da laje
+ * fina que o 3D desenha no contorno do nível quando a planta não tem LAJE estrutural — sem ele, o piso do Pavimento 1
+ * cobria o 2º lance da escada. A MESMA regra de `furosDaEscada`: fura o piso cuja cota fica acima da partida e até a
+ * chegada; o piso de partida, a escada apoia nele.
+ */
+export function vaosDaEscadaNoPiso(model: BlueprintModel, levelId: ObjectId, anel: readonly Point[]): Point[][] {
+  const cota = model.levels.find((l) => l.id === levelId)?.elevationMm;
+  if (cota === undefined || anel.length < 3) return [];
+  const saida: Point[][] = [];
+  for (const escada of model.stairs ?? []) {
+    const trecho = trechoVerticalDaEscada(model, escada);
+    if (!trecho || cota <= trecho.partida || cota > trecho.chegada) continue;
+    const pegada = contornoDaEscada(escada);
+    if (pegada.length < 3) continue;
+    const vao = recorteComum(pegada, [...anel]);
+    if (vao.length >= 3 && Math.abs(polygonArea(vao)) > 0) saida.push(vao);
   }
   return saida;
 }

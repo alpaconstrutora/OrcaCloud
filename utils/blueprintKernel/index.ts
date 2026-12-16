@@ -53,6 +53,7 @@ export {
   ehEscadaDeAcesso,
   fatiasDaEscada,
   furosDaEscada,
+  vaosDaEscadaNoPiso,
   medirEscada,
   nivelDeChegada,
   pavimentosDaEscada,

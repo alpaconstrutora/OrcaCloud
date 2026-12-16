@@ -23,6 +23,7 @@ import {
   ehConjunto,
   contornoDaAguaEm3d,
   contornoExternoDoNivel,
+  vaosDaEscadaNoPiso,
   cotasDeLigacao,
   DEFAULT_TOLERANCE_MM,
   FORMA_ESTRUTURAL,
@@ -831,10 +832,12 @@ function shapeDoAnel(anel: { x: number; y: number }[]) {
   return shape;
 }
 
-/** Laje fina no contorno externo do nível. */
-function geometriaDaLaje(anel: { x: number; y: number }[]) {
+/** Laje fina no contorno externo do nível, com os `furos` (o vão das escadas — 16/12/2026). */
+function geometriaDaLaje(anel: { x: number; y: number }[], furos: { x: number; y: number }[][] = []) {
   if (anel.length < 3) return null;
-  const geom = new THREE.ExtrudeGeometry(shapeDoAnel(anel), {
+  const shape = shapeDoAnel(anel);
+  for (const f of furos) shape.holes.push(shapeDoAnel(f));
+  const geom = new THREE.ExtrudeGeometry(shape, {
     depth: 0.12,
     bevelEnabled: false,
   });
@@ -1557,7 +1560,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
     const out: { geom: THREE.BufferGeometry; y: number }[] = [];
     for (const level of niveis) {
       for (const anel of contornoExternoDoNivel(model, level)) {
-        const geom = geometriaDaLaje(anel);
+        const geom = geometriaDaLaje(anel, vaosDaEscadaNoPiso(model, level.id, anel));
         if (geom) out.push({ geom, y: level.elevationMm * S });
       }
     }

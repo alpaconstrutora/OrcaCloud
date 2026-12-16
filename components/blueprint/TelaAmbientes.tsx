@@ -229,7 +229,7 @@ const PAINEL_DA_LISTA = { chave: 'blueprint:larguraDaListaDeAmbientes', padrao: 
 const MOTIVO_SEM_EMPREENDIMENTO = 'Vincule o estudo a um empreendimento (no cadastro do Empreendimento ou em Editar o estudo) para trazer as unidades dele';
 /** Item dos menus Uso ▾ e Unidade ▾ do ribbon (15/12/2026: as fileiras de botões viraram menus). */
 const ITEM_DO_MENU = 'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100';
-const DICA_DO_VAO = 'Clique num vão livre (passagem sem porta) · Delete exclui · Esc sai';
+const DICA_DO_VAO = 'Clique num vão livre (passagem sem porta) para excluí-lo · Esc sai';
 
 
 const OPCOES_DO_FILTRO: { value: FiltroDosAmbientes; label: string }[] = [
@@ -729,13 +729,27 @@ export default function TelaAmbientes({
     setSeparadores([]);
     setVaos([]);
     setPlantaRecolhida(false);
+    // Prints do Garden (15/12/2026): com a Circulação marcada e o vão selecionado, o "Excluir" vermelho do ribbon tirou o
+    // uso da Circulação e o vão ficou. Na ferramenta do vão, nenhum ambiente marcado para o Excluir de ambiente agir.
+    if (f === 'VAO') setSelecionados(new Set());
   };
-  /** Excluir vão: a pergunta do editor decide o que fica no lugar; o lote dela roda aqui (um Ctrl+Z). */
-  async function excluirVaos() {
-    if (vaos.length === 0 || !onPlanoDeExcluirVaos) return;
-    const lote = await onPlanoDeExcluirVaos(vaos);
-    if (lote == null) return;
-    if (aplicar(() => onRunBatch(lote))) setVaos([]);
+  /**
+   * Excluir vão: o CLIQUE no vão já pergunta (15/12/2026 — o botão "Excluir vão (N)" na barra passava despercebido e o
+   * "Excluir" do ribbon, que é de ambiente, parecia o certo). A pergunta do editor decide o que fica no lugar; o lote
+   * dela roda aqui (um Ctrl+Z). O vão fica aceso enquanto a pergunta está aberta e solta depois, com ou sem Cancelar.
+   */
+  const perguntandoDoVaoRef = useRef(false);
+  async function excluirVaos(ids: string[]) {
+    if (ids.length === 0 || !onPlanoDeExcluirVaos || perguntandoDoVaoRef.current) return;
+    perguntandoDoVaoRef.current = true;
+    setVaos(ids);
+    try {
+      const lote = await onPlanoDeExcluirVaos(ids);
+      if (lote != null) aplicar(() => onRunBatch(lote));
+    } finally {
+      perguntandoDoVaoRef.current = false;
+      setVaos([]);
+    }
   }
   const rotuloDe = (id: string) => linhas.find((l) => l.id === id)?.rotulo ?? 'ambiente';
 
@@ -1216,7 +1230,7 @@ export default function TelaAmbientes({
             <BotaoDoRibbon icone={SquarePlus} rotulo="Criar" nome="Criar ambiente" ativo={ferramenta === 'CRIAR'} disabled={motivoDoCriar != null} ajuda={motivoDoCriar ?? 'Trace na planta o cômodo novo — de paredes ou só de separadores · Esc sai'} onClick={() => usarFerramenta('CRIAR')} />
             <BotaoDoRibbon icone={Spline} rotulo="Separadores" nome="Ajustar separadores" ativo={ferramenta === 'AJUSTAR'} disabled={motivoDoAjustar != null} ajuda={motivoDoAjustar ?? 'Selecione um separador na planta para mover a ponta, deslocar ou apagar · Esc sai'} onClick={() => usarFerramenta('AJUSTAR')} />
             <BotaoDoRibbon icone={Trash2} rotulo="Excluir" nome="Excluir ambiente" perigo disabled={motivoDoExcluir != null} ajuda={motivoDoExcluir ?? 'Tira nome, uso e unidade dos marcados'} onClick={excluirAmbientes} />
-            <BotaoDoRibbon icone={DoorClosed} rotulo="Excluir vão" ativo={ferramenta === 'VAO'} disabled={motivoDoExcluirVao != null} ajuda={motivoDoExcluirVao ?? 'Selecione na planta o vão livre: fechar com parede, trocar por separador ou juntar os ambientes · Esc sai'} onClick={() => usarFerramenta('VAO')} />
+            <BotaoDoRibbon icone={DoorClosed} rotulo="Excluir vão" ativo={ferramenta === 'VAO'} disabled={motivoDoExcluirVao != null} ajuda={motivoDoExcluirVao ?? 'Clique no vão livre na planta: pergunta se fecha com parede, troca por separador ou junta os ambientes · Esc sai'} onClick={() => usarFerramenta('VAO')} />
           </GrupoDoRibbon>
           <GrupoDoRibbon rotulo="Unidades">
             <BotaoDoRibbon icone={Building2} rotulo="Trazer" nome="Trazer unidades do Empreendimento" disabled={motivoDoTrazer != null} ajuda={motivoDoTrazer ?? 'Escolha a torre e o andar do Empreendimento: as unidades entram no estudo já ligadas a ele'} onClick={() => setTrazendo(true)} />
@@ -1228,13 +1242,6 @@ export default function TelaAmbientes({
         </Ribbon>
         {ferramenta != null && (
           <BarraDeOpcoes rotulo={ferramenta === 'DIVIDIR' ? 'Dividir ambiente' : ferramenta === 'CRIAR' ? 'Criar ambiente' : ferramenta === 'VAO' ? 'Excluir vão' : 'Ajustar separadores'}>
-            {ferramenta === 'VAO' && (
-              <span title={vaos.length === 0 ? 'Clique num vão livre na planta para selecioná-lo' : 'Pergunta o que fica no lugar: parede, separador ou os ambientes juntos'}>
-                <button type="button" disabled={vaos.length === 0} onClick={() => void excluirVaos()} className={BOTAO_DA_BARRA}>
-                  <DoorClosed className="h-4 w-4" aria-hidden="true" /> Excluir vão ({vaos.length})
-                </button>
-              </span>
-            )}
             {ferramenta === 'CRIAR' && (
               <div role="radiogroup" aria-label="Forma do ambiente novo" className="inline-flex h-8 items-center gap-0.5 rounded-[6px] border border-gray-300 bg-white p-0.5">
                 {FORMAS_DO_CRIAR.map((f) => {
@@ -1343,14 +1350,14 @@ export default function TelaAmbientes({
               ferramenta === 'AJUSTAR'
                 ? (ids) => setSeparadores(ids.filter((id) => separadoresDoPavimento.has(id)))
                 : ferramenta === 'VAO'
-                  ? (ids) => setVaos(ids.filter((id) => vaosDoPavimento.has(id)))
+                  ? (ids) => void excluirVaos(ids.filter((id) => vaosDoPavimento.has(id)))
                   : nada
             }
             onMoveBoundaryVertex={ferramenta === 'AJUSTAR' ? moverPontaDoSeparador : undefined}
             onMoverSelecao={ferramenta === 'AJUSTAR' ? (_w, boundaryIds, _s, _a, delta) => moverSeparadores(boundaryIds, delta) : undefined}
             onAddWall={nada}
             onAddOpening={nada}
-            onDelete={ferramenta === 'AJUSTAR' ? () => void apagarSeparadores() : ferramenta === 'VAO' ? () => void excluirVaos() : nada}
+            onDelete={ferramenta === 'AJUSTAR' ? () => void apagarSeparadores() : ferramenta === 'VAO' ? () => void excluirVaos(vaos) : nada}
             larguraAberturaMm={900}
             // Separador não tem espessura: a prévia é a linha fina.
             espessuraMm={ferramenta === 'CRIAR' && formaDoCriar !== 'PAREDES' ? 0 : espessuraMm}

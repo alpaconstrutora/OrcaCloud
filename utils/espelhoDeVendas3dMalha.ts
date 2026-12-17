@@ -69,7 +69,8 @@ export const COR_DO_PISO_SEM_UNIDADE = '#e5e7eb';
 /** A unidade que o "Destacar" apagou. */
 export const COR_DA_UNIDADE_APAGADA = '#e2e8f0';
 
-export type ChaveDoGrupo = SaleUnitStatus | 'piso';
+/** 'fora' = a unidade que um filtro de quem chama esmaece (página de venda "Prédio que gira"). */
+export type ChaveDoGrupo = SaleUnitStatus | 'piso' | 'fora';
 
 export interface GrupoDoEspelho {
   chave: ChaveDoGrupo;
@@ -81,15 +82,15 @@ export interface GrupoDoEspelho {
  * unidade lá embaixo é vendida como as outras (no Garden Cambuhy, 8 apartamentos da Torre B), e o estacionamento é
  * piso neutro. A cena deixa o chão translúcido quando há subsolo, para ele aparecer através.
  */
-export function gruposDoEspelho(prismas: readonly PrismaDoEspelho[]): GrupoDoEspelho[] {
+export function gruposDoEspelho(prismas: readonly PrismaDoEspelho[], fora?: ReadonlySet<string> | null): GrupoDoEspelho[] {
   const por = new Map<ChaveDoGrupo, PrismaDoEspelho[]>();
   for (const p of prismas) {
-    const chave: ChaveDoGrupo = p.unitId && p.status ? p.status : 'piso';
+    const chave: ChaveDoGrupo = p.unitId && fora?.has(p.unitId) ? 'fora' : p.unitId && p.status ? p.status : 'piso';
     const lista = por.get(chave);
     if (lista) lista.push(p);
     else por.set(chave, [p]);
   }
-  const ordem: ChaveDoGrupo[] = [...ORDEM_DOS_STATUS, 'piso'];
+  const ordem: ChaveDoGrupo[] = [...ORDEM_DOS_STATUS, 'fora', 'piso'];
   return ordem.filter((c) => por.has(c)).map((chave) => ({ chave, prismas: por.get(chave)! }));
 }
 

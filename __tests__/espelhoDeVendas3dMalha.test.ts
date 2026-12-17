@@ -37,6 +37,19 @@ describe('gruposDoEspelho', () => {
     ]);
   });
 
+  it('página de venda (Prédio que gira): a unidade fora do filtro vai para o grupo "fora", antes do piso', () => {
+    const grupos = gruposDoEspelho([
+      prisma({ unitId: 'a', status: 'sold' }),
+      prisma({ unitId: 'b', status: 'available' }),
+      prisma({ unitId: null, rotulo: null, status: null }),
+    ], new Set(['a']));
+    expect(grupos.map((g) => [g.chave, g.prismas.map((p) => p.unitId)])).toEqual([
+      ['available', ['b']],
+      ['fora', ['a']],
+      ['piso', [null]],
+    ]);
+  });
+
   // 10/11/2026: o subsolo ficava fora do desenho. No Garden Cambuhy a Torre B tem 8 apartamentos nos pavimentos -1 e
   // -2 (prédio em desnível) e as duas torres têm estacionamentos -1 a -4 — nada disso aparecia no 3D dos portais.
   it('o subsolo entra no desenho: a unidade pelo status, o piso sem unidade (estacionamento) neutro', () => {

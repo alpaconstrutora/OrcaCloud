@@ -9,7 +9,7 @@
 
 import { chaveDaTipologia } from '../espelhoPlantaDaTipologia';
 import {
-    celulasDaFachada, fachadaDaLanding, homografia, NOMES_DOS_CANTOS, ROTULO_DA_SITUACAO,
+    celulasDaFachada, fachadaDaLanding, homografia, NOMES_DOS_CANTOS, ROTULO_DA_SITUACAO, rotuloDoAndar,
     type FachadaDaVista, type PontoXY, type SituacaoDaUnidade,
 } from '../landingFachada';
 
@@ -137,6 +137,17 @@ export function paginaDeVendaPublica(bruto: unknown): PaginaDeVendaPublica | nul
         if (objeto(pl) && texto(pl.tipologia_chave) && texto(pl.imagem_url)) plantas.push({ tipologia_chave: texto(pl.tipologia_chave), imagem_url: texto(pl.imagem_url) });
     }
     return { pagina, unidades, plantas };
+}
+
+/** "1º andar · Tipo 3": o que vem acima do título da unidade no cartão e na ficha. */
+export function sobreDaUnidade(u: Pick<UnidadeDaPagina, 'andar' | 'tipologia'>): string {
+    return [u.andar != null ? rotuloDoAndar(u.andar) : null, u.tipologia].filter(Boolean).join(' · ');
+}
+
+/** "quartos, 1 suíte" — o texto ao lado do número de quartos (null = sem quartos no cadastro). */
+export function textoDosQuartos(u: Pick<UnidadeDaPagina, 'quartos' | 'suites'>): string | null {
+    if (u.quartos == null) return null;
+    return `${u.quartos === 1 ? 'quarto' : 'quartos'}${u.suites ? `, ${u.suites} ${u.suites === 1 ? 'suíte' : 'suítes'}` : ''}`;
 }
 
 /** Por que a página ainda não pode ser publicada. null = pode. */

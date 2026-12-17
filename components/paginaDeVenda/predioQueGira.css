@@ -1,0 +1,82 @@
+/* PÁGINA DE VENDA — "Prédio que gira" (docs/planos/2026-12-17-predio-que-gira.md). Prefixo pg-: não vaza para o app. */
+.pg-giro {
+    --pg-fundo: #070b16;
+    --pg-painel: #0d1324;
+    --pg-texto: #f5efe4;
+    --pg-fraco: rgba(245, 239, 228, 0.66);
+    --pg-borda: rgba(255, 255, 255, 0.11);
+    --pg-luz: #f4c47c;
+    --pg-disponivel: #10b981;
+    --pg-reservada: #f59e0b;
+    --pg-vendida: #f43f5e;
+    --pg-indisponivel: #94a3b8;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
+    height: 100vh;
+    height: 100svh;
+    background: var(--pg-fundo);
+    color: var(--pg-texto);
+    font-family: inherit;
+}
+.pg-giro :focus-visible { outline: 2px solid var(--pg-luz); outline-offset: 2px; }
+.pg-serifa { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.01em; }
+
+.pg-painel { display: flex; flex-direction: column; min-height: 0; background: var(--pg-painel); border-right: 1px solid var(--pg-borda); }
+.pg-cabeca { padding: 1.4rem 1.4rem 1rem; border-bottom: 1px solid var(--pg-borda); }
+.pg-cabeca h2 { margin: 0; font-size: 1.6rem; line-height: 1.15; }
+.pg-cabeca p { margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--pg-fraco); }
+
+.pg-filtros { padding: 0.9rem 1.4rem; display: flex; flex-direction: column; gap: 0.65rem; border-bottom: 1px solid var(--pg-borda); }
+.pg-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.pg-chip { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.25rem; padding: 0 0.75rem; border-radius: 999px; border: 1px solid var(--pg-borda); background: transparent; color: var(--pg-fraco); font: inherit; font-size: 0.8rem; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; }
+.pg-chip:hover { color: var(--pg-texto); border-color: rgba(255, 255, 255, 0.25); }
+.pg-chip[aria-checked='true'] { color: var(--pg-texto); background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.3); }
+.pg-chip i { width: 0.55rem; height: 0.55rem; border-radius: 50%; display: block; }
+.pg-selects { display: flex; gap: 0.5rem; }
+.pg-selects label { flex: 1; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.72rem; color: var(--pg-fraco); }
+.pg-selects select { height: 2.25rem; padding: 0 0.6rem; border-radius: 8px; border: 1px solid var(--pg-borda); background: rgba(255, 255, 255, 0.04); color: var(--pg-texto); font: inherit; font-size: 0.85rem; }
+.pg-selects option { color: #111827; }
+.pg-limpar { align-self: flex-start; border: 0; background: none; padding: 0; color: var(--pg-luz); font: inherit; font-size: 0.8rem; cursor: pointer; min-height: 1.5rem; }
+
+.pg-lista { list-style: none; margin: 0; padding: 0.4rem 0.6rem 1rem; overflow-y: auto; flex: 1; min-height: 0; }
+.pg-item { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 0.75rem; align-items: center; padding: 0.65rem 0.8rem; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background 0.15s; }
+.pg-item:hover, .pg-item[data-destaque='true'] { background: rgba(255, 255, 255, 0.06); }
+.pg-item b { font-weight: 500; font-size: 0.95rem; }
+.pg-item small { grid-column: 1; font-size: 0.76rem; color: var(--pg-fraco); }
+.pg-item .pg-preco { grid-column: 2; grid-row: 2; text-align: right; font-size: 0.76rem; color: var(--pg-luz); font-variant-numeric: tabular-nums; }
+.pg-vazio { padding: 1.4rem; font-size: 0.85rem; color: var(--pg-fraco); }
+
+.pg-selo { font-size: 0.72rem; font-weight: 600; padding: 0.22rem 0.55rem; border-radius: 999px; white-space: nowrap; justify-self: end; }
+.pg-selo[data-situacao='disponivel'] { color: #6ee7b7; background: rgba(16, 185, 129, 0.15); }
+.pg-selo[data-situacao='reservada'] { color: #fcd34d; background: rgba(245, 158, 11, 0.15); }
+.pg-selo[data-situacao='vendida'] { color: #fda4af; background: rgba(244, 63, 94, 0.14); }
+.pg-selo[data-situacao='indisponivel'] { color: #cbd5e1; background: rgba(148, 163, 184, 0.14); }
+
+.pg-ficha { flex: 1; min-height: 0; overflow-y: auto; padding: 1rem 1.4rem 1.6rem; }
+.pg-voltar { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.25rem; border: 0; background: none; padding: 0; color: var(--pg-fraco); font: inherit; font-size: 0.82rem; cursor: pointer; }
+.pg-voltar:hover { color: var(--pg-texto); }
+.pg-ficha-topo { margin-top: 0.6rem; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.pg-ficha-topo p { margin: 0; font-size: 0.82rem; color: var(--pg-fraco); }
+.pg-ficha h3 { margin: 0.4rem 0 0; font-size: 1.9rem; line-height: 1.1; }
+.pg-fatos { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 1rem 0 0; padding: 0; font-size: 0.82rem; color: var(--pg-fraco); }
+.pg-fatos b { display: block; font-size: 1.35rem; font-weight: 500; color: var(--pg-texto); font-variant-numeric: tabular-nums; }
+.pg-ficha figure { margin: 1.1rem 0 0; border-radius: 12px; overflow: hidden; background: #fff; }
+.pg-ficha figure img { display: block; width: 100%; height: auto; }
+.pg-valor { margin: 1.1rem 0 0; display: flex; justify-content: space-between; gap: 1rem; font-size: 0.85rem; color: var(--pg-fraco); }
+.pg-valor span { color: var(--pg-luz); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+
+.pg-palco { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: radial-gradient(120% 90% at 50% 20%, #17213b 0%, #070b16 70%); }
+.pg-palco-aviso { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2rem; text-align: center; font-size: 0.9rem; color: var(--pg-fraco); }
+.pg-dica { pointer-events: none; position: absolute; left: 50%; bottom: 1.2rem; transform: translateX(-50%); padding: 0.4rem 0.8rem; border-radius: 999px; background: rgba(9, 13, 25, 0.6); border: 1px solid var(--pg-borda); font-size: 0.78rem; color: var(--pg-fraco); white-space: nowrap; }
+
+@media (max-width: 899px) {
+    .pg-giro { grid-template-columns: 1fr; grid-template-rows: 58svh auto; height: auto; }
+    .pg-palco { grid-row: 1; height: 58svh; }
+    .pg-painel { grid-row: 2; border-right: 0; border-top: 1px solid var(--pg-borda); }
+    .pg-lista, .pg-ficha { overflow: visible; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pg-chip, .pg-item { transition: none; }
+}

@@ -2,9 +2,8 @@ import React from 'react';
 import { X } from 'lucide-react';
 import './paginaDeVenda.css';
 import { useMovimentoReduzido } from '../landing/useMovimentoReduzido';
-import { rotuloDoAndar } from '../../utils/landingFachada';
 import {
-    celulasNaImagem, estadoNaRolagem, plantaDaUnidade, roteiro, rotuloDaSituacao, tituloDaUnidade, vistaDaParada,
+    celulasNaImagem, estadoNaRolagem, plantaDaUnidade, roteiro, rotuloDaSituacao, sobreDaUnidade, textoDosQuartos, tituloDaUnidade, vistaDaParada,
     type Camera, type CelulaNaImagem, type EstadoDaCena, type ImagemDaPagina, type PaginaFachadaQueAcende,
     type PlantaDaPagina, type UnidadeDaPagina,
 } from '../../utils/paginaDeVenda/fachadaQueAcende';
@@ -27,10 +26,8 @@ const CartaoDaUnidade: React.FC<{
     cartaoRef?: (el: HTMLElement | null) => void;
     onFechar?: () => void;
 }> = ({ unidade: u, planta, lado, visivel, testid, cartaoRef, onFechar }) => {
-    const sobre = [u.andar != null ? rotuloDoAndar(u.andar) : null, u.tipologia].filter(Boolean).join(' · ');
-    const quartos = u.quartos != null
-        ? `${u.quartos === 1 ? 'quarto' : 'quartos'}${u.suites ? `, ${u.suites} ${u.suites === 1 ? 'suíte' : 'suítes'}` : ''}`
-        : null;
+    const sobre = sobreDaUnidade(u);
+    const quartos = textoDosQuartos(u);
     return (
         <article ref={cartaoRef} data-testid={testid} aria-hidden={!visivel}
             className={`pv-cartao pv-${lado}${visivel ? '' : ' pv-oculto'}${onFechar ? ' pv-com-fechar' : ''}`}>

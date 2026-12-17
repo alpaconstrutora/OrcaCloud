@@ -237,3 +237,74 @@ describe('paredes com muitos planos', () => {
     expect(r.semPar).toBe(0);
   });
 });
+
+describe('reconhecedor estável (17/12/2026)', () => {
+  type V3 = [number, number, number];
+  /** Retângulo vertical de (x0,y0) a (x1,y1), z0–z1, em tiras de `tira` mm (cada tira, dois triângulos). */
+  const parede = (x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, tira = 250): TrianguloNoMundo[] => {
+    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / tira));
+    const tris: TrianguloNoMundo[] = [];
+    for (let i = 0; i < n; i++) {
+      const [ax, ay] = [x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n];
+      const [bx, by] = [x0 + ((x1 - x0) * (i + 1)) / n, y0 + ((y1 - y0) * (i + 1)) / n];
+      tris.push({ p: [[ax, ay, z0], [bx, by, z0], [bx, by, z1]], origem: null }, { p: [[ax, ay, z0], [bx, by, z1], [ax, ay, z1]], origem: null });
+    }
+    return tris;
+  };
+  /** As 4 faces verticais de uma caixa alinhada aos eixos. */
+  const caixa = (x0: number, y0: number, x1: number, y1: number, z0 = 0, z1 = 2800): TrianguloNoMundo[] => [
+    ...parede(x0, y0, x1, y0, z0, z1),
+    ...parede(x1, y0, x1, y1, z0, z1),
+    ...parede(x1, y1, x0, y1, z0, z1),
+    ...parede(x0, y1, x0, y0, z0, z1),
+  ];
+  const paredes = (tris: readonly TrianguloNoMundo[]) =>
+    paredesDosPlanos(planosVerticais(tris).planos, OPCOES_PADRAO).paredes.map((p) => {
+      const [a, b] = p.a.x < p.b.x || (p.a.x === p.b.x && p.a.y < p.b.y) ? [p.a, p.b] : [p.b, p.a];
+      return [a.x, a.y, b.x, b.y, p.espessuraMm, p.alturaMm, p.baseMm].join(',');
+    }).sort();
+  /** ±0,001 mm por coordenada, o mesmo para o mesmo vértice (as faces continuam fechadas) — a diferença entre ler o .skp por COLLADA ou pela cena instanciada. */
+  const ruido = (tris: readonly TrianguloNoMundo[], semente: number): TrianguloNoMundo[] => {
+    const h = (s: string) => {
+      let x = 2166136261 ^ semente;
+      for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619);
+      return ((x >>> 0) / 4294967296) * 2 - 1;
+    };
+    return tris.map((t) => ({ ...t, p: t.p.map((v) => [v[0] + 0.001 * h('x' + v), v[1] + 0.001 * h('y' + v), v[2] + 0.001 * h('z' + v)] as V3) as TrianguloNoMundo['p'] }));
+  };
+
+  it('longe da origem, 0,001 mm de ruído nos vértices não muda nenhuma parede (inclusive as alinhadas a y)', () => {
+    // A 150 m × 80 m da origem, faces em múltiplos de 5 mm. Antes: caixinhas fixas de 0,5° × 5 mm pela normal de cada
+    // triângulo — a normal das faces alinhadas a y virava de sinal com o ruído (±90°), e o afastamento caía de um lado
+    // ou do outro da caixinha. No BERNARDINO real, 79 paredes viravam 16–33.
+    const [X, Y] = [150_000, 80_000];
+    const casa = [
+      ...caixa(X, Y, X + 6000, Y + 150),
+      ...caixa(X, Y + 3850, X + 6000, Y + 4000),
+      ...caixa(X, Y + 150, X + 150, Y + 3850),
+      ...caixa(X + 5850, Y + 150, X + 6000, Y + 3850),
+      ...caixa(X + 2950, Y + 150, X + 3050, Y + 3850),
+    ];
+    const limpo = paredes(casa);
+    expect(limpo).toHaveLength(5);
+    for (const semente of [1, 2, 3]) expect(paredes(ruido(casa, semente))).toEqual(limpo);
+  });
+
+  it('fio horizontal degenerado não vira face vertical (nem torna fina a parede ao lado)', () => {
+    // No Apto 32 real: um fio de 27 mm a 930 mm de altura, três pontos em linha; 0,0005 mm de desnível em z (o ruído da
+    // leitura) e a normal dele fica horizontal — uma "face vertical" de altura zero a 47 mm da face da parede: painel fino.
+    const fio: TrianguloNoMundo = { p: [[1000, -47, 930], [1027, -47, 930.0005], [1013, -47, 930.0002]], origem: null };
+    expect(paredes([...caixa(0, 0, 3000, 150), fio])).toEqual(['0,75,3000,75,150,2800,0']);
+  });
+
+  it('painel fino no mesmo alinhamento, longe da parede, não tira a parede (fino é por trecho)', () => {
+    // No TERRAÇO real: a platibanda e uma jardineira 2 m adiante com a face no mesmo x; a jardineira tem a outra face a
+    // 11 mm — e o plano inteiro, platibanda junto, saía como "painel fino".
+    expect(paredes([...caixa(0, 0, 3000, 150), ...caixa(5000, -11, 6000, 0)])).toEqual(['0,75,3000,75,150,2800,0']);
+  });
+
+  it('vidro (uma face só) no meio da parede não vira duas paredes de meia espessura', () => {
+    const vidro = parede(4000, 75, 5200, 75, 1000, 2200);
+    expect(paredes([...caixa(0, 0, 6000, 150), ...vidro])).toEqual(['0,75,6000,75,150,2800,0']);
+  });
+});

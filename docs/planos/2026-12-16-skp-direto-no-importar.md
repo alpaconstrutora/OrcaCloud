@@ -35,24 +35,28 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
 
 | Data | Pergunta | Resposta |
 |---|---|---|
-| 16/12 | Caminho (a) ou (b); teto de tamanho do `.skp` | _pendente_ |
+| 16/12 | Caminho (a) `toDAE`→`prepararCollada`, ou (b) triângulos com nome | **(a)**: igual ao .dae, aceitando perder os nomes com .skp |
+| 16/12 | `.skp` grande (110–155 MB passaram de 4 GB): teto ~40 MB ou tentar sempre | **Tentar sempre**, fora do fio da tela; se faltar memória, a mensagem manda exportar o .dae |
 
 ## Plano
 
 - **F0** `utils/colladaParaKernel.ts` — `<triangles>` lido por laço, sem `push(...)`. Pronto quando: teste
   "um <triangles> com 300 mil triângulos num <p> só não estoura a pilha" em `__tests__/colladaParaKernel.test.ts`
   falha antes (RangeError) e passa depois.
-- **F1** (depende da decisão) `package.json` + leitor `.skp` em `utils/` + `PainelImportarCollada.tsx`: aceitar `.skp`,
-  ler fora da thread da tela, filtrar tags ocultas, passar pelo mesmo `prepararCollada`. Pronto quando: TERRAÇO r8
-  `.skp` dá as mesmas 35 paredes / 144,3 m do `.dae` do SketchUp, conferido na tela.
+- **F1** `package.json` (`openskp`), `utils/skpParaCollada.ts` (+ `.worker.ts`), `utils/skpEmSegundoPlano.ts`,
+  `PainelImportarCollada.tsx`: aceitar `.skp`, ler numa Web Worker (sem Worker: no fio da tela, importado sob
+  demanda), filtrar tags ocultas por grupo/componente, passar pelo mesmo `prepararCollada`. Pronto quando:
+  `__tests__/skpParaCollada.test.ts` (3) e o caso do `.skp` em `BlueprintEditor.test.tsx` passam; TERRAÇO r8 `.skp`
+  dá as mesmas 35 paredes / 144,3 m do `.dae` do SketchUp; e a Worker roda no navegador de verdade.
+  ⚠️ Face SOLTA com tag oculta não é filtrada (o OpenSKP 1.11 não expõe a tag por face) — escrito no código e no teste.
 - **F2** (só se (b)): triângulos com nome, para manter "ignorar móvel pelo nome" e o lote por grupo. Pronto quando a
   divergência (a)×(b) estiver explicada e o TERRAÇO bater com a referência.
 
 ## Estado
 
 - [x] F0 — nesta frente
-- [ ] F1 — aguarda decisão
-- [ ] F2 — aguarda decisão
+- [ ] F1 — código e testes feitos; falta TERRAÇO real + Worker no navegador
+- [ ] F2 — fora (decisão de 16/12: caminho (a)); só se o usuário pedir os nomes de volta
 
 ## Verificação
 

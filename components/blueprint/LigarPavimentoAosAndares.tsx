@@ -108,8 +108,8 @@ export default function LigarPavimentoAosAndares({ pavimento, onFechar, torres, 
         {torres && torres.length === 0 && <p className="text-sm text-gray-600">O Empreendimento ligado a esta planta não tem torres.</p>}
         {torresMarcadas.size > 1 && (
           <p className="mb-4 rounded-md bg-violet-50 px-3 py-2 text-xs text-violet-800" data-testid="aviso-compartilhado">
-            Pavimento compartilhado: a torre de cada peça sai da unidade (ligada ao Comercial), da escolha na tela de Ambientes,
-            do andar de baixo ou de cima (pela prumada) ou dos ambientes vizinhos.
+            Pavimento compartilhado: a torre de cada peça sai da unidade (ligada ao Empreendimento) ou da escolha na tela de
+            Ambientes; o ambiente sem nenhuma das duas fica sem torre.
           </p>
         )}
         {sugeridos.length > 0 && (

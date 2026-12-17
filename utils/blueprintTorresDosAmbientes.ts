@@ -5,25 +5,22 @@
  * contorno de cada torre: *"Outra maneira de também criar as torres é na tela de ambientes, veja que já temos uma
  * linha pontilhada separando as unidades. Ao importar do empreendimento já vem a informação da torre."*
  *
- * Num pavimento com torres coladas desenhadas juntas (caso real Garden, 0 m entre as torres), a torre sai do que a
- * Planta já sabe:
+ * Num pavimento com torres coladas desenhadas juntas (caso real Garden, 0 m entre as torres), a torre sai do que o
+ * usuário INFORMOU — e de mais nada (17/12/2026: *"para de adivinhar. Na verdade ele não adivinha nada, ele só informa a
+ * torre"*; saíram as vizinhas, a prumada e o dividido):
  *
  *   - AMBIENTE DE UNIDADE ligada ao Empreendimento: a torre da unidade (`blueprint_unidade_chave` → `tower_id`);
- *   - AMBIENTE ESCOLHIDO pelo usuário na tela de Ambientes (o corredor que encosta nas duas torres);
- *   - PELA PRUMADA (revisão de 14/12, caso Garden: o "Pavimento 1" repete o Térreo e não tem unidade nenhuma): a torre
- *     é vertical — o ambiente que está, em planta, sobre (ou sob) um ambiente de unidade ligada ou escolhido de OUTRO
- *     pavimento é da torre dele. A "linha pontilhada" das unidades de um andar vale para os outros;
- *   - AMBIENTE COMUM (ou de unidade não ligada): a torre das VIZINHAS — quem encosta nele por parede ou porta. Todas
- *     da mesma torre → essa; de torres diferentes → dividido em partes iguais e marcado (o usuário escolhe);
+ *   - AMBIENTE ESCOLHIDO pelo usuário na tela de Ambientes (o corredor, o hall, a escada);
+ *   - os outros: SEM TORRE, até o usuário dizer;
  *   - PAREDE: a torre dos ambientes dos dois lados, pelo comprimento de cada trecho — a parede entre a Torre A e a
  *     Torre B fica meio a meio (a DIVISA), a fachada que corre pelas duas fica na proporção do que dá para cada uma.
  *
- * A unidade não ligada é UM nó só (os ambientes dela não se separam em torres diferentes). Nada aqui é gravado nem
+Nada aqui é gravado nem
  * mexe no kernel: a escolha do usuário mora no Empreendimento (`andares_na_planta.ambientes`).
  *
  * Puro: o grafo de vizinhança vem de `construirGrafoEspacial` (`entradaDoGrafo`).
  */
-import { interiorPoint, pointInPolygon, uidDaCopia, type BlueprintModel, type Point } from './blueprintKernel';
+import { uidDaCopia, type BlueprintModel } from './blueprintKernel';
 import { construirGrafoEspacial, type GrafoEspacial } from './blueprintGrafoEspacial';
 import { unidadeNoPavimento } from './blueprintUnidadesDoPredio';
 
@@ -33,7 +30,7 @@ export interface ParteDaTorre {
   fracao: number;
 }
 
-export type MotivoDoAmbiente = 'UNIDADE' | 'ESCOLHA' | 'PRUMADA' | 'VIZINHAS' | 'DIVIDIDO' | 'SEM_TORRE';
+export type MotivoDoAmbiente = 'UNIDADE' | 'ESCOLHA' | 'SEM_TORRE';
 export type MotivoDaParede = 'AMBIENTES' | 'DIVISA' | 'SEM_TORRE';
 
 export interface TorreDoAmbiente {
@@ -68,10 +65,8 @@ export interface EntradaDasTorres {
   encostos: readonly Encosto[];
   /** A torre da unidade pela ligação com o Empreendimento; null = não ligada. */
   torreDaUnidade: (chave: string) => string | null;
-  /** A torre que o usuário escolheu para o ambiente (pela etiqueta); null = automática. */
+  /** A torre que o usuário escolheu para o ambiente (pela etiqueta); null = nenhuma (sem torre). */
   torreEscolhida: (etiquetaUid: string) => string | null;
-  /** A torre pela prumada (o ambiente de outro pavimento na mesma posição); null/ausente = nenhuma. */
-  torrePelaPrumada?: (spaceId: string) => string | null;
 }
 
 export interface TorresDoPavimento {
@@ -91,81 +86,13 @@ export function encostosDoGrafo(g: GrafoEspacial): Encosto[] {
 /** Uma torre só, inteira. */
 const inteira = (torreId: string): ParteDaTorre[] => [{ torreId, fracao: 1 }];
 
-/** Partes iguais entre as torres dadas (ordenadas, para o resultado não depender da ordem de chegada). */
-function iguais(torres: Iterable<string>): ParteDaTorre[] {
-  const lista = [...new Set(torres)].sort();
-  return lista.map((torreId) => ({ torreId, fracao: 1 / lista.length }));
-}
-
 export function torresDoPavimento(e: EntradaDasTorres): TorresDoPavimento {
-  // Os nós: a unidade (todos os ambientes dela juntos) ou o ambiente avulso.
-  const noDoAmbiente = new Map<string, string>();
-  const ambientesDoNo = new Map<string, AmbienteParaTorre[]>();
-  for (const a of e.ambientes) {
-    const no = a.unidade ? `u:${a.unidade}` : `a:${a.spaceId}`;
-    noDoAmbiente.set(a.spaceId, no);
-    ambientesDoNo.set(no, [...(ambientesDoNo.get(no) ?? []), a]);
-  }
-
-  // O que já se sabe: unidade ligada ao Empreendimento; ambiente avulso escolhido pelo usuário.
-  const doNo = new Map<string, TorreDoAmbiente>();
-  for (const [no, lista] of ambientesDoNo) {
-    const unidade = lista[0].unidade;
-    if (unidade) {
-      const t = e.torreDaUnidade(unidade);
-      if (t) doNo.set(no, { partes: inteira(t), motivo: 'UNIDADE' });
-      continue;
-    }
-    const etiqueta = lista[0].etiquetaUid;
-    const t = etiqueta ? e.torreEscolhida(etiqueta) : null;
-    if (t) doNo.set(no, { partes: inteira(t), motivo: 'ESCOLHA' });
-  }
-  // Pela prumada: o que não tem unidade ligada nem escolha. O nó (unidade não ligada) vai pela maioria dos ambientes.
-  if (e.torrePelaPrumada) {
-    for (const [no, lista] of ambientesDoNo) {
-      if (doNo.has(no)) continue;
-      const votos = new Map<string, number>();
-      for (const a of lista) {
-        const t = e.torrePelaPrumada(a.spaceId);
-        if (t) votos.set(t, (votos.get(t) ?? 0) + 1);
-      }
-      const melhor = [...votos].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
-      if (melhor) doNo.set(no, { partes: inteira(melhor[0]), motivo: 'PRUMADA' });
-    }
-  }
-
-  // Vizinhos de cada nó (sem o exterior e sem ele mesmo).
-  const vizinhos = new Map<string, Set<string>>();
-  const ligar = (a: string, b: string) => vizinhos.set(a, (vizinhos.get(a) ?? new Set()).add(b));
-  for (const x of e.encostos) {
-    if (x.para === null) continue;
-    const a = noDoAmbiente.get(x.de);
-    const b = noDoAmbiente.get(x.para);
-    if (!a || !b || a === b) continue;
-    ligar(a, b);
-    ligar(b, a);
-  }
-
-  // Pelas vizinhas, em rodadas: quem está mais perto de uma torre decide antes. Só passa adiante quem é de UMA torre
-  // (o dividido não contamina o resto do pavimento).
-  for (;;) {
-    const novos = new Map<string, TorreDoAmbiente>();
-    for (const no of ambientesDoNo.keys()) {
-      if (doNo.has(no)) continue;
-      const torres = new Set<string>();
-      for (const v of vizinhos.get(no) ?? []) {
-        const t = doNo.get(v);
-        if (t && t.motivo !== 'DIVIDIDO') torres.add(t.partes[0].torreId);
-      }
-      if (torres.size === 1) novos.set(no, { partes: inteira([...torres][0]), motivo: 'VIZINHAS' });
-      else if (torres.size > 1) novos.set(no, { partes: iguais(torres), motivo: 'DIVIDIDO' });
-    }
-    if (novos.size === 0) break;
-    for (const [no, t] of novos) doNo.set(no, t);
-  }
-
+  // Só o que foi INFORMADO: a unidade ligada ao Empreendimento, ou a escolha do usuário para o ambiente sem unidade.
   const ambientes = new Map<string, TorreDoAmbiente>();
-  for (const a of e.ambientes) ambientes.set(a.spaceId, doNo.get(noDoAmbiente.get(a.spaceId)!) ?? SEM_TORRE_AMBIENTE);
+  for (const a of e.ambientes) {
+    const t = a.unidade ? e.torreDaUnidade(a.unidade) : a.etiquetaUid ? e.torreEscolhida(a.etiquetaUid) : null;
+    ambientes.set(a.spaceId, t ? { partes: inteira(t), motivo: a.unidade ? 'UNIDADE' : 'ESCOLHA' } : SEM_TORRE_AMBIENTE);
+  }
 
   // Paredes: o comprimento de cada face vai para a torre do ambiente daquele lado (meio para cada lado na parede entre
   // dois ambientes; inteiro na fachada). Lado sem torre não conta.
@@ -201,15 +128,11 @@ export function torresDoPavimento(e: EntradaDasTorres): TorresDoPavimento {
   return { ambientes, paredes };
 }
 
-/** "Torre A" · "Torre A (pelas vizinhas)" · "Dividido: Torre A e Torre B" · "Sem torre" — para a tela. */
+/** "Torre A" · "Torre B (escolhida)" · "Sem torre" — para a tela. */
 export function textoDaTorreDoAmbiente(t: TorreDoAmbiente, nomeDaTorre: (torreId: string) => string): string {
   if (t.partes.length === 0) return 'Sem torre';
-  const nomes = t.partes.map((p) => nomeDaTorre(p.torreId));
-  if (t.motivo === 'DIVIDIDO') return `Dividido: ${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`;
-  if (t.motivo === 'VIZINHAS') return `${nomes[0]} (pelas vizinhas)`;
-  if (t.motivo === 'ESCOLHA') return `${nomes[0]} (escolhida)`;
-  if (t.motivo === 'PRUMADA') return `${nomes[0]} (pela prumada)`;
-  return nomes[0];
+  const nome = nomeDaTorre(t.partes[0].torreId);
+  return t.motivo === 'ESCOLHA' ? `${nome} (escolhida)` : nome;
 }
 
 /**
@@ -231,37 +154,11 @@ export function unidadesDasEtiquetas(model: BlueprintModel, levelId: string): Ma
 }
 
 /** Os ambientes do pavimento, cada um com a unidade (chave do prédio) e a etiqueta. */
-function ambientesDoPavimento(model: BlueprintModel, levelId: string): (AmbienteParaTorre & { ring: Point[]; holes: Point[][] })[] {
+function ambientesDoPavimento(model: BlueprintModel, levelId: string): AmbienteParaTorre[] {
   const unidadeDe = unidadesDasEtiquetas(model, levelId);
   return model.spaces
     .filter((s) => s.levelId === levelId && s.ring.length >= 3)
-    .map((s) => ({ spaceId: s.id, etiquetaUid: s.labelUid ?? null, unidade: s.labelUid ? (unidadeDe.get(s.labelUid) ?? null) : null, ring: s.ring, holes: s.holes }));
-}
-
-/**
- * As PEGADAS das torres nos outros pavimentos: o contorno de cada ambiente cuja torre é certa (unidade ligada ao
- * Empreendimento ou escolhida) — o que a prumada usa. Uma torre por ambiente; nos pavimentos de uma torre só, o
- * ambiente sem unidade ligada fica com a torre do pavimento.
- */
-export function pegadasDasTorres(
-  model: BlueprintModel,
-  excetoLevelId: string,
-  torreDaUnidade: (chave: string) => string | null,
-  torreEscolhida: (etiquetaUid: string) => string | null,
-  torreDoPavimento: (levelId: string) => string | null = () => null,
-): { ring: Point[]; holes: Point[][]; torreId: string }[] {
-  const out: { ring: Point[]; holes: Point[][]; torreId: string }[] = [];
-  for (const l of model.levels) {
-    if (l.id === excetoLevelId) continue;
-    const doPavimento = torreDoPavimento(l.id);
-    for (const a of ambientesDoPavimento(model, l.id)) {
-      // A unidade ligada ao Empreendimento vale antes da torre do pavimento (16/12/2026, Garden: pavimento ligado só à
-      // Torre B com a 101–104 da Torre A).
-      const t = (a.unidade ? torreDaUnidade(a.unidade) : null) ?? doPavimento ?? (a.etiquetaUid ? torreEscolhida(a.etiquetaUid) : null);
-      if (t) out.push({ ring: a.ring, holes: a.holes, torreId: t });
-    }
-  }
-  return out;
+    .map((s) => ({ spaceId: s.id, etiquetaUid: s.labelUid ?? null, unidade: s.labelUid ? (unidadeDe.get(s.labelUid) ?? null) : null }));
 }
 
 /**
@@ -284,33 +181,18 @@ export function torresNoPavimentoDeUmaTorre(
   return out;
 }
 
-/**
- * As torres dos ambientes e paredes de um pavimento do modelo (o grafo espacial dele). `torreDoPavimento` (pavimento
- * de uma torre só, pelo vínculo com os andares) alimenta a prumada dos outros.
- */
+/** As torres dos ambientes e paredes de um pavimento do modelo (o grafo espacial dele). */
 export function torresDoPavimentoDoModelo(
   model: BlueprintModel,
   levelId: string,
   torreDaUnidade: (chave: string) => string | null,
   torreEscolhida: (etiquetaUid: string) => string | null,
-  torreDoPavimento: (levelId: string) => string | null = () => null,
 ): TorresDoPavimento {
-  const ambientes = ambientesDoPavimento(model, levelId);
-  const pegadas = pegadasDasTorres(model, levelId, torreDaUnidade, torreEscolhida, torreDoPavimento);
-  const torrePelaPrumada = (spaceId: string): string | null => {
-    const a = ambientes.find((x) => x.spaceId === spaceId);
-    if (!a || pegadas.length === 0) return null;
-    const p = interiorPoint(a.ring, a.holes);
-    const torres = new Set(pegadas.filter((g) => pointInPolygon(g.ring, p) && !g.holes.some((h) => pointInPolygon(h, p))).map((g) => g.torreId));
-    // Duas torres no mesmo ponto (pavimentos desencontrados): sem palpite.
-    return torres.size === 1 ? [...torres][0] : null;
-  };
   return torresDoPavimento({
-    ambientes: ambientes.map(({ spaceId, etiquetaUid, unidade }) => ({ spaceId, etiquetaUid, unidade })),
+    ambientes: ambientesDoPavimento(model, levelId),
     encostos: encostosDoGrafo(construirGrafoEspacial(model, levelId)),
     torreDaUnidade,
     torreEscolhida,
-    torrePelaPrumada,
   });
 }
 

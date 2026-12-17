@@ -249,8 +249,8 @@ const CAMPO_NA_CELULA =
 
 const NAO_ALTERAR = '__manter__';
 const NOVA = '__nova__';
-/** Torre em Editar em lote (F0.4): vazio = automática (pelas vizinhas). */
-const TORRE_AUTOMATICA = '';
+/** Torre em Editar em lote (F0.4): vazio = sem torre (apaga a escolha; o app não adivinha — 17/12/2026). */
+const TORRE_SEM = '';
 const SEM_UNIDADE = 'Área comum / sem unidade';
 const A_CLASSIFICAR = ROTULO_A_CLASSIFICAR;
 
@@ -356,29 +356,23 @@ export default function TelaAmbientes({
   const rotuloDaUnidadeId = useMemo(() => new Map(unidades.map((u) => [u.id, u.rotulo])), [unidades]);
   /** F0.4: a torre de cada ambiente; null = estudo sem Empreendimento de 2+ torres. */
   const torresNaTela = useTorresNaTelaAmbientes(model, levelId, empreendimento?.torres ?? null, torres);
-  /** Quantos ambientes do pavimento ficaram sem torre ou divididos (o resumo acima da tabela). */
+  /** Quantos ambientes do pavimento ficaram sem torre (o resumo acima da tabela). */
   const contagemDasTorres = useMemo(() => {
     let semTorre = 0;
-    let divididos = 0;
-    if (torresNaTela)
-      for (const l of linhas) {
-        const t = torresNaTela.torreDe(l.id);
-        if (t.partes.length === 0) semTorre++;
-        else if (t.motivo === 'DIVIDIDO') divididos++;
-      }
-    return { semTorre, divididos };
+    if (torresNaTela) for (const l of linhas) if (torresNaTela.torreDe(l.id).partes.length === 0) semTorre++;
+    return { semTorre };
   }, [torresNaTela, linhas]);
   /** A linha da unidade no agrupamento: com a torre dela, quando há torres ("Un. 101 · Tipo 3 · Torre A"). */
   const rotuloDoGrupoDaUnidade = (unidadeId: string) => comTorre(unidadeId, rotuloDaUnidadeId.get(unidadeId) ?? unidadeId);
   /** O rótulo da unidade com a torre dela (botões, seletores, grupo), quando há torres. */
   const comTorre = (unidadeId: string, rotulo: string) => (torresNaTela ? `${rotulo} · ${torresNaTela.torreDaUnidade(unidadeId) ?? 'sem torre'}` : rotulo);
-  /** A célula da coluna Torre: o nome; o motivo (vizinhas, escolhida, dividido) no título. */
+  /** A célula da coluna Torre: o nome; o motivo (da unidade ou escolhida) no título. */
   const celulaDaTorre = (l: LinhaDoAmbiente) => {
     if (!torresNaTela) return null;
     const t = torresNaTela.torreDe(l.id);
     const texto = torresNaTela.textoDe(l.id);
-    const curto = t.partes.length === 0 ? 'Sem torre' : t.motivo === 'DIVIDIDO' ? 'Dividido' : (torresNaTela.lista.find((x) => x.id === t.partes[0].torreId)?.nome ?? texto);
-    const cor = t.partes.length === 0 ? 'text-amber-800' : t.motivo === 'DIVIDIDO' ? 'text-violet-700' : 'text-gray-700';
+    const curto = t.partes.length === 0 ? 'Sem torre' : (torresNaTela.lista.find((x) => x.id === t.partes[0].torreId)?.nome ?? texto);
+    const cor = t.partes.length === 0 ? 'text-amber-800' : 'text-gray-700';
     return (
       <span data-testid={`torre-${l.id}`} title={texto} className={`text-sm font-normal ${cor}`}>
         {curto}
@@ -1064,7 +1058,6 @@ export default function TelaAmbientes({
     areaComParedes > 0 ? `${m2(areaComParedes)} m² total` : null,
     pequenos > 0 ? `${pequenos} ${pequenos === 1 ? 'pequeno' : 'pequenos'} (< ${AREA_PEQUENA_M2} m²)` : null,
     torresNaTela && contagemDasTorres.semTorre > 0 ? `${contagemDasTorres.semTorre} sem torre` : null,
-    torresNaTela && contagemDasTorres.divididos > 0 ? `${contagemDasTorres.divididos} ${contagemDasTorres.divididos === 1 ? 'dividido' : 'divididos'} entre torres` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -1139,17 +1132,9 @@ export default function TelaAmbientes({
                       <span
                         data-testid="ambientes-sem-torre"
                         className="text-amber-800"
-                        title="Sem unidade ligada ao Empreendimento, sem escolha e sem vizinho ou andar de cima/baixo com torre. Para dar a torre: traga ou ligue as unidades (Trazer unidades do Empreendimento) ou escolha em Editar em lote › Torre."
+                        title="Sem unidade ligada ao Empreendimento e sem torre escolhida — o app não adivinha. Para dar a torre: traga ou ligue as unidades (Trazer unidades do Empreendimento) ou escolha em Editar em lote › Torre."
                       >
                         {contagemDasTorres.semTorre} sem torre
-                      </span>
-                    </>
-                  )}
-                  {torresNaTela && contagemDasTorres.divididos > 0 && (
-                    <>
-                      {' · '}
-                      <span data-testid="ambientes-divididos" className="text-violet-700" title="Encostam em ambientes de torres diferentes: a quantidade se divide entre elas até você escolher a torre em Editar em lote › Torre.">
-                        {contagemDasTorres.divididos} {contagemDasTorres.divididos === 1 ? 'dividido' : 'divididos'} entre torres
                       </span>
                     </>
                   )}
@@ -1447,8 +1432,7 @@ export default function TelaAmbientes({
                 if (campo === 'torre') {
                   const t = torresNaTela?.torreDe(l.id);
                   if (!torresNaTela || !t || t.partes.length === 0) return null;
-                  // O grupo é a torre (ou o conjunto, no dividido): "Torre A" e "Torre A (pelas vizinhas)" juntos.
-                  if (t.motivo === 'DIVIDIDO') return { key: t.partes.map((p) => p.torreId).join('|'), label: torresNaTela.textoDe(l.id) };
+                  // O grupo é a torre: "Torre A" e "Torre A (escolhida)" juntos.
                   return { key: t.partes[0].torreId, label: torresNaTela.lista.find((x) => x.id === t.partes[0].torreId)?.nome ?? torresNaTela.textoDe(l.id) };
                 }
                 return l.unidadeId ? { key: l.unidadeId, label: rotuloDoGrupoDaUnidade(l.unidadeId) } : null;
@@ -1724,7 +1708,7 @@ function EdicaoEmLote({
               <span title={motivoDaTorre ?? undefined} className="block">
                 <select id="lote-torre" className={CAMPO} value={torre} onChange={(e) => setTorre(e.target.value)} disabled={motivoDaTorre !== null}>
                   <option value={NAO_ALTERAR}>Não alterar</option>
-                  <option value={TORRE_AUTOMATICA}>Automática (pelas vizinhas)</option>
+                  <option value={TORRE_SEM}>Sem torre</option>
                   {torreDoLote.opcoes.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.nome}

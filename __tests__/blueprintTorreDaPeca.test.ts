@@ -22,8 +22,7 @@ const UNIDADES: Record<string, string> = { '101': 'A', '201': 'B' };
 
 const JUNTO: TorresDoPavimento = {
   ambientes: new Map([
-    ['hall-a', { partes: [{ torreId: 'A', fracao: 1 }], motivo: 'VIZINHAS' }],
-    ['corredor', { partes: [{ torreId: 'A', fracao: 0.5 }, { torreId: 'B', fracao: 0.5 }], motivo: 'DIVIDIDO' }],
+    ['hall-a', { partes: [{ torreId: 'A', fracao: 1 }], motivo: 'ESCOLHA' }],
     ['escolhido', { partes: [{ torreId: 'B', fracao: 1 }], motivo: 'ESCOLHA' }],
     ['ilhado', { partes: [], motivo: 'SEM_TORRE' }],
   ]),
@@ -56,10 +55,9 @@ describe('torreDaPeca', () => {
     expect(torreDaPeca({ levelUid: 'solto', unidade: '101' }, ctx)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'UNIDADE' });
   });
 
-  it('4. peça num ambiente: a torre dele — pelas vizinhas, escolhida ou dividida', () => {
-    expect(torreDaPeca({ levelUid: 'junto', spaceId: 'hall-a' }, ctx)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'VIZINHAS' });
+  it('4. peça num ambiente: a torre escolhida para ele (sem palpite, 17/12/2026)', () => {
+    expect(torreDaPeca({ levelUid: 'junto', spaceId: 'hall-a' }, ctx)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'ESCOLHA' });
     expect(torreDaPeca({ levelUid: 'junto', spaceId: 'escolhido' }, ctx).motivo).toBe('ESCOLHA');
-    expect(torreDaPeca({ levelUid: 'junto', spaceId: 'corredor' }, ctx).partes).toHaveLength(2);
   });
 
   it('5. parede: a dos ambientes dos lados; entre torres, a divisa meio a meio', () => {

@@ -1,7 +1,8 @@
 /**
  * De qual torre é cada ambiente e cada parede (14/12/2026, F0.4) — `utils/blueprintTorresDosAmbientes.ts`. O caso que
- * motivou: duas torres COLADAS desenhadas num pavimento só; a torre sai das unidades ligadas ao Comercial, da escolha do
- * usuário e das vizinhas. Plano: docs/planos/2026-12-14-levantamento-da-planta-5-niveis.md. Dados sintéticos.
+ * motivou: duas torres COLADAS desenhadas num pavimento só; a torre sai das unidades ligadas ao Empreendimento e da
+ * escolha do usuário — e de mais nada: 17/12/2026, *"para de adivinhar … ele só informa a torre"* (saíram as vizinhas,
+ * a prumada e o dividido). Plano: docs/planos/2026-12-14-levantamento-da-planta-5-niveis.md. Dados sintéticos.
  */
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, point, type Command } from '../utils/blueprintKernel';
@@ -58,35 +59,24 @@ describe('torresDoPavimento — ambientes', () => {
     expect(r.ambientes.get('B1')).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'UNIDADE' });
   });
 
-  it('área comum que encosta só numa torre: dela, pelas vizinhas — e passa adiante (o depósito do hall)', () => {
-    expect(r.ambientes.get('H')).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'VIZINHAS' });
-    expect(r.ambientes.get('X')).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'VIZINHAS' });
+  it('área comum sem escolha: sem torre — o app não adivinha pelas vizinhas (17/12/2026)', () => {
+    for (const id of ['H', 'X', 'C']) expect(r.ambientes.get(id)).toEqual({ partes: [], motivo: 'SEM_TORRE' });
   });
 
-  it('corredor que encosta nas duas torres: dividido em partes iguais', () => {
-    expect(r.ambientes.get('C')).toEqual({
-      partes: [
-        { torreId: 'A', fracao: 0.5 },
-        { torreId: 'B', fracao: 0.5 },
-      ],
-      motivo: 'DIVIDIDO',
-    });
-  });
-
-  it('unidade não ligada: um nó só — todos os ambientes dela na mesma torre, a das vizinhas', () => {
-    expect(r.ambientes.get('U1')).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'VIZINHAS' });
-    expect(r.ambientes.get('U2')).toEqual(r.ambientes.get('U1'));
+  it('unidade não ligada ao Empreendimento: sem torre, mesmo encostada numa torre', () => {
+    expect(r.ambientes.get('U1')).toEqual({ partes: [], motivo: 'SEM_TORRE' });
+    expect(r.ambientes.get('U2')).toEqual({ partes: [], motivo: 'SEM_TORRE' });
   });
 
   it('ambiente ilhado: sem torre', () => {
     expect(r.ambientes.get('Z')).toEqual({ partes: [], motivo: 'SEM_TORRE' });
   });
 
-  it('a escolha do usuário vale sobre as vizinhas (e passa adiante)', () => {
+  it('a escolha do usuário dá a torre — e não passa adiante para a vizinha', () => {
     const e = torresDoPavimento(entrada({ 'et-C': 'B', 'et-H': 'B' }));
     expect(e.ambientes.get('C')).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'ESCOLHA' });
     expect(e.ambientes.get('H')).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'ESCOLHA' });
-    expect(e.ambientes.get('X')).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'VIZINHAS' });
+    expect(e.ambientes.get('X')).toEqual({ partes: [], motivo: 'SEM_TORRE' });
   });
 
   it('a escolha não troca a torre de ambiente de unidade ligada: vale o Comercial', () => {
@@ -166,38 +156,13 @@ describe('textoDaTorreDoAmbiente', () => {
   const nome = (id: string) => `Torre ${id}`;
   it('cada motivo no texto da tela', () => {
     expect(textoDaTorreDoAmbiente({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'UNIDADE' }, nome)).toBe('Torre A');
-    expect(textoDaTorreDoAmbiente({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'VIZINHAS' }, nome)).toBe('Torre A (pelas vizinhas)');
     expect(textoDaTorreDoAmbiente({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'ESCOLHA' }, nome)).toBe('Torre B (escolhida)');
-    expect(
-      textoDaTorreDoAmbiente(
-        {
-          partes: [
-            { torreId: 'A', fracao: 0.5 },
-            { torreId: 'B', fracao: 0.5 },
-          ],
-          motivo: 'DIVIDIDO',
-        },
-        nome,
-      ),
-    ).toBe('Dividido: Torre A e Torre B');
     expect(textoDaTorreDoAmbiente({ partes: [], motivo: 'SEM_TORRE' }, nome)).toBe('Sem torre');
   });
 });
 
-describe('pela prumada (a torre é vertical) — caso Garden: o andar de cima repete o Térreo e não tem unidade', () => {
-  it('pura: a prumada vale antes das vizinhas e depois da unidade e da escolha; a unidade não ligada vai pela maioria', () => {
-    const r = torresDoPavimento({
-      ...entrada({ 'et-H': 'B' }),
-      torrePelaPrumada: (id) => ({ C: 'B', H: 'A', X: 'B', U1: 'A', U2: 'A', A1: 'B' })[id] ?? null,
-    });
-    expect(r.ambientes.get('C')).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'PRUMADA' });
-    expect(r.ambientes.get('H')?.motivo).toBe('ESCOLHA');
-    expect(r.ambientes.get('A1')?.motivo).toBe('UNIDADE');
-    expect(r.ambientes.get('U1')).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'PRUMADA' });
-    expect(r.ambientes.get('U2')).toEqual(r.ambientes.get('U1'));
-  });
-
-  it('sobre o modelo: dois andares iguais; as unidades só no de baixo; o de cima ganha a torre de cada lado', () => {
+describe('sem prumada (17/12/2026) — o andar de cima repete o de baixo e não tem unidade', () => {
+  it('sobre o modelo: dois andares iguais; as unidades só no de baixo; o de cima fica sem torre', () => {
     let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
     m = applyCommand(m, { type: 'AddLevel', name: 'Pavimento 1', elevationMm: 2800, defaultHeightMm: 2800 }).model;
     const [t0, t1] = m.levels.map((l) => l.id);
@@ -221,18 +186,15 @@ describe('pela prumada (a torre é vertical) — caso Garden: o andar de cima re
       { type: 'AddUnidade', numero: '201', labelIds: [lbl('Sala B')] },
     ]).model;
     const torreDe: Record<string, string> = { [m.unidades!.find((u) => u.numero === '101')!.uid]: 'A', [m.unidades!.find((u) => u.numero === '201')!.uid]: 'B' };
+    // O andar de cima não tem unidade nem escolha: sem torre (antes saía "pela prumada" do de baixo).
     const r = torresDoPavimentoDoModelo(m, t1, (c) => torreDe[c] ?? null, () => null);
-    expect(r.ambientes.get(lado(t1, true).id)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'PRUMADA' });
-    expect(r.ambientes.get(lado(t1, false).id)).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'PRUMADA' });
-    const meio = m.walls.find((w) => w.levelId === t1 && w.a.x === 4000 && w.b.x === 4000)!.id;
-    expect(r.paredes.get(meio)?.motivo).toBe('DIVISA');
-    // Pavimento de uma torre só (pelo vínculo) também serve de prumada; o de baixo, então, vira todo da A.
-    const r2 = torresDoPavimentoDoModelo(m, t1, () => null, () => null, (lid) => (lid === t0 ? 'A' : null));
-    expect([...r2.ambientes.values()].map((t) => t.partes[0]?.torreId)).toEqual(['A', 'A']);
-    // 16/12/2026 (Garden: o pavimento ligado só à Torre B tem a 101–104 da Torre A): a UNIDADE ligada ao
-    // Empreendimento vale antes da torre do pavimento — na prumada e no próprio pavimento.
-    const r3 = torresDoPavimentoDoModelo(m, t1, (c) => torreDe[c] ?? null, () => null, (lid) => (lid === t0 ? 'A' : null));
-    expect([...r3.ambientes.values()].map((t) => t.partes[0]?.torreId)).toEqual(['A', 'B']);
+    expect(r.ambientes.get(lado(t1, true).id)).toEqual({ partes: [], motivo: 'SEM_TORRE' });
+    expect(r.ambientes.get(lado(t1, false).id)).toEqual({ partes: [], motivo: 'SEM_TORRE' });
+    // O de baixo, com as unidades: cada lado na torre da sua unidade, e a parede do meio é a divisa.
+    const r0 = torresDoPavimentoDoModelo(m, t0, (c) => torreDe[c] ?? null, () => null);
+    expect([...r0.ambientes.values()].map((t) => t.partes[0]?.torreId).sort()).toEqual(['A', 'B']);
+    const meio = m.walls.find((w) => w.levelId === t0 && w.a.x === 4000 && w.b.x === 4000)!.id;
+    expect(r0.paredes.get(meio)?.motivo).toBe('DIVISA');
     const deUmaTorre = torresNoPavimentoDeUmaTorre(m, t0, 'A', (c) => torreDe[c] ?? null);
     expect(deUmaTorre.get(lado(t0, true).id)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'UNIDADE' });
     expect(deUmaTorre.get(lado(t0, false).id)).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'UNIDADE' });
@@ -248,9 +210,5 @@ describe('pela prumada (a torre é vertical) — caso Garden: o andar de cima re
       { torreId: 'B', andar: 1, unidades: ['201'] },
     ]);
     expect(andaresPelasUnidades(m, t1, cadastro)).toEqual([]);
-  });
-
-  it('texto', () => {
-    expect(textoDaTorreDoAmbiente({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'PRUMADA' }, (id) => `Torre ${id}`)).toBe('Torre A (pela prumada)');
   });
 });

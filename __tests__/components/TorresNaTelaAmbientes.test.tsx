@@ -105,14 +105,14 @@ describe('Tela Ambientes — a torre de cada ambiente', () => {
     expect(screen.getByRole('columnheader', { name: /Torre/ })).toBeInTheDocument();
     expect(screen.getByTestId(`torre-${salaA}`)).toHaveTextContent('Torre A');
     expect(screen.getByTestId(`torre-${salaB}`)).toHaveTextContent('Torre B');
-    expect(screen.getByTestId(`torre-${corredor}`)).toHaveTextContent('Dividido');
-    expect(screen.getByTestId(`torre-${corredor}`)).toHaveAttribute('title', 'Dividido: Torre A e Torre B');
+    // 17/12/2026: o corredor que encosta nas duas torres não é mais "dividido" — sem escolha, sem torre.
+    expect(screen.getByTestId(`torre-${corredor}`)).toHaveTextContent('Sem torre');
   });
 
-  it('o resumo acima da tabela conta os divididos entre torres (e os sem torre, quando há)', () => {
+  it('o resumo acima da tabela conta os sem torre — o corredor sem escolha, sem palpite pelas vizinhas', () => {
     montar();
-    expect(screen.getByTestId('ambientes-divididos')).toHaveTextContent('1 dividido entre torres');
-    expect(screen.queryByTestId('ambientes-sem-torre')).not.toBeInTheDocument();
+    expect(screen.getByTestId('ambientes-sem-torre')).toHaveTextContent('1 sem torre');
+    expect(screen.queryByTestId('ambientes-divididos')).not.toBeInTheDocument();
   });
 
   it('Trazer unidades: andar cujas unidades já estão no estudo e ligadas diz, à vista, que não há o que trazer', async () => {
@@ -133,11 +133,11 @@ describe('Tela Ambientes — a torre de cada ambiente', () => {
     expect([...(seletor as HTMLSelectElement).options].map((o) => o.text)).toEqual(['Área comum / sem unidade', '101 · Torre A', '201 · Torre B']);
   });
 
-  it('o corredor que encosta nas duas torres aparece dividido nos detalhes', async () => {
+  it('o corredor que encosta nas duas torres, sem escolha, aparece sem torre nos detalhes', async () => {
     const user = userEvent.setup();
     montar();
     await user.click(screen.getByRole('row', { name: /Ver detalhes de Corredor/ }));
-    expect(await screen.findByText(/Dividido: Torre A e Torre B/)).toBeInTheDocument();
+    expect(await screen.findByText('Sem torre', { selector: 'dd, span, p, div' })).toBeInTheDocument();
   });
 
   it('Editar em lote › Torre: escolher a Torre B para o corredor grava só a torre que muda', async () => {
@@ -154,7 +154,7 @@ describe('Tela Ambientes — a torre de cada ambiente', () => {
     expect([...mudancas.get('B')!]).toEqual([corredorEtiqueta]);
   });
 
-  it('escolhida, o corredor passa a ser da torre (e "Automática" a tira)', async () => {
+  it('escolhida, o corredor passa a ser da torre (e "Sem torre" a tira)', async () => {
     const user = userEvent.setup();
     const { onEscolher } = montar({ corredorNaB: true });
     await user.click(screen.getByRole('row', { name: /Ver detalhes de Corredor/ }));
@@ -162,7 +162,7 @@ describe('Tela Ambientes — a torre de cada ambiente', () => {
     await user.keyboard('{Escape}');
     await user.click(screen.getByLabelText('Selecionar Corredor'));
     await user.click(screen.getByRole('button', { name: 'Editar em lote' }));
-    await user.selectOptions(screen.getByLabelText('Torre', { selector: 'select' }), 'Automática (pelas vizinhas)');
+    await user.selectOptions(screen.getByLabelText('Torre', { selector: 'select' }), 'Sem torre');
     await user.click(screen.getByRole('button', { name: 'Aplicar' }));
     const mudancas = (onEscolher.mock.calls[0] as unknown as [Map<string, Set<string>>])[0];
     expect([...mudancas.get('B')!]).toEqual([]);

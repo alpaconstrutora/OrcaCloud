@@ -9903,7 +9903,7 @@ describe('BlueprintEditor · excluir vão livre pergunta se fecha com parede', (
     expect(paredesNaLista()).toBe(4);
   });
 
-  it('Juntar os ambientes (padrão, 15/12/2026): só o trecho do vão sai — as pontas ficam (a parede do meio vira dois pedaços)', async () => {
+  it('Juntar os ambientes (padrão): sem porta na parede, nenhum colunete — a parede do meio sai inteira (16/12/2026)', async () => {
     loadBranchModel.mockResolvedValue(await duasSalasComVao());
     await montar();
     const user = userEvent.setup();
@@ -9911,10 +9911,10 @@ describe('BlueprintEditor · excluir vão livre pergunta se fecha com parede', (
     await user.click(await screen.findByRole('button', { name: /^Excluir Vão livre 1/ }));
     const dialogo = await screen.findByRole('dialog', { name: 'Excluir o vão VL1' });
     const juntar = within(dialogo).getByRole('button', { name: /^Juntar os ambientes/ });
-    expect(juntar).toHaveTextContent('as pontas de parede ficam');
+    expect(juntar).toHaveTextContent('fica só a ponta junto de porta');
     await user.click(juntar);
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Excluir Vão livre 1/ })).toBeNull());
-    expect(paredesNaLista()).toBe(6);
+    expect(paredesNaLista()).toBe(4);
   });
 
   it('Trocar por separador: sai o trecho de parede e o separador entra no lugar', async () => {

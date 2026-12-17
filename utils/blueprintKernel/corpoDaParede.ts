@@ -39,7 +39,7 @@
 import type { Point } from './geom';
 import { pointInPolygon, polygonArea } from './geom';
 import { mitraDaPonta, poligonoDaJuncao, pontasNaJuncao } from './juncoes';
-import type { BlueprintModel, ObjectId, Wall } from './model';
+import type { BlueprintModel, ObjectId, OrigemDoLado, Wall } from './model';
 import { DEFAULT_TOLERANCE_MM } from './units';
 
 export interface CorpoDaParede {
@@ -211,6 +211,8 @@ export function silhuetaDasParedes(model: BlueprintModel, levelId: ObjectId): Tr
 export interface PecaDeCorpo {
   poligono: Point[];
   eixo: { a: Point; b: Point } | null;
+  /** De quem é o material — o que um lado do vazio encostado nele tem atrás de si. */
+  dono: OrigemDoLado;
 }
 
 /** O que é parede num pavimento (`doNivel` já recortado a ele): o corpo de cada uma e o miolo de cada junção de 3+ pontas. */
@@ -239,7 +241,7 @@ export function pecasDasParedes(doNivel: Wall[]): PecaDeCorpo[] {
   const polis: PecaDeCorpo[] = [];
   for (const w of doNivel) {
     const c = corpoDaParede(vizinhas(w.a, w.b), w);
-    if (c.poligono.length >= 3 && Math.abs(polygonArea(c.poligono)) > 1) polis.push({ poligono: c.poligono, eixo: { a: w.a, b: w.b } });
+    if (c.poligono.length >= 3 && Math.abs(polygonArea(c.poligono)) > 1) polis.push({ poligono: c.poligono, eixo: { a: w.a, b: w.b }, dono: { tipo: 'PAREDE', id: w.id } });
   }
   const vistos = new Set<string>();
   for (const w of doNivel) {
@@ -248,7 +250,7 @@ export function pecasDasParedes(doNivel: Wall[]): PecaDeCorpo[] {
       if (vistos.has(chave)) continue;
       vistos.add(chave);
       const anel = poligonoDaJuncao(vizinhas(p), p);
-      if (anel && anel.length >= 3 && Math.abs(polygonArea(anel)) > 1) polis.push({ poligono: anel, eixo: null });
+      if (anel && anel.length >= 3 && Math.abs(polygonArea(anel)) > 1) polis.push({ poligono: anel, eixo: null, dono: { tipo: 'PAREDE', id: null } });
     }
   }
   return polis;

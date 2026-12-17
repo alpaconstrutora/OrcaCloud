@@ -32,7 +32,7 @@ import {
   signedArea,
 } from './geom';
 import { DEFAULT_TOLERANCE_MM } from './units';
-import type { BlueprintModel, Level, ObjectId, Space, Wall } from './model';
+import type { BlueprintModel, Level, ObjectId, OrigemDoLado, Space, VazioDoAmbiente, Wall } from './model';
 import { pecasDasParedes, silhuetaDosPoligonos, type PecaDeCorpo } from './corpoDaParede';
 // `contornoEmPlanta` e `FORMA_ESTRUTURAL` vêm de `model` — é import de VALOR, e
 // não de tipo, porque a ponte estrutural precisa medir a pegada da peça.
@@ -407,7 +407,7 @@ export interface ArrangementResult {
  * Trecho que fecha o grafo sem ser parede — ponte em linha, ponte até o pilar, guarda-corpo e as pontes dele. No
  * arranjo dos VAZIOS (kernel 0.131.0) vira corpo: um retângulo desta espessura ao longo do trecho.
  */
-type Ponte = Segment & { espessuraMm: number };
+type Ponte = Segment & { espessuraMm: number; dono: OrigemDoLado };
 
 function pontesEstruturais(model: BlueprintModel, level: Level): Ponte[] {
   const estruturas = (model.structures ?? []).filter((s) => s.levelId === level.id);
@@ -467,7 +467,7 @@ function pontesEstruturais(model: BlueprintModel, level: Level): Ponte[] {
       // Ponta exatamente no centro não vira segmento: seria degenerada, e o
       // grafo já a tem como vértice.
       if (ponta.x === centro.x && ponta.y === centro.y) continue;
-      pontes.push({ a: { ...ponta }, b: { ...centro }, espessuraMm: w.thicknessMm });
+      pontes.push({ a: { ...ponta }, b: { ...centro }, espessuraMm: w.thicknessMm, dono: { tipo: 'PAREDE', id: w.id } });
     }
   }
   return pontes;
@@ -578,10 +578,11 @@ function trechosDoGuardaCorpo(model: BlueprintModel, level: Level): Ponte[] {
   for (const k of [...vivos].sort((x, y) => x - y)) {
     const pts = gcs[k].pontos;
     const espessuraMm = gcs[k].espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM;
-    for (let i = 1; i < pts.length; i++) if (!dentroDeParede(pts[i - 1], pts[i])) saida.push({ a: pts[i - 1], b: pts[i], espessuraMm });
+    const dono: OrigemDoLado = { tipo: 'GUARDA_CORPO', id: gcs[k].id };
+    for (let i = 1; i < pts.length; i++) if (!dentroDeParede(pts[i - 1], pts[i])) saida.push({ a: pts[i - 1], b: pts[i], espessuraMm, dono });
     pontas[k]!.forEach(([p], e) => {
       const alvo = naParedeDe[k]![e] ?? noutro(p, k, vivos);
-      if (alvo && alvo.d > 0) saida.push({ a: p, b: alvo.q, espessuraMm });
+      if (alvo && alvo.d > 0) saida.push({ a: p, b: alvo.q, espessuraMm, dono });
     });
   }
   return saida;
@@ -639,7 +640,7 @@ function pontesEmLinha(paredes: readonly Wall[], tolerance: number): Ponte[] {
     if (MEMORIA_DAS_PONTES.size >= MAX_MEMORIA_DAS_PONTES) MEMORIA_DAS_PONTES.delete(MEMORIA_DAS_PONTES.keys().next().value!);
     MEMORIA_DAS_PONTES.set(chave, pontes);
   }
-  return pontes.map((g) => ({ a: { ...g.a }, b: { ...g.b }, espessuraMm: g.espessuraMm }));
+  return pontes.map((g) => ({ a: { ...g.a }, b: { ...g.b }, espessuraMm: g.espessuraMm, dono: g.dono }));
 }
 
 function calcularPontesEmLinha(paredes: readonly Wall[], tolerance: number): Ponte[] {
@@ -655,7 +656,7 @@ function calcularPontesEmLinha(paredes: readonly Wall[], tolerance: number): Pon
         const raio = 2 * (Math.max(w.thicknessMm, o.thicknessMm) + tolerance);
         for (const [q, longeO] of [[o.a, o.b], [o.b, o.a]] as const) {
           if (Math.abs(q.x - p.x) > raio || Math.abs(q.y - p.y) > raio) continue;
-          if (encostaEmLinha(w, p, longeW, o, q, longeO, tolerance)) pontes.push({ a: { ...p }, b: { ...q }, espessuraMm: Math.min(w.thicknessMm, o.thicknessMm) });
+          if (encostaEmLinha(w, p, longeW, o, q, longeO, tolerance)) pontes.push({ a: { ...p }, b: { ...q }, espessuraMm: Math.min(w.thicknessMm, o.thicknessMm), dono: { tipo: 'PAREDE', id: w.id } });
         }
       }
     }
@@ -738,7 +739,7 @@ function espacosDaMemoria(m: { spaces: Omit<Space, 'id' | 'levelId'>[]; dangling
       holes: sp.holes.map(copiaDoAnel),
       areaMm2: sp.areaMm2,
       perimeterMm: sp.perimeterMm,
-      ...(sp.vazio ? { vazio: { ring: copiaDoAnel(sp.vazio.ring), holes: sp.vazio.holes.map(copiaDoAnel) } } : {}),
+      ...(sp.vazio ? { vazio: { ring: copiaDoAnel(sp.vazio.ring), holes: sp.vazio.holes.map(copiaDoAnel), origens: sp.vazio.origens.map((o) => ({ ...o })) } } : {}),
     })),
     danglingVertices: m.danglingVertices.map((p) => ({ x: p.x, y: p.y })),
   };
@@ -805,7 +806,7 @@ function ambientesPeloVazio(eixo: Space[], e: EntradaDoNivel, level: Level, tole
   const corpos: PecaDeCorpo[] = pecasDasParedes(e.paredes);
   for (const p of [...e.emLinha, ...e.estruturais, ...e.guardaCorpo]) {
     const r = retanguloDoTrecho(p.a, p.b, Math.max(1, p.espessuraMm));
-    if (r) corpos.push({ poligono: r, eixo: { a: p.a, b: p.b } });
+    if (r) corpos.push({ poligono: r, eixo: { a: p.a, b: p.b }, dono: p.dono });
   }
   const semVazio = eixo.map(({ id: _id, levelId: _l, ...resto }) => resto);
   if (corpos.length === 0) return semVazio;
@@ -819,7 +820,14 @@ function ambientesPeloVazio(eixo: Space[], e: EntradaDoNivel, level: Level, tole
   ];
   const caixas = provas.map(caixaDe);
   const dentroDeCorpo = (p: Point) => provas.some((r, k) => naCaixa(caixas[k], p) && pointInPolygon(r, p));
-  const vazios = vaziosEntreOsCorpos(corpos, e.limites, level, tolerance).filter((v) => !dentroDeCorpo(interiorPoint(v.ring, v.holes)));
+  const corpoAtras = indiceDosCorpos(corpos);
+  const vazios: VazioDoAmbiente[] = vaziosEntreOsCorpos(corpos, e.limites, level, tolerance)
+    .filter((v) => !dentroDeCorpo(interiorPoint(v.ring, v.holes)))
+    .map((v) => ({
+      ring: v.ring,
+      holes: v.holes,
+      origens: [...origensDoAnel(v.ring, 1, corpoAtras), ...v.holes.flatMap((h) => origensDoAnel(h, -1, corpoAtras))],
+    }));
 
   // Cada vazio vai ao MENOR ambiente de eixo que contém o ponto interior dele (fora dos furos).
   const caixasDoEixo = eixo.map((s) => caixaDe(s.ring));
@@ -872,7 +880,7 @@ function vaziosEntreOsCorpos(corpos: readonly PecaDeCorpo[], limites: readonly S
 }
 
 /** Ambiente que só o vazio fecha: o anel de EIXO sai do vazio, cada lado levado da face ao eixo do corpo atrás dele. */
-function ambienteDerivadoDoVazio(v: { ring: Point[]; holes: Point[][] }, corpos: readonly PecaDeCorpo[]): Omit<Space, 'id' | 'levelId'> | null {
+function ambienteDerivadoDoVazio(v: VazioDoAmbiente, corpos: readonly PecaDeCorpo[]): Omit<Space, 'id' | 'levelId'> | null {
   const anel = anelDeEixoDoVazio(v.ring, corpos, 1);
   if (!anel) return null;
   const ring = canonicalizeRing(anel);
@@ -944,6 +952,48 @@ function anelDeEixoDoVazio(anel: readonly Point[], corpos: readonly PecaDeCorpo[
   }
   while (limpo.length > 1 && Math.hypot(limpo[0].x - limpo[limpo.length - 1].x, limpo[0].y - limpo[limpo.length - 1].y) < 0.01) limpo.pop();
   return limpo.length >= 3 ? limpo : null;
+}
+
+/**
+ * O corpo que contém o ponto, por grade — PAREDE com id antes de guarda-corpo, e os dois antes do miolo de junção
+ * (que é parede sem dona). `null` = nada de material ali.
+ */
+function indiceDosCorpos(corpos: readonly PecaDeCorpo[]): (p: Point) => PecaDeCorpo | null {
+  const CELULA = 2000;
+  const caixas = corpos.map((c) => caixaDe(c.poligono));
+  const grade = new Map<string, number[]>();
+  caixas.forEach((c, k) => {
+    for (let cx = Math.floor(c.x0 / CELULA); cx <= Math.floor(c.x1 / CELULA); cx++) {
+      for (let cy = Math.floor(c.y0 / CELULA); cy <= Math.floor(c.y1 / CELULA); cy++) {
+        const chave = `${cx},${cy}`;
+        const lista = grade.get(chave);
+        if (lista) lista.push(k);
+        else grade.set(chave, [k]);
+      }
+    }
+  });
+  const peso = (c: PecaDeCorpo) => (c.dono.tipo === 'PAREDE' && c.dono.id ? 0 : c.dono.tipo === 'GUARDA_CORPO' ? 1 : 2);
+  return (p) => {
+    let melhor: PecaDeCorpo | null = null;
+    for (const k of grade.get(`${Math.floor(p.x / CELULA)},${Math.floor(p.y / CELULA)}`) ?? []) {
+      const c = corpos[k];
+      if (!naCaixa(caixas[k], p) || !pointInPolygon(c.poligono, p)) continue;
+      if (!melhor || peso(c) < peso(melhor)) melhor = c;
+    }
+    return melhor;
+  };
+}
+
+/** A origem de cada lado do anel (anti-horário): o corpo 1 mm para FORA do ambiente (`sinal` −1 no furo). */
+function origensDoAnel(anel: readonly Point[], sinal: 1 | -1, corpoAtras: (p: Point) => PecaDeCorpo | null): OrigemDoLado[] {
+  return anel.map((p, i) => {
+    const q = anel[(i + 1) % anel.length];
+    const L = Math.hypot(q.x - p.x, q.y - p.y);
+    if (L < 1e-9) return { tipo: 'LIMITE' };
+    const sonda = { x: (p.x + q.x) / 2 + (sinal * (q.y - p.y)) / L, y: (p.y + q.y) / 2 - (sinal * (q.x - p.x)) / L };
+    const c = corpoAtras(sonda);
+    return c ? { ...c.dono } : { tipo: 'LIMITE' };
+  });
 }
 
 function retanguloDoTrecho(a: Point, b: Point, espessuraMm: number): Point[] | null {

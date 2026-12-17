@@ -446,7 +446,8 @@ describe('de-para · procedência (RF-121 → §22.1)', () => {
     const r = gerarLancamentos(quantSala(), resolvido(mapa(), item('87251', 'M2')), CTX);
     const e = r.entries[0];
 
-    expect(e.calculationMemory?.formula).toContain('A_eixo');
+    // quant-1.34.0: a sala tem vazio — a área útil é a dele, e a procedência diz isso.
+    expect(e.calculationMemory?.formula).toContain('A_vazio');
     expect(e.calculationMemory?.result).toBeCloseTo(10.9725, 3);
     expect(e.calculationMemory?.justification).toContain('versão 3');
     expect(e.calculationMemory?.justification).toContain('abcdef012345');

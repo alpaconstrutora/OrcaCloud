@@ -10,9 +10,10 @@
  * gerados é a mesma área que o ambiente media. Idempotente por etiqueta: ambiente que já tem trecho é pulado.
  *
  * Desde quant-1.32.0 (17/12/2026) o trecho corre na FACE INTERNA da parede (`ladosRecuados`), não no eixo — o mesmo
- * comprimento do derivado, que também passou a andar pela face.
+ * comprimento do derivado, que também passou a andar pela face. Desde quant-1.34.0, quem tem vazio anda pelos lados
+ * DELE que têm material atrás — os mesmos do derivado.
  */
-import { acabamentosDoAmbiente, clonarCamadas, ladoSemParede, ladosRecuados, paredesDaArea, type BlueprintModel, type Command, type ObjectId } from './blueprintKernel';
+import { acabamentosDoAmbiente, clonarCamadas, ladoComMaterial, ladoSemParede, ladosDoVazio, ladosRecuados, paredesDaArea, type BlueprintModel, type Command, type ObjectId, type Point } from './blueprintKernel';
 
 export interface ResultadoDaSugestaoDeRevestimento {
   comandos: Command[];
@@ -38,14 +39,18 @@ export function sugerirRevestimentos(model: BlueprintModel, levelId: ObjectId, s
       pulados.push({ spaceId: s.id, nome, motivo: 'já tem trechos de revestimento' });
       continue;
     }
-    const lados = ladosRecuados(s.ring, paredesDoNivel);
-    for (let i = 0; i < s.ring.length; i++) {
-      const a = s.ring[i];
-      const b = s.ring[(i + 1) % s.ring.length];
-      // Lado sobre separador de ambiente (sem parede) não recebe revestimento — a mesma regra do rodapé.
-      if (ladoSemParede(a, b, s.levelId, model.walls, model.boundaries)) continue;
-      const face = lados[i];
-      if (face.comprimentoMm < 1) continue;
+    const faces: { a: Point; b: Point }[] = [];
+    if (s.vazio) {
+      for (const lado of ladosDoVazio(s.vazio)) if (ladoComMaterial(lado) && lado.comprimentoMm >= 1) faces.push(lado);
+    } else {
+      const lados = ladosRecuados(s.ring, paredesDoNivel);
+      for (let i = 0; i < s.ring.length; i++) {
+        // Lado sobre separador de ambiente (sem parede) não recebe revestimento — a mesma regra do rodapé.
+        if (ladoSemParede(s.ring[i], s.ring[(i + 1) % s.ring.length], s.levelId, model.walls, model.boundaries)) continue;
+        if (lados[i].comprimentoMm >= 1) faces.push(lados[i]);
+      }
+    }
+    for (const face of faces) {
       comandos.push({
         type: 'AddRevestimento',
         levelId,

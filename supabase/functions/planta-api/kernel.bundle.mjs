@@ -2257,7 +2257,7 @@ function pecasDasParedes(doNivel) {
   const polis = [];
   for (const w of doNivel) {
     const c = corpoDaParede(vizinhas(w.a, w.b), w);
-    if (c.poligono.length >= 3 && Math.abs(polygonArea(c.poligono)) > 1) polis.push({ poligono: c.poligono, eixo: { a: w.a, b: w.b } });
+    if (c.poligono.length >= 3 && Math.abs(polygonArea(c.poligono)) > 1) polis.push({ poligono: c.poligono, eixo: { a: w.a, b: w.b }, dono: { tipo: "PAREDE", id: w.id } });
   }
   const vistos = /* @__PURE__ */ new Set();
   for (const w of doNivel) {
@@ -2266,7 +2266,7 @@ function pecasDasParedes(doNivel) {
       if (vistos.has(chave)) continue;
       vistos.add(chave);
       const anel = poligonoDaJuncao(vizinhas(p), p);
-      if (anel && anel.length >= 3 && Math.abs(polygonArea(anel)) > 1) polis.push({ poligono: anel, eixo: null });
+      if (anel && anel.length >= 3 && Math.abs(polygonArea(anel)) > 1) polis.push({ poligono: anel, eixo: null, dono: { tipo: "PAREDE", id: null } });
     }
   }
   return polis;
@@ -2595,7 +2595,7 @@ function pontesEstruturais(model, level) {
       if (ponta.x < x0 || ponta.x > x1 || ponta.y < y0 || ponta.y > y1) continue;
       if (!pointInPolygon(pegada, ponta)) continue;
       if (ponta.x === centro.x && ponta.y === centro.y) continue;
-      pontes.push({ a: { ...ponta }, b: { ...centro }, espessuraMm: w.thicknessMm });
+      pontes.push({ a: { ...ponta }, b: { ...centro }, espessuraMm: w.thicknessMm, dono: { tipo: "PAREDE", id: w.id } });
     }
   }
   return pontes;
@@ -2679,10 +2679,11 @@ function trechosDoGuardaCorpo(model, level) {
   for (const k of [...vivos].sort((x, y) => x - y)) {
     const pts = gcs[k].pontos;
     const espessuraMm = gcs[k].espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM;
-    for (let i = 1; i < pts.length; i++) if (!dentroDeParede(pts[i - 1], pts[i])) saida.push({ a: pts[i - 1], b: pts[i], espessuraMm });
+    const dono = { tipo: "GUARDA_CORPO", id: gcs[k].id };
+    for (let i = 1; i < pts.length; i++) if (!dentroDeParede(pts[i - 1], pts[i])) saida.push({ a: pts[i - 1], b: pts[i], espessuraMm, dono });
     pontas[k].forEach(([p], e) => {
       const alvo = naParedeDe[k][e] ?? noutro(p, k, vivos);
-      if (alvo && alvo.d > 0) saida.push({ a: p, b: alvo.q, espessuraMm });
+      if (alvo && alvo.d > 0) saida.push({ a: p, b: alvo.q, espessuraMm, dono });
     });
   }
   return saida;
@@ -2716,7 +2717,7 @@ function pontesEmLinha(paredes, tolerance) {
     if (MEMORIA_DAS_PONTES.size >= MAX_MEMORIA_DAS_PONTES) MEMORIA_DAS_PONTES.delete(MEMORIA_DAS_PONTES.keys().next().value);
     MEMORIA_DAS_PONTES.set(chave, pontes);
   }
-  return pontes.map((g) => ({ a: { ...g.a }, b: { ...g.b }, espessuraMm: g.espessuraMm }));
+  return pontes.map((g) => ({ a: { ...g.a }, b: { ...g.b }, espessuraMm: g.espessuraMm, dono: g.dono }));
 }
 function calcularPontesEmLinha(paredes, tolerance) {
   const pontes = [];
@@ -2728,7 +2729,7 @@ function calcularPontesEmLinha(paredes, tolerance) {
         const raio = 2 * (Math.max(w.thicknessMm, o.thicknessMm) + tolerance);
         for (const [q, longeO] of [[o.a, o.b], [o.b, o.a]]) {
           if (Math.abs(q.x - p.x) > raio || Math.abs(q.y - p.y) > raio) continue;
-          if (encostaEmLinha(w, p, longeW, o, q, longeO, tolerance)) pontes.push({ a: { ...p }, b: { ...q }, espessuraMm: Math.min(w.thicknessMm, o.thicknessMm) });
+          if (encostaEmLinha(w, p, longeW, o, q, longeO, tolerance)) pontes.push({ a: { ...p }, b: { ...q }, espessuraMm: Math.min(w.thicknessMm, o.thicknessMm), dono: { tipo: "PAREDE", id: w.id } });
         }
       }
     }
@@ -2768,7 +2769,7 @@ function espacosDaMemoria(m, level) {
       holes: sp.holes.map(copiaDoAnel),
       areaMm2: sp.areaMm2,
       perimeterMm: sp.perimeterMm,
-      ...sp.vazio ? { vazio: { ring: copiaDoAnel(sp.vazio.ring), holes: sp.vazio.holes.map(copiaDoAnel) } } : {}
+      ...sp.vazio ? { vazio: { ring: copiaDoAnel(sp.vazio.ring), holes: sp.vazio.holes.map(copiaDoAnel), origens: sp.vazio.origens.map((o) => ({ ...o })) } } : {}
     })),
     danglingVertices: m.danglingVertices.map((p) => ({ x: p.x, y: p.y }))
   };
@@ -2799,7 +2800,7 @@ function ambientesPeloVazio(eixo, e, level, tolerance) {
   const corpos = pecasDasParedes(e.paredes);
   for (const p of [...e.emLinha, ...e.estruturais, ...e.guardaCorpo]) {
     const r = retanguloDoTrecho(p.a, p.b, Math.max(1, p.espessuraMm));
-    if (r) corpos.push({ poligono: r, eixo: { a: p.a, b: p.b } });
+    if (r) corpos.push({ poligono: r, eixo: { a: p.a, b: p.b }, dono: p.dono });
   }
   const semVazio = eixo.map(({ id: _id, levelId: _l, ...resto }) => resto);
   if (corpos.length === 0) return semVazio;
@@ -2809,7 +2810,12 @@ function ambientesPeloVazio(eixo, e, level, tolerance) {
   ];
   const caixas = provas.map(caixaDe);
   const dentroDeCorpo = (p) => provas.some((r, k) => naCaixa(caixas[k], p) && pointInPolygon(r, p));
-  const vazios = vaziosEntreOsCorpos(corpos, e.limites, level, tolerance).filter((v) => !dentroDeCorpo(interiorPoint(v.ring, v.holes)));
+  const corpoAtras = indiceDosCorpos(corpos);
+  const vazios = vaziosEntreOsCorpos(corpos, e.limites, level, tolerance).filter((v) => !dentroDeCorpo(interiorPoint(v.ring, v.holes))).map((v) => ({
+    ring: v.ring,
+    holes: v.holes,
+    origens: [...origensDoAnel(v.ring, 1, corpoAtras), ...v.holes.flatMap((h) => origensDoAnel(h, -1, corpoAtras))]
+  }));
   const caixasDoEixo = eixo.map((s2) => caixaDe(s2.ring));
   const porAmbiente = /* @__PURE__ */ new Map();
   const soltos = [];
@@ -2916,6 +2922,41 @@ function anelDeEixoDoVazio(anel, corpos, sinal) {
   }
   while (limpo.length > 1 && Math.hypot(limpo[0].x - limpo[limpo.length - 1].x, limpo[0].y - limpo[limpo.length - 1].y) < 0.01) limpo.pop();
   return limpo.length >= 3 ? limpo : null;
+}
+function indiceDosCorpos(corpos) {
+  const CELULA = 2e3;
+  const caixas = corpos.map((c) => caixaDe(c.poligono));
+  const grade = /* @__PURE__ */ new Map();
+  caixas.forEach((c, k) => {
+    for (let cx = Math.floor(c.x0 / CELULA); cx <= Math.floor(c.x1 / CELULA); cx++) {
+      for (let cy = Math.floor(c.y0 / CELULA); cy <= Math.floor(c.y1 / CELULA); cy++) {
+        const chave = `${cx},${cy}`;
+        const lista = grade.get(chave);
+        if (lista) lista.push(k);
+        else grade.set(chave, [k]);
+      }
+    }
+  });
+  const peso = (c) => c.dono.tipo === "PAREDE" && c.dono.id ? 0 : c.dono.tipo === "GUARDA_CORPO" ? 1 : 2;
+  return (p) => {
+    let melhor = null;
+    for (const k of grade.get(`${Math.floor(p.x / CELULA)},${Math.floor(p.y / CELULA)}`) ?? []) {
+      const c = corpos[k];
+      if (!naCaixa(caixas[k], p) || !pointInPolygon(c.poligono, p)) continue;
+      if (!melhor || peso(c) < peso(melhor)) melhor = c;
+    }
+    return melhor;
+  };
+}
+function origensDoAnel(anel, sinal, corpoAtras) {
+  return anel.map((p, i) => {
+    const q = anel[(i + 1) % anel.length];
+    const L = Math.hypot(q.x - p.x, q.y - p.y);
+    if (L < 1e-9) return { tipo: "LIMITE" };
+    const sonda = { x: (p.x + q.x) / 2 + sinal * (q.y - p.y) / L, y: (p.y + q.y) / 2 - sinal * (q.x - p.x) / L };
+    const c = corpoAtras(sonda);
+    return c ? { ...c.dono } : { tipo: "LIMITE" };
+  });
 }
 function retanguloDoTrecho(a, b, espessuraMm) {
   const L = Math.hypot(b.x - a.x, b.y - a.y);
@@ -5850,7 +5891,13 @@ var POLITICA_PADRAO = {
   // quant-1.33.0 (17/12/2026, Tarefa 3 do mesmo plano): `totais.areaParedeDuasFacesM2` = Σ(face esquerda + face
   // direita líquidas), não 2 × "uma face" — "uma face" é a área de alvenaria (leva o miolo das junções, que não tem
   // face). O orçamento `AREA_PAREDE_DUAS_FACES` e o IFC (`Length` = comprimento real) mudam junto.
-  version: "quant-1.33.0",
+  // quant-1.34.0 (17/12/2026, F2-2 do mesmo plano — opção B, o ambiente é o VAZIO entre os corpos): quem tem vazio
+  // (`Space.vazio`, kernel 0.131.0) é medido por ele — área útil e de piso = vazio − furos (a parede solta no meio da
+  // sala e o núcleo saem pela face de verdade); rodapé e revestimento derivados andam pelos lados do vazio que têm
+  // material atrás (os do núcleo também); as portas do ambiente são as das paredes atrás dele, e só as que caem no
+  // trecho que dá para ele (a parede comprida que passa por dois cômodos não leva a porta do vizinho). Sem vazio,
+  // o caminho de sempre (recuo de meia espessura a partir do eixo).
+  version: "quant-1.34.0",
   alturaRodapeMm: 100,
   perdaRevestimento: 0.1,
   casas: 2
@@ -6120,7 +6167,62 @@ function medirTrechoDeRevestimento(model, r) {
     camadas: camadasNaArea(r.camadas, areaMm2)
   };
 }
+function ladosDoVazio(v) {
+  const saida = [];
+  let k = 0;
+  for (const anel of [v.ring, ...v.holes]) {
+    for (let i = 0; i < anel.length; i++) {
+      const a = anel[i];
+      const b = anel[(i + 1) % anel.length];
+      saida.push({ a, b, comprimentoMm: Math.hypot(b.x - a.x, b.y - a.y), origem: v.origens[k++] ?? { tipo: "LIMITE" } });
+    }
+  }
+  return saida;
+}
+var ladoComMaterial = (l) => l.origem.tipo !== "LIMITE";
+function vaosNoLadoDoVazio(lado, walls, openings) {
+  if (lado.origem.tipo !== "PAREDE" || lado.comprimentoMm < 1) return [];
+  const L = lado.comprimentoMm;
+  const ux = (lado.b.x - lado.a.x) / L;
+  const uy = (lado.b.y - lado.a.y) / L;
+  const atras = /* @__PURE__ */ new Map();
+  for (const w of walls) {
+    const cw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    if (cw === 0 || w.arco) continue;
+    const wx = (w.b.x - w.a.x) / cw;
+    const wy = (w.b.y - w.a.y) / cw;
+    if (Math.abs(wx * uy - wy * ux) > 1e-3) continue;
+    const meia = w.thicknessMm / 2;
+    const d = (p) => Math.abs((p.x - w.a.x) * wy - (p.y - w.a.y) * wx);
+    if (Math.abs(d(lado.a) - meia) <= 2 && Math.abs(d(lado.b) - meia) <= 2) atras.set(w.id, w);
+  }
+  if (!atras.size) return [];
+  const saida = [];
+  for (const o of openings) {
+    const w = atras.get(o.wallId);
+    if (!w) continue;
+    const cw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    const wx = (w.b.x - w.a.x) / cw;
+    const wy = (w.b.y - w.a.y) / cw;
+    const aoLongo = (t) => (w.a.x + wx * t - lado.a.x) * ux + (w.a.y + wy * t - lado.a.y) * uy;
+    const t0 = aoLongo(o.offsetMm);
+    const t1 = aoLongo(o.offsetMm + o.widthMm);
+    const ini = Math.max(0, Math.min(t0, t1));
+    const fim = Math.min(L, Math.max(t0, t1));
+    if (fim - ini > 1) saida.push({ abertura: o, ini, fim });
+  }
+  return saida.sort((x, y) => x.ini - y.ini);
+}
+function vaosDoVazio(space, walls, openings) {
+  const doNivel = walls.filter((w) => w.levelId === space.levelId);
+  const largura = /* @__PURE__ */ new Map();
+  for (const lado of ladosDoVazio(space.vazio)) {
+    for (const v of vaosNoLadoDoVazio(lado, doNivel, openings)) largura.set(v.abertura, (largura.get(v.abertura) ?? 0) + (v.fim - v.ini));
+  }
+  return openings.filter((o) => largura.has(o)).map((o) => ({ abertura: o, larguraMm: largura.get(o) }));
+}
 function aberturasDoAmbiente(space, walls, openings) {
+  if (space.vazio) return vaosDoVazio({ levelId: space.levelId, vazio: space.vazio }, walls, openings).map((v) => v.abertura);
   const idsNoContorno = /* @__PURE__ */ new Set();
   const n4 = space.ring.length;
   for (let i = 0; i < n4; i++) {
@@ -6142,6 +6244,7 @@ function ladoSemParede(a, b, levelId, walls, boundaries) {
   return !walls.some((w) => w.levelId === levelId && sobre(w.a, w.b));
 }
 function comprimentoComParedeInternoMm(space, paredesDoNivel, walls, boundaries) {
+  if (space.vazio) return ladosDoVazio(space.vazio).filter(ladoComMaterial).reduce((t, l) => t + l.comprimentoMm, 0);
   const lados = ladosRecuados(space.ring, paredesDoNivel);
   const n4 = space.ring.length;
   let soma = 0;
@@ -6559,17 +6662,15 @@ ${c.funcao}`;
   }
   const ambientesComTrecho = new Set((model.revestimentos ?? []).map((r) => r.spaceUid).filter((u) => !!u));
   const ambientes = model.spaces.map((s2) => {
-    const { areaMm2: pisoMm2, formula } = areaRecuada(s2.ring, paredesParaArea);
-    const buracosMm2 = s2.holes.reduce((soma, h) => {
+    const { areaMm2: pisoMm2, formula } = s2.vazio ? { areaMm2: polygonArea(s2.vazio.ring), formula: "A_vazio entre os corpos (face a face) \u2212 furos" } : areaRecuada(s2.ring, paredesParaArea);
+    const buracosMm2 = s2.vazio ? s2.vazio.holes.reduce((soma, h) => soma + polygonArea(h), 0) : s2.holes.reduce((soma, h) => {
       const { areaMm2 } = areaRecuada(h, paredesParaArea);
       return soma + areaMm2;
     }, 0);
     const estruturaMm2 = (model.structures ?? []).filter((e) => e.levelId === s2.levelId && ocupaPiso(e)).reduce((soma, e) => soma + areaOcupadaNoAmbiente(e, s2.ring), 0);
     const pisoLiquidoMm2 = Math.max(0, pisoMm2 - buracosMm2 - estruturaMm2);
-    const interrompemRodape = aberturasDoAmbiente(s2, model.walls, model.openings).filter(
-      (o) => o.sillMm === 0
-    );
-    const vaoPortasMm = interrompemRodape.reduce((soma, o) => soma + o.widthMm, 0);
+    const vaosDoAmbiente = s2.vazio ? vaosDoVazio({ levelId: s2.levelId, vazio: s2.vazio }, model.walls, model.openings) : aberturasDoAmbiente(s2, model.walls, model.openings).map((o) => ({ abertura: o, larguraMm: o.widthMm }));
+    const vaoPortasMm = vaosDoAmbiente.filter((v) => v.abertura.sillMm === 0).reduce((soma, v) => soma + v.larguraMm, 0);
     const comParedeMm = comprimentoComParedeInternoMm(s2, paredesDaAreaPorNivel.get(s2.levelId) ?? [], model.walls, model.boundaries);
     const rodapeDerivadoMm = Math.max(0, comParedeMm - vaoPortasMm);
     const acab = acabamentosDoAmbiente(model, s2);
@@ -6590,10 +6691,7 @@ ${c.funcao}`;
     if (acab?.parede && !ambientesComTrecho.has(s2.labelUid ?? "")) {
       const baseMm = acab.parede.baseMm;
       const topoMm = Math.max(baseMm, acab.parede.topoMm ?? peDireitoUtilMm);
-      const vaosMm2 = aberturasDoAmbiente(s2, model.walls, model.openings).reduce(
-        (soma, o) => soma + o.widthMm * alturaDoVaoNaFaixa(o, baseMm, topoMm),
-        0
-      );
+      const vaosMm2 = vaosDoAmbiente.reduce((soma, v) => soma + v.larguraMm * alturaDoVaoNaFaixa(v.abertura, baseMm, topoMm), 0);
       const areaMm2 = Math.max(0, comParedeMm * (topoMm - baseMm) - vaosMm2);
       revestimento = {
         baseM: baseMm / 1e3,

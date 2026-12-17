@@ -220,7 +220,8 @@ describe('quantitativos · política', () => {
     const { model, levelId } = base();
     const built = applyBatch(model, sala(levelId, 0, 0, 4000, 3000)).model;
 
-    expect(computeQuantities(built).ambientes[0].formulaAreaPiso).toContain('A_eixo');
+    // quant-1.34.0: com vazio, a área sai dele (face a face) — a fórmula diz isso.
+    expect(computeQuantities(built).ambientes[0].formulaAreaPiso).toContain('A_vazio');
   });
 
   it('MUDOU A FÓRMULA? A VERSÃO TEM QUE SUBIR — o cache é chaveado por ela', () => {
@@ -295,7 +296,7 @@ describe('quantitativos · política', () => {
     // quant-1.19.0 (29/09/2026, E0.3 do roadmap elétrico): o eletroduto ganhou
     // `condutores`/`condutorM`/`condutoresPorSecao` e os totais ganharam fio por
     // seção, quadros, disjuntores e DR — o orçamento comprava tubo e nenhum fio.
-    expect(POLITICA_PADRAO.version).toBe('quant-1.33.0');
+    expect(POLITICA_PADRAO.version).toBe('quant-1.34.0');
   });
 });
 

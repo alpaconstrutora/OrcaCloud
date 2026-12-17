@@ -33,7 +33,7 @@ import { conexoesDerivadas, type ConexaoDerivada, type TipoDeConexao } from './c
 import { composicaoDaRede } from './fiacao';
 import { secoesDosCondutores, type TipoDeCondutor } from './condutores';
 import { drsDoModelo, drsDoQuadro, rotuloDoDPS, type DRDoQuadro } from './protecaoDr';
-import type { DispositivoDPS, Quadro } from './model';
+import type { DispositivoDPS, OrigemDoLado, Quadro, VazioDoAmbiente } from './model';
 import {
   areCollinear,
   isBetween,
@@ -246,7 +246,13 @@ export const POLITICA_PADRAO: QuantityPolicy = {
   // quant-1.33.0 (17/12/2026, Tarefa 3 do mesmo plano): `totais.areaParedeDuasFacesM2` = Σ(face esquerda + face
   // direita líquidas), não 2 × "uma face" — "uma face" é a área de alvenaria (leva o miolo das junções, que não tem
   // face). O orçamento `AREA_PAREDE_DUAS_FACES` e o IFC (`Length` = comprimento real) mudam junto.
-  version: 'quant-1.33.0',
+  // quant-1.34.0 (17/12/2026, F2-2 do mesmo plano — opção B, o ambiente é o VAZIO entre os corpos): quem tem vazio
+  // (`Space.vazio`, kernel 0.131.0) é medido por ele — área útil e de piso = vazio − furos (a parede solta no meio da
+  // sala e o núcleo saem pela face de verdade); rodapé e revestimento derivados andam pelos lados do vazio que têm
+  // material atrás (os do núcleo também); as portas do ambiente são as das paredes atrás dele, e só as que caem no
+  // trecho que dá para ele (a parede comprida que passa por dois cômodos não leva a porta do vizinho). Sem vazio,
+  // o caminho de sempre (recuo de meia espessura a partir do eixo).
+  version: 'quant-1.34.0',
   alturaRodapeMm: 100,
   perdaRevestimento: 0.1,
   casas: 2,
@@ -1295,7 +1301,8 @@ function espessuraDoTrecho(walls: readonly ParedeDaArea[], a: Point, b: Point): 
  * ⚠️ `Space.areaMm2` é a de EIXO e desconta os furos; chamar `areaRecuada(s.ring, …)` sozinho esquece os furos e
  * dá MAIS que o eixo (hall 10 × 10 com núcleo 2 × 2: 97,02 contra 96,00 de eixo; o certo é 92,40).
  */
-export function areaUtilDoAmbiente(s: Pick<Space, 'ring' | 'holes' | 'levelId'>, walls: readonly ParedeDaArea[]): number {
+export function areaUtilDoAmbiente(s: Pick<Space, 'ring' | 'holes' | 'levelId' | 'vazio'>, walls: readonly ParedeDaArea[]): number {
+  if (s.vazio) return areaDoVazioMm2(s.vazio);
   const doNivel = walls.filter((w) => w.levelId === s.levelId);
   // O furo sai EXPANDIDO (sentido −1): visto do ambiente, a face da parede do núcleo fica para FORA do eixo do furo.
   const furos = s.holes.reduce((soma, h) => soma + areaRecuada(h, doNivel, -1).areaMm2, 0);
@@ -1545,12 +1552,107 @@ export function medirTrechoDeRevestimento(model: BlueprintModel, r: TrechoDeReve
   };
 }
 
-/** Aberturas hospedadas em paredes que compõem o contorno deste ambiente. */
+/**
+ * O VAZIO medido (quant-1.34.0): área do anel menos a dos furos — da face de uma parede à face da outra, sem recuo
+ * calculado. É a área útil e a de piso de quem tem vazio.
+ */
+export function areaDoVazioMm2(v: Pick<VazioDoAmbiente, 'ring' | 'holes'>): number {
+  return Math.max(0, polygonArea(v.ring) - v.holes.reduce((t, h) => t + polygonArea(h), 0));
+}
+
+/** Um lado do vazio: as pontas, o comprimento e o que está atrás dele. */
+export interface LadoDoVazio extends LadoRecuado {
+  origem: OrigemDoLado;
+}
+
+/** Os lados do vazio — os do anel e depois os de cada furo, na ordem de `origens`. */
+export function ladosDoVazio(v: VazioDoAmbiente): LadoDoVazio[] {
+  const saida: LadoDoVazio[] = [];
+  let k = 0;
+  for (const anel of [v.ring, ...v.holes]) {
+    for (let i = 0; i < anel.length; i++) {
+      const a = anel[i];
+      const b = anel[(i + 1) % anel.length];
+      saida.push({ a, b, comprimentoMm: Math.hypot(b.x - a.x, b.y - a.y), origem: v.origens[k++] ?? { tipo: 'LIMITE' } });
+    }
+  }
+  return saida;
+}
+
+/** Lado com material atrás (parede, miolo de junção ou guarda-corpo) — onde se prega rodapé e se reveste. */
+export const ladoComMaterial = (l: Pick<LadoDoVazio, 'origem'>): boolean => l.origem.tipo !== 'LIMITE';
+
+/**
+ * Os vãos das paredes ATRÁS do lado, projetados nele: intervalos ao longo do lado, a partir de `a`. Pela posição — a
+ * parede cuja face corre sobre o lado (paralela, a meia espessura do eixo, ±2 mm), e só o trecho do vão que cai no
+ * lado: o vão que fica na parte da parede que dá para outro cômodo não entra. Um lado que corre por duas paredes
+ * alinhadas pega os vãos das duas. Lado sem material atrás (separador) não tem vão.
+ */
+export function vaosNoLadoDoVazio(
+  lado: LadoDoVazio,
+  walls: readonly Wall[],
+  openings: readonly Opening[],
+): { abertura: Opening; ini: number; fim: number }[] {
+  if (lado.origem.tipo !== 'PAREDE' || lado.comprimentoMm < 1) return [];
+  const L = lado.comprimentoMm;
+  const ux = (lado.b.x - lado.a.x) / L;
+  const uy = (lado.b.y - lado.a.y) / L;
+  const atras = new Map<string, Wall>();
+  for (const w of walls) {
+    const cw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    if (cw === 0 || w.arco) continue;
+    const wx = (w.b.x - w.a.x) / cw;
+    const wy = (w.b.y - w.a.y) / cw;
+    if (Math.abs(wx * uy - wy * ux) > 1e-3) continue;
+    const meia = w.thicknessMm / 2;
+    const d = (p: Point) => Math.abs((p.x - w.a.x) * wy - (p.y - w.a.y) * wx);
+    if (Math.abs(d(lado.a) - meia) <= 2 && Math.abs(d(lado.b) - meia) <= 2) atras.set(w.id, w);
+  }
+  if (!atras.size) return [];
+  const saida: { abertura: Opening; ini: number; fim: number }[] = [];
+  for (const o of openings) {
+    const w = atras.get(o.wallId);
+    if (!w) continue;
+    const cw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    const wx = (w.b.x - w.a.x) / cw;
+    const wy = (w.b.y - w.a.y) / cw;
+    const aoLongo = (t: number) => (w.a.x + wx * t - lado.a.x) * ux + (w.a.y + wy * t - lado.a.y) * uy;
+    const t0 = aoLongo(o.offsetMm);
+    const t1 = aoLongo(o.offsetMm + o.widthMm);
+    const ini = Math.max(0, Math.min(t0, t1));
+    const fim = Math.min(L, Math.max(t0, t1));
+    if (fim - ini > 1) saida.push({ abertura: o, ini, fim });
+  }
+  return saida.sort((x, y) => x.ini - y.ini);
+}
+
+/**
+ * Os vãos que dão para o ambiente com vazio, cada um com a LARGURA que cai nos lados dele (a soma dos trechos — a
+ * porta na ponta da parede, parte atrás do vizinho, só conta a parte que é deste). Na ordem de `openings`.
+ */
+export function vaosDoVazio(
+  space: Pick<Space, 'levelId'> & { vazio: VazioDoAmbiente },
+  walls: readonly Wall[],
+  openings: readonly Opening[],
+): { abertura: Opening; larguraMm: number }[] {
+  const doNivel = walls.filter((w) => w.levelId === space.levelId);
+  const largura = new Map<Opening, number>();
+  for (const lado of ladosDoVazio(space.vazio)) {
+    for (const v of vaosNoLadoDoVazio(lado, doNivel, openings)) largura.set(v.abertura, (largura.get(v.abertura) ?? 0) + (v.fim - v.ini));
+  }
+  return openings.filter((o) => largura.has(o)).map((o) => ({ abertura: o, larguraMm: largura.get(o)! }));
+}
+
+/**
+ * Aberturas hospedadas em paredes que compõem o contorno deste ambiente. Com vazio (quant-1.34.0): as das paredes
+ * atrás dos lados dele — furos incluídos — que caem no trecho que dá para o ambiente.
+ */
 export function aberturasDoAmbiente(
   space: Space,
   walls: Wall[],
   openings: Opening[],
 ): Opening[] {
+  if (space.vazio) return vaosDoVazio({ levelId: space.levelId, vazio: space.vazio }, walls, openings).map((v) => v.abertura);
   const idsNoContorno = new Set<string>();
   const n = space.ring.length;
   for (let i = 0; i < n; i++) {
@@ -1608,6 +1710,7 @@ export function comprimentoComParedeInternoMm(
   walls: readonly Wall[],
   boundaries: readonly Boundary[],
 ): number {
+  if (space.vazio) return ladosDoVazio(space.vazio).filter(ladoComMaterial).reduce((t, l) => t + l.comprimentoMm, 0);
   const lados = ladosRecuados(space.ring, paredesDoNivel);
   const n = space.ring.length;
   let soma = 0;
@@ -1618,6 +1721,7 @@ export function comprimentoComParedeInternoMm(
 }
 
 export function comprimentoSemParedeMm(space: Space, walls: readonly Wall[], boundaries: readonly Boundary[]): number {
+  if (space.vazio) return ladosDoVazio(space.vazio).filter((l) => !ladoComMaterial(l)).reduce((t, l) => t + l.comprimentoMm, 0);
   let soma = 0;
   const n = space.ring.length;
   for (let i = 0; i < n; i++) {
@@ -2247,13 +2351,18 @@ export function computeQuantities(
   const ambientesComTrecho = new Set((model.revestimentos ?? []).map((r) => r.spaceUid).filter((u): u is string => !!u));
   const ambientes: QuantidadeAmbiente[] = model.spaces.map((s) => {
     // Guarda-corpo como parede (quant-1.30.0): o piso da varanda vai até a face de dentro dele.
-    const { areaMm2: pisoMm2, formula } = areaRecuada(s.ring, paredesParaArea);
+    // quant-1.34.0: com vazio, o piso É o vazio (anel e furos já pela face) — sem recuo calculado.
+    const { areaMm2: pisoMm2, formula } = s.vazio
+      ? { areaMm2: polygonArea(s.vazio.ring), formula: 'A_vazio entre os corpos (face a face) − furos' }
+      : areaRecuada(s.ring, paredesParaArea);
 
     // Buracos (ilhas) saem da área de piso: não se assenta piso ali.
-    const buracosMm2 = s.holes.reduce((soma, h) => {
-      const { areaMm2 } = areaRecuada(h, paredesParaArea);
-      return soma + areaMm2;
-    }, 0);
+    const buracosMm2 = s.vazio
+      ? s.vazio.holes.reduce((soma, h) => soma + polygonArea(h), 0)
+      : s.holes.reduce((soma, h) => {
+          const { areaMm2 } = areaRecuada(h, paredesParaArea);
+          return soma + areaMm2;
+        }, 0);
 
     // A ESTRUTURA sai pelo MESMO caminho dos buracos, e é aí que ela cabe: um
     // pilar no meio da sala é uma ilha onde não se assenta piso. Descontar aqui,
@@ -2281,10 +2390,11 @@ export function computeQuantities(
     // zero e segue interrompendo; janela normal (peitoril 900) não interrompe,
     // o rodapé passa por baixo; passa-prato — vão sem esquadria com peitoril
     // alto — também não.
-    const interrompemRodape = aberturasDoAmbiente(s, model.walls, model.openings).filter(
-      (o) => o.sillMm === 0,
-    );
-    const vaoPortasMm = interrompemRodape.reduce((soma, o) => soma + o.widthMm, 0);
+    // quant-1.34.0: com vazio, cada vão entra pela largura que cai nos lados do ambiente (`vaosDoVazio`).
+    const vaosDoAmbiente = s.vazio
+      ? vaosDoVazio({ levelId: s.levelId, vazio: s.vazio }, model.walls, model.openings)
+      : aberturasDoAmbiente(s, model.walls, model.openings).map((o) => ({ abertura: o, larguraMm: o.widthMm }));
+    const vaoPortasMm = vaosDoAmbiente.filter((v) => v.abertura.sillMm === 0).reduce((soma, v) => soma + v.larguraMm, 0);
     // quant-1.27.0 (F3): o lado sobre SEPARADOR de ambiente não tem parede —
     // nada onde pregar rodapé. Ver `ladoSemParede`.
     // quant-1.32.0: os lados COM parede, pela FACE INTERNA — não mais o perímetro de eixo menos os lados sem parede.
@@ -2317,10 +2427,7 @@ export function computeQuantities(
     if (acab?.parede && !ambientesComTrecho.has(s.labelUid ?? '')) {
       const baseMm = acab.parede.baseMm;
       const topoMm = Math.max(baseMm, acab.parede.topoMm ?? peDireitoUtilMm);
-      const vaosMm2 = aberturasDoAmbiente(s, model.walls, model.openings).reduce(
-        (soma, o) => soma + o.widthMm * alturaDoVaoNaFaixa(o, baseMm, topoMm),
-        0,
-      );
+      const vaosMm2 = vaosDoAmbiente.reduce((soma, v) => soma + v.larguraMm * alturaDoVaoNaFaixa(v.abertura, baseMm, topoMm), 0);
       const areaMm2 = Math.max(0, comParedeMm * (topoMm - baseMm) - vaosMm2);
       revestimento = {
         baseM: baseMm / 1000,

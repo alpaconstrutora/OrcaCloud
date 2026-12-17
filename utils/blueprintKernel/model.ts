@@ -1105,7 +1105,24 @@ export interface Space {
    * derivado do vazio quando só o vazio fecha). Derivado como o anel: recalculado na leitura, NUNCA no payload
    * canônico. Ausente quando não há vazio (sala que os corpos cobrem inteira).
    */
-  vazio?: { ring: Point[]; holes: Point[][] };
+  vazio?: VazioDoAmbiente;
+}
+
+/**
+ * O que está ATRÁS de um lado do vazio (quant-1.34.0, F2-2 do plano das paredes BIM): a parede (com o id; `null`
+ * no miolo de uma junção de 3+ pontas), o guarda-corpo, ou nada de material — separador ou limite. É o que diz onde
+ * se prega rodapé e de que parede são as portas do ambiente, sem depender do lado coincidir com o EIXO.
+ */
+export type OrigemDoLado =
+  | { tipo: 'PAREDE'; id: ObjectId | null }
+  | { tipo: 'GUARDA_CORPO'; id: ObjectId }
+  | { tipo: 'LIMITE' };
+
+/** O vazio de um ambiente: anel, furos e a origem de cada lado (os do anel, depois os de cada furo, na ordem). */
+export interface VazioDoAmbiente {
+  ring: Point[];
+  holes: Point[][];
+  origens: OrigemDoLado[];
 }
 
 /**

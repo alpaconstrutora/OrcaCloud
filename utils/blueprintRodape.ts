@@ -20,7 +20,9 @@
  * o ambiente (o intervalo do vão projetado no lado). Desde quant-1.32.0
  * (17/12/2026) o trecho corre na FACE INTERNA da parede (`ladosRecuados`), não
  * no eixo — *"fisicamente uma parede termina na face"*; somado, dá o mesmo
- * comprimento que o rodapé derivado. Ambiente com rodapé
+ * comprimento que o rodapé derivado. Desde quant-1.34.0, quem tem vazio anda
+ * pelos lados DELE que têm material atrás (os do núcleo e da parede solta no
+ * meio da sala também), com os vãos achados pela posição na face. Ambiente com rodapé
  * declarado `null` ("sem rodapé") é pulado; ambiente que já tem trecho
  * (`spaceUid` da etiqueta dele) também — é idempotente por etiqueta.
  */
@@ -33,8 +35,11 @@ import {
   type Space,
   type TrechoDeRodape,
   acabamentosDoAmbiente,
+  ladoComMaterial,
   ladoSemParede,
+  ladosDoVazio,
   ladosRecuados,
+  vaosNoLadoDoVazio,
   paredesDaArea,
   projecaoNoSegmento,
 } from './blueprintKernel';
@@ -134,6 +139,23 @@ export function sugerirRodapes(model: BlueprintModel, levelId: ObjectId, hip: Hi
     const alturaMm = acab?.rodape?.alturaMm ?? hip.alturaMm;
     const itemCode = acab?.rodape?.itemCode ?? hip.itemCode;
     const descricao = acab?.rodape?.descricao || hip.descricao;
+    const empurra = (p: Point, q: Point) =>
+      sugestoes.push({
+        spaceId: s.id,
+        nomeDoAmbiente: nome,
+        comprimentoMm: Math.hypot(q.x - p.x, q.y - p.y),
+        comando: { type: 'AddRodape', levelId, pontos: [p, q], alturaMm, itemCode, descricao, sugerido: true, ...(s.labelUid ? { spaceUid: s.labelUid } : {}) },
+      });
+    if (s.vazio) {
+      const paredes = model.walls.filter((w) => w.levelId === levelId);
+      for (const lado of ladosDoVazio(s.vazio).filter(ladoComMaterial)) {
+        const vaos = vaosNoLadoDoVazio(lado, paredes, model.openings)
+          .filter((v) => v.abertura.kind !== 'window')
+          .map((v): [number, number] => [v.ini, v.fim]);
+        for (const [p, q] of trechosDoLado(lado.a, lado.b, vaos)) empurra(p, q);
+      }
+      continue;
+    }
     const lados = ladosRecuados(s.ring, paredesDoNivel);
     for (let i = 0; i < s.ring.length; i++) {
       const a = s.ring[i];
@@ -148,14 +170,7 @@ export function sugerirRodapes(model: BlueprintModel, levelId: ObjectId, hip: Hi
       const vaos = vaosNoLado(model, s, a, b)
         .map(([ini, fim]): [number, number] => [Math.max(0, ini - desloc), Math.min(face.comprimentoMm, fim - desloc)])
         .filter(([ini, fim]) => fim - ini > 1);
-      for (const [p, q] of trechosDoLado(face.a, face.b, vaos)) {
-        sugestoes.push({
-          spaceId: s.id,
-          nomeDoAmbiente: nome,
-          comprimentoMm: Math.hypot(q.x - p.x, q.y - p.y),
-          comando: { type: 'AddRodape', levelId, pontos: [p, q], alturaMm, itemCode, descricao, sugerido: true, ...(s.labelUid ? { spaceUid: s.labelUid } : {}) },
-        });
-      }
+      for (const [p, q] of trechosDoLado(face.a, face.b, vaos)) empurra(p, q);
     }
   }
   return { sugestoes, pulados };

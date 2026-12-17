@@ -34,7 +34,7 @@
  */
 import {
   anelRecuado,
-  areaRecuada, paredesDaArea,
+  areaUtilDoAmbiente, paredesDaArea,
   areaConstruidaMm2,
   type BlueprintModel,
   type ObjectId,
@@ -687,7 +687,7 @@ export function alvosDoEscopo(model: BlueprintModel, escopo: EscopoDaRegra, ctx:
         const banheiros = tipos.filter(({ tipo }) => tipo === 'BANHEIRO').length;
         const cozinhas = tipos.filter(({ tipo }) => tipo === 'COZINHA_SERVICO').length;
         const varandas = tipos.filter(({ tipo }) => tipo === 'VARANDA').length;
-        const areaUtilMm2 = med.ambientes.reduce((soma, s) => soma + areaRecuada(s.ring, paredesDaArea(model)).areaMm2, 0);
+        const areaUtilMm2 = med.ambientes.reduce((soma, s) => soma + areaUtilDoAmbiente(s, paredesDaArea(model)), 0);
         const areaPrivativaM2 = m2(med.areaPrivativaMm2);
         return {
           id: u.id,
@@ -728,7 +728,7 @@ export function alvosDoEscopo(model: BlueprintModel, escopo: EscopoDaRegra, ctx:
           vars: so({
             nome: s.name ?? '',
             tipo: etiqueta?.tipoDeAmbiente ?? '',
-            area: m2(areaRecuada(s.ring, paredesDaArea(model).filter((w) => w.levelId === s.levelId)).areaMm2),
+            area: m2(areaUtilDoAmbiente(s, paredesDaArea(model))),
             largura_min: m(larguraMinimaMm(s, paredes)),
             pe_direito: l ? m(l.defaultHeightMm) : null,
             area_janelas: Math.round(aberturas.filter((o) => o.kind === 'window').reduce((t, o) => t + areaDe(o), 0) * 100) / 100,

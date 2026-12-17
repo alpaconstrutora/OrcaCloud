@@ -22,9 +22,9 @@ function planta(paredes: [number, number, number, number, number][]): BlueprintM
 }
 const q = (m: BlueprintModel) => computeQuantities(m, POLITICA_PADRAO, KERNEL_VERSION);
 
-describe('duas faces e comprimento real (quant-1.33.0)', () => {
+describe('duas faces e comprimento real (quant-1.34.0)', () => {
   it('versão nova', () => {
-    expect(POLITICA_PADRAO.version).toBe('quant-1.33.0');
+    expect(POLITICA_PADRAO.version).toBe('quant-1.34.0');
   });
 
   it('T de eixo compartilhado: duas faces = esquerda + direita (sem o miolo), no orçamento e no total', () => {

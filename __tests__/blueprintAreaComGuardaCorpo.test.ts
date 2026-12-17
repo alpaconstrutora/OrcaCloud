@@ -59,7 +59,11 @@ describe('área com guarda-corpo como parede', () => {
     // Em m² com 2 casas: o canto de espessuras diferentes (100 × 75) é aproximado em `areaRecuada` (média do recuo).
     const m2 = (mm2: number) => Math.round(mm2 / 1e4) / 100;
     expect(m2(areaUtilDoAmbiente(s, paredesDaArea(m)))).toBe(m2(1825 * 2825));
-    expect(m2(areaUtilDoAmbiente(s, m.walls))).toBe(m2(1925 * 2825));
+    // quant-1.34.0: a varanda tem VAZIO (o corpo do guarda-corpo entra nele), e a área útil é a dele — não depende mais
+    // da lista de paredes passada. Antes, só com `m.walls`, o lado do guarda-corpo ficava no eixo (1925 × 2825 = 5,44).
+    expect(m2(areaUtilDoAmbiente(s, m.walls))).toBe(m2(1825 * 2825));
+    // Sem vazio (modelo montado à mão), o caminho de sempre: a lista decide.
+    expect(m2(areaUtilDoAmbiente({ ...s, vazio: undefined }, m.walls))).toBe(m2(1925 * 2825));
   });
 
   it('área total (construída) do pavimento: até a face de FORA do guarda-corpo — 2175 × 6200 ≈ 13,49 m² (antes 13,18)', () => {

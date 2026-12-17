@@ -274,6 +274,14 @@ Por isso o adendo faz assim:
 - [ ] Ver falhar → implementar → passar; `tsc`; `--changed`; `Guard guard`.
 - [ ] Tabela antes × depois por ambiente no Garden (área útil, rodapé, revestimento) mostrada ao usuário antes do merge.
 
+**Como a F2-2 ficou (implementada em 17/12/2026, diferenças em relação ao texto acima):**
+- A origem de cada lado mora em `Space.vazio.origens` (`OrigemDoLado`: PAREDE com id, PAREDE `null` = miolo de junção, GUARDA_CORPO, LIMITE), calculada no arranjo por uma sonda 1 mm para fora do lado. Fica fora do payload canônico; os goldens do kernel não mudaram, então o kernel segue 0.131.0.
+- "Lado com material" é tudo o que não é LIMITE: o guarda-corpo continua recebendo rodapé, como já recebia.
+- Os vãos de um lado são achados pela POSIÇÃO: a parede cuja face corre sobre o lado (paralela, a meia espessura do eixo, ±2 mm). Assim o lado que passa por duas paredes alinhadas pega os vãos das duas, e o vão na parte da parede que dá para o vizinho fica de fora. `vaosDoVazio` devolve cada vão com a largura que cai no ambiente, e é isso que se desconta de rodapé e revestimento (a porta na ponta da parede, metade atrás de cada cômodo, desconta metade de cada um; a porta na parede solta no meio da sala desconta dos dois lados).
+- Rodapé e revestimento derivados e os geradores andam pelos lados do vazio, furos incluídos (a parede solta e o núcleo levam rodapé).
+- Garden (784 ambientes): área útil total 6425,63 → 6424,14 m² (119 mudam, nenhum acima de 5 %). Rodapé total 5988 → 7529 m. Duas causas: (1) a regra antiga descontava 2615 vãos (2915 m), mais que o dobro do que existe (611 vãos de piso, 670 m: o máximo dos dois lados é 1340 m); a nova desconta 1229 (1329 m). (2) Os 95 ambientes com rodapé ZERO, cercados por separadores desenhados na face das paredes, passam a ter rodapé onde há parede atrás. Os 67 que descem são os de anel de eixo torto (lado que vai e volta), medidos agora pelo vazio.
+- Prédio automático: a área útil antiga ficava maior onde o anel de eixo saía torto em 3 mm (o recuo só valia para o lado exatamente alinhado à parede). O vazio corrige isso, e a NBR 5410 pede menos pontos: R4 798 → 777 terminais, e menos eletroduto cruzando porta nos prédios maiores.
+
 ### Tarefa F2-3: saídas pelo vazio
 
 **Arquivos:** `utils/blueprintIfc.ts:3204` (`emitirAmbiente`: `IfcSpace` extrudado do `vazio.ring`, como o Revit exporta o room no limite; `GrossFloorArea` segue o eixo, `NetFloorArea` = útil) e `utils/blueprintDxf.ts:1134` (polilinha AMBIENTES = `vazio.ring`). A prancha e o canvas continuam pintando `ring`, porque o preenchimento fica escondido sob a parede.

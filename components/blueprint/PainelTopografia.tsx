@@ -1372,8 +1372,8 @@ function ImportarPontos({
     if (!f) return;
     // A3: os binários — KMZ (zip do KML), Shapefile em .zip, DEM GeoTIFF.
     const extensao = f.name.toLowerCase().slice(f.name.lastIndexOf('.'));
-    // DWG (26/09/2026): vira DXF na Edge Function `dwg-converter` (a mesma do
-    // "Importar do DXF/DWG" de paredes) e segue pelo leitor de DXF do
+    // DWG (26/09/2026; no navegador desde 16/12/2026): vira DXF pelo mesmo
+    // conversor do "Importar do DXF/DWG" de paredes e segue pelo leitor de DXF do
     // levantamento. A proveniência é o hash do DWG — o arquivo que o
     // topógrafo entregou —, não o do DXF gerado.
     if (extensao === '.dwg') {

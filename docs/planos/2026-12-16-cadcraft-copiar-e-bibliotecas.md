@@ -167,7 +167,9 @@ Decisões que ficam com o usuário **antes** de construir (não assumir):
     Levantamento com "CURVAS_NIVEL_ALTAIR_RV00.DWG" (AC1027, prévia com o mesmo rótulo). Leitura por Web Worker, 0
     chamadas à Edge Function, 0 erro de página; prints olhados.
 - [ ] A1b
-- [ ] A1c (depende de A1a no ar e do usuário)
+- [x] A1c — feito (17/12): o usuário confirmou ("Sim"); a function `dwg-converter` foi apagada do projeto Supabase
+  (`supabase functions delete`: lista 65 → 64, a URL responde 404) e a pasta + o bloco do `config.toml` saíram do
+  repositório. Cópia fora do repositório, para o oráculo do A1b: `C:/tmp/prova-dwg/libredwg-oraculo/`.
 - [ ] A2 (decisão pendente)
 - [ ] A3
 - [ ] B1

@@ -73,12 +73,24 @@ export const LIMITE_DO_DIRETO_MM = 900_000;
  */
 export function pareceMilimetro(pontos: readonly { e: number; n: number }[]): boolean {
   if (pontos.length === 0) return false;
+  if (pequenoDemaisParaMilimetro(pontos)) return false;
+  if (pontos.length >= 3 && extensaoDoLevantamento(pontos) > 5000) return true;
+  return Math.max(...pontos.map((p) => Math.max(Math.abs(p.e), Math.abs(p.n)))) > 5000;
+}
+
+/** A maior extensão do levantamento (este ou norte), na unidade do arquivo. */
+function extensaoDoLevantamento(pontos: readonly { e: number; n: number }[]): number {
   const es = pontos.map((p) => p.e);
   const ns = pontos.map((p) => p.n);
-  const extensao = Math.max(Math.max(...es) - Math.min(...es), Math.max(...ns) - Math.min(...ns));
-  if (pontos.length >= 3 && extensao < 500) return false;
-  if (pontos.length >= 3 && extensao > 5000) return true;
-  return Math.max(...pontos.map((p) => Math.max(Math.abs(p.e), Math.abs(p.n)))) > 5000;
+  return Math.max(Math.max(...es) - Math.min(...es), Math.max(...ns) - Math.min(...ns));
+}
+
+/**
+ * Menos de 500 unidades de lado (com 3 pontos ou mais): em milímetro seria um terreno de 50 cm, em centímetro de 5 m —
+ * só pode ser metro. É a única conclusão do tamanho que vale CONTRA o que o arquivo declara (ver `importarPontos`).
+ */
+function pequenoDemaisParaMilimetro(pontos: readonly { e: number; n: number }[]): boolean {
+  return pontos.length >= 3 && extensaoDoLevantamento(pontos) < 500;
 }
 
 export type AncoragemDaImportacao = 'AUTO' | 'DIRETO' | 'CENTRO_DO_LOTE' | 'GEORREFERENCIA' | 'PONTO_DE_ORIGEM' | 'CANTO_NA_ORIGEM';
@@ -156,7 +168,7 @@ export interface ResultadoDaImportacao {
     separador?: string;
     cabecalho?: boolean;
     ordem: 'NEZ' | 'ENZ' | 'GEO';
-    unidade: 'M' | 'MM' | 'UTM' | 'GEO' | 'SVG';
+    unidade: 'M' | 'MM' | 'CM' | 'UTM' | 'GEO' | 'SVG';
     ancoragem: 'DIRETO' | 'CENTRO_DO_LOTE' | 'GEORREFERENCIA' | 'PONTO_DE_ORIGEM' | 'CANTO_NA_ORIGEM';
     /**
      * L3 (14/12/2026): quanto os pontos andaram (mm) do sistema do arquivo para o desenho — coordenada local em m/mm.
@@ -887,12 +899,13 @@ function lerDxfPontos(texto: string): {
   faces: number[];
   ignoradas: number;
   avisos: string[];
-  unidade: 'M' | 'MM' | null;
+  unidade: 'M' | 'MM' | 'CM' | null;
   quebras: number;
   polilinhasSemCota: number;
 } {
   const { entidades, insunits, avisos: avisosDxf } = lerDxfTopografia(texto);
-  const unidade: 'M' | 'MM' | null = insunits === 4 ? 'MM' : insunits === 6 ? 'M' : insunits === 5 ? 'MM' : null;
+  // O que o `$INSUNITS` DECLARA (4 = mm, 5 = cm, 6 = m). `importarPontos` confere contra o tamanho do levantamento.
+  const unidade: 'M' | 'MM' | 'CM' | null = insunits === 4 ? 'MM' : insunits === 6 ? 'M' : insunits === 5 ? 'CM' : null;
   const marcas = entidades.filter((e) => e.tipo === 'POINT' || e.tipo === 'CIRCLE').map((e) => ({ x: e.x, y: e.y, z: e.z }));
   const ehCota = (tag?: string) => !!tag && /ELEV|COTA|^Z$|ALT|NIVEL|NÍVEL/i.test(tag);
   const textos = entidades
@@ -1354,7 +1367,7 @@ export function importarPontos(
   let ordem: 'NEZ' | 'ENZ' | 'GEO' = 'NEZ';
   let unidade: ResultadoDaImportacao['detectado']['unidade'] = 'M';
   let alturaSvg = 0;
-  let unidadeDoDxf: 'M' | 'MM' | null = null;
+  let unidadeDoDxf: 'M' | 'MM' | 'CM' | null = null;
   let curvasLidas: number | undefined;
   let curvasSemCota: number | undefined;
   // Fase 15: faces da TIN importada (índices em `brutos`, que a ordem preserva).
@@ -1580,9 +1593,24 @@ export function importarPontos(
       ancoragem = 'GEORREFERENCIA';
       pontos = pontosEN.map((p) => ({ ...geoParaLocal(utmParaLatLon(p.e, p.n, zona, hemi), geo), cotaM: p.z, nome: p.nome, codigo: p.codigo, descricao: p.descricao, quebra: p.quebra, contorno: p.contorno, soContorno: p.soContorno, zConhecida: p.zConhecida }));
     } else {
-      const emMm = unidadePedida === 'MM' || (unidadePedida === 'AUTO' && (unidadeDoDxf === 'MM' || (unidadeDoDxf === null && pareceMilimetro(pontosEN))));
-      unidade = emMm ? 'MM' : 'M';
-      const fator = emMm ? 1 : 1000;
+      /*
+       * O cabeçalho do DXF DECLARA a unidade; o tamanho do levantamento confere. Escritório copia o modelo de arquivo
+       * e nunca olha o `$INSUNITS` — o projeto real da empresa declara milímetro e está em metro (`dxfParaKernel`,
+       * `sugerirEscala`). Só o IMPOSSÍVEL derruba a declaração: menos de 500 unidades de lado declaradas em mm ou cm.
+       * O contrário não: um levantamento de quilômetros em metros existe (estrada, adutora).
+       */
+      let declarada = unidadeDoDxf;
+      if (unidadePedida === 'AUTO' && formato === 'DXF' && (declarada === 'MM' || declarada === 'CM') && pequenoDemaisParaMilimetro(pontosEN)) {
+        const lado = Math.round(extensaoDoLevantamento(pontosEN));
+        avisos.push(
+          `O cabeçalho do DXF ($INSUNITS) declara ${declarada === 'MM' ? 'milímetro' : 'centímetro'}, mas o levantamento mede ${lado} unidades de lado — ` +
+          `seria um terreno de ${declarada === 'MM' ? `${Math.round(lado / 10)} cm` : `${(lado / 100).toLocaleString('pt-BR')} m`}. Lido em metro; se não for, escolha a unidade.`,
+        );
+        declarada = 'M';
+      }
+      const lida: 'M' | 'MM' | 'CM' = unidadePedida === 'AUTO' ? (declarada ?? (pareceMilimetro(pontosEN) ? 'MM' : 'M')) : unidadePedida === 'MM' ? 'MM' : 'M';
+      unidade = lida;
+      const fator = lida === 'M' ? 1000 : lida === 'CM' ? 10 : 1;
       pontos = pontosEN.map((p) => ({ x: p.e * fator, y: p.n * fator, cotaM: p.z, nome: p.nome, codigo: p.codigo, descricao: p.descricao, quebra: p.quebra, contorno: p.contorno, soContorno: p.soContorno, zConhecida: p.zConhecida }));
     }
   }
@@ -1592,7 +1620,7 @@ export function importarPontos(
   if (ancoragem !== 'GEORREFERENCIA' && pontos.length > 0) {
     const pedida = opcoes.ancoragem ?? 'AUTO';
     // L3 (14/12/2026): a origem do projeto vale para coordenada LOCAL em m/mm — a do mesmo sistema do CAD/topógrafo.
-    const origem = unidade === 'M' || unidade === 'MM' ? (ctx.origemDoProjeto ?? null) : null;
+    const origem = unidade === 'M' || unidade === 'MM' || unidade === 'CM' ? (ctx.origemDoProjeto ?? null) : null;
     let escolha: 'DIRETO' | 'CENTRO_DO_LOTE' | 'PONTO_DE_ORIGEM' | 'CANTO_NA_ORIGEM' = 'DIRETO';
     if (pedida === 'PONTO_DE_ORIGEM' && origem) escolha = 'PONTO_DE_ORIGEM';
     else if (pedida === 'CENTRO_DO_LOTE') escolha = 'CENTRO_DO_LOTE';
@@ -1636,7 +1664,7 @@ export function importarPontos(
         avisos.push('Pelo ponto de origem do projeto, os pontos não caem sobre o lote: o arquivo pode estar em outro sistema de coordenadas. Confira, ou escolha "Centro dos pontos no centro do lote".');
       }
     }
-    if (unidade === 'M' || unidade === 'MM') deslocamentoMm = { dx: Math.round(dx), dy: Math.round(dy) };
+    if (unidade === 'M' || unidade === 'MM' || unidade === 'CM') deslocamentoMm = { dx: Math.round(dx), dy: Math.round(dy) };
     ancoragem = escolha;
   }
 

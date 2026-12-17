@@ -246,6 +246,55 @@ describe('DXF e SVG', () => {
   });
 });
 
+/**
+ * O `$INSUNITS` do DXF de topografia é uma DECLARAÇÃO, não um fato: escritórios copiam o modelo de
+ * arquivo e nunca olham o campo. O importador de paredes (`dxfParaKernel.sugerirEscala`) já mede em
+ * vez de acreditar — o projeto real da empresa declara milímetro e está em metro. A topografia
+ * acreditava: com `$INSUNITS = 4`, um lote de 30 × 20 m virava 3 × 2 cm, sem aviso.
+ */
+describe('DXF: a unidade declarada no $INSUNITS é conferida pelo tamanho do levantamento', () => {
+  const par = (c: number | string, v: number | string) => `${c}\n${v}\n`;
+  const dxfCom = (insunits: number, pontos: [number, number, number][]) =>
+    par(0, 'SECTION') + par(2, 'HEADER') + par(9, '$INSUNITS') + par(70, insunits) + par(0, 'ENDSEC') +
+    par(0, 'SECTION') + par(2, 'ENTITIES') +
+    pontos.map(([x, y, z]) => par(0, 'POINT') + par(8, 'TOPO') + par(10, x) + par(20, y) + par(30, z)).join('') +
+    par(0, 'ENDSEC') + par(0, 'EOF');
+  const DIRETO = { ancoragem: 'DIRETO' as const };
+
+  it('declara milímetro mas o levantamento tem 30 × 20 unidades: é metro, e o aviso diz que o cabeçalho foi ignorado', () => {
+    // Em mm seria um terreno de 3 × 2 cm — não existe. Em m, um lote de 30 × 20 m.
+    const dxf = dxfCom(4, [[0, 0, 100], [30, 0, 101], [30, 20, 102], [0, 20, 101.5]]);
+    const r = importarPontos(dxf, 'DXF', CTX, DIRETO);
+    expect(r.detectado.unidade).toBe('M');
+    expect(r.pontos[2]).toMatchObject({ x: 30000, y: 20000, cotaM: 102 });
+    expect(r.avisos.some((a) => /\$INSUNITS/.test(a) && /milímetro/.test(a) && /metro/.test(a))).toBe(true);
+  });
+
+  it('declara milímetro e o levantamento tem 30.000 × 20.000 unidades: o cabeçalho vale, sem aviso', () => {
+    const dxf = dxfCom(4, [[0, 0, 100], [30000, 0, 101], [30000, 20000, 102], [0, 20000, 101.5]]);
+    const r = importarPontos(dxf, 'DXF', CTX, DIRETO);
+    expect(r.detectado.unidade).toBe('MM');
+    expect(r.pontos[2]).toMatchObject({ x: 30000, y: 20000 });
+    expect(r.avisos.some((a) => /\$INSUNITS/.test(a))).toBe(false);
+  });
+
+  it('declara metro e o levantamento tem 6.000 unidades (estrada de 6 km em coordenada local): o cabeçalho vale', () => {
+    // A regra é ASSIMÉTRICA de propósito: um levantamento de quilômetros em metros existe (estrada, adutora);
+    // um de centímetros em milímetros não. Só o caso impossível derruba o cabeçalho.
+    const dxf = dxfCom(6, [[0, 0, 100], [6000, 0, 110], [6000, 20, 111]]);
+    const r = importarPontos(dxf, 'DXF', CTX, DIRETO);
+    expect(r.detectado.unidade).toBe('M');
+    expect(r.pontos[1]).toMatchObject({ x: 6_000_000, y: 0 });
+  });
+
+  it('declara centímetro: 1 unidade = 10 mm (antes era lido como milímetro, 10× menor)', () => {
+    const dxf = dxfCom(5, [[0, 0, 100], [3000, 0, 101], [3000, 2000, 102], [0, 2000, 101.5]]);
+    const r = importarPontos(dxf, 'DXF', CTX, DIRETO);
+    expect(r.detectado.unidade).toBe('CM');
+    expect(r.pontos[2]).toMatchObject({ x: 30000, y: 20000, cotaM: 102 });
+  });
+});
+
 // ── Fase 10: perfis do próprio ÒPURA ───────────────────────────────────────
 import { perfilAoLongo, estatisticasDoPerfil } from '../utils/blueprintTopografiaAnalises';
 import { csvDoPerfil, svgDoPerfil } from '../utils/blueprintTopografiaExport';

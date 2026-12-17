@@ -70,6 +70,18 @@ describe('PainelEscadaSelecionada · piso acabado e patamares (F1, 0.128.0)', ()
     expect(screen.getByText(/Piso acabado/)).toHaveTextContent('Piso acabado — partida 50 mm · chegada sem camadas (altura em osso)');
   });
 
+  it('escada de ACESSO: diz o piso acabado no prédio — a calçada não tem camada (16/12/2026)', () => {
+    // Térreo a 1300; casa com fachada em y = 2315 e 50 mm de piso; a escada sobe da calçada (0) até a face da fachada.
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 1300, defaultHeightMm: 2800 }).model;
+    const t = m.levels[0].id;
+    const c = [point(-3000, 2315), point(3000, 2315), point(3000, 6315), point(-3000, 6315)];
+    m = applyBatch(m, c.map((a, k): Command => ({ type: 'AddWall', levelId: t, a, b: c[(k + 1) % 4], thicknessMm: 150, heightMm: 2800 }))).model;
+    m = applyCommand(m, { type: 'NameSpace', spaceId: m.spaces[0].id, name: 'Sala', acabamentos: { piso: [{ espessuraMm: 50, itemCode: '', descricao: '', funcao: 'ACABAMENTO' }] } }).model;
+    m = applyCommand(m, { type: 'AddEscada', levelId: t, pontos: [point(0, 0), point(0, 2240)], larguraMm: 1200, desdeCotaMm: 0 }).model;
+    montar(m);
+    expect(screen.getByText(/Piso acabado/)).toHaveTextContent('Piso acabado no prédio 50 mm · calçada sem camada');
+  });
+
   it('com patamares, a frase conta os lances', () => {
     // 17 espelhos: 9 + 8, pisada 280 nos dois.
     montar(emL([null, null], true));

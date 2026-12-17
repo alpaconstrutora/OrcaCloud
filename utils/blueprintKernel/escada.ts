@@ -181,10 +181,18 @@ function pisoAcabadoEm(model: BlueprintModel, levelId: ObjectId, p: Point): numb
  * onde a escada parte (o 1º ponto do eixo, no pavimento de partida) e onde chega (o último, no de chegada).
  *
  * ⚠️ Nada de espessura padrão ("nada será fixo", pedido do usuário): sem camadas é `null`, a soma vale 0 e a altura
- * fica em osso — quem mostra a escada diz isso. A escada de ACESSO liga o terreno, que não tem piso de ambiente: `null`.
+ * fica em osso — quem mostra a escada diz isso.
+ *
+ * Escada de ACESSO (16/12/2026, decisão do usuário: "somar"): a calçada não tem camada (`null`); a ponta que toca o
+ * prédio vai ao piso ACABADO do ambiente (`acessoNoPredio`) — calçada abaixo, na chegada; calçada acima, na partida.
  */
 export function pisosAcabadosDaEscada(model: BlueprintModel, escada: Escada): { partidaMm: number | null; chegadaMm: number | null } {
-  if (ehEscadaDeAcesso(escada) || escada.pontos.length === 0) return { partidaMm: null, chegadaMm: null };
+  if (escada.pontos.length === 0) return { partidaMm: null, chegadaMm: null };
+  if (ehEscadaDeAcesso(escada)) {
+    const a = acessoNoPredio(model, escada);
+    if (!a) return { partidaMm: null, chegadaMm: null };
+    return a.calcadaAbaixo ? { partidaMm: null, chegadaMm: a.pisoMm } : { partidaMm: a.pisoMm, chegadaMm: null };
+  }
   const chegada = nivelDeChegada(model, escada);
   return {
     partidaMm: pisoAcabadoEm(model, escada.levelId, escada.pontos[0]),
@@ -203,12 +211,41 @@ export function pisosAcabadosDaEscada(model: BlueprintModel, escada: Escada): { 
 export function desnivelDaEscada(model: BlueprintModel, escada: Escada): number {
   const partida = model.levels.find((l) => l.id === escada.levelId);
   if (!partida) return 0;
-  if (ehEscadaDeAcesso(escada)) return Math.abs(partida.elevationMm - escada.desdeCotaMm!);
+  if (ehEscadaDeAcesso(escada)) return Math.abs(partida.elevationMm + (acessoNoPredio(model, escada)?.pisoMm ?? 0) - escada.desdeCotaMm!);
   const chegada = nivelDeChegada(model, escada);
   const pisos = pisosAcabadosDaEscada(model, escada);
   const naPartida = pisos.partidaMm ?? 0;
   if (!chegada) return partida.defaultHeightMm - naPartida;
   return chegada.elevationMm + (pisos.chegadaMm ?? 0) - (partida.elevationMm + naPartida);
+}
+
+/**
+ * A ponta da escada de ACESSO que toca o prédio: o piso ACABADO do ambiente ali e de que lado fica a calçada. Os pontos
+ * vão do baixo para o alto: calçada ABAIXO do piso, o prédio é a última ponta; ACIMA, a primeira. A ponta fica na face
+ * da fachada, fora do ambiente — o piso é o do 1º ambiente no PROLONGAMENTO do eixo, para dentro, até 1 m (a parede e a
+ * soleira). Sem ambiente ou sem camadas, `pisoMm` = null: a conta é na laje, como antes.
+ */
+const ALCANCE_DO_ACESSO_NO_PREDIO_MM = 1000;
+function acessoNoPredio(model: BlueprintModel, escada: Escada): { calcadaAbaixo: boolean; pisoMm: number | null } | null {
+  const piso = model.levels.find((l) => l.id === escada.levelId);
+  const pts = escada.pontos;
+  if (!piso || pts.length < 2 || !ehEscadaDeAcesso(escada)) return null;
+  const pisoAdiante = (ponta: Point, antes: Point): number | null => {
+    const dx = ponta.x - antes.x;
+    const dy = ponta.y - antes.y;
+    const len = Math.hypot(dx, dy);
+    if (len === 0) return null;
+    for (let d = 0; d <= ALCANCE_DO_ACESSO_NO_PREDIO_MM; d += 25) {
+      const p = point(ponta.x + (dx / len) * d, ponta.y + (dy / len) * d);
+      const temAmbiente = (model.spaces ?? []).some((s) => s.levelId === piso.id && pointInPolygon(s.ring, p) && !s.holes.some((h) => pointInPolygon(h, p)));
+      if (temAmbiente) return pisoAcabadoEm(model, piso.id, p);
+    }
+    return null;
+  };
+  // Calçada abaixo do piso ACABADO da última ponta (o prédio, se ela estiver abaixo) — senão o prédio é a primeira.
+  const noFim = pisoAdiante(pts[pts.length - 1], pts[pts.length - 2]);
+  if (escada.desdeCotaMm! < piso.elevationMm + (noFim ?? 0)) return { calcadaAbaixo: true, pisoMm: noFim };
+  return { calcadaAbaixo: false, pisoMm: pisoAdiante(pts[0], pts[1]) };
 }
 
 /** Escada de ACESSO (0.103.0): liga o terreno (`desdeCotaMm`) ao piso do pavimento — não liga pavimentos. */
@@ -226,7 +263,10 @@ export function baseDaEscadaMm(model: BlueprintModel, escada: Escada): number {
   if (!ehEscadaDeAcesso(escada)) return pisosAcabadosDaEscada(model, escada).partidaMm ?? 0;
   const piso = model.levels.find((l) => l.id === escada.levelId);
   if (!piso) return 0;
-  return Math.min(0, escada.desdeCotaMm! - piso.elevationMm);
+  const a = acessoNoPredio(model, escada);
+  // Calçada abaixo do piso ACABADO: o lance começa nela (pode ficar entre a laje e o acabado). Acima: no piso acabado.
+  if (!a) return Math.min(0, escada.desdeCotaMm! - piso.elevationMm);
+  return a.calcadaAbaixo ? escada.desdeCotaMm! - piso.elevationMm : a.pisoMm ?? 0;
 }
 
 /** Comprimento do percurso em planta. */

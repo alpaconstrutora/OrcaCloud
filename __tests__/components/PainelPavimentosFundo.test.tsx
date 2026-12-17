@@ -84,6 +84,7 @@ function montar(o: Opcoes = {}) {
     onTornarAtiva: vi.fn(),
     onAferir: vi.fn(),
     onDeclararEscala: vi.fn(),
+    onDeclararMmPorPixel: vi.fn(),
     onRemover: vi.fn(),
     onMover: vi.fn(),
   };
@@ -104,6 +105,7 @@ function montar(o: Opcoes = {}) {
       calibrando: false,
       onAferir: spies.onAferir,
       onDeclararEscala: spies.onDeclararEscala,
+      onDeclararMmPorPixel: spies.onDeclararMmPorPixel,
       onRemover: spies.onRemover,
       onMover: spies.onMover,
       ocupado: o.ocupado ?? false,
@@ -248,6 +250,23 @@ describe('PainelPavimentos · opacidade, aferir, escala e tornar ativa', () => {
     const campo = screen.getByLabelText('Escala do desenho de Projeto p.2');
     await userEvent.type(campo, '50{Enter}');
     expect(s.onDeclararEscala).toHaveBeenCalledWith(50);
+  });
+
+  it('prancha de DXF: o mm por pixel mora na linha da prancha (vírgula aceita, Enter aplica); a imagem não tem', async () => {
+    // 16/12/2026: a faixa verde "Escala exata, vinda do arquivo…" ocupava 3 linhas, fixa, sobre o desenho.
+    const DXF = { calib_p1_px: 0, calib_p1_py: 0, calib_p2_px: 100, calib_p2_py: 0, calib_alinhado: true, mm_por_pixel: 18.208 };
+    const s = montar({ pranchas: [prancha('p1', 'L0', { nome: 'Planta DXF', ...DXF })] });
+    await expandir('Térreo');
+    const campo = screen.getByLabelText('Milímetros por pixel de Planta DXF');
+    expect(campo).toHaveAttribute('placeholder', '18,208');
+    await userEvent.type(campo, '1,8636{Enter}');
+    expect(s.onDeclararMmPorPixel).toHaveBeenCalledWith(1.8636);
+  });
+
+  it('imagem comum (não DXF) não oferece o mm por pixel', async () => {
+    montar();
+    await expandir('Térreo');
+    expect(screen.queryByLabelText(/Milímetros por pixel/)).toBeNull();
   });
 
   it('imagem (não PDF) não oferece escala declarada', async () => {

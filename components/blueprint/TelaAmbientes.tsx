@@ -16,7 +16,7 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, Combine, DoorClosed, DoorOpen, Grid3x3, Home, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Scissors, Settings2, Shapes, Spline, SquarePlus, Tag, Trash2 } from 'lucide-react';
+import { Building2, Combine, DoorClosed, DoorOpen, Grid3x3, Home, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Redo2, Scissors, Settings2, Shapes, Spline, SquarePlus, Tag, Trash2, Undo2 } from 'lucide-react';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
 import { areasComParedesDoPavimento, dentroDoAmbiente } from '../../utils/blueprintUnidades';
@@ -86,6 +86,11 @@ export interface PropsDaTelaAmbientes {
   detalhes: (linha: LinhaDoAmbiente) => React.ReactNode;
   erro: string | null;
   camadas?: CamadasDaPlanta;
+  /**
+   * DESFAZER / REFAZER na linha de botões (16/12/2026: "Na tela de Ambientes faltam botões como desfazer e refazer").
+   * O histórico é o do editor (o mesmo do Ctrl+Z); `bloqueio` = por que o editor desliga (outra pessoa no ramo).
+   */
+  historico?: { onDesfazer: () => void; onRefazer: () => void; podeDesfazer: boolean; podeRefazer: boolean; bloqueio: string | null };
   /**
    * "Nome original do ambiente" (Exibir, preferência da Planta — a mesma do editor): com ela, o "Ambiente 6" vem
    * abaixo do uso no rótulo da planta. Sem ela, a planta escreve só o uso.
@@ -282,6 +287,7 @@ export default function TelaAmbientes({
   detalhes,
   erro,
   camadas,
+  historico,
   nomeOriginal = false,
   onAlternarNomeOriginal,
   usos,
@@ -1226,6 +1232,12 @@ export default function TelaAmbientes({
             </>
           }
         >
+          {historico && (
+            <GrupoDoRibbon rotulo="Editar">
+              <BotaoDoRibbon icone={Undo2} rotulo="Desfazer" disabled={historico.bloqueio != null || !historico.podeDesfazer} ajuda={historico.bloqueio ?? (historico.podeDesfazer ? 'Desfaz a última alteração (Ctrl+Z)' : 'Nada a desfazer')} onClick={historico.onDesfazer} />
+              <BotaoDoRibbon icone={Redo2} rotulo="Refazer" disabled={historico.bloqueio != null || !historico.podeRefazer} ajuda={historico.bloqueio ?? (historico.podeRefazer ? 'Refaz o que foi desfeito (Ctrl+Shift+Z)' : 'Nada a refazer')} onClick={historico.onRefazer} />
+            </GrupoDoRibbon>
+          )}
           <GrupoDoRibbon rotulo="Ambientes">
             <BotaoDoRibbon icone={Scissors} rotulo="Dividir" nome="Dividir ambiente" ativo={ferramenta === 'DIVIDIR'} disabled={motivoDoDividir != null} ajuda={motivoDoDividir ?? 'Trace na planta a linha que divide o cômodo · Esc sai'} onClick={() => usarFerramenta('DIVIDIR')} />
             <BotaoDoRibbon icone={Combine} rotulo="Unir" nome="Unir ambientes" disabled={motivoDoUnir != null} ajuda={motivoDoUnir ?? 'Une os marcados: tira o separador e, havendo parede, só o trecho entre eles'} onClick={unir} />

@@ -162,3 +162,25 @@ describe('COLLADA → paredes', () => {
     expect(r.avisos.some((a) => /Sem <visual_scene>/.test(a))).toBe(true);
   });
 });
+
+describe('COLLADA grande', () => {
+  it('um <triangles> com 300 mil triângulos num <p> só não estoura a pilha', () => {
+    // O SketchUp exporta a malha inteira de um material num <p> só: o TERRAÇO r8 (153 MB) tem milhões de
+    // índices num elemento. `push(...lista)` passa cada índice como argumento e estoura a pilha
+    // ("Maximum call stack size exceeded") — a importação morria antes de ler a primeira parede.
+    const n = 300_000;
+    const p = '0 1 2 '.repeat(n).trim();
+    const dae = `<?xml version="1.0"?>
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+  <asset><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>
+  <library_geometries><geometry id="g1"><mesh>
+    <source id="g1-pos"><float_array id="g1-pos-a" count="9">0 0 0 1 0 0 0 0 1</float_array></source>
+    <vertices id="g1-vtx"><input semantic="POSITION" source="#g1-pos"/></vertices>
+    <triangles count="${n}" material="m"><input semantic="VERTEX" source="#g1-vtx" offset="0"/><p>${p}</p></triangles>
+  </mesh></geometry></library_geometries>
+  <library_visual_scenes><visual_scene id="cena"><node name="M"><instance_geometry url="#g1"/></node></visual_scene></library_visual_scenes>
+  <scene><instance_visual_scene url="#cena"/></scene>
+</COLLADA>`;
+    expect(trianguloesDoCollada(dae).resumo.triangulos).toBe(n);
+  });
+});

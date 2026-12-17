@@ -187,7 +187,9 @@ function triangulosDaMalha(mesh: ElementoXml): { posicoes: number[]; tris: numbe
       return saida;
     };
     if (tipo === 'triangles') {
-      for (const p of filhos(prim, 'p')) tris.push(...lerP(p));
+      // Laço, nunca `push(...lerP(p))`: o SketchUp põe a malha inteira de um material num <p> só, e milhões de
+      // argumentos estouram a pilha (TERRAÇO r8, 153 MB).
+      for (const p of filhos(prim, 'p')) for (const i of lerP(p)) tris.push(i);
     } else if (tipo === 'polylist') {
       const vcount = numeros(filho(prim, 'vcount')?.texto ?? '');
       const idx = filhos(prim, 'p').flatMap(lerP);

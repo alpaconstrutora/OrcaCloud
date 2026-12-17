@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, point, type Command } from '../utils/blueprintKernel';
 import { gerarCollada } from '../utils/blueprintCollada';
-import { OPCOES_PADRAO, pavimentosDasParedes, prepararCollada, trianguloesDoCollada } from '../utils/colladaParaKernel';
+import { OPCOES_PADRAO, paredesDosPlanos, pavimentosDasParedes, planosVerticais, prepararCollada, trianguloesDoCollada, type TrianguloNoMundo } from '../utils/colladaParaKernel';
 import { encostarNasFaces } from '../utils/ifcEncostarParedes';
 import { lerXml } from '../utils/xmlLeve';
 
@@ -182,5 +182,58 @@ describe('COLLADA grande', () => {
   <scene><instance_visual_scene url="#cena"/></scene>
 </COLLADA>`;
     expect(trianguloesDoCollada(dae).resumo.triangulos).toBe(n);
+  });
+});
+
+/**
+ * MUITOS PLANOS (17/12/2026, pendência do F3 em docs/planos/2026-12-16-skp-direto-no-importar.md): achar as paredes
+ * comparava cada plano com TODOS os outros, duas vezes — 35 mil planos no TERRAÇO real (.skp) = ~16 s a cada
+ * hipótese mudada. Os candidatos a par agora vêm de um índice por direção e afastamento; o resultado não muda.
+ */
+describe('paredes com muitos planos', () => {
+  /** Uma face vertical retangular (dois triângulos) de (x0,y0) a (x1,y1), do chão a `h`. */
+  const face = (x0: number, y0: number, x1: number, y1: number, h = 2800): TrianguloNoMundo[] => [
+    { p: [[x0, y0, 0], [x1, y1, 0], [x1, y1, h]], origem: null },
+    { p: [[x0, y0, 0], [x1, y1, h], [x0, y0, h]], origem: null },
+  ];
+
+  it('12 mil paredes paralelas: todas reconhecidas, sem comparar todos com todos', () => {
+    // Só o pareamento das faces (o que o índice mudou): sem a emenda de vãos livres (0 = nunca), que compara cada
+    // parede com as outras e só pesa com milhares delas (no TERRAÇO real, ~30 ms).
+    const SO_O_PAREAMENTO = { ...OPCOES_PADRAO, vaoLivreMaxMm: 0 };
+    const medir = (n: number) => {
+      const tris: TrianguloNoMundo[] = [];
+      for (let i = 0; i < n; i++) tris.push(...face(0, i * 1000, 3000, i * 1000), ...face(0, i * 1000 + 150, 3000, i * 1000 + 150));
+      const { planos } = planosVerticais(tris);
+      const inicio = performance.now();
+      const r = paredesDosPlanos(planos, SO_O_PAREAMENTO);
+      return { r, ms: performance.now() - inicio };
+    };
+    medir(1500); // aquecimento do JIT
+    const pouco = medir(1500);
+    const muito = medir(12_000);
+    expect(muito.r.paredes).toHaveLength(12_000);
+    expect(muito.r.paredes.every((p) => p.espessuraMm === 150 && p.comprimentoMm === 3000)).toBe(true);
+    // Pela RAZÃO, não pelo relógio (o runner do CI chegou a ser 3× mais lento que esta máquina): com 8× mais paredes,
+    // comparar todos com todos custou 73× (mutação conferida, 16 s); pelo índice, ~6× (170 ms nesta máquina).
+    const razao = muito.ms / pouco.ms;
+    expect(razao, `12 mil paredes = ${muito.ms.toFixed(0)} ms = ${razao.toFixed(1)}× as 1.500 (${pouco.ms.toFixed(0)} ms)`).toBeLessThan(25);
+  });
+
+  it('placas quase norte-sul de lados opostos do índice de direções: o índice dá a volta (painel fino, como antes)', () => {
+    // Direções a +89,8° e −89,9° (normal canônica com nx ≥ 0): paralelas pela regra (|cos| > 0,99996) e nas pontas
+    // OPOSTAS da faixa de ângulos. A 30 mm uma da outra, são painel fino e ficam de fora — só se o índice as vir juntas.
+    const ang = (g: number) => (g * Math.PI) / 180;
+    const ponta = (g: number, d: number, t: number): [number, number] => {
+      const nx = Math.cos(ang(g)), ny = Math.sin(ang(g));
+      return [nx * d - ny * t, ny * d + nx * t];
+    };
+    const [a0, a1] = [ponta(89.8, 0, -2000), ponta(89.8, 0, 2000)];
+    const [b0, b1] = [ponta(-89.9, -30, -2000), ponta(-89.9, -30, 2000)];
+    const { planos } = planosVerticais([...face(a0[0], a0[1], a1[0], a1[1]), ...face(b0[0], b0[1], b1[0], b1[1])]);
+    expect(planos).toHaveLength(2);
+    const r = paredesDosPlanos(planos, OPCOES_PADRAO);
+    expect(r.paredes).toHaveLength(0);
+    expect(r.semPar).toBe(0);
   });
 });

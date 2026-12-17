@@ -44,12 +44,20 @@ interface Props {
 
 const m2 = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 const NOVO_PAVIMENTO = 'NOVO';
+/**
+ * .skp GRANDE (17/12/2026): medido no Chrome, .skp reais até 162 MB abriram; os de 183 e 203 MB esgotaram a memória
+ * do JavaScript (≈4 GB por aba) e a ABA INTEIRA parou — a Worker não salva a página disso, e não chega erro nenhum que
+ * o app possa mostrar. A decisão é tentar sempre: daqui para cima o painel avisa antes de ler, nunca proíbe.
+ */
+const SKP_GRANDE_MB = 150;
 /** Nome do pavimento criado na importação: "Pavimento +2,80". */
 const nomeDoNovoPavimento = (elevacaoMm: number) => `Pavimento ${elevacaoMm < 0 ? '−' : '+'}${m2(Math.abs(elevacaoMm))}`;
 
 export default function PainelImportarCollada({ model, levelIdAtivo, onImportar, onPreviaDoLote, onPreviaDasParedes }: Props) {
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  /** O .skp grande escolhido, à espera do "Ler mesmo assim". */
+  const [grande, setGrande] = useState<File | null>(null);
   // O arquivo aberto na sessão. `avisos`: o que a leitura do .skp tem a dizer (tags ocultas deixadas de fora).
   const [arquivo, setArquivo] = useState<{ nome: string; avisos: string[] } | null>(null);
   const sessao = useRef<SessaoDoReconhecimento | null>(null);
@@ -260,10 +268,34 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
           <p className="mt-1 text-[11px] text-slate-400" data-testid="aviso-skp">
             O .skp também é lido direto, sem as tags ocultas; dele não vêm os nomes dos grupos (para ignorar móvel pelo nome ou escolher o lote por grupo, use o .dae). Portas, janelas e vãos livres são reconhecidos onde as duas faces da parede não têm triângulo (retângulo de ao menos 300 mm); grupos com nome de móvel/instalação são ignorados.
           </p>
+          {grande ? (
+            <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900" data-testid="aviso-arquivo-grande">
+              <p>
+                <strong>{grande.name}</strong> tem {Math.round(grande.size / 1048576)} MB. Nos testes, .skp acima de uns 160 MB esgotaram a memória do navegador, e aí o Chrome fecha a aba — o que a Planta já salvou não se perde, é só recarregar. Para ficar mais leve: numa cópia no SketchUp, apague o que não é parede (mobiliário, vegetação, entorno), ou exporte só a seleção em COLLADA (.dae).
+              </p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const f = grande;
+                    setGrande(null);
+                    void preparar(f);
+                  }}
+                  className="h-8 rounded-[6px] bg-amber-600 px-2.5 text-[13px] font-medium text-white transition-colors hover:bg-amber-700"
+                >
+                  Ler mesmo assim
+                </button>
+                <button type="button" onClick={() => setGrande(null)} className="h-8 rounded-[6px] px-2.5 text-[13px] font-medium text-slate-600 transition-colors hover:text-slate-800">
+                  Escolher outro
+                </button>
+              </div>
+            </div>
+          ) : (
           <label htmlFor="importar-collada-arquivo" className="mt-2 flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-slate-300 px-2.5 text-[13px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:text-slate-800">
             {lendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileUp className="h-3.5 w-3.5" />}
             {lendo ? 'Lendo…' : 'Escolher arquivo (.skp ou .dae)'}
           </label>
+          )}
           <input
             id="importar-collada-arquivo"
             type="file"
@@ -272,7 +304,10 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
             data-testid="arquivo-collada"
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) void preparar(f);
+              if (f && /\.skp$/i.test(f.name) && f.size >= SKP_GRANDE_MB * 1048576) {
+                setErro(null);
+                setGrande(f);
+              } else if (f) void preparar(f);
               e.target.value = '';
             }}
           />

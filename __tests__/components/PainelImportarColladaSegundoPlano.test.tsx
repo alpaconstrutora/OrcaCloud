@@ -97,4 +97,42 @@ describe('importar SketchUp · reconhecimento em segundo plano', () => {
     unmount();
     expect(w.encerrada).toBe(true);
   });
+
+  it('.skp a partir de 150 MB: avisa ANTES de ler que o navegador pode fechar a aba; lê só com "Ler mesmo assim"', async () => {
+    // Medido 17/12/2026 no Chrome: .skp reais até 162 MB abriram; os de 183 e 203 MB esgotaram a memória e a aba inteira
+    // parou, sem erro que o app pudesse pegar. A decisão é "tentar sempre": avisa, nunca proíbe.
+    vi.stubGlobal('Worker', WorkerDeMentira);
+    const { model, levelId } = casa();
+    const { container } = render(<PainelImportarCollada model={model} levelIdAtivo={levelId} onImportar={vi.fn()} />);
+    const skp = (nome: string, mb: number) => {
+      const f = new File([new Uint8Array(16)], nome);
+      Object.defineProperty(f, 'size', { value: mb * 1024 * 1024 });
+      return f;
+    };
+    const escolherArquivo = (f: File) => fireEvent.change(container.querySelector('#importar-collada-arquivo') as HTMLInputElement, { target: { files: [f] } });
+
+    escolherArquivo(skp('FACHADA.skp', 183));
+    const aviso = await screen.findByTestId('aviso-arquivo-grande');
+    expect(aviso).toHaveTextContent('FACHADA.skp');
+    expect(aviso).toHaveTextContent('183 MB');
+    expect(aviso).toHaveTextContent(/o Chrome fecha a aba/);
+    expect(WorkerDeMentira.criadas).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Escolher outro' }));
+    expect(screen.queryByTestId('aviso-arquivo-grande')).toBeNull();
+    expect(screen.getByText('Escolher arquivo (.skp ou .dae)')).toBeTruthy();
+    expect(WorkerDeMentira.criadas).toHaveLength(0);
+
+    escolherArquivo(skp('FACHADA.skp', 183));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ler mesmo assim' }));
+    expect(screen.queryByTestId('aviso-arquivo-grande')).toBeNull();
+    await waitFor(() => expect(WorkerDeMentira.ultima().recebidos).toEqual(['abrir']));
+
+    // Abaixo de 150 MB lê direto.
+    WorkerDeMentira.criadas = [];
+    await screen.findByTestId('erro-collada'); // os 16 bytes não são .skp: volta à escolha do arquivo
+    escolherArquivo(skp('TERRACO.skp', 140));
+    await waitFor(() => expect(WorkerDeMentira.ultima().recebidos).toEqual(['abrir']));
+    expect(screen.queryByTestId('aviso-arquivo-grande')).toBeNull();
+  });
 });

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { FORMATOS, formatoDoCatalogo } from '../utils/paginaDeVenda/formatos';
 import {
+    paginaDeVendaPublica,
     celulasNaImagem, enquadrar, estadoNaRolagem, motivoDaPagina, paginaDeVendaDoEmpreendimento, paginaVazia,
     paradasPadrao, plantaDaUnidade, roteiro, rotuloDaSituacao, tituloDaUnidade, unidadesDeBaixoParaCima, vistaDaParada,
     type PaginaFachadaQueAcende,
 } from '../utils/paginaDeVenda/fachadaQueAcende';
 import type { FachadaDaVista } from '../utils/landingFachada';
+import { paginaDeVendaPublicaBruta } from './fixtures/paginaDeVendaPublica';
 
 const CANTOS = [{ x: 0.25, y: 0.2 }, { x: 0.75, y: 0.2 }, { x: 0.75, y: 0.65 }, { x: 0.25, y: 0.65 }];
 
@@ -171,3 +173,23 @@ describe('células em pixels e cartão', () => {
         expect(plantaDaUnidade({ tipologia: null }, plantas)).toBeNull();
     });
 });
+
+describe('paginaDeVendaPublica (F2: o que os links recebem)', () => {
+  it('lê página, unidades e plantas; preço de quem não está disponível some', () => {
+    const r = paginaDeVendaPublica(paginaDeVendaPublicaBruta());
+    expect(r?.pagina.paradas).toEqual(['u101']);
+    expect(r?.pagina.imagens.acesa?.url).toBe('https://x/acesa.webp');
+    expect(r?.unidades.map(u => [u.nome, u.situacao, u.preco])).toEqual([['101', 'disponivel', 900000], ['102', 'vendida', null]]);
+    expect(r?.plantas).toEqual([{ tipologia_chave: 'tipo 3', imagem_url: 'https://x/tipo3.webp' }]);
+  });
+
+  it('sem página, não publicada, sem as imagens da noite ou com situação estranha: tolera', () => {
+    expect(paginaDeVendaPublica(null)).toBeNull();
+    expect(paginaDeVendaPublica(paginaDeVendaPublicaBruta({ publicada: false }))).toBeNull();
+    expect(paginaDeVendaPublica(paginaDeVendaPublicaBruta({ imagens: { noite: null, acesa: { url: 'a' } } }))).toBeNull();
+    const r = paginaDeVendaPublica(paginaDeVendaPublicaBruta({ unidades: [{ id: 'u101', nome: '101', situacao: 'x', preco: 5 }, 'lixo'], plantas: 'lixo' }));
+    expect(r?.unidades).toEqual([expect.objectContaining({ id: 'u101', situacao: 'indisponivel', preco: null, quartos: null })]);
+    expect(r?.plantas).toEqual([]);
+  });
+});
+

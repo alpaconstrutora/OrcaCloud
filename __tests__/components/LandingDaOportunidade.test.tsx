@@ -8,9 +8,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 
 vi.mock('leaflet', () => ({ default: {} }));
+vi.mock('../../components/paginaDeVenda/FachadaQueAcende', () => ({
+    default: (p: { nomeDoEmpreendimento: string; unidades: unknown[]; pagina: { paradas: string[] } }) => (
+        <section aria-label="Página de venda">{p.nomeDoEmpreendimento} · {p.unidades.length} unidades · {p.pagina.paradas.length} paradas</section>
+    ),
+}));
 
 import LandingDaOportunidade from '../../components/landing/LandingDaOportunidade';
 import type { DadosDaLanding } from '../../services/landingDaOportunidadeService';
+import { paginaDeVendaPublicaBruta } from '../fixtures/paginaDeVendaPublica';
 
 type Ativa = Extract<DadosDaLanding, { estado: 'ativa' }>;
 
@@ -193,6 +199,18 @@ describe('LandingDaOportunidade', () => {
         montar(d);
         const vistas = screen.getByRole('region', { name: 'Vistas' });
         expect(within(vistas).getByRole('button', { name: 'Unidade 101, Disponível' })).toBeTruthy();
+    });
+
+    it('Página de venda (F2): publicada, a cena vem logo depois da abertura e antes das frases; sem ela, nada', () => {
+        const d = dados();
+        d.oportunidade = { ...d.oportunidade, landing: { frases: ['Idealizamos o morar.'] }, pagina_de_venda: paginaDeVendaPublicaBruta(), local: { empreendimento_nome: 'Residencial Teste' } };
+        const { unmount } = montar(d);
+        const cena = screen.getByRole('region', { name: 'Página de venda' });
+        expect(cena.textContent).toBe('Residencial Teste · 2 unidades · 1 paradas');
+        expect(cena.compareDocumentPosition(screen.getByRole('region', { name: 'A proposta' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        unmount();
+        montar({ ...d, oportunidade: { ...d.oportunidade, pagina_de_venda: paginaDeVendaPublicaBruta({ publicada: false }) } });
+        expect(screen.queryByRole('region', { name: 'Página de venda' })).toBeNull();
     });
 
     it('E2: sem vistas, sem a seção', () => {

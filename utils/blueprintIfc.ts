@@ -1543,7 +1543,9 @@ const M = 1000;
 function emitirQtoParede(ctx: Ctx, produto: string, w: Wall, q: QuantidadeParede | undefined): void {
   if (!q) return;
   emitirQto(ctx, produto, w.uid, 'Qto_WallBaseQuantities', [
-    { classe: 'IFCQUANTITYLENGTH', nome: 'Length', valor: wallLength(w) },
+    // quant-1.33.0: o comprimento REAL (corpo recortado nas junções) — o ramo de um T termina na face da hospedeira.
+    // O eixo de ponta a ponta continua no desenho (a geometria do IfcWall), não na quantidade.
+    { classe: 'IFCQUANTITYLENGTH', nome: 'Length', valor: q.comprimentoM * M },
     { classe: 'IFCQUANTITYLENGTH', nome: 'Width', valor: w.thicknessMm },
     { classe: 'IFCQUANTITYLENGTH', nome: 'Height', valor: w.heightMm },
     { classe: 'IFCQUANTITYAREA', nome: 'GrossSideArea', valor: q.areaFaceBrutaM2 },

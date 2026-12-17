@@ -162,7 +162,7 @@ interface Props {
    *
    * Chega como slot, e não como dados: as camadas MEDIDAS saem de
    * `computeQuantities` sobre o modelo inteiro, e este painel só conhece a
-   * parede selecionada — o mesmo motivo pelo qual `livreMm` vem de fora.
+   * parede selecionada — o mesmo motivo pelo qual `corpo` vem de fora.
    */
   camadasSlot?: React.ReactNode;
   podeUnir: boolean;
@@ -238,12 +238,13 @@ interface Props {
    */
   tomadasSlot?: React.ReactNode;
   /**
-   * Comprimento livre entre as faces das paredes vizinhas, em mm.
+   * O que o CORPO da parede mede, recortado nas junções (`corpoDaParede`, 17/12/2026): o comprimento real e as
+   * duas faces, em mm — o que vai para o orçamento.
    *
-   * Vem de fora porque depende do NÍVEL inteiro — a espessura da VIZINHA, não a
-   * desta parede — e este painel só conhece a selecionada.
+   * Vem de fora porque depende do NÍVEL inteiro — a espessura das VIZINHAS, não a desta parede — e este painel só
+   * conhece a selecionada.
    */
-  livreMm?: number | null;
+  corpo?: MedidasDoCorpo | null;
 }
 
 type TipoDeAbertura = 'door' | 'window' | 'passage' | 'sliding';
@@ -286,7 +287,7 @@ export default function PainelParedeSelecionada({
   onFolhasCorrer,
   esquadriaSlot,
   tomadasSlot,
-  livreMm = null,
+  corpo = null,
 }: Props) {
   if (!parede && !abertura) return null;
 
@@ -321,7 +322,7 @@ export default function PainelParedeSelecionada({
           onUnir={onUnir}
           extensoes={extensoes}
           onEstender={onEstender}
-          livreMm={livreMm}
+          corpo={corpo}
         />
       )}
 
@@ -506,6 +507,20 @@ export default function PainelParedeSelecionada({
   );
 }
 
+/** O que o corpo da parede mede (`corpoDaParede`), em mm. */
+export interface MedidasDoCorpo {
+  comprimentoMm: number;
+  faceEsquerdaMm: number;
+  faceDireitaMm: number;
+}
+
+/** Em metros com 2 casas, arredondado no CENTÍMETRO inteiro — `(3775 / 1000).toFixed(2)` dá 3,77 pelo binário. */
+const metros = (mm: number) => (Math.round(mm / 10) / 100).toFixed(2).replace('.', ',');
+
+/** Só quando algo difere do eixo em 1 mm ou mais — parede solta não ganha uma linha repetindo o campo. */
+const mostraCorpo = (c: MedidasDoCorpo, eixoMm: number) =>
+  [c.comprimentoMm, c.faceEsquerdaMm, c.faceDireitaMm].some((v) => Math.abs(v - eixoMm) >= 1);
+
 function ComprimentoEEspessura({
   parede,
   pontaQueAnda,
@@ -522,7 +537,7 @@ function ComprimentoEEspessura({
   onUnir,
   extensoes,
   onEstender,
-  livreMm,
+  corpo,
 }: {
   parede: Wall;
   pontaQueAnda: 'a' | 'b' | null;
@@ -552,13 +567,8 @@ function ComprimentoEEspessura({
     distanciaMm: number;
   }[];
   onEstender?: (end: 'a' | 'b', ateOEixo: boolean) => void;
-  /**
-   * Comprimento livre entre as faces das paredes vizinhas, em mm.
-   *
-   * Vem de fora porque depende do NÍVEL inteiro (a espessura da vizinha), e
-   * este painel só conhece a parede selecionada. `null` quando não se aplica.
-   */
-  livreMm: number | null;
+  /** Ver `corpo` nas props do painel. `null` quando não se aplica. */
+  corpo: MedidasDoCorpo | null;
 }) {
   const comprimentoMm = wallLength(parede);
 
@@ -628,20 +638,20 @@ function ComprimentoEEspessura({
         </div>
       )}
 
-      {/* O COMPRIMENTO LIVRE, ao lado do de eixo.
-          O campo acima edita o EIXO, porque é ele que a geometria move — trocar
-          o campo pelo livre faria digitar 4,00 produzir uma parede de eixo
-          4,00+espessura, e a conta de volta é ambígua quando as duas pontas têm
-          vizinhas de espessuras diferentes.
-          Dois números com NOMES diferentes, em vez de um número ambíguo: é o
-          mesmo padrão que o quantitativo já usa com Piso × Eixo. */}
-      {livreMm !== null && livreMm !== comprimentoMm && (
-        <p className="mt-1 text-[11px] text-slate-500">
-          Livre entre faces:{' '}
-          <strong className="font-medium text-slate-700">
-            {(livreMm / 1000).toFixed(2).replace('.', ',')} m
+      {/* O COMPRIMENTO REAL E AS DUAS FACES, ao lado do de eixo (17/12/2026; substituiu o "livre entre faces").
+          O campo acima edita o EIXO, porque é ele que a geometria move — trocar o campo pelo real faria digitar 4,00
+          produzir outra parede, e a conta de volta é ambígua quando as pontas têm vizinhas de espessuras diferentes.
+          Dois números com NOMES diferentes, em vez de um número ambíguo: o mesmo padrão do quantitativo (Piso × Eixo).
+          A face mais curta é o vão livre que se confere com a trena. */}
+      {corpo && mostraCorpo(corpo, comprimentoMm) && (
+        <p className="mt-1 text-[11px] text-slate-600" data-testid="comprimento-real">
+          Comprimento real <strong className="font-medium text-slate-800">{metros(corpo.comprimentoMm)} m</strong>
+          {' · faces '}
+          <strong className="font-medium text-slate-800">
+            {metros(corpo.faceEsquerdaMm)} e {metros(corpo.faceDireitaMm)} m
           </strong>
-          <span className="text-slate-400"> · o eixo mede {mmToMeters(comprimentoMm).toFixed(2).replace('.', ',')} m</span>
+          {' · eixo '}
+          {metros(comprimentoMm)} m
         </p>
       )}
 

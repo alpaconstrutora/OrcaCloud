@@ -5507,7 +5507,10 @@ var POLITICA_PADRAO = {
   // derivados do ambiente andam pela FACE INTERNA, aresta a aresta (`comprimentoComParedeInternoMm`), só os lados com parede. Plano
   // `docs/planos/2026-12-17-paredes-bim-medidas-e-ligacao.md`. Muda número de estudo existente (planta real de 06/12:
   // −2,13 m² de planta de alvenaria contada em dobro).
-  version: "quant-1.32.0",
+  // quant-1.33.0 (17/12/2026, Tarefa 3 do mesmo plano): `totais.areaParedeDuasFacesM2` = Σ(face esquerda + face
+  // direita líquidas), não 2 × "uma face" — "uma face" é a área de alvenaria (leva o miolo das junções, que não tem
+  // face). O orçamento `AREA_PAREDE_DUAS_FACES` e o IFC (`Length` = comprimento real) mudam junto.
+  version: "quant-1.33.0",
   alturaRodapeMm: 100,
   perdaRevestimento: 0.1,
   casas: 2
@@ -6427,7 +6430,6 @@ ${c.funcao}`;
   const porCondutor = agruparPorCondutor(trechos);
   const porQuadro = quadrosQuantificados(model, trechos);
   const somaPiso = ambientes.reduce((s2, a) => s2 + a.areaPisoM2, 0);
-  const somaFace = paredes.reduce((s2, p) => s2 + p.areaFaceLiquidaM2, 0);
   const somaConstruida = model.levels.reduce(
     (soma, nivel) => soma + areaConstruidaMm2(model, nivel) / MM2_PARA_M2,
     0
@@ -6455,8 +6457,9 @@ ${c.funcao}`;
       areaPisoM2: somaPiso,
       areaConstruidaM2: somaConstruida,
       areaPisoComPerdaM2: somaPiso * (1 + policy.perdaRevestimento),
-      // Duas faces: é o que se reveste e se pinta dos dois lados.
-      areaParedeDuasFacesM2: somaFace * 2,
+      // Duas faces: é o que se reveste e se pinta dos dois lados. quant-1.33.0: a soma das DUAS faces medidas, não
+      // 2 × "uma face" — o miolo das junções é alvenaria (entra em "uma face" e no volume), mas não tem face.
+      areaParedeDuasFacesM2: paredes.reduce((s2, p) => s2 + p.areaFaceEsquerdaLiquidaM2 + p.areaFaceDireitaLiquidaM2, 0),
       volumeAlvenariaM3: paredes.reduce((s2, p) => s2 + p.volumeM3, 0),
       areaCortinaM2: paredes.reduce((s2, p) => s2 + (p.cortina?.areaM2 ?? 0), 0),
       comprimentoMontantesM: paredes.reduce((s2, p) => s2 + (p.cortina?.montantesM ?? 0), 0),
@@ -8193,7 +8196,9 @@ var M = 1e3;
 function emitirQtoParede(ctx, produto, w, q) {
   if (!q) return;
   emitirQto(ctx, produto, w.uid, "Qto_WallBaseQuantities", [
-    { classe: "IFCQUANTITYLENGTH", nome: "Length", valor: wallLength(w) },
+    // quant-1.33.0: o comprimento REAL (corpo recortado nas junções) — o ramo de um T termina na face da hospedeira.
+    // O eixo de ponta a ponta continua no desenho (a geometria do IfcWall), não na quantidade.
+    { classe: "IFCQUANTITYLENGTH", nome: "Length", valor: q.comprimentoM * M },
     { classe: "IFCQUANTITYLENGTH", nome: "Width", valor: w.thicknessMm },
     { classe: "IFCQUANTITYLENGTH", nome: "Height", valor: w.heightMm },
     { classe: "IFCQUANTITYAREA", nome: "GrossSideArea", valor: q.areaFaceBrutaM2 },

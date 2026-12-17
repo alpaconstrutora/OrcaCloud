@@ -900,7 +900,7 @@ import {
   type CamadaParede,
   encostosSemJuncao,
   isFreeWallEnd,
-  faceInternaMm,
+  corpoDaParede,
   areaUtilDoAmbiente, paredesDaArea,
   areaConstruidaMm2,
   pontaEsticada,
@@ -13618,11 +13618,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             setAvisoConexaoT(err instanceof Error ? `O desenho recusou: ${err.message}` : 'O desenho recusou a extensão.');
           }
         }}
-        // O comprimento LIVRE depende da espessura das VIZINHAS, então sai
+        // O CORPO (comprimento real e as duas faces) depende da espessura das VIZINHAS, então sai
         // daqui, que conhece o nível inteiro — o painel só vê a selecionada.
-        livreMm={
+        corpo={
           paredeSel
-            ? faceInternaMm(
+            ? corpoDaParede(
                 editor.model.walls.filter((w) => w.levelId === paredeSel.levelId),
                 paredeSel,
               )

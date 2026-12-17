@@ -725,3 +725,23 @@ describe('PainelParedeSelecionada · estender até a face', () => {
     expect(screen.queryByTestId('estender-ate-face')).toBeNull();
   });
 });
+
+/**
+ * COMPRIMENTO REAL E AS DUAS FACES (17/12/2026, plano `2026-12-17-paredes-bim-medidas-e-ligacao.md`, Tarefa 3): o
+ * campo segue editando o EIXO (é ele que a geometria move); ao lado, só leitura, o que o corpo recortado nas junções
+ * mede — o que vai para o orçamento.
+ */
+describe('PainelParedeSelecionada · comprimento real', () => {
+  it('mostra o comprimento real e as duas faces quando diferem do eixo, com o eixo de referência', () => {
+    montar({ corpo: { comprimentoMm: 3850, faceEsquerdaMm: 3775, faceDireitaMm: 3925 } });
+    const linha = screen.getByTestId('comprimento-real');
+    expect(linha).toHaveTextContent(/Comprimento real\s*3,85 m/);
+    expect(linha).toHaveTextContent(/faces\s*3,78 e 3,93 m/);
+    expect(linha).toHaveTextContent(/eixo 4,00 m/);
+  });
+
+  it('parede solta (real = eixo, faces iguais): a linha não aparece', () => {
+    montar({ corpo: { comprimentoMm: 4000, faceEsquerdaMm: 4000, faceDireitaMm: 4000 } });
+    expect(screen.queryByTestId('comprimento-real')).toBeNull();
+  });
+});

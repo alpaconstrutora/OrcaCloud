@@ -914,15 +914,21 @@ export function medir(quant: Quantitativos, medidaId: string, filtro: string[], 
         rotulo: `Parede ${p.comprimentoM.toFixed(2)} m`,
         valor:
           medidaId === 'AREA_PAREDE_UMA_FACE' ? p.areaFaceLiquidaM2
-            : medidaId === 'AREA_PAREDE_DUAS_FACES' ? p.areaFaceLiquidaM2 * 2
+            // quant-1.33.0: as DUAS faces medidas, cada uma até onde chega (corpo recortado nas junções) — não
+            // 2 × "uma face", que é a área de alvenaria e leva o miolo das junções, sem face para rebocar.
+            : medidaId === 'AREA_PAREDE_DUAS_FACES' ? p.areaFaceEsquerdaLiquidaM2 + p.areaFaceDireitaLiquidaM2
             : medidaId === 'COMPRIMENTO_PAREDE' ? p.comprimentoM
             : p.volumeM3,
         formula:
           medidaId === 'VOLUME_ALVENARIA'
             ? '(comprimento × altura − aberturas) × espessura'
-            : 'comprimento × altura − aberturas',
+            : medidaId === 'AREA_PAREDE_DUAS_FACES'
+              ? '(face esquerda × altura − aberturas) + (face direita × altura − aberturas)'
+              : 'comprimento × altura − aberturas',
         variaveis: {
           comprimentoM: p.comprimentoM,
+          faceEsquerdaM: p.faceEsquerdaM,
+          faceDireitaM: p.faceDireitaM,
           alturaM: p.alturaM,
           espessuraM: p.espessuraM,
           areaAberturasM2: p.areaAberturasM2,

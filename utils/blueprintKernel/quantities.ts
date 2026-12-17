@@ -243,7 +243,10 @@ export const POLITICA_PADRAO: QuantityPolicy = {
   // derivados do ambiente andam pela FACE INTERNA, aresta a aresta (`comprimentoComParedeInternoMm`), só os lados com parede. Plano
   // `docs/planos/2026-12-17-paredes-bim-medidas-e-ligacao.md`. Muda número de estudo existente (planta real de 06/12:
   // −2,13 m² de planta de alvenaria contada em dobro).
-  version: 'quant-1.32.0',
+  // quant-1.33.0 (17/12/2026, Tarefa 3 do mesmo plano): `totais.areaParedeDuasFacesM2` = Σ(face esquerda + face
+  // direita líquidas), não 2 × "uma face" — "uma face" é a área de alvenaria (leva o miolo das junções, que não tem
+  // face). O orçamento `AREA_PAREDE_DUAS_FACES` e o IFC (`Length` = comprimento real) mudam junto.
+  version: 'quant-1.33.0',
   alturaRodapeMm: 100,
   perdaRevestimento: 0.1,
   casas: 2,
@@ -2535,7 +2538,6 @@ export function computeQuantities(
 
   // ── Totais ────────────────────────────────────────────────────────────────
   const somaPiso = ambientes.reduce((s, a) => s + a.areaPisoM2, 0);
-  const somaFace = paredes.reduce((s, p) => s + p.areaFaceLiquidaM2, 0);
   // Somando os níveis: num sobrado a área construída é a dos dois pavimentos.
   const somaConstruida = model.levels.reduce(
     (soma, nivel) => soma + areaConstruidaMm2(model, nivel) / MM2_PARA_M2,
@@ -2565,8 +2567,9 @@ export function computeQuantities(
       areaPisoM2: (somaPiso),
       areaConstruidaM2: (somaConstruida),
       areaPisoComPerdaM2: (somaPiso * (1 + policy.perdaRevestimento)),
-      // Duas faces: é o que se reveste e se pinta dos dois lados.
-      areaParedeDuasFacesM2: (somaFace * 2),
+      // Duas faces: é o que se reveste e se pinta dos dois lados. quant-1.33.0: a soma das DUAS faces medidas, não
+      // 2 × "uma face" — o miolo das junções é alvenaria (entra em "uma face" e no volume), mas não tem face.
+      areaParedeDuasFacesM2: paredes.reduce((s, p) => s + p.areaFaceEsquerdaLiquidaM2 + p.areaFaceDireitaLiquidaM2, 0),
       volumeAlvenariaM3: (paredes.reduce((s, p) => s + p.volumeM3, 0)),
       areaCortinaM2: paredes.reduce((s, p) => s + (p.cortina?.areaM2 ?? 0), 0),
       comprimentoMontantesM: paredes.reduce((s, p) => s + (p.cortina?.montantesM ?? 0), 0),

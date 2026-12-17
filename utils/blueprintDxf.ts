@@ -20,13 +20,16 @@
  * fora, e o arquivo é texto puro: dá para conferir com o olho e para testar por
  * igualdade de string, sem depender de biblioteca.
  *
- * ─── PAREDE SAI COMO SÓLIDO NÃO APARADO, E ISSO É DECLARADO ─────────────────
+ * ─── PAREDE SAI COMO CONTORNO UNIDO ──────────────────────────────────────────
  *
- * Cada parede vira um retângulo fechado — o material que realmente existe. Nas
- * junções os retângulos SE SOBREPÕEM, como num desenho antes do aparo. Não é
- * erro: é geometria honesta. Aparar exige decidir prioridade entre paredes num
- * encontro, que é escolha de projeto, não de exportação — e aparar errado
- * apagaria material de verdade.
+ * Até 17/12/2026 cada parede saía como retângulo fechado, SOBREPOSTO nas junções
+ * ("parede que entra na outra parede encosta na outra face e outras que param
+ * dentro da parede" — o usuário, abrindo o arquivo no AutoCAD). Agora o desenho
+ * segue a medida: `PLANTA-PAREDES` leva o contorno unido dos corpos do pavimento
+ * (`silhuetaDasParedes` — o ramo do T termina na face da hospedeira, sem linha
+ * de mitra nem de junta), e o sólido de cada parede, recortado nas junções
+ * (`corpoDaParede`), vai em `PLANTA-PAREDES-CORPO`, que sai DESLIGADA: quem quer
+ * selecionar uma parede inteira como polilinha fechada liga a camada.
  *
  * O eixo vai junto, em camada própria: é dele que se reeditam as paredes.
  */
@@ -75,7 +78,7 @@ import { nomeDoBlocoAVista, rotulosDosPavimentos, textosDaUnidade, type ExibirNa
 import { simboloDaElevacao, simboloDasFolhas } from './blueprintFolhas';
 import type { ProjecaoCorte } from './blueprintCorte';
 import { medidasDoCorte } from './blueprintCorteMedidas';
-import { areaUtilDoAmbiente, paredesDaArea, contornoDaEscada, degrausDaEscada } from './blueprintKernel';
+import { areaUtilDoAmbiente, paredesDaArea, contornoDaEscada, degrausDaEscada, corposDoNivel, silhuetaDasParedes, type CorpoDaParede } from './blueprintKernel';
 
 /** Camadas previsíveis. Nome estável é o que permite filtrar e plotar por camada. */
 export const CAMADAS = {
@@ -139,6 +142,12 @@ export const CAMADAS = {
    * justamente a previsibilidade que o comentário no topo deste bloco promete.
    */
   PAREDES_CAMADAS: 'PLANTA-PAREDES-CAMADAS',
+  /**
+   * O CORPO de cada parede (17/12/2026): uma polilinha fechada por parede, recortada nas junções — o sólido que se
+   * mede. Sai DESLIGADA (cor negativa na tabela): o desenho é o contorno unido de `PLANTA-PAREDES`; esta camada é
+   * para quem quer pegar uma parede inteira.
+   */
+  PAREDES_CORPO: 'PLANTA-PAREDES-CORPO',
   ELEV_PAREDES: 'ELEVACAO-PAREDES',
   ELEV_ABERTURAS: 'ELEVACAO-ABERTURAS',
   /** ANOTAÇÕES (E8.1): texto, leader, linha, hachura e cota angular — planta e vistas, mesma camada. */
@@ -246,6 +255,7 @@ const COR_CAMADA: Record<string, number> = {
   [CAMADAS.TOPO_DRENAGEM]: 4, // ciano
   [CAMADAS.TOPO_MURO]: 8, // cinza escuro
   [CAMADAS.PAREDES]: 7, // preto/branco
+  [CAMADAS.PAREDES_CORPO]: 8, // cinza escuro — e desligada (`CAMADAS_DESLIGADAS`)
   [CAMADAS.EIXOS]: 1, // vermelho
   [CAMADAS.AMBIENTES]: 3, // verde
   [CAMADAS.SEPARADORES]: 3, // verde, como os ambientes que ele reparte — o TRACEJADO o distingue
@@ -462,47 +472,20 @@ function texto(
   );
 }
 
-/** Os quatro cantos do sólido da parede, já com as pontas estendidas nas junções. */
-export function retanguloDaParede(model: BlueprintModel, w: Wall): Ponto[] {
-  const comp = wallLength(w);
-  if (comp === 0) return [];
-
-  const ux = (w.b.x - w.a.x) / comp;
-  const uy = (w.b.y - w.a.y) / comp;
-  // Normal unitária.
-  const nx = -uy;
-  const ny = ux;
-  const meia = w.thicknessMm / 2;
-
-  // Mesma regra do desenho: estende onde encontra outra parede, não estende na
-  // ponta livre — ali a parede ficaria mais longa do que é.
-  const extA = isFreeWallEnd(model.walls, w.a, w.id) ? 0 : meia;
-  const extB = isFreeWallEnd(model.walls, w.b, w.id) ? 0 : meia;
-
-  const a = { x: w.a.x - ux * extA, y: w.a.y - uy * extA };
-  const b = { x: w.b.x + ux * extB, y: w.b.y + uy * extB };
-
-  return [
-    { x: a.x + nx * meia, y: a.y + ny * meia },
-    { x: b.x + nx * meia, y: b.y + ny * meia },
-    { x: b.x - nx * meia, y: b.y - ny * meia },
-    { x: a.x - nx * meia, y: a.y - ny * meia },
-  ];
-}
-
 /**
  * As linhas de INTERFACE entre as camadas de uma parede.
  *
- * São N−1 linhas paralelas ao eixo, uma por junta, com a mesma extensão de canto
- * que `retanguloDaParede` aplica — herdar a extensão é o que faz as juntas
- * morrerem exatamente na face do contorno já desenhado, em vez de pararem antes
- * e deixarem um degrau visível no canto.
+ * São N−1 linhas paralelas ao eixo, uma por junta. Com o `corpo` (o polígono de
+ * `corpoDaParede`), cada junta é cortada nele: morre na mitra do canto e na face
+ * da hospedeira do T, como o contorno unido — sem ele (chamada antiga), estende
+ * meia espessura nas pontas presas.
  *
  * Vazio na parede homogênea: não há junta nenhuma para desenhar.
  */
 export function juntasDasCamadas(
   model: BlueprintModel,
   w: Wall,
+  corpo?: readonly Ponto[],
 ): { a: Ponto; b: Ponto }[] {
   if (!w.camadas || w.camadas.length < 2) return [];
 
@@ -528,12 +511,51 @@ export function juntasDasCamadas(
   let desloc = meia;
   for (const c of w.camadas.slice(0, -1)) {
     desloc -= c.espessuraMm;
-    juntas.push({
+    const junta = {
       a: { x: a.x + nx * desloc, y: a.y + ny * desloc },
       b: { x: b.x + nx * desloc, y: b.y + ny * desloc },
-    });
+    };
+    const cortada = corpo && corpo.length >= 3 ? recortarNoConvexo(junta, corpo) : junta;
+    if (cortada) juntas.push(cortada);
   }
   return juntas;
+}
+
+/** O pedaço do segmento DENTRO do polígono convexo (Cyrus–Beck), ou `null`. O corpo da parede é um trapézio. */
+function recortarNoConvexo(seg: { a: Ponto; b: Ponto }, poli: readonly Ponto[]): { a: Ponto; b: Ponto } | null {
+  let area2 = 0;
+  for (let i = 0; i < poli.length; i++) {
+    const p = poli[i];
+    const q = poli[(i + 1) % poli.length];
+    area2 += p.x * q.y - q.x * p.y;
+  }
+  const sentido = area2 >= 0 ? 1 : -1;
+  const dx = seg.b.x - seg.a.x;
+  const dy = seg.b.y - seg.a.y;
+  let t0 = 0;
+  let t1 = 1;
+  for (let i = 0; i < poli.length; i++) {
+    const p = poli[i];
+    const q = poli[(i + 1) % poli.length];
+    // Dentro = à esquerda da aresta num anel anti-horário: f(t) = cruz(q − p, ponto(t) − p) ≥ 0.
+    const ex = (q.x - p.x) * sentido;
+    const ey = (q.y - p.y) * sentido;
+    const f0 = ex * (seg.a.y - p.y) - ey * (seg.a.x - p.x);
+    const df = ex * dy - ey * dx;
+    if (Math.abs(df) < 1e-12) {
+      if (f0 < -1e-9) return null;
+      continue;
+    }
+    const t = -f0 / df;
+    if (df > 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 > t1) return null;
+  }
+  if (t1 - t0 < 1e-9) return null;
+  return {
+    a: { x: seg.a.x + dx * t0, y: seg.a.y + dy * t0 },
+    b: { x: seg.a.x + dx * t1, y: seg.a.y + dy * t1 },
+  };
 }
 
 /**
@@ -1076,18 +1098,26 @@ export function gerarDxf(model: BlueprintModel, o: OpcoesDxf): string {
   dxf += par(0, 'SECTION') + par(2, 'TABLES') + tabelaDeTiposDeLinha(escalaDoDxf(model));
   dxf += par(0, 'TABLE') + par(2, 'LAYER') + par(70, camadas.length);
   for (const c of camadas) {
-    dxf += par(0, 'LAYER') + par(2, c) + par(70, 0) + par(62, COR_CAMADA[c] ?? 7) + par(6, c === CAMADAS.MALHA_EIXOS ? 'EIXO' : c === CAMADAS.SEPARADORES ? 'TRACEJADO' : 'CONTINUOUS');
+    // Cor NEGATIVA = camada desligada (DXF R12, código 62).
+    const cor = (COR_CAMADA[c] ?? 7) * (CAMADAS_DESLIGADAS.has(c) ? -1 : 1);
+    dxf += par(0, 'LAYER') + par(2, c) + par(70, 0) + par(62, cor) + par(6, c === CAMADAS.MALHA_EIXOS ? 'EIXO' : c === CAMADAS.SEPARADORES ? 'TRACEJADO' : 'CONTINUOUS');
   }
   dxf += par(0, 'ENDTAB') + par(0, 'ENDSEC');
 
   // ── ENTITIES ──────────────────────────────────────────────────────────────
   dxf += par(0, 'SECTION') + par(2, 'ENTITIES');
 
+  // Paredes: o contorno unido de cada pavimento; depois, por parede, o corpo (camada desligada), o eixo e as juntas.
+  const corpos = new Map<string, CorpoDaParede>();
+  for (const levelId of new Set(model.walls.map((w) => w.levelId))) {
+    for (const t of silhuetaDasParedes(model, levelId)) dxf += linha(CAMADAS.PAREDES, t.a, t.b);
+    for (const [id, c] of corposDoNivel(model, levelId)) corpos.set(id, c);
+  }
   for (const w of model.walls) {
-    const r = retanguloDaParede(model, w);
-    if (r.length === 4) dxf += polilinha(CAMADAS.PAREDES, r);
+    const corpo = corpos.get(w.id);
+    if (corpo && corpo.poligono.length >= 3) dxf += polilinha(CAMADAS.PAREDES_CORPO, corpo.poligono);
     dxf += linha(CAMADAS.EIXOS, w.a, w.b);
-    for (const junta of juntasDasCamadas(model, w)) {
+    for (const junta of juntasDasCamadas(model, w, corpo?.poligono)) {
       dxf += linha(CAMADAS.PAREDES_CAMADAS, junta.a, junta.b);
     }
   }
@@ -1603,12 +1633,15 @@ function entidadesDeCota(
  * saber se a ausência de porta significa "não tem porta" ou "não foi exportada"
  * — e as duas levam a decisões opostas.
  */
+/** Camadas que saem DESLIGADAS (cor negativa na tabela de camadas). */
+const CAMADAS_DESLIGADAS: ReadonlySet<string> = new Set([CAMADAS.PAREDES_CORPO]);
+
 export const COBERTURA_DXF = [
   'Hidrossanitário (quando pedido): tubos na largura real (bifilar), conexões, caixas e pontos em PLANTA-AGUA e PLANTA-ESGOTO; ø, i % e siglas em PLANTA-AGUA-TEXTO e PLANTA-ESGOTO-TEXTO, no tamanho de papel a 1:50. A cota do tubo não está na geometria 2D — só no IFC.',
   'Elétrica (quando pedida): símbolos NBR 5444 e eletrodutos em PLANTA-ELETRICA-ILUMINACAO (luminárias, interruptores e os eletrodutos só deles) e PLANTA-ELETRICA-FORCA (tomadas, TUE, ligação direta, equipamentos, dados, entrada) — o comum (quadros, caixas, eletroduto de circuitos dos dois tipos) em PLANTA-ELETRICA —, rótulos (sigla · circuito, Ø, #seção, VA) nas camadas de texto de cada uma (PLANTA-ELETRICA-ILUMINACAO-TXT, PLANTA-ELETRICA-FORCA-TEXTO, PLANTA-ELETRICA-TEXTO); os símbolos têm tamanho de papel a 1:50. O quadro de cargas e a legenda saem como TEXT abaixo da planta; o diagrama unifilar (em árvore quando há hierarquia de quadros) em UNIFILAR / UNIFILAR-TEXTO, à direita da planta.',
   'Climatização (quando pedida): linha frigorígena em PLANTA-CLIMA-LINHA, dreno em PLANTA-CLIMA-DRENO e dutos (bifilar na largura real quando cabe) em PLANTA-CLIMA-DUTO; números, Ø líquido/sucção, DN, L×A e capacidade em PLANTA-CLIMA-TEXTO. A cota não está na geometria 2D — só no IFC.',
   'Unidade: MILÍMETRO, declarada em $INSUNITS. O desenho está em 1:1 — a escala é da prancha.',
-  'Paredes: sólido fechado por parede, NÃO APARADO nas junções (os retângulos se sobrepõem).',
+  'Paredes: contorno unido das paredes do pavimento em PLANTA-PAREDES — cada parede termina na face da que a recebe, como é medida; sem linha de mitra nem de junta. O sólido de cada parede, recortado nas junções, sai como polilinha fechada em PLANTA-PAREDES-CORPO, camada DESLIGADA (ligue-a para pegar uma parede inteira).',
   'Eixos: em camada própria, para reeditar as paredes.',
   'Ambientes: polígono do EIXO das paredes, não do piso acabado.',
   'Aberturas: apenas as bordas do vão. Não há bloco de porta nem de janela.',

@@ -18,12 +18,12 @@ import {
   point,
   type BlueprintModel,
   type Command,
+  corpoDaParede,
 } from '../utils/blueprintKernel';
 import {
   CAMADAS,
   COBERTURA_DXF,
   gerarDxf,
-  retanguloDaParede,
 } from '../utils/blueprintDxf';
 import { COBERTURA_IFC, gerarIfc, ifcGuid } from '../utils/blueprintIfc';
 import {
@@ -254,16 +254,18 @@ describe('DXF · camadas previsíveis', () => {
   });
 
   it('o sólido da parede tem meia espessura para cada lado do eixo', () => {
+    // 17/12/2026: o sólido é o CORPO recortado nas junções (`corpoDaParede`) — o que o DXF leva em
+    // PLANTA-PAREDES-CORPO. O retângulo antigo (`retanguloDaParede`) saiu junto com o desenho sobreposto.
     const m = planta(4, 3);
     const inferior = m.walls.find((w) => w.a.y === 0 && w.b.y === 0)!;
-    const r = retanguloDaParede(m, inferior);
+    const r = corpoDaParede(m.walls.filter((w) => w.levelId === inferior.levelId), inferior).poligono;
 
     expect(r).toHaveLength(4);
     const ys = r.map((p) => p.y).sort((a, b) => a - b);
     // Parede de 150 mm sobre y = 0: faces em −75 e +75.
     expect(ys[0]).toBe(-75);
     expect(ys[3]).toBe(75);
-    // E as pontas estendidas em meia espessura nas junções: −75 a 4075.
+    // E a face de FORA vai até o canto, meia espessura além do eixo: −75 a 4075 (a de dentro, 75 a 3925).
     const xs = r.map((p) => p.x).sort((a, b) => a - b);
     expect(xs[0]).toBe(-75);
     expect(xs[3]).toBe(4075);
@@ -321,10 +323,12 @@ describe('DXF · camadas previsíveis', () => {
     expect(dxf).not.toMatch(/\d[eE][+-]\d/);
   });
 
-  it('a cobertura diz que a parede NÃO está aparada', () => {
-    // Nas junções os retângulos se sobrepõem. Não é erro, é geometria honesta —
-    // mas quem abre o arquivo precisa saber antes de hachurar.
-    expect(COBERTURA_DXF.join(' ')).toMatch(/NÃO APARADO/i);
+  it('a cobertura diz como a parede sai: contorno unido, corpo numa camada desligada', () => {
+    // Até 17/12/2026 os retângulos se sobrepunham nas junções e a cobertura dizia "NÃO APARADO". Agora o
+    // desenho é o contorno unido (o ramo do T termina na face da hospedeira) — quem abre precisa saber
+    // que o sólido de cada parede está em outra camada, desligada.
+    expect(COBERTURA_DXF.join(' ')).toMatch(/contorno unido/i);
+    expect(COBERTURA_DXF.join(' ')).not.toMatch(/NÃO APARADO/i);
     expect(COBERTURA_DXF.join(' ')).toMatch(/MILÍMETRO/i);
   });
 });

@@ -1957,34 +1957,19 @@ describe('TelaAmbientes · tela enxuta', () => {
     expect(within(screen.getByTestId('planta-dos-ambientes')).queryByRole('button', { name: 'Recolher a lista' })).toBeNull();
   });
 
-  it('"Excluir vão": a planta só seleciona vão livre; o lote da pergunta do editor roda num runBatch', async () => {
+  // 17/12/2026: *"Ao remover vão o app deve se limitar a apenas ao vão. Nada de criar ou remover paredes existentes."*
+  it('"Excluir vão": clicar no vão apaga só ele — um DeleteOpening num runBatch, sem pergunta e sem mexer em parede', async () => {
     const user = userEvent.setup();
     const { m } = cena();
     const parede = m.walls.find((w) => w.a.x === 0 && w.b.x === 8000)!.id;
     const comVao = applyCommand(m, { type: 'AddOpening', wallId: parede, kind: 'passage', offsetMm: 1000, widthMm: 900, heightMm: 2100, sillMm: 0 }).model;
     const vao = comVao.openings[0].id;
-    const lote: Command[] = [{ type: 'DeleteOpening', openingId: vao }];
-    const onPlanoDeExcluirVaos = vi.fn(async () => lote);
-    const { props } = montar({ model: comVao, levelId: comVao.levels[0].id, onPlanoDeExcluirVaos });
+    const { props } = montar({ model: comVao, levelId: comVao.levels[0].id });
     await user.click(within(ribbon()).getByRole('button', { name: 'Excluir vão' }));
     expect(canvas.props?.tool).toBe('selecionar');
-    // 15/12/2026 (prints do Garden): clicar no vão JÁ pergunta — não há um segundo botão para achar.
     await act(async () => canvas.props?.onSelecionar?.([vao, parede]));
-    expect(onPlanoDeExcluirVaos).toHaveBeenCalledWith([vao]);
-    expect(props.onRunBatch).toHaveBeenCalledWith(lote);
-    expect(screen.queryByRole('button', { name: /^Excluir vão \(/ })).toBeNull();
-  });
-
-  it('"Excluir vão": Cancelar na pergunta não roda nada e solta o vão', async () => {
-    const user = userEvent.setup();
-    const { m } = cena();
-    const parede = m.walls.find((w) => w.a.x === 0 && w.b.x === 8000)!.id;
-    const comVao = applyCommand(m, { type: 'AddOpening', wallId: parede, kind: 'passage', offsetMm: 1000, widthMm: 900, heightMm: 2100, sillMm: 0 }).model;
-    const vao = comVao.openings[0].id;
-    const { props } = montar({ model: comVao, levelId: comVao.levels[0].id, onPlanoDeExcluirVaos: vi.fn(async () => null) });
-    await user.click(within(ribbon()).getByRole('button', { name: 'Excluir vão' }));
-    await act(async () => canvas.props?.onSelecionar?.([vao]));
-    expect(props.onRunBatch).not.toHaveBeenCalled();
+    expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'DeleteOpening', openingId: vao }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(canvas.props?.selectedIds).toEqual([]);
   });
 
@@ -1996,7 +1981,7 @@ describe('TelaAmbientes · tela enxuta', () => {
     const parede = m.walls.find((w) => w.a.x === 0 && w.b.x === 8000)!.id;
     const comVao = applyCommand(m, { type: 'AddOpening', wallId: parede, kind: 'passage', offsetMm: 1000, widthMm: 900, heightMm: 2100, sillMm: 0 }).model;
     const salaNova = comVao.spaces.find((s) => s.id === sala)?.id ?? comVao.spaces[0].id;
-    montar({ model: comVao, levelId: comVao.levels[0].id, onPlanoDeExcluirVaos: vi.fn(async () => null) });
+    montar({ model: comVao, levelId: comVao.levels[0].id });
     act(() => canvas.props!.onClicarAmbiente!(salaNova));
     expect(within(ribbon()).getByRole('button', { name: 'Excluir ambiente' })).toBeEnabled();
     await user.click(within(ribbon()).getByRole('button', { name: 'Excluir vão' }));
@@ -2004,7 +1989,7 @@ describe('TelaAmbientes · tela enxuta', () => {
   });
 
   // 15/12/2026: *"não consigo selecionar o vão, não mostra o vão selecionado"* — com a ferramenta ligada, a planta pinta
-  // os vãos livres do pavimento (onde clicar) e o selecionado (o que vai sair); desligada, nenhum destaque.
+  // os vãos livres do pavimento (onde clicar); desligada, nenhum destaque.
   it('"Excluir vão" ligado: a planta destaca os vãos livres do pavimento, e só eles', async () => {
     const user = userEvent.setup();
     const { m } = cena();
@@ -2012,18 +1997,16 @@ describe('TelaAmbientes · tela enxuta', () => {
     let comVao = applyCommand(m, { type: 'AddOpening', wallId: parede, kind: 'passage', offsetMm: 1000, widthMm: 900, heightMm: 2100, sillMm: 0 }).model;
     comVao = applyCommand(comVao, { type: 'AddOpening', wallId: parede, kind: 'door', offsetMm: 5000, widthMm: 800, heightMm: 2100, sillMm: 0 }).model;
     const vao = comVao.openings.find((o) => o.kind === 'passage')!.id;
-    montar({ model: comVao, levelId: comVao.levels[0].id, onPlanoDeExcluirVaos: vi.fn(async () => null) });
+    montar({ model: comVao, levelId: comVao.levels[0].id });
     expect(canvas.props?.aberturasEmDestaque ?? new Set()).toEqual(new Set());
     await user.click(within(ribbon()).getByRole('button', { name: 'Excluir vão' }));
     expect(canvas.props?.aberturasEmDestaque).toEqual(new Set([vao]));
-    act(() => canvas.props?.onSelecionar?.([vao]));
-    expect(canvas.props?.selectedIds).toEqual([vao]);
   });
 
-  it('"Excluir vão" sem a pergunta do editor: desligado dizendo por quê', () => {
+  it('"Excluir vão" sem vão livre no pavimento: desligado dizendo por quê', () => {
     montar();
     const b = within(ribbon()).getByRole('button', { name: 'Excluir vão' });
     expect(b).toBeDisabled();
-    expect(b).toHaveAttribute('title', 'Indisponível nesta tela');
+    expect(b).toHaveAttribute('title', 'Não há vão livre neste pavimento');
   });
 });

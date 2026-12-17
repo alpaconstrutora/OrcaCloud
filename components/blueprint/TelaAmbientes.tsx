@@ -135,12 +135,6 @@ export interface PropsDaTelaAmbientes {
   comandosDaPontaDoSeparador?: (boundaryId: string, end: 'a' | 'b', to: Point) => Command[];
   /** O lote de deslocar a LINHA inteira — o `TranslateEntities` do `moverSelecao` do editor, só com separadores. */
   comandosDeDeslocarSeparadores?: (boundaryIds: string[], delta: Point) => Command[];
-  /**
-   * "Excluir vão" (15/12/2026, pedido: "a ferramenta de excluir vão deve estar disponível também na tela de ambientes"):
-   * a MESMA pergunta do editor (Fechar com parede · Trocar por separador · Juntar os ambientes) — o
-   * `loteDeExcluirAberturas`. Devolve o lote, ou `null` (Cancelar). Sem isto, o botão fica desligado.
-   */
-  onPlanoDeExcluirVaos?: (openingIds: string[]) => Promise<Command[] | null>;
 }
 
 /** Cabem nos 620 px (largura padrão) da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
@@ -301,7 +295,6 @@ export default function TelaAmbientes({
   encaixesAtivos,
   comandosDaPontaDoSeparador,
   comandosDeDeslocarSeparadores,
-  onPlanoDeExcluirVaos,
 }: PropsDaTelaAmbientes) {
   const catalogo = usos.catalogo;
   const confirmar = useConfirm();
@@ -638,8 +631,6 @@ export default function TelaAmbientes({
   const [ferramenta, setFerramenta] = useState<'DIVIDIR' | 'CRIAR' | 'AJUSTAR' | 'VAO' | null>(null);
   /** Os separadores selecionados no modo Ajustar — só `DIVISA` deste pavimento entra (a planta seleciona qualquer coisa). */
   const [separadores, setSeparadores] = useState<string[]>([]);
-  /** Os vãos livres selecionados no modo Excluir vão — só `passage` deste pavimento entra. */
-  const [vaos, setVaos] = useState<string[]>([]);
   /** O retângulo recém-traçado: o ambiente novo é o que contém este ponto no PRÓXIMO desenho. */
   const [criando, setCriando] = useState<{ em: Point; modeloAntes: BlueprintModel } | null>(null);
   const [formaEscolhida, setFormaDoCriar] = usePersistedState<FormaDoCriar>('blueprint:tela-ambientes:formaDoCriar', 'PAREDES');
@@ -665,7 +656,6 @@ export default function TelaAmbientes({
       setFerramenta(null);
       setCriando(null);
       setSeparadores([]);
-      setVaos([]);
     };
     window.addEventListener('keydown', aoTeclar, true);
     return () => window.removeEventListener('keydown', aoTeclar, true);
@@ -674,7 +664,6 @@ export default function TelaAmbientes({
   useEffect(() => {
     setCriando(null);
     setSeparadores([]);
-    setVaos([]);
   }, [levelId]);
   useEffect(() => {
     if (!criando || model === criando.modeloAntes) return;
@@ -710,7 +699,7 @@ export default function TelaAmbientes({
     const paredes = new Set(model.walls.filter((w) => w.levelId === levelId).map((w) => w.id));
     return new Set(model.openings.filter((o) => o.kind === 'passage' && paredes.has(o.wallId)).map((o) => o.id));
   }, [model.walls, model.openings, levelId]);
-  const motivoDoExcluirVao = motivoDoTraco(!!onPlanoDeExcluirVaos) ?? (vaosDoPavimento.size === 0 ? 'Não há vão livre neste pavimento' : null);
+  const motivoDoExcluirVao = motivoDoTraco(true) ?? (vaosDoPavimento.size === 0 ? 'Não há vão livre neste pavimento' : null);
   const uniao = useMemo(() => (selecionados.size < 2 ? null : planoDeUniao(model, [...selecionados])), [model, selecionados]);
   const motivoDoUnir = motivoDaEdicao ? motivoDaEdicao : !uniao ? 'Marque dois ou mais ambientes vizinhos para unir' : 'motivo' in uniao ? uniao.motivo : null;
   const exclusao = useMemo(() => planoDeExclusao(model, [...selecionados]), [model, selecionados]);
@@ -730,34 +719,23 @@ export default function TelaAmbientes({
     setFerramenta(null);
     setCriando(null);
     setSeparadores([]);
-    setVaos([]);
   }, [motivoDaFerramenta]);
   const usarFerramenta = (f: 'DIVIDIR' | 'CRIAR' | 'AJUSTAR' | 'VAO') => {
     setFerramenta((atual) => (atual === f ? null : f));
     setSeparadores([]);
-    setVaos([]);
     setPlantaRecolhida(false);
     // Prints do Garden (15/12/2026): com a Circulação marcada e o vão selecionado, o "Excluir" vermelho do ribbon tirou o
     // uso da Circulação e o vão ficou. Na ferramenta do vão, nenhum ambiente marcado para o Excluir de ambiente agir.
     if (f === 'VAO') setSelecionados(new Set());
   };
   /**
-   * Excluir vão: o CLIQUE no vão já pergunta (15/12/2026 — o botão "Excluir vão (N)" na barra passava despercebido e o
-   * "Excluir" do ribbon, que é de ambiente, parecia o certo). A pergunta do editor decide o que fica no lugar; o lote
-   * dela roda aqui (um Ctrl+Z). O vão fica aceso enquanto a pergunta está aberta e solta depois, com ou sem Cancelar.
+   * Excluir vão: o CLIQUE no vão o apaga (15/12/2026: o botão "Excluir vão (N)" na barra passava despercebido). Só o vão
+   * sai — 17/12/2026: *"Ao remover vão o app deve se limitar a apenas ao vão. Nada de criar ou remover paredes
+   * existentes."* A parede que corre por baixo dele fica inteira; tirar parede é a ferramenta de parede. Um Ctrl+Z.
    */
-  const perguntandoDoVaoRef = useRef(false);
-  async function excluirVaos(ids: string[]) {
-    if (ids.length === 0 || !onPlanoDeExcluirVaos || perguntandoDoVaoRef.current) return;
-    perguntandoDoVaoRef.current = true;
-    setVaos(ids);
-    try {
-      const lote = await onPlanoDeExcluirVaos(ids);
-      if (lote != null) aplicar(() => onRunBatch(lote));
-    } finally {
-      perguntandoDoVaoRef.current = false;
-      setVaos([]);
-    }
+  function excluirVaos(ids: string[]) {
+    if (ids.length === 0) return;
+    aplicar(() => onRunBatch(ids.map((openingId): Command => ({ type: 'DeleteOpening', openingId }))));
   }
   const rotuloDe = (id: string) => linhas.find((l) => l.id === id)?.rotulo ?? 'ambiente';
 
@@ -1244,7 +1222,7 @@ export default function TelaAmbientes({
             <BotaoDoRibbon icone={SquarePlus} rotulo="Criar" nome="Criar ambiente" ativo={ferramenta === 'CRIAR'} disabled={motivoDoCriar != null} ajuda={motivoDoCriar ?? 'Trace na planta o cômodo novo — de paredes ou só de separadores · Esc sai'} onClick={() => usarFerramenta('CRIAR')} />
             <BotaoDoRibbon icone={Spline} rotulo="Separadores" nome="Ajustar separadores" ativo={ferramenta === 'AJUSTAR'} disabled={motivoDoAjustar != null} ajuda={motivoDoAjustar ?? 'Selecione um separador na planta para mover a ponta, deslocar ou apagar · Esc sai'} onClick={() => usarFerramenta('AJUSTAR')} />
             <BotaoDoRibbon icone={Trash2} rotulo="Excluir" nome="Excluir ambiente" perigo disabled={motivoDoExcluir != null} ajuda={motivoDoExcluir ?? 'Tira nome, uso e unidade dos marcados'} onClick={excluirAmbientes} />
-            <BotaoDoRibbon icone={DoorClosed} rotulo="Excluir vão" ativo={ferramenta === 'VAO'} disabled={motivoDoExcluirVao != null} ajuda={motivoDoExcluirVao ?? 'Clique no vão livre na planta: pergunta se fecha com parede, troca por separador ou junta os ambientes · Esc sai'} onClick={() => usarFerramenta('VAO')} />
+            <BotaoDoRibbon icone={DoorClosed} rotulo="Excluir vão" ativo={ferramenta === 'VAO'} disabled={motivoDoExcluirVao != null} ajuda={motivoDoExcluirVao ?? 'Clique no vão livre na planta: só o vão sai, a parede fica · Esc sai'} onClick={() => usarFerramenta('VAO')} />
           </GrupoDoRibbon>
           <GrupoDoRibbon rotulo="Unidades">
             <BotaoDoRibbon icone={Building2} rotulo="Trazer" nome="Trazer unidades do Empreendimento" disabled={motivoDoTrazer != null} ajuda={motivoDoTrazer ?? 'Escolha a torre e o andar do Empreendimento: as unidades entram no estudo já ligadas a ele'} onClick={() => setTrazendo(true)} />
@@ -1357,21 +1335,21 @@ export default function TelaAmbientes({
             onContornoRecusado={setErroLocal}
             // Ajustar: a planta seleciona qualquer coisa; aqui só entra separador deste pavimento.
             // Excluir vão: só vão livre (passagem) deste pavimento entra.
-            selectedIds={ferramenta === 'AJUSTAR' ? separadores : ferramenta === 'VAO' ? vaos : SEM_SELECAO}
+            selectedIds={ferramenta === 'AJUSTAR' ? separadores : SEM_SELECAO}
             // "Excluir vão" ligado: os vãos livres do pavimento em âmbar — é onde clicar (15/12/2026: "não consigo selecionar o vão").
             aberturasEmDestaque={ferramenta === 'VAO' ? vaosDoPavimento : undefined}
             onSelecionar={
               ferramenta === 'AJUSTAR'
                 ? (ids) => setSeparadores(ids.filter((id) => separadoresDoPavimento.has(id)))
                 : ferramenta === 'VAO'
-                  ? (ids) => void excluirVaos(ids.filter((id) => vaosDoPavimento.has(id)))
+                  ? (ids) => excluirVaos(ids.filter((id) => vaosDoPavimento.has(id)))
                   : nada
             }
             onMoveBoundaryVertex={ferramenta === 'AJUSTAR' ? moverPontaDoSeparador : undefined}
             onMoverSelecao={ferramenta === 'AJUSTAR' ? (_w, boundaryIds, _s, _a, delta) => moverSeparadores(boundaryIds, delta) : undefined}
             onAddWall={nada}
             onAddOpening={nada}
-            onDelete={ferramenta === 'AJUSTAR' ? () => void apagarSeparadores() : ferramenta === 'VAO' ? () => void excluirVaos(vaos) : nada}
+            onDelete={ferramenta === 'AJUSTAR' ? () => void apagarSeparadores() : nada}
             larguraAberturaMm={900}
             // Separador não tem espessura: a prévia é a linha fina.
             espessuraMm={ferramenta === 'CRIAR' && formaDoCriar !== 'PAREDES' ? 0 : espessuraMm}

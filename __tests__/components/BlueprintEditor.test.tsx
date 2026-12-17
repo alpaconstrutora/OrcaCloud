@@ -1289,6 +1289,24 @@ describe('BlueprintEditor · quantitativos', () => {
     listParameterDefinitions.mockResolvedValue([]);
   });
 
+  it('pontas soltas (16/12/2026): o cabeçalho "N ponta(s) solta(s)" recolhe e expande o bloco, e a escolha fica', async () => {
+    const k = await import('../../utils/blueprintKernel');
+    const nivel = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });
+    const t = nivel.model.levels[0].id;
+    loadBranchModel.mockResolvedValue(k.applyBatch(nivel.model, [{ type: 'AddWall', levelId: t, a: k.point(0, 0), b: k.point(6000, 0), thicknessMm: 150, heightMm: 2800 }]).model);
+    await montar();
+    const user = userEvent.setup();
+    const cabecalho = await screen.findByRole('button', { name: /2 ponta\(s\) solta\(s\)/i });
+    expect(cabecalho).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /conectar/i })).toBeInTheDocument();
+    await user.click(cabecalho);
+    expect(cabecalho).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /conectar/i })).not.toBeInTheDocument();
+    expect(localStorage.getItem('blueprint:pontasSoltas:recolhido')).toBe('true');
+    await user.click(cabecalho);
+    expect(screen.getByRole('button', { name: /conectar/i })).toBeInTheDocument();
+  });
+
   it('eixos da malha (E1.4): a ferramenta Eixo está na aba Estrutural e Pilares automáticos contam os cruzamentos', async () => {
     const k = await import('../../utils/blueprintKernel');
     const nivel = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });

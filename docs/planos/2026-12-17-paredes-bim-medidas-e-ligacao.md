@@ -171,6 +171,142 @@ Duas abordagens, medidas nas plantas reais (Garden + `C:/D/ORÇACLOUD/referencia
 
 Entregável: tabela por planta — nº de ambientes e área de cada um hoje × A × B; casos que só B fecha (as 12 pontas de 25–30 mm do Garden). **Para aqui e pede a escolha ao usuário.** As tarefas F2-1…F2-n (ferramentas que param a ponta na linha de localização, reparos que deixam de puxar ao eixo, importador DXF ligando pela face, espessura que mantém a ligação na face) são escritas depois da escolha, num adendo a este plano.
 
+## ADENDO — Fase 2 pela opção B (escolha do usuário em 17/12/2026)
+
+**O que o estudo F2-0 mediu (Garden, "Planta 06/12/2026", 784 ambientes em 8 pavimentos):** 1481 das 1488 paredes não têm `alinhamento` (são EIXO), então a opção A não muda nada nos dados de hoje. A B — arranjo sobre a silhueta dos corpos (paredes + guarda-corpos) e separadores — acha **784 de 784** ambientes, cada um no mesmo lugar que hoje. Para isso, o separador desenhado a até 5 mm da face é levado à linha dela; sem isso, sobram 14, que são um canto da Torre B × 7 andares, onde o separador está a 0,5–1,5 mm da face. A diferença na área útil por ambiente fica em mediana 0, p90 0,016 m² e máximo 0,075 m²; no total, 6425,63 → 6424,14 m². Tempo: ~33 ms por pavimento. Num caso mínimo (sala 4 × 3 m, paredes de 150 mm, uma ponta 25 ou 75 mm antes do eixo), hoje dá 0 ambientes e a B dá 1, com 10,9725 m².
+
+**Decisão de desenho deste adendo — o anel de eixo fica, e o vazio entra ao lado dele.** A F2-0 previa que `Space.ring` passasse a ser a face interna. O mapa dos consumidores mudou isso: ~650 usos de `.ring` em ~110 arquivos leem o anel como EIXO. Alguns exemplos:
+- `areaRecuada`;
+- `aberturasDoAmbiente` e `ladoSemParede`, por colinearidade exata com o eixo;
+- `paredeDoLado`, com 5 mm;
+- privativa NBR 12721 (`blueprintUnidades.ts:444`, eixo + meia parede externa);
+- IFC `GrossFloorArea`, planilha, orçamento, API, hash canônico e id posicional.
+
+Por isso o adendo faz assim:
+- **Quem decide que ambiente existe e onde é o vazio** (B).
+- `Space.ring` passa a ser **derivado do vazio**: cada lado é levado da face até o eixo da parede que o limita, sem deslocamento no separador e até o eixo do guarda-corpo no guarda-corpo. Com isso, os 110 arquivos e o hash não mudam para o ambiente que já fechava.
+- O vazio vira um campo novo, `Space.vazio`. Ele não entra no payload canônico, porque é recalculado na leitura (`canonical.ts:3246`), como o anel.
+- As medidas de face (área útil, rodapé, revestimento, vãos) passam a ler o vazio. O eixo continua sendo o que é de eixo: privativa NBR, área de eixo, `GrossFloorArea`.
+
+### Restrições do adendo
+
+- `Space.vazio` NUNCA vai para o payload canônico nem para o hash; `Space.ring` mantém o significado (eixo).
+- Ambiente que já fecha hoje: anel derivado com os vértices IGUAIS aos de 0.130.0 (critério de aceite no caso real, F2-1). Se não forem iguais, parar e mostrar ao usuário.
+- Tolerância do separador na face = `DEFAULT_TOLERANCE_MM` (5 mm, units.ts:978), a mesma do arranjo de hoje.
+- Pilar solto no meio da sala continua sem partir o ambiente e sem virar buraco (decisão do kernel 0.9.0). Ele só entra como corpo quando a pegada toca o corpo de uma parede (o caso de hoje de `pontesEstruturais`).
+- Cada tarefa = um PR, com CI verde e merge pela regra fixa. Antes do merge, a tabela antes × depois no Garden é mostrada ao usuário sempre que algum número muda (F2-1, F2-2).
+
+### Tarefa F2-1: ambientes pelos vazios entre os corpos (kernel 0.131.0)
+
+**Arquivos:**
+- `utils/blueprintKernel/arrangement.ts`: `segmentosDoNivel` passa a devolver a silhueta e os separadores, e `buildArrangement` passa a descartar a face dentro de corpo e a derivar o anel de eixo.
+- `utils/blueprintKernel/corpoDaParede.ts`: novas `corposDoArranjo` e `silhuetaDosCorpos`; `silhuetaDasParedes` passa a chamar `silhuetaDosCorpos`.
+- `model.ts`: `Space.vazio`.
+- `units.ts`: `KERNEL_VERSION` 0.131.0.
+- Teste novo: `__tests__/blueprintAmbientePeloVazio.test.ts`.
+
+**Interfaces (produz):**
+- `corposDoArranjo(model, levelId): CorpoDoArranjo[]`, com `{ poligono: Point[]; origem: OrigemDoLado }`, onde `OrigemDoLado = { tipo: 'PAREDE'; wallId } | { tipo: 'GUARDA_CORPO'; id } | { tipo: 'PILAR'; id } | { tipo: 'LIMITE'; boundaryId }`.
+- `silhuetaDosCorpos(corpos): (TrechoDeContorno & { origem: OrigemDoLado })[]`.
+- `Space.vazio?: { ring: Point[]; holes: Point[][]; origens: OrigemDoLado[] }`, com `origens[i]` = origem do lado `ring[i] → ring[i+1]`, e as origens dos furos em seguida, na mesma ordem.
+
+**Passos:**
+- [ ] Escrever os testes (todos com a conta ao lado do número):
+  - sala 4×3 m, paredes de 150 fechadas no eixo → 1 ambiente, `ring` = o de 0.130.0, área do `vazio` 3,85 × 2,85 = 10,9725 m²;
+  - ponta 25 e 75 mm antes do eixo → 1 ambiente (hoje 0), `ring` = retângulo de eixo 4 × 3;
+  - ponta 76 mm antes (1 mm além da face) → 0 ambientes, porque é vão de verdade;
+  - T de espessuras 200/150 com faces alinhadas e ponta na face → fecha;
+  - separador a 1,5 mm da face → mesmo resultado que com ele exato na face;
+  - separador puxado até o eixo (trecho dentro do corpo, como grava `blueprintSeparadorNaParede`) → nenhum ambiente dentro do corpo;
+  - pilar solto no meio → sem furo, mesma área sem ele; parede cortada por pilar → mesma área de antes do corte;
+  - varanda em U fechada por guarda-corpo → fecha;
+  - sala com parede diagonal → `ring` igual ao de 0.130.0 vértice a vértice.
+- [ ] Rodar e ver falhar.
+- [ ] Implementar:
+  - Corpos e silhueta.
+  - Separadores projetados na silhueta: ponta a ≤ 5 mm vai para o ponto mais próximo da linha.
+  - Arranjo dos segmentos, descartando a face cujo ponto interior (`interiorPoint`) cai em algum corpo.
+  - Anel de eixo: cada lado se desloca para fora pela distância da face ao eixo da origem (0 no LIMITE); lados vizinhos colineares se fundem; cruzar as retas vizinhas dá os vértices. O vértice a ≤ 0,5 mm de uma ponta ou cruzamento de eixos vira esse ponto exato.
+  - Furo derivado com área ≤ 0 (parede solta numa sala) é descartado, como hoje.
+  - Memória do arranjo pela assinatura da ENTRADA (paredes com espessura, guarda-corpos, limites, peças), calculada antes da silhueta.
+- [ ] Rodar os testes novos, `npx vitest run arrangement Arranjo Ambiente Guard guard` e a suíte afetada (`--changed origin/main`); `tsc` sem erro. Subir a versão nos testes que a fixam e regenerar o bundle da planta-api.
+- [ ] Caso real (script em C:/tmp, fora do repo):
+  - 784 de 784 ambientes, e quantos anéis com vértices iguais aos de hoje (esperado: todos);
+  - `recomputeSpaces` a frio e depois de 1 comando, hoje × novo;
+  - quantos ambientes passam a existir no Garden e nas 3 plantas de `referencias-dxf`.
+  Mostrar ao usuário antes do merge.
+
+### Tarefa F2-2: medidas pelo vazio (quant-1.34.0)
+
+**Arquivos:**
+- `utils/blueprintKernel/quantities.ts`: `areaUtilDoAmbiente`, área de piso em `computeQuantities`, `ladosRecuados` → `ladosDoVazio`, `aberturasDoAmbiente` e `ladoSemParede` pela origem.
+- `utils/blueprintRodape.ts` e `utils/blueprintRevestimento.ts`.
+- Os que medem área útil com `areaRecuada(sp.ring)` por conta própria:
+  - blueprintAvaliacao.ts:172, blueprintGerador.ts:1476, blueprintConferenciaDoPrograma.ts:160, blueprintDepartamentos.ts:136, blueprintNbr5410.ts:153/232, blueprintPontosEletricosDoNivel.ts:111, blueprintPotenciaPadrao.ts:126, blueprintRegras.ts:690/731 e blueprintCargaTermica.ts:210 — passam a chamar `areaUtilDoAmbiente`;
+  - quem não descontava furo passa a descontar.
+
+**Interfaces:**
+- `ladosDoVazio(space): LadoRecuado[]` (mesmo tipo de hoje, `{a, b, comprimentoMm}`), só os lados de origem PAREDE.
+- `aberturasDoAmbiente(space, model)` = aberturas das paredes cujo `wallId` aparece em `vazio.origens` (mesmo pavimento).
+- `ladoSemParede` = origem ≠ PAREDE.
+- Sem `vazio` (modelo antigo em teste) → cai no caminho de hoje.
+
+**Passos:**
+- [ ] Testes (conta ao lado):
+  - sala 4×3 → área útil 10,9725 m², rodapé 2 × (3,85 + 2,85) − porta;
+  - porta numa parede limitada só pela face → descontada do rodapé (hoje não, por colinearidade com o eixo);
+  - furo descontado em todos os consumidores trocados;
+  - números dos testes existentes que mudam, cada um com a conta.
+- [ ] Ver falhar → implementar → passar; `tsc`; `--changed`; `Guard guard`.
+- [ ] Tabela antes × depois por ambiente no Garden (área útil, rodapé, revestimento) mostrada ao usuário antes do merge.
+
+### Tarefa F2-3: saídas pelo vazio
+
+**Arquivos:** `utils/blueprintIfc.ts:3204` (`emitirAmbiente`: `IfcSpace` extrudado do `vazio.ring`, como o Revit exporta o room no limite; `GrossFloorArea` segue o eixo, `NetFloorArea` = útil) e `utils/blueprintDxf.ts:1134` (polilinha AMBIENTES = `vazio.ring`). A prancha e o canvas continuam pintando `ring`, porque o preenchimento fica escondido sob a parede.
+
+- [ ] Testes: IFC da sala 4×3 com `IfcSpace` de 3850 × 2850; DXF com a polilinha AMBIENTES nos mesmos cantos.
+- [ ] Ver falhar → implementar → passar.
+- [ ] Abrir o DXF real no accoreconsole (cópia, FILEDIA 1 no fim).
+
+### Tarefa F2-4: ferramentas e reparos param na linha de localização
+
+Com a F2-1, a ponta na face já fecha o ambiente; levar ao eixo deixa de ser necessário. Muda:
+- `utils/blueprintSeparadorNaParede.ts`: o traço fica onde o ímã o pôs, na face, e não ganha mais o prolongamento até o eixo.
+- `encostosSemJuncao`, `cantosEncostados` e `extensoesAteEncontrar` (arrangement.ts:1132/1215/1350, Revisão de pontas e diagnóstico do editor): a ponta que já está dentro do corpo da vizinha deixa de ser apontada. A extensão vai até a LINHA DE LOCALIZAÇÃO do alvo: o eixo para `EIXO`, ou a face escolhida em `alinhamento`.
+- `utils/blueprintEstenderAteFace.ts`: sai o aviso de que a face não fecha o ambiente; o atalho "até o eixo" fica só para quem quer.
+- `utils/dxfParaKernel.ts` (`encostarNasFaces`, P2.34): a ponta importada fica na face, onde o DXF a desenhou.
+- Ferramenta de desenho: o ímã na parede vizinha prende a ponta na linha de localização dela.
+
+- [ ] Testes por item:
+  - separador de face a face divide a sala sem trecho dentro da parede;
+  - ponta na face não aparece na revisão;
+  - extensão até a face de uma parede `ESQUERDA`;
+  - DXF com T pela face → mesma quantidade de ambientes e comprimento pelo corpo igual ao de antes.
+- [ ] `npx vitest run __tests__/dxfPlantasReais.test.ts` (só nesta máquina): mesmos ambientes nas 3 plantas.
+
+### Tarefa F2-5: mudar a espessura mantém a ligação na face
+
+Parede que encolhe abre vão na ponta da vizinha que morria na face dela; parede que engrossa só sobrepõe, e a união resolve isso.
+
+**Arquivo:** o comando de troca de espessura em `commands.ts`, junto de `deslocamentoParaManterFace` (BlueprintEditor.tsx:4621). Regra: as pontas de outras paredes do mesmo pavimento que estavam na face que se move (≤ 5 mm, dentro da extensão da parede) andam com ela, na direção da própria parede.
+
+- [ ] Testes:
+  - T, B morrendo na face de A; A de 150 → 100 `EIXO` → a ponta de B anda 25 mm, a sala segue fechada e o corpo de B fica 25 mm mais longo;
+  - A `ESQUERDA` → a face traçada não anda e B não se mexe se estiver nela.
+- [ ] Ver falhar → implementar → passar.
+
+### Pontos de revisão (sem teste nas tarefas acima, mais prováveis de morder primeiro)
+
+1. Separador entre 5 e 20 mm da face: cria uma faixa fina, como hoje a 5–20 mm do eixo. O comportamento é igual ao de hoje, mas vale olhar no Garden se aparece alguma.
+2. Pavimento cópia: a memória do arranjo pela entrada tem de reaproveitar o tipo, como hoje. Medir no Garden (16 andares) que o comando não ficou mais lento.
+3. Parede curva ou poligonal (se houver no modelo): corpo e silhueta precisam cobrir o mesmo formato do 3D.
+4. Etiqueta (`aplicarEtiquetas`) por ponto no `ring`: com o anel de eixo derivado igual ao de hoje, nada muda. Para o ambiente NOVO (que só a B fecha), a etiqueta continua por ponto.
+5. Diff entre versões (`blueprintDiff.ts:225`) pela chave do anel: estável enquanto o anel derivado for igual.
+
+### Ordem
+
+F2-1 → F2-2 → F2-3 → F2-4 → F2-5, um PR cada. F2-1 e F2-2 param para o usuário ver a tabela do Garden antes do merge.
+
 ---
 
 ## Ordem e publicação

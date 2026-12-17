@@ -17,7 +17,10 @@
  *
  * `sugerirRodapes`: para cada ambiente do pavimento, cada lado do anel vira um
  * trecho SUGERIDO, descontados os vãos de porta/passagem/correr que dão para
- * o ambiente (o intervalo do vão projetado no lado). Ambiente com rodapé
+ * o ambiente (o intervalo do vão projetado no lado). Desde quant-1.32.0
+ * (17/12/2026) o trecho corre na FACE INTERNA da parede (`ladosRecuados`), não
+ * no eixo — *"fisicamente uma parede termina na face"*; somado, dá o mesmo
+ * comprimento que o rodapé derivado. Ambiente com rodapé
  * declarado `null` ("sem rodapé") é pulado; ambiente que já tem trecho
  * (`spaceUid` da etiqueta dele) também — é idempotente por etiqueta.
  */
@@ -31,6 +34,8 @@ import {
   type TrechoDeRodape,
   acabamentosDoAmbiente,
   ladoSemParede,
+  ladosRecuados,
+  paredesDaArea,
   projecaoNoSegmento,
 } from './blueprintKernel';
 
@@ -114,6 +119,7 @@ export function sugerirRodapes(model: BlueprintModel, levelId: ObjectId, hip: Hi
   const sugestoes: SugestaoDeRodape[] = [];
   const pulados: ResultadoDaSugestaoDeRodape['pulados'] = [];
   const comTrecho = new Set((model.rodapes ?? []).map((r) => r.spaceUid).filter((u): u is string => !!u));
+  const paredesDoNivel = paredesDaArea(model).filter((w) => w.levelId === levelId);
   for (const s of model.spaces.filter((x) => x.levelId === levelId && x.ring.length >= 3)) {
     const nome = s.name?.trim() || 'Ambiente';
     const acab = acabamentosDoAmbiente(model, s);
@@ -128,12 +134,21 @@ export function sugerirRodapes(model: BlueprintModel, levelId: ObjectId, hip: Hi
     const alturaMm = acab?.rodape?.alturaMm ?? hip.alturaMm;
     const itemCode = acab?.rodape?.itemCode ?? hip.itemCode;
     const descricao = acab?.rodape?.descricao || hip.descricao;
+    const lados = ladosRecuados(s.ring, paredesDoNivel);
     for (let i = 0; i < s.ring.length; i++) {
       const a = s.ring[i];
       const b = s.ring[(i + 1) % s.ring.length];
       // F3 (quant-1.27.0): lado sobre SEPARADOR de ambiente não tem parede — sem rodapé.
       if (ladoSemParede(a, b, s.levelId, model.walls, model.boundaries)) continue;
-      for (const [p, q] of trechosDoLado(a, b, vaosNoLado(model, s, a, b))) {
+      const face = lados[i];
+      if (face.comprimentoMm < 1) continue;
+      // O vão é achado no eixo (`vaosNoLado`) e levado para a face: a ponta da face anda `desloc` ao longo do lado.
+      const L = Math.hypot(b.x - a.x, b.y - a.y);
+      const desloc = ((face.a.x - a.x) * (b.x - a.x) + (face.a.y - a.y) * (b.y - a.y)) / L;
+      const vaos = vaosNoLado(model, s, a, b)
+        .map(([ini, fim]): [number, number] => [Math.max(0, ini - desloc), Math.min(face.comprimentoMm, fim - desloc)])
+        .filter(([ini, fim]) => fim - ini > 1);
+      for (const [p, q] of trechosDoLado(face.a, face.b, vaos)) {
         sugestoes.push({
           spaceId: s.id,
           nomeDoAmbiente: nome,

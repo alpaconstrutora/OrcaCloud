@@ -608,8 +608,9 @@ describe('vão livre · abertura sem esquadria', () => {
     // O outro lado da mesma regra: mudar o critério para o peitoril não podia
     // fazer toda janela virar interrupção.
     const janela = computeQuantities(comAbertura('window', 900));
+    // quant-1.32.0: o rodapé anda pela FACE INTERNA — perímetro de eixo menos 4 cantos de parede 150 (4 × 0,15).
     expect(janela.totais.comprimentoRodapeM).toBeCloseTo(
-      janela.ambientes[0].perimetroEixoM,
+      janela.ambientes[0].perimetroEixoM - 0.6,
       9,
     );
   });

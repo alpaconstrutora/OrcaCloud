@@ -99,12 +99,12 @@ describe('acabamentos do ambiente (E7.2)', () => {
   });
 
   it('quantitativo 1.11.0: camadas medidas pela área de piso líquida, rodapé declarado vence a política e `null` zera; porAcabamento por escopo × material; ambiente sem declaração não muda', () => {
-    expect(POLITICA_PADRAO.version).toBe('quant-1.31.0');
+    expect(POLITICA_PADRAO.version).toBe('quant-1.32.0');
     const { m, spaceId } = sala();
     const antes = computeQuantities(m, POLITICA_PADRAO).ambientes[0];
     expect(antes.areaPisoM2).toBeCloseTo(10.9725, 3);
-    expect(antes.comprimentoRodapeM).toBeCloseTo(14 - 0.8, 3); // perímetro de eixo 14 − porta 0,80
-    expect(antes.areaRodapeM2).toBeCloseTo(13.2 * 0.1, 3); // política 100 mm
+    expect(antes.comprimentoRodapeM).toBeCloseTo(14 - 0.6 - 0.8, 3); // perímetro de eixo 14 − 0,60 (quant-1.32.0: rodapé pela FACE INTERNA — 4 cantos × 0,15 = 0,60 m a menos que o eixo) − porta 0,80
+    expect(antes.areaRodapeM2).toBeCloseTo(12.6 * 0.1, 3); // política 100 mm
     expect(antes.piso).toBeUndefined();
     expect(computeQuantities(m, POLITICA_PADRAO).totais.porAcabamento).toEqual([]);
 
@@ -118,13 +118,13 @@ describe('acabamentos do ambiente (E7.2)', () => {
     expect(a.forro?.rebaixoM).toBe(0.3);
     expect(a.forro?.camadas[0].volumeM3).toBeCloseTo(10.9725 * 0.013, 5);
     expect(a.rodapeDeclarado).toMatchObject({ alturaMm: 70 });
-    expect(a.comprimentoRodapeM).toBeCloseTo(13.2, 3);
-    expect(a.areaRodapeM2).toBeCloseTo(13.2 * 0.07, 4); // altura declarada, não a política
+    expect(a.comprimentoRodapeM).toBeCloseTo(12.6, 3); // quant-1.32.0: rodapé pela FACE INTERNA — 4 cantos × 0,15 = 0,60 m a menos que o eixo
+    expect(a.areaRodapeM2).toBeCloseTo(12.6 * 0.07, 4); // altura declarada, não a política
     expect(q.totais.porAcabamento.map((x) => [x.escopo, x.itemCode, x.funcao, +x.areaM2.toFixed(3), +x.volumeM3.toFixed(4), +x.comprimentoM.toFixed(2), x.ambientes])).toEqual([
       ['PISO', 'CP', 'REVESTIMENTO', 10.973, 0.4389, 0, 1],
       ['PISO', 'PORC', 'ACABAMENTO', 10.973, 0.1097, 0, 1],
       ['FORRO', 'GESSO', 'ACABAMENTO', 10.973, 0.1426, 0, 1],
-      ['RODAPE', 'ROD', null, 0.924, 0, 13.2, 1],
+      ['RODAPE', 'ROD', null, +(12.6 * 0.07).toFixed(4), 0, 12.6, 1], // quant-1.32.0: rodapé pela FACE INTERNA — 4 cantos × 0,15 = 0,60 m a menos que o eixo
     ]);
     // "Sem rodapé": comprimento zero e some do total.
     const semRodape = applyCommand(com, { type: 'SetSpaceLabelProps', labelId: com.labels[0].id, acabamentos: { rodape: null } }).model;
@@ -159,7 +159,7 @@ describe('acabamentos do ambiente (E7.2)', () => {
     expect(r.entries.map((e) => [e.id, +e.quantity.toFixed(4), e.group])).toEqual([
       ['bp:std:acabamento:PISO:CP:REVESTIMENTO', +(10.9725 * 0.04).toFixed(4), 'Acabamentos — piso'],
       ['bp:std:acabamento:PISO:PORC:ACABAMENTO', 10.9725, 'Acabamentos — piso'],
-      ['bp:std:acabamento:RODAPE:ROD:', 13.2, 'Acabamentos — rodapé'],
+      ['bp:std:acabamento:RODAPE:ROD:', 12.6, 'Acabamentos — rodapé'], // quant-1.32.0: rodapé pela FACE INTERNA — 4 cantos × 0,15 = 0,60 m a menos que o eixo
     ]);
     expect(r.divergencias.map((d) => d.motivo)).toEqual([
       expect.stringMatching(/sem material vinculado/),
@@ -178,7 +178,7 @@ describe('acabamentos do ambiente (E7.2)', () => {
     expect(com).toMatch(/IFCMATERIALLAYERSET\(\(#\d+\),'Forro 13 mm',\$\)/);
     expect(com).toMatch(/IFCQUANTITYLENGTH\('Width',\$,\$,50\./);
     expect(com).toMatch(/IFCCOVERING\(.*,'Rodape',\$,\$,\$,\.SKIRTINGBOARD\.\)/);
-    expect(com).toMatch(/IFCQUANTITYLENGTH\('Length',\$,\$,13200\./);
+    expect(com).toMatch(/IFCQUANTITYLENGTH\('Length',\$,\$,12600\./);
     expect(com).toMatch(/IFCQUANTITYLENGTH\('Height',\$,\$,70\./);
     expect(com).toMatch(/'Pset_OpuraAcabamento'/);
     // "Sem rodapé" não emite rodapé.

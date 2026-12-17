@@ -78,7 +78,7 @@ export { novoUid, uidDeterministico, uidDeTeste, geradorSequencial, usarGeradorD
 export type { ElementUid, FamiliaComUid } from './identity';
 
 export type { ParedeDaArea } from './quantities';
-export { computeQuantities, formatarQuantidade, POLITICA_PADRAO, areaRecuada, areaUtilDoAmbiente, areaConstruidaMm2, paredesDaArea, medirEstrutura, aberturasDoAmbiente, ladoSemParede, comprimentoSemParedeMm, agruparPorBitola, medidaDaBitola, agruparPorTerminal, especificacaoDoTerminal, agruparPorConexao, agruparPorCondutor, agruparPorDisjuntor, agruparPorDR, agruparPorDPS, quadrosQuantificados, repartirCondutores } from './quantities';
+export { computeQuantities, formatarQuantidade, POLITICA_PADRAO, areaRecuada, ladosRecuados, type LadoRecuado, areaUtilDoAmbiente, areaConstruidaMm2, paredesDaArea, medirEstrutura, aberturasDoAmbiente, ladoSemParede, comprimentoSemParedeMm, agruparPorBitola, medidaDaBitola, agruparPorTerminal, especificacaoDoTerminal, agruparPorConexao, agruparPorCondutor, agruparPorDisjuntor, agruparPorDR, agruparPorDPS, quadrosQuantificados, repartirCondutores } from './quantities';
 export { sobreposicoesDe, sobreposicoesDoModelo, areaComum, recorteComum, pegadaEmPlanta, faixaDaEstruturaNaParede, pontasEncurtadasPorEstrutura } from './sobreposicao';
 export type { PontaEncurtada } from './sobreposicao';
 export type { Sobreposicao } from './sobreposicao';

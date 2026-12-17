@@ -28,6 +28,7 @@ import { assinaturaDaEsquadria, descricaoDaConfiguracao, nomeDaEsquadria } from 
 import { furosDaEscada, medirEscada } from './escada';
 import { furosDoNucleo } from './nucleo';
 import { sobreposicoesDoModelo } from './sobreposicao';
+import { corposDoNivel, faceDaCamadaMm, type CorpoDaParede } from './corpoDaParede';
 import { conexoesDerivadas, type ConexaoDerivada, type TipoDeConexao } from './conexoes';
 import { composicaoDaRede } from './fiacao';
 import { secoesDosCondutores, type TipoDeCondutor } from './condutores';
@@ -233,7 +234,16 @@ export const POLITICA_PADRAO: QuantityPolicy = {
   // (`acabamentos.parede`), medida por (perímetro − lado sem parede) × faixa − vãos na faixa; o trecho desenhado
   // (`revestimentos`) mede comprimento × faixa − vãos das paredes sob ele, e o ambiente com trecho deixa o derivado.
   // Escopo novo `REVESTIMENTO` em `porAcabamento`. Desenho sem revestimento não muda.
-  version: 'quant-1.31.0',
+  // quant-1.32.0 (17/12/2026, "Fisicamente uma parede termina na face externa na parede que se liga. Da forma que
+  // está hoje todas as medidas das paredes ficam erradas"): a PAREDE é medida pelo CORPO recortado nas junções
+  // (`corpoDaParede`, a mesma mitra do 3D) — `comprimentoM` = (corpo + parte do miolo) ÷ espessura (o ramo de um T
+  // perde meia espessura da hospedeira; canto em L de espessuras iguais fica igual ao eixo; cruzamento em X: a mais
+  // fina é interrompida), volume sem contagem dupla, cada CAMADA pela reta no meio dela; campos novos
+  // `comprimentoEixoM`, `faceEsquerdaM`/`faceDireitaM` e as duas áreas de face líquidas. Rodapé e revestimento
+  // derivados do ambiente andam pela FACE INTERNA, aresta a aresta (`comprimentoComParedeInternoMm`), só os lados com parede. Plano
+  // `docs/planos/2026-12-17-paredes-bim-medidas-e-ligacao.md`. Muda número de estudo existente (planta real de 06/12:
+  // −2,13 m² de planta de alvenaria contada em dobro).
+  version: 'quant-1.32.0',
   alturaRodapeMm: 100,
   perdaRevestimento: 0.1,
   casas: 2,
@@ -399,7 +409,19 @@ export interface QuantidadeParede {
    * renumerava, e a linha de orçamento de uma parede intocada trocava de dono.
    */
   uid: string;
+  /**
+   * quant-1.32.0: comprimento REAL — (área do corpo recortado nas junções + parte do miolo) ÷ espessura
+   * (`corpoDaParede`). Vezes espessura e altura, dá o volume. Era o eixo de ponta a ponta.
+   */
   comprimentoM: number;
+  /** quant-1.32.0: o comprimento pelo EIXO, de ponta a ponta — o que se edita e o que a 1.31.0 chamava de comprimento. */
+  comprimentoEixoM: number;
+  /** quant-1.32.0: comprimento de cada face, relativo a `a → b` (esquerda = `+rot90`, a convenção das camadas). */
+  faceEsquerdaM: number;
+  faceDireitaM: number;
+  /** quant-1.32.0: cada face × altura − vãos − estrutura cedida. O reboco/pintura de cada lado sai daqui. */
+  areaFaceEsquerdaLiquidaM2: number;
+  areaFaceDireitaLiquidaM2: number;
   alturaM: number;
   espessuraM: number;
   /** Uma face, sem desconto. */
@@ -1337,6 +1359,80 @@ export function areaRecuada(
 }
 
 /**
+ * CADA ARESTA do contorno recuada para dentro (quant-1.32.0), na ordem de `ring` (aresta i = i → i+1):
+ * a reta da aresta deslocada pela meia espessura da SUA parede (`espessuraDoTrecho`, a mesma premissa de
+ * `areaRecuada`), cortada pelas retas deslocadas das duas vizinhas — as pontas e o comprimento. É onde se prega o
+ * rodapé (o gerador de trechos usa as pontas) e o comprimento de rodapé e de revestimento derivados:
+ * *"fisicamente uma parede termina na face"* (17/12/2026) — o perímetro de EIXO pregava rodapé dentro da parede.
+ *
+ * Aresta a aresta, e não o perímetro inteiro menos os cantos, porque quem perde no canto é a aresta VIZINHA: no
+ * canto parede × separador (espessura 0) a parede não encurta e o separador encurta a meia espessura da parede —
+ * o rodapé, que só soma as arestas com parede, não pode descontar esse pedaço.
+ *
+ * No início da aresta i, com a anterior p e giro θ (positivo = convexo): encurta (d_p − d_i·cos θ) ÷ sen θ. Com
+ * espessuras iguais vira d·tan(θ/2), e as duas pontas do canto somam o termo de `areaRecuada`. Quase alinhadas
+ * (|θ| < 10°) a fórmula explode quando as espessuras diferem — é um degrau, não um canto: cada lado leva
+ * d̄·tan(θ/2). O teto de 160° é o mesmo de `areaRecuada` (ponta solta: giro de 180°).
+ */
+export interface LadoRecuado {
+  a: Point;
+  b: Point;
+  comprimentoMm: number;
+}
+
+export function ladosRecuados(ring: Point[], walls: readonly ParedeDaArea[], sentido: 1 | -1 = 1): LadoRecuado[] {
+  const n = ring.length;
+  if (n < 3) return ring.map((p, i) => ({ a: p, b: ring[(i + 1) % n], comprimentoMm: 0 }));
+  const d: number[] = [];
+  for (let i = 0; i < n; i++) d.push((espessuraDoTrecho(walls, ring[i], ring[(i + 1) % n]) / 2) * sentido);
+  // O anel do arranjo vem anti-horário (área positiva); se vier horário, o giro troca de sinal.
+  let duasVezes = 0;
+  for (let i = 0; i < n; i++) duasVezes += ring[i].x * ring[(i + 1) % n].y - ring[(i + 1) % n].x * ring[i].y;
+  const orientacao = duasVezes >= 0 ? 1 : -1;
+  const GIRO_MAXIMO = (160 * Math.PI) / 180;
+  const QUASE_ALINHADO = (10 * Math.PI) / 180;
+  /** Giro no vértice `i` (da aresta i−1 para a aresta i). */
+  const giro = (i: number): number => {
+    const p = ring[(i - 1 + n) % n];
+    const c = ring[i];
+    const q = ring[(i + 1) % n];
+    const ux = c.x - p.x;
+    const uy = c.y - p.y;
+    const vx = q.x - c.x;
+    const vy = q.y - c.y;
+    const g = orientacao * Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+    return Math.max(-GIRO_MAXIMO, Math.min(GIRO_MAXIMO, g));
+  };
+  /** Quanto a aresta `minha` perde no canto com a `outra`, de giro `g`. */
+  const perde = (minha: number, outra: number, g: number): number =>
+    Math.abs(g) < QUASE_ALINHADO ? ((minha + outra) / 2) * Math.tan(g / 2) : (outra - minha * Math.cos(g)) / Math.sin(g);
+  const saida: LadoRecuado[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % n];
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (L < 1e-9) {
+      saida.push({ a, b, comprimentoMm: 0 });
+      continue;
+    }
+    const ux = (b.x - a.x) / L;
+    const uy = (b.y - a.y) / L;
+    // Normal para DENTRO: à esquerda num anel anti-horário.
+    const nx = -uy * orientacao * d[i];
+    const ny = ux * orientacao * d[i];
+    let ini = perde(d[i], d[(i - 1 + n) % n], giro(i));
+    let fim = L - perde(d[i], d[(i + 1) % n], giro((i + 1) % n));
+    if (fim < ini) ini = fim = (ini + fim) / 2; // a aresta some entre as vizinhas: vira um ponto
+    saida.push({
+      a: { x: a.x + nx + ux * ini, y: a.y + ny + uy * ini },
+      b: { x: a.x + nx + ux * fim, y: a.y + ny + uy * fim },
+      comprimentoMm: fim - ini,
+    });
+  }
+  return saida;
+}
+
+/**
  * ÁREA CONSTRUÍDA do nível — medida pela FACE EXTERNA das paredes.
  *
  * É o par da área de piso: piso é o que se assenta por dentro, área construída é
@@ -1458,6 +1554,10 @@ export function aberturasDoAmbiente(
     const a = space.ring[i];
     const b = space.ring[(i + 1) % n];
     for (const w of walls) {
+      // quant-1.32.0: só as paredes DO PAVIMENTO do ambiente. Sem isto, o andar-tipo repetido (paredes nos mesmos
+      // eixos em cada andar) dava ao ambiente as portas de TODOS os andares — no caso real (planta de 06/12, 8
+      // andares iguais) a porta de correr de 2,075 m saía 8 vezes do rodapé, e 24 ambientes ficavam com rodapé zero.
+      if (w.levelId !== space.levelId) continue;
       if (!areCollinear(w.a, w.b, a) || !areCollinear(w.a, w.b, b)) continue;
       if (!isBetween(w.a, w.b, a) || !isBetween(w.a, w.b, b)) continue;
       idsNoContorno.add(w.id);
@@ -1493,6 +1593,27 @@ export function ladoSemParede(
 }
 
 /** Soma dos lados do anel que correm sobre separador sem parede — ver `ladoSemParede`. */
+/**
+ * Comprimento, pela FACE INTERNA, dos lados do ambiente QUE TÊM PAREDE (quant-1.32.0) — onde se prega rodapé e se
+ * aplica revestimento. Os lados sem parede (`ladoSemParede`) ficam de fora inteiros; os outros medem a reta recuada
+ * (`ladosRecuados`). `paredesDoNivel` = `paredesDaArea` só do pavimento do ambiente: a parede de outro
+ * andar nos mesmos eixos, com outra espessura, não pode recuar este contorno (a mesma regra de `areaUtilDoAmbiente`).
+ */
+export function comprimentoComParedeInternoMm(
+  space: Space,
+  paredesDoNivel: readonly ParedeDaArea[],
+  walls: readonly Wall[],
+  boundaries: readonly Boundary[],
+): number {
+  const lados = ladosRecuados(space.ring, paredesDoNivel);
+  const n = space.ring.length;
+  let soma = 0;
+  for (let i = 0; i < n; i++) {
+    if (!ladoSemParede(space.ring[i], space.ring[(i + 1) % n], space.levelId, walls, boundaries)) soma += lados[i].comprimentoMm;
+  }
+  return soma;
+}
+
 export function comprimentoSemParedeMm(space: Space, walls: readonly Wall[], boundaries: readonly Boundary[]): number {
   let soma = 0;
   const n = space.ring.length;
@@ -1800,8 +1921,18 @@ export function computeQuantities(
   });
 
   // ── Paredes ───────────────────────────────────────────────────────────────
+  // quant-1.32.0: o CORPO de cada parede, recortado nas junções do seu pavimento (`corpoDaParede`).
+  const corpos = new Map<string, CorpoDaParede>();
+  for (const l of model.levels) for (const [id, c] of corposDoNivel(model, l.id)) corpos.set(id, c);
   const paredesTodas: QuantidadeParede[] = model.walls.map((w) => {
-    const compMm = wallLength(w);
+    const corpo = corpos.get(w.id);
+    const eixoMm = wallLength(w);
+    // Comprimento REAL: (corpo + parte do miolo) ÷ espessura. Sem corpo (espessura zero), o eixo.
+    const mioloComoComprimentoMm = corpo && w.thicknessMm > 0 ? corpo.mioloMm2 / w.thicknessMm : 0;
+    const compMm = corpo && w.thicknessMm > 0 ? corpo.comprimentoMm + mioloComoComprimentoMm : eixoMm;
+    // As FACES não levam o miolo: ele é massa por dentro do encontro, sem face para rebocar.
+    const faceEsqMm = corpo ? corpo.faceEsquerdaMm : eixoMm;
+    const faceDirMm = corpo ? corpo.faceDireitaMm : eixoMm;
     const aberturas = model.openings.filter((o) => o.wallId === w.id);
     const areaAberturasMm2 = aberturas.reduce((s, o) => s + o.widthMm * o.heightMm, 0);
     const bruta = compMm * w.heightMm;
@@ -1832,14 +1963,19 @@ export function computeQuantities(
     // reboco. Repartir "de verdade" exigiria recortar a sobreposição faixa a
     // faixa, o que só mudaria a divisão INTERNA de um volume que já está certo
     // no total — e o total é o que vai para o orçamento.
+    // quant-1.32.0: cada camada pela RETA NO MEIO DELA, recortada pela mitra (`faceDaCamadaMm`) — a camada do lado
+    // de dentro de um canto é mais curta que a de fora. O miolo entra como comprimento equivalente em todas, e a
+    // soma Σ(área da camada × espessura) continua dando exatamente o volume da parede.
+    const liquidaDaCamadaMm2 = (i: number) =>
+      Math.max(0, ((corpo ? faceDaCamadaMm(corpo, w, i) : eixoMm) + mioloComoComprimentoMm) * w.heightMm - areaAberturasMm2 - cedidoFaceMm2);
     const camadas: QuantidadeCamada[] = (w.camadas ?? []).map((c, i) => ({
       indice: i,
       itemCode: c.itemCode,
       descricao: c.descricao,
       funcao: c.funcao,
       espessuraM: c.espessuraMm / 1000,
-      areaFaceM2: liquidaMm2 / MM2_PARA_M2,
-      volumeM3: (liquidaMm2 * c.espessuraMm) / MM3_PARA_M3,
+      areaFaceM2: liquidaDaCamadaMm2(i) / MM2_PARA_M2,
+      volumeM3: (liquidaDaCamadaMm2(i) * c.espessuraMm) / MM3_PARA_M3,
       formula:
         cedidoMm3 > 0
           ? '(comprimento × altura − aberturas − estrutura) × espessura da camada'
@@ -1851,6 +1987,11 @@ export function computeQuantities(
       fase: faseDe(w),
       uid: w.uid,
       comprimentoM: (compMm / 1000),
+      comprimentoEixoM: eixoMm / 1000,
+      faceEsquerdaM: faceEsqMm / 1000,
+      faceDireitaM: faceDirMm / 1000,
+      areaFaceEsquerdaLiquidaM2: Math.max(0, faceEsqMm * w.heightMm - areaAberturasMm2 - cedidoFaceMm2) / MM2_PARA_M2,
+      areaFaceDireitaLiquidaM2: Math.max(0, faceDirMm * w.heightMm - areaAberturasMm2 - cedidoFaceMm2) / MM2_PARA_M2,
       alturaM: (w.heightMm / 1000),
       espessuraM: (w.thicknessMm / 1000),
       areaFaceBrutaM2: (bruta / MM2_PARA_M2),
@@ -2094,6 +2235,12 @@ export function computeQuantities(
 
   // ── Ambientes ─────────────────────────────────────────────────────────────
   const paredesParaArea = paredesDaArea(model);
+  const paredesDaAreaPorNivel = new Map<string, ParedeDaArea[]>();
+  for (const w of paredesParaArea) {
+    const lista = paredesDaAreaPorNivel.get(w.levelId);
+    if (lista) lista.push(w);
+    else paredesDaAreaPorNivel.set(w.levelId, [w]);
+  }
   const ambientesComTrecho = new Set((model.revestimentos ?? []).map((r) => r.spaceUid).filter((u): u is string => !!u));
   const ambientes: QuantidadeAmbiente[] = model.spaces.map((s) => {
     // Guarda-corpo como parede (quant-1.30.0): o piso da varanda vai até a face de dentro dele.
@@ -2137,8 +2284,9 @@ export function computeQuantities(
     const vaoPortasMm = interrompemRodape.reduce((soma, o) => soma + o.widthMm, 0);
     // quant-1.27.0 (F3): o lado sobre SEPARADOR de ambiente não tem parede —
     // nada onde pregar rodapé. Ver `ladoSemParede`.
-    const semParedeMm = comprimentoSemParedeMm(s, model.walls, model.boundaries);
-    const rodapeDerivadoMm = Math.max(0, s.perimeterMm - vaoPortasMm - semParedeMm);
+    // quant-1.32.0: os lados COM parede, pela FACE INTERNA — não mais o perímetro de eixo menos os lados sem parede.
+    const comParedeMm = comprimentoComParedeInternoMm(s, paredesDaAreaPorNivel.get(s.levelId) ?? [], model.walls, model.boundaries);
+    const rodapeDerivadoMm = Math.max(0, comParedeMm - vaoPortasMm);
 
     // ACABAMENTOS (E7.2): o que a etiqueta declarou. Rodapé `null` zera o
     // comprimento — o ambiente disse que não tem; altura declarada vence a da
@@ -2170,7 +2318,7 @@ export function computeQuantities(
         (soma, o) => soma + o.widthMm * alturaDoVaoNaFaixa(o, baseMm, topoMm),
         0,
       );
-      const areaMm2 = Math.max(0, (s.perimeterMm - semParedeMm) * (topoMm - baseMm) - vaosMm2);
+      const areaMm2 = Math.max(0, comParedeMm * (topoMm - baseMm) - vaosMm2);
       revestimento = {
         baseM: baseMm / 1000,
         topoM: topoMm / 1000,

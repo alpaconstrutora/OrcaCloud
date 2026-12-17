@@ -19,6 +19,7 @@ import {
   cantoEntreEixos,
   cross,
   distanceSq,
+  interiorPoint,
   intersectSegments,
   isInteriorCut,
   pointInPolygon,
@@ -32,9 +33,10 @@ import {
 } from './geom';
 import { DEFAULT_TOLERANCE_MM } from './units';
 import type { BlueprintModel, Level, ObjectId, Space, Wall } from './model';
+import { pecasDasParedes, silhuetaDosPoligonos, type PecaDeCorpo } from './corpoDaParede';
 // `contornoEmPlanta` e `FORMA_ESTRUTURAL` vêm de `model` — é import de VALOR, e
 // não de tipo, porque a ponte estrutural precisa medir a pegada da peça.
-import { FORMA_ESTRUTURAL, contornoEmPlanta } from './model';
+import { ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM, FORMA_ESTRUTURAL, contornoEmPlanta } from './model';
 
 interface Edge {
   from: number; // índice de vértice
@@ -401,7 +403,13 @@ export interface ArrangementResult {
  * concreto. Quem desenhou a parede morrendo na face do pilar — sem cortar nada
  * — passa a ter o anel fechado, que é o que ele desenhou de qualquer forma.
  */
-function pontesEstruturais(model: BlueprintModel, level: Level): Segment[] {
+/**
+ * Trecho que fecha o grafo sem ser parede — ponte em linha, ponte até o pilar, guarda-corpo e as pontes dele. No
+ * arranjo dos VAZIOS (kernel 0.131.0) vira corpo: um retângulo desta espessura ao longo do trecho.
+ */
+type Ponte = Segment & { espessuraMm: number };
+
+function pontesEstruturais(model: BlueprintModel, level: Level): Ponte[] {
   const estruturas = (model.structures ?? []).filter((s) => s.levelId === level.id);
   if (estruturas.length === 0) return [];
 
@@ -422,7 +430,7 @@ function pontesEstruturais(model: BlueprintModel, level: Level): Segment[] {
     }
   });
 
-  const pontes: Segment[] = [];
+  const pontes: Ponte[] = [];
   for (const s of estruturas) {
     // Só peça VERTICAL que atravessa o piso empresta ponte. Viga e laje passam
     // por cima da alvenaria — não é lugar dela substituir parede — e fundação
@@ -459,7 +467,7 @@ function pontesEstruturais(model: BlueprintModel, level: Level): Segment[] {
       // Ponta exatamente no centro não vira segmento: seria degenerada, e o
       // grafo já a tem como vértice.
       if (ponta.x === centro.x && ponta.y === centro.y) continue;
-      pontes.push({ a: { ...ponta }, b: { ...centro } });
+      pontes.push({ a: { ...ponta }, b: { ...centro }, espessuraMm: w.thicknessMm });
     }
   }
   return pontes;
@@ -485,7 +493,7 @@ const SENO_DO_GUARDA_CORPO_PARALELO = Math.sin((15 * Math.PI) / 180);
  * - Trecho que corre DENTRO do corpo de uma parede (sobre a mureta, rente à face) não entra: a parede já fecha
  *   ali, e ele só criaria a mesma faixa.
  */
-function trechosDoGuardaCorpo(model: BlueprintModel, level: Level): Segment[] {
+function trechosDoGuardaCorpo(model: BlueprintModel, level: Level): Ponte[] {
   const gcs = (model.guardaCorpos ?? []).filter((g) => g.levelId === level.id && g.tipo === 'GUARDA_CORPO');
   if (gcs.length === 0) return [];
   const paredes = model.walls.filter((w) => w.levelId === level.id);
@@ -566,13 +574,14 @@ function trechosDoGuardaCorpo(model: BlueprintModel, level: Level): Segment[] {
       }
     }
   }
-  const saida: Segment[] = [];
+  const saida: Ponte[] = [];
   for (const k of [...vivos].sort((x, y) => x - y)) {
     const pts = gcs[k].pontos;
-    for (let i = 1; i < pts.length; i++) if (!dentroDeParede(pts[i - 1], pts[i])) saida.push({ a: pts[i - 1], b: pts[i] });
+    const espessuraMm = gcs[k].espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM;
+    for (let i = 1; i < pts.length; i++) if (!dentroDeParede(pts[i - 1], pts[i])) saida.push({ a: pts[i - 1], b: pts[i], espessuraMm });
     pontas[k]!.forEach(([p], e) => {
       const alvo = naParedeDe[k]![e] ?? noutro(p, k, vivos);
-      if (alvo && alvo.d > 0) saida.push({ a: p, b: alvo.q });
+      if (alvo && alvo.d > 0) saida.push({ a: p, b: alvo.q, espessuraMm });
     });
   }
   return saida;
@@ -618,10 +627,10 @@ function encostaEmLinha(w: Wall, p: Point, longeW: Point, o: Wall, q: Point, lon
  * espessuras das paredes do nível — e todo comando as recalculava, O(n²), em cada pavimento com paredes (o tipo e
  * as 6 cópias, que têm as mesmas paredes). Lançar pilar, viga ou laje não mexe em parede: a memória responde.
  */
-const MEMORIA_DAS_PONTES = new Map<string, Segment[]>();
+const MEMORIA_DAS_PONTES = new Map<string, Ponte[]>();
 const MAX_MEMORIA_DAS_PONTES = 64;
 
-function pontesEmLinha(paredes: readonly Wall[], tolerance: number): Segment[] {
+function pontesEmLinha(paredes: readonly Wall[], tolerance: number): Ponte[] {
   let chave = `${tolerance}|`;
   for (const w of paredes) chave += `${w.a.x},${w.a.y},${w.b.x},${w.b.y},${w.thicknessMm};`;
   let pontes = MEMORIA_DAS_PONTES.get(chave);
@@ -630,11 +639,11 @@ function pontesEmLinha(paredes: readonly Wall[], tolerance: number): Segment[] {
     if (MEMORIA_DAS_PONTES.size >= MAX_MEMORIA_DAS_PONTES) MEMORIA_DAS_PONTES.delete(MEMORIA_DAS_PONTES.keys().next().value!);
     MEMORIA_DAS_PONTES.set(chave, pontes);
   }
-  return pontes.map((g) => ({ a: { ...g.a }, b: { ...g.b } }));
+  return pontes.map((g) => ({ a: { ...g.a }, b: { ...g.b }, espessuraMm: g.espessuraMm }));
 }
 
-function calcularPontesEmLinha(paredes: readonly Wall[], tolerance: number): Segment[] {
-  const pontes: Segment[] = [];
+function calcularPontesEmLinha(paredes: readonly Wall[], tolerance: number): Ponte[] {
+  const pontes: Ponte[] = [];
   for (let i = 0; i < paredes.length; i++) {
     const w = paredes[i];
     for (const [p, longeW] of [[w.a, w.b], [w.b, w.a]] as const) {
@@ -646,7 +655,7 @@ function calcularPontesEmLinha(paredes: readonly Wall[], tolerance: number): Seg
         const raio = 2 * (Math.max(w.thicknessMm, o.thicknessMm) + tolerance);
         for (const [q, longeO] of [[o.a, o.b], [o.b, o.a]] as const) {
           if (Math.abs(q.x - p.x) > raio || Math.abs(q.y - p.y) > raio) continue;
-          if (encostaEmLinha(w, p, longeW, o, q, longeO, tolerance)) pontes.push({ a: { ...p }, b: { ...q } });
+          if (encostaEmLinha(w, p, longeW, o, q, longeO, tolerance)) pontes.push({ a: { ...p }, b: { ...q }, espessuraMm: Math.min(w.thicknessMm, o.thicknessMm) });
         }
       }
     }
@@ -669,17 +678,35 @@ export function paredeQueContinuaNaPonta(paredes: readonly Wall[], w: Wall, end:
   return null;
 }
 
-function segmentosDoNivel(model: BlueprintModel, level: Level, tolerance = DEFAULT_TOLERANCE_MM): Segment[] {
+/** O que entra no arranjo de um nível, separado por papel (o arranjo de eixo usa tudo como linha; o dos vazios, como corpo). */
+interface EntradaDoNivel {
+  paredes: Wall[];
+  emLinha: Ponte[];
+  limites: Segment[];
+  estruturais: Ponte[];
+  guardaCorpo: Ponte[];
+}
+
+function entradaDoNivel(model: BlueprintModel, level: Level, tolerance: number): EntradaDoNivel {
   const paredes = model.walls.filter((w) => w.levelId === level.id);
-  return [
-    ...paredes.map((w) => ({ a: w.a, b: w.b })),
-    ...pontesEmLinha(paredes, tolerance),
-    ...model.boundaries
+  return {
+    paredes,
+    emLinha: pontesEmLinha(paredes, tolerance),
+    limites: model.boundaries
       .filter((b) => b.levelId === level.id && b.kind !== 'TERRENO' && b.kind !== 'RESTRICAO')
       .map((b) => ({ a: b.a, b: b.b })),
-    ...pontesEstruturais(model, level),
-    ...trechosDoGuardaCorpo(model, level),
-  ];
+    estruturais: pontesEstruturais(model, level),
+    guardaCorpo: trechosDoGuardaCorpo(model, level),
+  };
+}
+
+/** Os segmentos do arranjo de EIXO, na ordem de sempre (a memória e o payload dependem dela). */
+function segmentosDaEntrada(e: EntradaDoNivel): Segment[] {
+  return [...e.paredes.map((w) => ({ a: w.a, b: w.b })), ...e.emLinha, ...e.limites, ...e.estruturais, ...e.guardaCorpo];
+}
+
+function segmentosDoNivel(model: BlueprintModel, level: Level, tolerance = DEFAULT_TOLERANCE_MM): Segment[] {
+  return segmentosDaEntrada(entradaDoNivel(model, level, tolerance));
 }
 
 /**
@@ -700,15 +727,18 @@ function assinaturaDosSegmentos(segmentos: readonly Segment[], tolerance: number
   return s;
 }
 
+const copiaDoAnel = (r: readonly Point[]): Point[] => r.map((p) => ({ x: p.x, y: p.y }));
+
 function espacosDaMemoria(m: { spaces: Omit<Space, 'id' | 'levelId'>[]; danglingVertices: Point[] }, level: Level): ArrangementResult {
   return {
     spaces: m.spaces.map((sp, i) => ({
       id: `spc_${level.id}_${String(i + 1).padStart(4, '0')}`,
       levelId: level.id,
-      ring: sp.ring.map((p) => ({ x: p.x, y: p.y })),
-      holes: sp.holes.map((h) => h.map((p) => ({ x: p.x, y: p.y }))),
+      ring: copiaDoAnel(sp.ring),
+      holes: sp.holes.map(copiaDoAnel),
       areaMm2: sp.areaMm2,
       perimeterMm: sp.perimeterMm,
+      ...(sp.vazio ? { vazio: { ring: copiaDoAnel(sp.vazio.ring), holes: sp.vazio.holes.map(copiaDoAnel) } } : {}),
     })),
     danglingVertices: m.danglingVertices.map((p) => ({ x: p.x, y: p.y })),
   };
@@ -726,21 +756,230 @@ export function buildArrangement(
   level: Level,
   tolerance = DEFAULT_TOLERANCE_MM,
 ): ArrangementResult {
-  const rawSegments = segmentosDoNivel(model, level, tolerance);
+  const entrada = entradaDoNivel(model, level, tolerance);
+  const rawSegments = segmentosDaEntrada(entrada);
 
   if (rawSegments.length === 0) return { spaces: [], danglingVertices: [] };
 
-  const chave = assinaturaDosSegmentos(rawSegments, tolerance);
+  const chave = `${assinaturaDosSegmentos(rawSegments, tolerance)}#${assinaturaDosCorpos(entrada)}`;
   const lembrado = MEMORIA_DO_ARRANJO.get(chave);
   if (lembrado) return espacosDaMemoria(lembrado, level);
-  const calculado = arranjoDosSegmentos(rawSegments, level, tolerance);
-  MEMORIA_DO_ARRANJO.set(chave, {
-    spaces: calculado.spaces.map(({ id: _id, levelId: _l, ...resto }) => ({ ...resto, ring: resto.ring.map((p) => ({ x: p.x, y: p.y })), holes: resto.holes.map((h) => h.map((p) => ({ x: p.x, y: p.y }))) })),
-    danglingVertices: calculado.danglingVertices.map((p) => ({ x: p.x, y: p.y })),
-  });
+  const eixo = arranjoDosSegmentos(rawSegments, level, tolerance);
+  const espacos = ambientesPeloVazio(eixo.spaces, entrada, level, tolerance);
+  const memoria = { spaces: espacos, danglingVertices: eixo.danglingVertices };
+  MEMORIA_DO_ARRANJO.set(chave, espacosDaMemoria(memoria, level));
   if (MEMORIA_DO_ARRANJO.size > MAX_MEMORIA_DO_ARRANJO) MEMORIA_DO_ARRANJO.delete(MEMORIA_DO_ARRANJO.keys().next().value!);
-  return calculado;
+  return espacosDaMemoria(memoria, level);
 }
+
+/** O que muda o CORPO e não aparece nas pontas: espessura e forma da parede, espessura das pontes. */
+function assinaturaDosCorpos(e: EntradaDoNivel): string {
+  let s = '';
+  for (const w of e.paredes) s += `${w.thicknessMm}${w.arco ? 'a' : ''}${w.cortina ? 'c' : ''},`;
+  for (const p of e.emLinha) s += `${p.espessuraMm},`;
+  for (const p of e.estruturais) s += `${p.espessuraMm},`;
+  for (const p of e.guardaCorpo) s += `${p.espessuraMm},`;
+  return s;
+}
+
+/**
+ * ─── AMBIENTE PELO VAZIO ENTRE OS CORPOS (kernel 0.131.0, 17/12/2026) ───────────────────────────────────────────
+ *
+ * Decisão do usuário no plano das paredes BIM (`docs/planos/2026-12-17-paredes-bim-medidas-e-ligacao.md`, opção B):
+ * o ambiente é o VAZIO entre os corpos, como o "room bounding" do Revit. *"Fisicamente uma parede termina na face
+ * externa na parede que se liga"* — e a ponta que para ali, dentro do corpo da vizinha mas longe do eixo dela, deixava
+ * o anel de eixo aberto e o ambiente sumia (no Garden, 12 pontas 25–30 mm fora do eixo).
+ *
+ * O arranjo dos vazios roda sobre a SILHUETA dos corpos — paredes recortadas nas junções e cada ponte de hoje
+ * (em linha, até o pilar, guarda-corpo) como retângulo da sua espessura — mais os separadores. Separador a até
+ * `tolerance` da face vai à face: desenhado a 0,5–1,5 mm dela (o canto da Torre B do Garden), ficaria solto.
+ * Face cujo ponto interior cai num corpo é o próprio corpo, não ambiente.
+ *
+ * O ANEL DE EIXO FICA. ~110 arquivos leem `Space.ring` como eixo (área de eixo, privativa da NBR 12721, IFC, hash,
+ * id posicional), e 450 dos 784 anéis do Garden têm vértices colineares (onde outra parede encosta pelo lado de
+ * fora) que nenhum anel derivado do vazio reproduziria. Por isso, vazio que cai em UM ambiente de eixo leva o anel
+ * dele intacto; só o ambiente que apenas o vazio fecha (ou o de eixo que o vazio parte em dois) ganha anel derivado.
+ * Ambiente de eixo sem vazio (os corpos o cobrem) fica como era, sem `vazio`.
+ */
+function ambientesPeloVazio(eixo: Space[], e: EntradaDoNivel, level: Level, tolerance: number): Omit<Space, 'id' | 'levelId'>[] {
+  const corpos: PecaDeCorpo[] = pecasDasParedes(e.paredes);
+  for (const p of [...e.emLinha, ...e.estruturais, ...e.guardaCorpo]) {
+    const r = retanguloDoTrecho(p.a, p.b, Math.max(1, p.espessuraMm));
+    if (r) corpos.push({ poligono: r, eixo: { a: p.a, b: p.b } });
+  }
+  const semVazio = eixo.map(({ id: _id, levelId: _l, ...resto }) => resto);
+  if (corpos.length === 0) return semVazio;
+
+  // "Dentro de corpo" olha também a FAIXA reta de cada parede (eixo ± meia espessura, sem mitra): onde duas paredes
+  // iguais se sobrepõem (o original e o espelho de um grupo no mesmo eixo) a mitra deixa frestas de milímetros na
+  // união — 0,005 m² que não são ambiente. A faixa só serve de prova: a silhueta continua pelos corpos.
+  const provas = [
+    ...corpos.map((c) => c.poligono),
+    ...e.paredes.map((w) => retanguloDoTrecho(w.a, w.b, w.thicknessMm)).filter((r): r is Point[] => !!r),
+  ];
+  const caixas = provas.map(caixaDe);
+  const dentroDeCorpo = (p: Point) => provas.some((r, k) => naCaixa(caixas[k], p) && pointInPolygon(r, p));
+  const vazios = vaziosEntreOsCorpos(corpos, e.limites, level, tolerance).filter((v) => !dentroDeCorpo(interiorPoint(v.ring, v.holes)));
+
+  // Cada vazio vai ao MENOR ambiente de eixo que contém o ponto interior dele (fora dos furos).
+  const caixasDoEixo = eixo.map((s) => caixaDe(s.ring));
+  const porAmbiente = new Map<number, number[]>();
+  const soltos: number[] = [];
+  vazios.forEach((v, k) => {
+    const p = interiorPoint(v.ring, v.holes);
+    let dono = -1;
+    eixo.forEach((s, i) => {
+      if (!naCaixa(caixasDoEixo[i], p) || !pointInPolygon(s.ring, p) || s.holes.some((h) => pointInPolygon(h, p))) return;
+      if (dono === -1 || s.areaMm2 < eixo[dono].areaMm2) dono = i;
+    });
+    if (dono === -1) soltos.push(k);
+    else porAmbiente.set(dono, [...(porAmbiente.get(dono) ?? []), k]);
+  });
+
+  const saida: Omit<Space, 'id' | 'levelId'>[] = [];
+  semVazio.forEach((s, i) => {
+    const meus = porAmbiente.get(i) ?? [];
+    if (meus.length === 1) saida.push({ ...s, vazio: vazios[meus[0]] });
+    else if (meus.length === 0) saida.push(s);
+    else soltos.push(...meus);
+  });
+  for (const k of soltos) {
+    const derivado = ambienteDerivadoDoVazio(vazios[k], corpos);
+    if (derivado) saida.push(derivado);
+  }
+  // A mesma ordem canônica do arranjo (pelo vértice inicial); estável, então só de eixo = a ordem de sempre.
+  return saida.sort((a, b) => (a.ring[0].x !== b.ring[0].x ? a.ring[0].x - b.ring[0].x : a.ring[0].y - b.ring[0].y));
+}
+
+/** Os vazios (anel e furos, giro anti-horário) entre os corpos, cortados pelos separadores. */
+function vaziosEntreOsCorpos(corpos: readonly PecaDeCorpo[], limites: readonly Segment[], level: Level, tolerance: number): { ring: Point[]; holes: Point[][] }[] {
+  const silhueta = silhuetaDosPoligonos(corpos.map((c) => c.poligono));
+  const naFace = (p: Point): Point => {
+    let melhor = p;
+    let dMin = Infinity;
+    for (const s of silhueta) {
+      const q = projecaoNoTrecho(p, s.a, s.b);
+      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (d < dMin) {
+        dMin = d;
+        melhor = q;
+      }
+    }
+    return dMin > 0 && dMin <= tolerance ? melhor : p;
+  };
+  const segmentos: Segment[] = [...silhueta, ...limites.map((l) => ({ a: naFace(l.a), b: naFace(l.b) }))];
+  return arranjoDosSegmentos(segmentos, level, tolerance).spaces.map((s) => ({ ring: s.ring, holes: s.holes }));
+}
+
+/** Ambiente que só o vazio fecha: o anel de EIXO sai do vazio, cada lado levado da face ao eixo do corpo atrás dele. */
+function ambienteDerivadoDoVazio(v: { ring: Point[]; holes: Point[][] }, corpos: readonly PecaDeCorpo[]): Omit<Space, 'id' | 'levelId'> | null {
+  const anel = anelDeEixoDoVazio(v.ring, corpos, 1);
+  if (!anel) return null;
+  const ring = canonicalizeRing(anel);
+  // Furo de corpo solto (parede no meio da sala) colapsa no eixo dela: área zero, não é furo do anel de eixo.
+  const holes = v.holes
+    .map((h) => anelDeEixoDoVazio(h, corpos, -1))
+    .filter((h): h is Point[] => !!h && polygonArea(h) > 1)
+    .map(canonicalizeRing);
+  const grossArea = polygonArea(ring);
+  return {
+    ring,
+    holes,
+    areaMm2: grossArea - holes.reduce((t, h) => t + polygonArea(h), 0),
+    perimeterMm: polygonPerimeter(ring),
+    vazio: v,
+  };
+}
+
+/**
+ * Cada lado do anel (anti-horário) vai para fora do ambiente — `sinal` 1 no anel, −1 no furo — até o EIXO do corpo
+ * que está do outro lado dele (0 no separador). Lados vizinhos: o cruzamento das retas; paralelos na mesma reta se
+ * fundem; paralelos em retas diferentes (faces alinhadas, eixos não) dão o degrau.
+ */
+function anelDeEixoDoVazio(anel: readonly Point[], corpos: readonly PecaDeCorpo[], sinal: 1 | -1): Point[] | null {
+  const caixas = corpos.map((c) => caixaDe(c.poligono));
+  const lados: { p: Point; o: Point; u: Point; fora: Point; d: number }[] = [];
+  for (let i = 0; i < anel.length; i++) {
+    const p = anel[i];
+    const q = anel[(i + 1) % anel.length];
+    const L = Math.hypot(q.x - p.x, q.y - p.y);
+    if (L < 1e-9) continue;
+    const u = { x: (q.x - p.x) / L, y: (q.y - p.y) / L };
+    const fora = { x: sinal * u.y, y: -sinal * u.x };
+    const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    const sonda = { x: m.x + fora.x, y: m.y + fora.y };
+    let d = 0;
+    for (let k = 0; k < corpos.length; k++) {
+      const c = corpos[k];
+      if (!c.eixo || !naCaixa(caixas[k], sonda) || !pointInPolygon(c.poligono, sonda)) continue;
+      const ex = c.eixo.b.x - c.eixo.a.x;
+      const ey = c.eixo.b.y - c.eixo.a.y;
+      const Le = Math.hypot(ex, ey);
+      if (Le === 0) continue;
+      d = Math.abs(((m.x - c.eixo.a.x) * ey - (m.y - c.eixo.a.y) * ex) / Le);
+      break;
+    }
+    lados.push({ p, o: { x: p.x + fora.x * d, y: p.y + fora.y * d }, u, fora, d });
+  }
+  const saida: Point[] = [];
+  for (let i = 0; i < lados.length; i++) {
+    const A = lados[(i + lados.length - 1) % lados.length];
+    const B = lados[i];
+    const den = A.u.x * B.u.y - A.u.y * B.u.x;
+    if (Math.abs(den) < 1e-9) {
+      const entre = Math.abs((B.o.x - A.o.x) * A.u.y - (B.o.y - A.o.y) * A.u.x);
+      if (entre < 0.01) continue;
+      saida.push({ x: B.p.x + A.fora.x * A.d, y: B.p.y + A.fora.y * A.d }, B.o);
+    } else {
+      const t = ((B.o.x - A.o.x) * B.u.y - (B.o.y - A.o.y) * B.u.x) / den;
+      saida.push({ x: A.o.x + A.u.x * t, y: A.o.y + A.u.y * t });
+    }
+  }
+  const inteiro = (x: number) => (Math.abs(x - Math.round(x)) < 1e-6 ? Math.round(x) : x);
+  const limpo: Point[] = [];
+  for (const p of saida) {
+    const r = { x: inteiro(p.x), y: inteiro(p.y) };
+    const ultimo = limpo[limpo.length - 1];
+    if (!ultimo || Math.hypot(r.x - ultimo.x, r.y - ultimo.y) >= 0.01) limpo.push(r);
+  }
+  while (limpo.length > 1 && Math.hypot(limpo[0].x - limpo[limpo.length - 1].x, limpo[0].y - limpo[limpo.length - 1].y) < 0.01) limpo.pop();
+  return limpo.length >= 3 ? limpo : null;
+}
+
+function retanguloDoTrecho(a: Point, b: Point, espessuraMm: number): Point[] | null {
+  const L = Math.hypot(b.x - a.x, b.y - a.y);
+  if (L === 0) return null;
+  const h = espessuraMm / 2;
+  const nx = (-(b.y - a.y) / L) * h;
+  const ny = ((b.x - a.x) / L) * h;
+  return [
+    { x: a.x - nx, y: a.y - ny },
+    { x: b.x - nx, y: b.y - ny },
+    { x: b.x + nx, y: b.y + ny },
+    { x: a.x + nx, y: a.y + ny },
+  ];
+}
+
+function projecaoNoTrecho(p: Point, a: Point, b: Point): Point {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const L2 = dx * dx + dy * dy;
+  const t = L2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2));
+  return { x: a.x + dx * t, y: a.y + dy * t };
+}
+
+type Caixa = { x0: number; y0: number; x1: number; y1: number };
+function caixaDe(r: readonly Point[]): Caixa {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of r) {
+    if (p.x < x0) x0 = p.x;
+    if (p.x > x1) x1 = p.x;
+    if (p.y < y0) y0 = p.y;
+    if (p.y > y1) y1 = p.y;
+  }
+  return { x0, y0, x1, y1 };
+}
+const naCaixa = (c: Caixa, p: Point) => p.x >= c.x0 && p.x <= c.x1 && p.y >= c.y0 && p.y <= c.y1;
 
 /** O arranjo propriamente dito (sem memória). */
 function arranjoDosSegmentos(rawSegments: Segment[], level: Level, tolerance: number): ArrangementResult {

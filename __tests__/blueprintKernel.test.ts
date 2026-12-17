@@ -2890,16 +2890,17 @@ describe('encostosSemJuncao · a ponta que morre na FACE e não no eixo', () => 
     expect(encostosSemJuncao(depois, level0(depois))).toHaveLength(0);
   });
 
-  it('é isto que faz o AMBIENTE aparecer — a divisória que não dividia', () => {
+  it('a divisória que para nas faces JÁ divide (vazios, kernel 0.131.0); levar ao eixo mantém os dois', () => {
     // Sala fechada, com uma divisória no meio cujas DUAS pontas param na face
-    // das paredes de cima e de baixo. Em planta ela parece dividir o cômodo em
-    // dois; no modelo ela não toca nada, e o cômodo continua sendo um só.
+    // das paredes de cima e de baixo. Pelo eixo ela não tocava nada e o cômodo
+    // seguia um só; pelo vazio entre os corpos (a decisão do plano das paredes
+    // BIM, 17/12/2026) a ponta na face fecha — fisicamente, é onde ela termina.
     const { model, levelId } = withLevel();
     const built = applyBatch(model, [
       ...room(levelId, 0, 0, 6000, 3000),
       wall(levelId, 3000, 75, 3000, 2925),
     ]);
-    expect(built.model.spaces).toHaveLength(1);
+    expect(built.model.spaces).toHaveLength(2);
 
     const achados = encostosSemJuncao(built.model, level0(built.model));
     expect(achados).toHaveLength(2);
@@ -3602,10 +3603,11 @@ describe('encosto sem junção fecha o ambiente', () => {
     expect(achados.some((e) => e.to.y === 4000)).toBe(true);
   });
 
-  it('SEM encostar, o ambiente não se divide', () => {
+  it('SEM encostar no eixo, a ponta DENTRO do corpo da hospedeira já divide (vazios, kernel 0.131.0)', () => {
     const { model } = comPontaPendurada();
-    // A divisória não alcança: continua havendo UM ambiente, não dois.
-    expect(model.spaces).toHaveLength(1);
+    // A ponta para 50 mm antes do eixo, 25 mm além da face: o vazio entre os
+    // corpos fecha (era UM ambiente pelo eixo).
+    expect(model.spaces).toHaveLength(2);
   });
 
   it('DEPOIS de encostar, o ambiente se divide em dois', () => {

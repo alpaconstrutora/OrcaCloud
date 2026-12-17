@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.130.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.131.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -166,6 +166,49 @@ function cantosDaParede(a, b, espessuraMm, avancoAMm = 0, avancoBMm = 0) {
     point(roundToMm(pb.x - nx * meia), roundToMm(pb.y - ny * meia)),
     point(roundToMm(pa.x - nx * meia), roundToMm(pa.y - ny * meia))
   ];
+}
+function interiorPoint(ring, holes = []) {
+  const dentro = (p) => pointInPolygon(ring, p) && !holes.some((h) => pointInPolygon(h, p));
+  let duasVezes = 0;
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    const f = a.x * b.y - b.x * a.y;
+    duasVezes += f;
+    cx += (a.x + b.x) * f;
+    cy += (a.y + b.y) * f;
+  }
+  if (duasVezes !== 0) {
+    const centroide = point(Math.round(cx / (3 * duasVezes)), Math.round(cy / (3 * duasVezes)));
+    if (dentro(centroide)) return centroide;
+  }
+  const ys = [...new Set([...ring, ...holes.flat()].map((p) => p.y))].sort((a, b) => a - b);
+  let melhor = null;
+  let maiorVao = -1;
+  for (let i = 0; i + 1 < ys.length; i++) {
+    const y = Math.round((ys[i] + ys[i + 1]) / 2);
+    const xs = [];
+    for (const anel of [ring, ...holes]) {
+      for (let j = 0; j < anel.length; j++) {
+        const a = anel[j];
+        const b = anel[(j + 1) % anel.length];
+        if (a.y > y === b.y > y) continue;
+        xs.push((b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x);
+      }
+    }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const vao = xs[k + 1] - xs[k];
+      if (vao <= maiorVao) continue;
+      const candidato = point(Math.round((xs[k] + xs[k + 1]) / 2), y);
+      if (!dentro(candidato)) continue;
+      maiorVao = vao;
+      melhor = candidato;
+    }
+  }
+  return melhor ?? ring[0] ?? point(0, 0);
 }
 function canonicalizeRing(ring) {
   if (ring.length === 0) return [];
@@ -2195,6 +2238,133 @@ function faceDaCamadaMm(corpo, wall, indice) {
   const f = (t - s2) / t;
   return corpo.faceDireitaMm + (corpo.faceEsquerdaMm - corpo.faceDireitaMm) * f;
 }
+function pecasDasParedes(doNivel) {
+  const CELULA = 2e3;
+  const grade = /* @__PURE__ */ new Map();
+  doNivel.forEach((w, i) => {
+    const r = Math.max(w.thicknessMm / 2, DEFAULT_TOLERANCE_MM) + 1;
+    for (let cx = Math.floor((Math.min(w.a.x, w.b.x) - r) / CELULA); cx <= Math.floor((Math.max(w.a.x, w.b.x) + r) / CELULA); cx++) {
+      for (let cy = Math.floor((Math.min(w.a.y, w.b.y) - r) / CELULA); cy <= Math.floor((Math.max(w.a.y, w.b.y) + r) / CELULA); cy++) {
+        const k = `${cx},${cy}`;
+        const lista = grade.get(k);
+        if (lista) lista.push(i);
+        else grade.set(k, [i]);
+      }
+    }
+  });
+  const perto = (p) => grade.get(`${Math.floor(p.x / CELULA)},${Math.floor(p.y / CELULA)}`) ?? [];
+  const vizinhas = (...pontos) => [...new Set(pontos.flatMap(perto))].sort((x, y) => x - y).map((i) => doNivel[i]);
+  const polis = [];
+  for (const w of doNivel) {
+    const c = corpoDaParede(vizinhas(w.a, w.b), w);
+    if (c.poligono.length >= 3 && Math.abs(polygonArea(c.poligono)) > 1) polis.push({ poligono: c.poligono, eixo: { a: w.a, b: w.b } });
+  }
+  const vistos = /* @__PURE__ */ new Set();
+  for (const w of doNivel) {
+    for (const p of [w.a, w.b]) {
+      const chave = `${Math.round(p.x)}|${Math.round(p.y)}`;
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
+      const anel = poligonoDaJuncao(vizinhas(p), p);
+      if (anel && anel.length >= 3 && Math.abs(polygonArea(anel)) > 1) polis.push({ poligono: anel, eixo: null });
+    }
+  }
+  return polis;
+}
+function silhuetaDosPoligonos(polis) {
+  const TOL = 0.5;
+  const LADO = 1;
+  const caixas = polis.map((pl) => ({
+    x0: Math.min(...pl.map((p) => p.x)) - LADO,
+    x1: Math.max(...pl.map((p) => p.x)) + LADO,
+    y0: Math.min(...pl.map((p) => p.y)) - LADO,
+    y1: Math.max(...pl.map((p) => p.y)) + LADO
+  }));
+  const CELULA = 2e3;
+  const grade = /* @__PURE__ */ new Map();
+  caixas.forEach((c, k) => {
+    for (let cx = Math.floor(c.x0 / CELULA); cx <= Math.floor(c.x1 / CELULA); cx++) {
+      for (let cy = Math.floor(c.y0 / CELULA); cy <= Math.floor(c.y1 / CELULA); cy++) {
+        const chave = `${cx},${cy}`;
+        const lista = grade.get(chave);
+        if (lista) lista.push(k);
+        else grade.set(chave, [k]);
+      }
+    }
+  });
+  const candidatos = (x0, y0, x1, y1) => {
+    const achados = /* @__PURE__ */ new Set();
+    for (let cx = Math.floor(x0 / CELULA); cx <= Math.floor(x1 / CELULA); cx++) {
+      for (let cy = Math.floor(y0 / CELULA); cy <= Math.floor(y1 / CELULA); cy++) {
+        for (const k of grade.get(`${cx},${cy}`) ?? []) achados.add(k);
+      }
+    }
+    return [...achados].sort((x, y) => x - y);
+  };
+  const dentroDeAlguma = (p) => candidatos(p.x, p.y, p.x, p.y).some((k) => p.x >= caixas[k].x0 && p.x <= caixas[k].x1 && p.y >= caixas[k].y0 && p.y <= caixas[k].y1 && pointInPolygon(polis[k], p));
+  const saida = [];
+  polis.forEach((pl, i) => {
+    for (let e = 0; e < pl.length; e++) {
+      const p = pl[e];
+      const q = pl[(e + 1) % pl.length];
+      const L = Math.hypot(q.x - p.x, q.y - p.y);
+      if (L < TOL) continue;
+      const ux = (q.x - p.x) / L;
+      const uy = (q.y - p.y) / L;
+      const lateral = (r) => (r.x - p.x) * uy - (r.y - p.y) * ux;
+      const aoLongo = (r) => (r.x - p.x) * ux + (r.y - p.y) * uy;
+      const cortes = [0, L];
+      const jaDesenhado = [];
+      for (const j of candidatos(Math.min(p.x, q.x), Math.min(p.y, q.y), Math.max(p.x, q.x), Math.max(p.y, q.y))) {
+        const outro = polis[j];
+        if (j === i) continue;
+        const c = caixas[j];
+        if (Math.max(p.x, q.x) < c.x0 || Math.min(p.x, q.x) > c.x1 || Math.max(p.y, q.y) < c.y0 || Math.min(p.y, q.y) > c.y1) continue;
+        for (let f = 0; f < outro.length; f++) {
+          const r = outro[f];
+          const s2 = outro[(f + 1) % outro.length];
+          const d1 = lateral(r);
+          const d2 = lateral(s2);
+          if (Math.abs(d1) < TOL && Math.abs(d2) < TOL) {
+            const t1 = aoLongo(r);
+            const t2 = aoLongo(s2);
+            cortes.push(t1, t2);
+            if (j < i) jaDesenhado.push([Math.min(t1, t2), Math.max(t1, t2)]);
+          } else if (d1 * d2 <= 0) {
+            const k = d1 / (d1 - d2);
+            const x = { x: r.x + (s2.x - r.x) * k, y: r.y + (s2.y - r.y) * k };
+            cortes.push(aoLongo(x));
+          }
+        }
+      }
+      const ts = cortes.filter((t) => t >= 0 && t <= L).sort((x, y) => x - y);
+      let aberto = null;
+      let fim = 0;
+      const fechar = () => {
+        if (aberto !== null && fim - aberto > TOL) {
+          saida.push({ a: { x: p.x + ux * aberto, y: p.y + uy * aberto }, b: { x: p.x + ux * fim, y: p.y + uy * fim } });
+        }
+        aberto = null;
+      };
+      for (let k = 1; k < ts.length; k++) {
+        const t0 = ts[k - 1];
+        const t1 = ts[k];
+        if (t1 - t0 <= TOL / 10) continue;
+        const tm = (t0 + t1) / 2;
+        const m = { x: p.x + ux * tm, y: p.y + uy * tm };
+        const esquerda = dentroDeAlguma({ x: m.x - uy * LADO, y: m.y + ux * LADO });
+        const direita = dentroDeAlguma({ x: m.x + uy * LADO, y: m.y - ux * LADO });
+        const contorno = esquerda !== direita && !jaDesenhado.some(([x0, x1]) => tm > x0 && tm < x1);
+        if (contorno) {
+          if (aberto === null) aberto = t0;
+          fim = t1;
+        } else fechar();
+      }
+      fechar();
+    }
+  });
+  return saida;
+}
 
 // utils/blueprintKernel/arrangement.ts
 function snapVertices(raw, tolerance) {
@@ -2425,7 +2595,7 @@ function pontesEstruturais(model, level) {
       if (ponta.x < x0 || ponta.x > x1 || ponta.y < y0 || ponta.y > y1) continue;
       if (!pointInPolygon(pegada, ponta)) continue;
       if (ponta.x === centro.x && ponta.y === centro.y) continue;
-      pontes.push({ a: { ...ponta }, b: { ...centro } });
+      pontes.push({ a: { ...ponta }, b: { ...centro }, espessuraMm: w.thicknessMm });
     }
   }
   return pontes;
@@ -2508,10 +2678,11 @@ function trechosDoGuardaCorpo(model, level) {
   const saida = [];
   for (const k of [...vivos].sort((x, y) => x - y)) {
     const pts = gcs[k].pontos;
-    for (let i = 1; i < pts.length; i++) if (!dentroDeParede(pts[i - 1], pts[i])) saida.push({ a: pts[i - 1], b: pts[i] });
+    const espessuraMm = gcs[k].espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM;
+    for (let i = 1; i < pts.length; i++) if (!dentroDeParede(pts[i - 1], pts[i])) saida.push({ a: pts[i - 1], b: pts[i], espessuraMm });
     pontas[k].forEach(([p], e) => {
       const alvo = naParedeDe[k][e] ?? noutro(p, k, vivos);
-      if (alvo && alvo.d > 0) saida.push({ a: p, b: alvo.q });
+      if (alvo && alvo.d > 0) saida.push({ a: p, b: alvo.q, espessuraMm });
     });
   }
   return saida;
@@ -2545,7 +2716,7 @@ function pontesEmLinha(paredes, tolerance) {
     if (MEMORIA_DAS_PONTES.size >= MAX_MEMORIA_DAS_PONTES) MEMORIA_DAS_PONTES.delete(MEMORIA_DAS_PONTES.keys().next().value);
     MEMORIA_DAS_PONTES.set(chave, pontes);
   }
-  return pontes.map((g) => ({ a: { ...g.a }, b: { ...g.b } }));
+  return pontes.map((g) => ({ a: { ...g.a }, b: { ...g.b }, espessuraMm: g.espessuraMm }));
 }
 function calcularPontesEmLinha(paredes, tolerance) {
   const pontes = [];
@@ -2557,22 +2728,28 @@ function calcularPontesEmLinha(paredes, tolerance) {
         const raio = 2 * (Math.max(w.thicknessMm, o.thicknessMm) + tolerance);
         for (const [q, longeO] of [[o.a, o.b], [o.b, o.a]]) {
           if (Math.abs(q.x - p.x) > raio || Math.abs(q.y - p.y) > raio) continue;
-          if (encostaEmLinha(w, p, longeW, o, q, longeO, tolerance)) pontes.push({ a: { ...p }, b: { ...q } });
+          if (encostaEmLinha(w, p, longeW, o, q, longeO, tolerance)) pontes.push({ a: { ...p }, b: { ...q }, espessuraMm: Math.min(w.thicknessMm, o.thicknessMm) });
         }
       }
     }
   }
   return pontes;
 }
-function segmentosDoNivel(model, level, tolerance = DEFAULT_TOLERANCE_MM) {
+function entradaDoNivel(model, level, tolerance) {
   const paredes = model.walls.filter((w) => w.levelId === level.id);
-  return [
-    ...paredes.map((w) => ({ a: w.a, b: w.b })),
-    ...pontesEmLinha(paredes, tolerance),
-    ...model.boundaries.filter((b) => b.levelId === level.id && b.kind !== "TERRENO" && b.kind !== "RESTRICAO").map((b) => ({ a: b.a, b: b.b })),
-    ...pontesEstruturais(model, level),
-    ...trechosDoGuardaCorpo(model, level)
-  ];
+  return {
+    paredes,
+    emLinha: pontesEmLinha(paredes, tolerance),
+    limites: model.boundaries.filter((b) => b.levelId === level.id && b.kind !== "TERRENO" && b.kind !== "RESTRICAO").map((b) => ({ a: b.a, b: b.b })),
+    estruturais: pontesEstruturais(model, level),
+    guardaCorpo: trechosDoGuardaCorpo(model, level)
+  };
+}
+function segmentosDaEntrada(e) {
+  return [...e.paredes.map((w) => ({ a: w.a, b: w.b })), ...e.emLinha, ...e.limites, ...e.estruturais, ...e.guardaCorpo];
+}
+function segmentosDoNivel(model, level, tolerance = DEFAULT_TOLERANCE_MM) {
+  return segmentosDaEntrada(entradaDoNivel(model, level, tolerance));
 }
 var MEMORIA_DO_ARRANJO = /* @__PURE__ */ new Map();
 var MAX_MEMORIA_DO_ARRANJO = 256;
@@ -2581,33 +2758,196 @@ function assinaturaDosSegmentos(segmentos, tolerance) {
   for (const g of segmentos) s2 += `${g.a.x},${g.a.y},${g.b.x},${g.b.y};`;
   return s2;
 }
+var copiaDoAnel = (r) => r.map((p) => ({ x: p.x, y: p.y }));
 function espacosDaMemoria(m, level) {
   return {
     spaces: m.spaces.map((sp, i) => ({
       id: `spc_${level.id}_${String(i + 1).padStart(4, "0")}`,
       levelId: level.id,
-      ring: sp.ring.map((p) => ({ x: p.x, y: p.y })),
-      holes: sp.holes.map((h) => h.map((p) => ({ x: p.x, y: p.y }))),
+      ring: copiaDoAnel(sp.ring),
+      holes: sp.holes.map(copiaDoAnel),
       areaMm2: sp.areaMm2,
-      perimeterMm: sp.perimeterMm
+      perimeterMm: sp.perimeterMm,
+      ...sp.vazio ? { vazio: { ring: copiaDoAnel(sp.vazio.ring), holes: sp.vazio.holes.map(copiaDoAnel) } } : {}
     })),
     danglingVertices: m.danglingVertices.map((p) => ({ x: p.x, y: p.y }))
   };
 }
 function buildArrangement(model, level, tolerance = DEFAULT_TOLERANCE_MM) {
-  const rawSegments = segmentosDoNivel(model, level, tolerance);
+  const entrada = entradaDoNivel(model, level, tolerance);
+  const rawSegments = segmentosDaEntrada(entrada);
   if (rawSegments.length === 0) return { spaces: [], danglingVertices: [] };
-  const chave = assinaturaDosSegmentos(rawSegments, tolerance);
+  const chave = `${assinaturaDosSegmentos(rawSegments, tolerance)}#${assinaturaDosCorpos(entrada)}`;
   const lembrado = MEMORIA_DO_ARRANJO.get(chave);
   if (lembrado) return espacosDaMemoria(lembrado, level);
-  const calculado = arranjoDosSegmentos(rawSegments, level, tolerance);
-  MEMORIA_DO_ARRANJO.set(chave, {
-    spaces: calculado.spaces.map(({ id: _id, levelId: _l, ...resto }) => ({ ...resto, ring: resto.ring.map((p) => ({ x: p.x, y: p.y })), holes: resto.holes.map((h) => h.map((p) => ({ x: p.x, y: p.y }))) })),
-    danglingVertices: calculado.danglingVertices.map((p) => ({ x: p.x, y: p.y }))
-  });
+  const eixo = arranjoDosSegmentos(rawSegments, level, tolerance);
+  const espacos = ambientesPeloVazio(eixo.spaces, entrada, level, tolerance);
+  const memoria = { spaces: espacos, danglingVertices: eixo.danglingVertices };
+  MEMORIA_DO_ARRANJO.set(chave, espacosDaMemoria(memoria, level));
   if (MEMORIA_DO_ARRANJO.size > MAX_MEMORIA_DO_ARRANJO) MEMORIA_DO_ARRANJO.delete(MEMORIA_DO_ARRANJO.keys().next().value);
-  return calculado;
+  return espacosDaMemoria(memoria, level);
 }
+function assinaturaDosCorpos(e) {
+  let s2 = "";
+  for (const w of e.paredes) s2 += `${w.thicknessMm}${w.arco ? "a" : ""}${w.cortina ? "c" : ""},`;
+  for (const p of e.emLinha) s2 += `${p.espessuraMm},`;
+  for (const p of e.estruturais) s2 += `${p.espessuraMm},`;
+  for (const p of e.guardaCorpo) s2 += `${p.espessuraMm},`;
+  return s2;
+}
+function ambientesPeloVazio(eixo, e, level, tolerance) {
+  const corpos = pecasDasParedes(e.paredes);
+  for (const p of [...e.emLinha, ...e.estruturais, ...e.guardaCorpo]) {
+    const r = retanguloDoTrecho(p.a, p.b, Math.max(1, p.espessuraMm));
+    if (r) corpos.push({ poligono: r, eixo: { a: p.a, b: p.b } });
+  }
+  const semVazio = eixo.map(({ id: _id, levelId: _l, ...resto }) => resto);
+  if (corpos.length === 0) return semVazio;
+  const provas = [
+    ...corpos.map((c) => c.poligono),
+    ...e.paredes.map((w) => retanguloDoTrecho(w.a, w.b, w.thicknessMm)).filter((r) => !!r)
+  ];
+  const caixas = provas.map(caixaDe);
+  const dentroDeCorpo = (p) => provas.some((r, k) => naCaixa(caixas[k], p) && pointInPolygon(r, p));
+  const vazios = vaziosEntreOsCorpos(corpos, e.limites, level, tolerance).filter((v) => !dentroDeCorpo(interiorPoint(v.ring, v.holes)));
+  const caixasDoEixo = eixo.map((s2) => caixaDe(s2.ring));
+  const porAmbiente = /* @__PURE__ */ new Map();
+  const soltos = [];
+  vazios.forEach((v, k) => {
+    const p = interiorPoint(v.ring, v.holes);
+    let dono = -1;
+    eixo.forEach((s2, i) => {
+      if (!naCaixa(caixasDoEixo[i], p) || !pointInPolygon(s2.ring, p) || s2.holes.some((h) => pointInPolygon(h, p))) return;
+      if (dono === -1 || s2.areaMm2 < eixo[dono].areaMm2) dono = i;
+    });
+    if (dono === -1) soltos.push(k);
+    else porAmbiente.set(dono, [...porAmbiente.get(dono) ?? [], k]);
+  });
+  const saida = [];
+  semVazio.forEach((s2, i) => {
+    const meus = porAmbiente.get(i) ?? [];
+    if (meus.length === 1) saida.push({ ...s2, vazio: vazios[meus[0]] });
+    else if (meus.length === 0) saida.push(s2);
+    else soltos.push(...meus);
+  });
+  for (const k of soltos) {
+    const derivado = ambienteDerivadoDoVazio(vazios[k], corpos);
+    if (derivado) saida.push(derivado);
+  }
+  return saida.sort((a, b) => a.ring[0].x !== b.ring[0].x ? a.ring[0].x - b.ring[0].x : a.ring[0].y - b.ring[0].y);
+}
+function vaziosEntreOsCorpos(corpos, limites, level, tolerance) {
+  const silhueta = silhuetaDosPoligonos(corpos.map((c) => c.poligono));
+  const naFace = (p) => {
+    let melhor = p;
+    let dMin = Infinity;
+    for (const s2 of silhueta) {
+      const q = projecaoNoTrecho(p, s2.a, s2.b);
+      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (d < dMin) {
+        dMin = d;
+        melhor = q;
+      }
+    }
+    return dMin > 0 && dMin <= tolerance ? melhor : p;
+  };
+  const segmentos = [...silhueta, ...limites.map((l) => ({ a: naFace(l.a), b: naFace(l.b) }))];
+  return arranjoDosSegmentos(segmentos, level, tolerance).spaces.map((s2) => ({ ring: s2.ring, holes: s2.holes }));
+}
+function ambienteDerivadoDoVazio(v, corpos) {
+  const anel = anelDeEixoDoVazio(v.ring, corpos, 1);
+  if (!anel) return null;
+  const ring = canonicalizeRing(anel);
+  const holes = v.holes.map((h) => anelDeEixoDoVazio(h, corpos, -1)).filter((h) => !!h && polygonArea(h) > 1).map(canonicalizeRing);
+  const grossArea = polygonArea(ring);
+  return {
+    ring,
+    holes,
+    areaMm2: grossArea - holes.reduce((t, h) => t + polygonArea(h), 0),
+    perimeterMm: polygonPerimeter(ring),
+    vazio: v
+  };
+}
+function anelDeEixoDoVazio(anel, corpos, sinal) {
+  const caixas = corpos.map((c) => caixaDe(c.poligono));
+  const lados = [];
+  for (let i = 0; i < anel.length; i++) {
+    const p = anel[i];
+    const q = anel[(i + 1) % anel.length];
+    const L = Math.hypot(q.x - p.x, q.y - p.y);
+    if (L < 1e-9) continue;
+    const u = { x: (q.x - p.x) / L, y: (q.y - p.y) / L };
+    const fora = { x: sinal * u.y, y: -sinal * u.x };
+    const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    const sonda = { x: m.x + fora.x, y: m.y + fora.y };
+    let d = 0;
+    for (let k = 0; k < corpos.length; k++) {
+      const c = corpos[k];
+      if (!c.eixo || !naCaixa(caixas[k], sonda) || !pointInPolygon(c.poligono, sonda)) continue;
+      const ex = c.eixo.b.x - c.eixo.a.x;
+      const ey = c.eixo.b.y - c.eixo.a.y;
+      const Le = Math.hypot(ex, ey);
+      if (Le === 0) continue;
+      d = Math.abs(((m.x - c.eixo.a.x) * ey - (m.y - c.eixo.a.y) * ex) / Le);
+      break;
+    }
+    lados.push({ p, o: { x: p.x + fora.x * d, y: p.y + fora.y * d }, u, fora, d });
+  }
+  const saida = [];
+  for (let i = 0; i < lados.length; i++) {
+    const A = lados[(i + lados.length - 1) % lados.length];
+    const B = lados[i];
+    const den = A.u.x * B.u.y - A.u.y * B.u.x;
+    if (Math.abs(den) < 1e-9) {
+      const entre = Math.abs((B.o.x - A.o.x) * A.u.y - (B.o.y - A.o.y) * A.u.x);
+      if (entre < 0.01) continue;
+      saida.push({ x: B.p.x + A.fora.x * A.d, y: B.p.y + A.fora.y * A.d }, B.o);
+    } else {
+      const t = ((B.o.x - A.o.x) * B.u.y - (B.o.y - A.o.y) * B.u.x) / den;
+      saida.push({ x: A.o.x + A.u.x * t, y: A.o.y + A.u.y * t });
+    }
+  }
+  const inteiro = (x) => Math.abs(x - Math.round(x)) < 1e-6 ? Math.round(x) : x;
+  const limpo = [];
+  for (const p of saida) {
+    const r = { x: inteiro(p.x), y: inteiro(p.y) };
+    const ultimo = limpo[limpo.length - 1];
+    if (!ultimo || Math.hypot(r.x - ultimo.x, r.y - ultimo.y) >= 0.01) limpo.push(r);
+  }
+  while (limpo.length > 1 && Math.hypot(limpo[0].x - limpo[limpo.length - 1].x, limpo[0].y - limpo[limpo.length - 1].y) < 0.01) limpo.pop();
+  return limpo.length >= 3 ? limpo : null;
+}
+function retanguloDoTrecho(a, b, espessuraMm) {
+  const L = Math.hypot(b.x - a.x, b.y - a.y);
+  if (L === 0) return null;
+  const h = espessuraMm / 2;
+  const nx = -(b.y - a.y) / L * h;
+  const ny = (b.x - a.x) / L * h;
+  return [
+    { x: a.x - nx, y: a.y - ny },
+    { x: b.x - nx, y: b.y - ny },
+    { x: b.x + nx, y: b.y + ny },
+    { x: a.x + nx, y: a.y + ny }
+  ];
+}
+function projecaoNoTrecho(p, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const L2 = dx * dx + dy * dy;
+  const t = L2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2));
+  return { x: a.x + dx * t, y: a.y + dy * t };
+}
+function caixaDe(r) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of r) {
+    if (p.x < x0) x0 = p.x;
+    if (p.x > x1) x1 = p.x;
+    if (p.y < y0) y0 = p.y;
+    if (p.y > y1) y1 = p.y;
+  }
+  return { x0, y0, x1, y1 };
+}
+var naCaixa = (c, p) => p.x >= c.x0 && p.x <= c.x1 && p.y >= c.y0 && p.y <= c.y1;
 function arranjoDosSegmentos(rawSegments, level, tolerance) {
   const split = splitAtIntersections(rawSegments);
   const endpoints = split.flatMap((s2) => [s2.a, s2.b]);

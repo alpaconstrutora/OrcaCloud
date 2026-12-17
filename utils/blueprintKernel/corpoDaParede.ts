@@ -204,12 +204,42 @@ export interface TrechoDeContorno {
  * e no X os corpos se sobrepõem. Pedaço sobre aresta de outro polígono (as duas faces coincidem) sai uma vez só.
  */
 export function silhuetaDasParedes(model: BlueprintModel, levelId: ObjectId): TrechoDeContorno[] {
-  const TOL = 0.5; // mm: abaixo disto, dois pontos são o mesmo e uma linha está sobre a outra
-  const LADO = 1; // mm: distância do ponto de prova de cada lado do pedaço (> TOL)
-  const doNivel = model.walls.filter((w) => w.levelId === levelId);
-  const polis: Point[][] = [];
-  for (const c of corposDoNivel(model, levelId).values()) {
-    if (c.poligono.length >= 3 && Math.abs(polygonArea(c.poligono)) > 1) polis.push(c.poligono);
+  return silhuetaDosPoligonos(pecasDasParedes(model.walls.filter((w) => w.levelId === levelId)).map((p) => p.poligono));
+}
+
+/** Um polígono de corpo em planta e o eixo da peça dona dele (`null` no miolo de junção, que não tem eixo). */
+export interface PecaDeCorpo {
+  poligono: Point[];
+  eixo: { a: Point; b: Point } | null;
+}
+
+/** O que é parede num pavimento (`doNivel` já recortado a ele): o corpo de cada uma e o miolo de cada junção de 3+ pontas. */
+export function pecasDasParedes(doNivel: Wall[]): PecaDeCorpo[] {
+  // DESEMPENHO (17/12/2026, kernel 0.131.0: roda a cada comando, no arranjo dos vazios). A junção num ponto só
+  // enxerga parede com PONTA a até a tolerância dele ou que PASSA a até meia espessura dela (`pontasNaJuncao`,
+  // `encostoEm`); cruzar cada ponta com o pavimento inteiro custava 400 ms numa planta de 792 paredes. Cada ponto
+  // recebe só as paredes cuja caixa, alargada por esse alcance, o contém — na ordem original, então o polígono é o
+  // mesmo de antes.
+  const CELULA = 2000;
+  const grade = new Map<string, number[]>();
+  doNivel.forEach((w, i) => {
+    const r = Math.max(w.thicknessMm / 2, DEFAULT_TOLERANCE_MM) + 1;
+    for (let cx = Math.floor((Math.min(w.a.x, w.b.x) - r) / CELULA); cx <= Math.floor((Math.max(w.a.x, w.b.x) + r) / CELULA); cx++) {
+      for (let cy = Math.floor((Math.min(w.a.y, w.b.y) - r) / CELULA); cy <= Math.floor((Math.max(w.a.y, w.b.y) + r) / CELULA); cy++) {
+        const k = `${cx},${cy}`;
+        const lista = grade.get(k);
+        if (lista) lista.push(i);
+        else grade.set(k, [i]);
+      }
+    }
+  });
+  const perto = (p: Point): number[] => grade.get(`${Math.floor(p.x / CELULA)},${Math.floor(p.y / CELULA)}`) ?? [];
+  const vizinhas = (...pontos: Point[]): Wall[] => [...new Set(pontos.flatMap(perto))].sort((x, y) => x - y).map((i) => doNivel[i]);
+
+  const polis: PecaDeCorpo[] = [];
+  for (const w of doNivel) {
+    const c = corpoDaParede(vizinhas(w.a, w.b), w);
+    if (c.poligono.length >= 3 && Math.abs(polygonArea(c.poligono)) > 1) polis.push({ poligono: c.poligono, eixo: { a: w.a, b: w.b } });
   }
   const vistos = new Set<string>();
   for (const w of doNivel) {
@@ -217,16 +247,46 @@ export function silhuetaDasParedes(model: BlueprintModel, levelId: ObjectId): Tr
       const chave = `${Math.round(p.x)}|${Math.round(p.y)}`;
       if (vistos.has(chave)) continue;
       vistos.add(chave);
-      const anel = poligonoDaJuncao(doNivel, p);
-      if (anel && anel.length >= 3 && Math.abs(polygonArea(anel)) > 1) polis.push(anel);
+      const anel = poligonoDaJuncao(vizinhas(p), p);
+      if (anel && anel.length >= 3 && Math.abs(polygonArea(anel)) > 1) polis.push({ poligono: anel, eixo: null });
     }
   }
+  return polis;
+}
+
+/** O contorno da UNIÃO de polígonos quaisquer, pela regra de `silhuetaDasParedes`. */
+export function silhuetaDosPoligonos(polis: readonly Point[][]): TrechoDeContorno[] {
+  const TOL = 0.5; // mm: abaixo disto, dois pontos são o mesmo e uma linha está sobre a outra
+  const LADO = 1; // mm: distância do ponto de prova de cada lado do pedaço (> TOL)
   const caixas = polis.map((pl) => ({
     x0: Math.min(...pl.map((p) => p.x)) - LADO, x1: Math.max(...pl.map((p) => p.x)) + LADO,
     y0: Math.min(...pl.map((p) => p.y)) - LADO, y1: Math.max(...pl.map((p) => p.y)) + LADO,
   }));
+  // Grade sobre as caixas (17/12/2026): a união roda a cada comando no arranjo dos vazios, e cruzar cada aresta com
+  // todos os polígonos era O(P²). Candidatos em ordem crescente de índice — o resultado é o mesmo da varredura.
+  const CELULA = 2000;
+  const grade = new Map<string, number[]>();
+  caixas.forEach((c, k) => {
+    for (let cx = Math.floor(c.x0 / CELULA); cx <= Math.floor(c.x1 / CELULA); cx++) {
+      for (let cy = Math.floor(c.y0 / CELULA); cy <= Math.floor(c.y1 / CELULA); cy++) {
+        const chave = `${cx},${cy}`;
+        const lista = grade.get(chave);
+        if (lista) lista.push(k);
+        else grade.set(chave, [k]);
+      }
+    }
+  });
+  const candidatos = (x0: number, y0: number, x1: number, y1: number): number[] => {
+    const achados = new Set<number>();
+    for (let cx = Math.floor(x0 / CELULA); cx <= Math.floor(x1 / CELULA); cx++) {
+      for (let cy = Math.floor(y0 / CELULA); cy <= Math.floor(y1 / CELULA); cy++) {
+        for (const k of grade.get(`${cx},${cy}`) ?? []) achados.add(k);
+      }
+    }
+    return [...achados].sort((x, y) => x - y);
+  };
   const dentroDeAlguma = (p: Point) =>
-    polis.some((pl, k) => p.x >= caixas[k].x0 && p.x <= caixas[k].x1 && p.y >= caixas[k].y0 && p.y <= caixas[k].y1 && pointInPolygon(pl, p));
+    candidatos(p.x, p.y, p.x, p.y).some((k) => p.x >= caixas[k].x0 && p.x <= caixas[k].x1 && p.y >= caixas[k].y0 && p.y <= caixas[k].y1 && pointInPolygon(polis[k], p));
 
   const saida: TrechoDeContorno[] = [];
   polis.forEach((pl, i) => {
@@ -242,10 +302,11 @@ export function silhuetaDasParedes(model: BlueprintModel, levelId: ObjectId): Tr
       const cortes = [0, L];
       /** Polígonos ANTERIORES com aresta sobre esta, por intervalo — o pedaço já saiu por eles. */
       const jaDesenhado: [number, number][] = [];
-      polis.forEach((outro, j) => {
-        if (j === i) return;
+      for (const j of candidatos(Math.min(p.x, q.x), Math.min(p.y, q.y), Math.max(p.x, q.x), Math.max(p.y, q.y))) {
+        const outro = polis[j];
+        if (j === i) continue;
         const c = caixas[j];
-        if (Math.max(p.x, q.x) < c.x0 || Math.min(p.x, q.x) > c.x1 || Math.max(p.y, q.y) < c.y0 || Math.min(p.y, q.y) > c.y1) return;
+        if (Math.max(p.x, q.x) < c.x0 || Math.min(p.x, q.x) > c.x1 || Math.max(p.y, q.y) < c.y0 || Math.min(p.y, q.y) > c.y1) continue;
         for (let f = 0; f < outro.length; f++) {
           const r = outro[f];
           const s2 = outro[(f + 1) % outro.length];
@@ -262,7 +323,7 @@ export function silhuetaDasParedes(model: BlueprintModel, levelId: ObjectId): Tr
             cortes.push(aoLongo(x));
           }
         }
-      });
+      }
       const ts = cortes.filter((t) => t >= 0 && t <= L).sort((x, y) => x - y);
       let aberto: number | null = null;
       let fim = 0;

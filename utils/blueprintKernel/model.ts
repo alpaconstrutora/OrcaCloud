@@ -1098,6 +1098,14 @@ export interface Space {
    * cada rederivação — exatamente como `name`.
    */
   labelUid?: ElementUid;
+  /**
+   * O VAZIO entre os corpos (kernel 0.131.0, opção B do plano das paredes BIM, 17/12/2026): o piso de verdade, da
+   * face de uma parede à face da outra — o "room bounding" do Revit. É ele que decide QUE ambiente existe (a ponta
+   * que para na face da vizinha fecha); `ring` continua sendo o anel de EIXO (o de sempre quando o eixo já fechava,
+   * derivado do vazio quando só o vazio fecha). Derivado como o anel: recalculado na leitura, NUNCA no payload
+   * canônico. Ausente quando não há vazio (sala que os corpos cobrem inteira).
+   */
+  vazio?: { ring: Point[]; holes: Point[][] };
 }
 
 /**

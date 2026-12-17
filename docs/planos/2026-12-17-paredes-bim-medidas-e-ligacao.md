@@ -236,6 +236,20 @@ Por isso o adendo faz assim:
   - quantos ambientes passam a existir no Garden e nas 3 plantas de `referencias-dxf`.
   Mostrar ao usuário antes do merge.
 
+**Como a F2-1 ficou (implementada em 17/12/2026, diferenças em relação ao texto acima):**
+- **Anel de eixo pelo arranjo de sempre, não derivado.** 450 dos 784 anéis do Garden têm vértices colineares, nos pontos onde outra parede encosta pelo lado de fora, e nenhum anel derivado do vazio os reproduz. Por isso os dois arranjos rodam:
+  - o vazio que cai em UM ambiente de eixo herda o anel dele intacto;
+  - só o ambiente que apenas o vazio fecha (ou o de eixo que o vazio parte em dois) ganha anel derivado.
+  - Garden: 784 de 784 idênticos, `payload.spaces` idêntico. Plantas de `referencias-dxf`: 45/23/41/138 idênticos, nenhum novo.
+- **Toda ponte de hoje vira corpo:** em linha, até o pilar e do guarda-corpo, cada uma como retângulo da sua espessura. O pilar nunca é corpo, só as pontes dele, e o pilar solto continua sem furo.
+- **Vão ≤ 5 mm na face fecha**, pelo mesmo encaixe de vértices do arranjo de hoje; 10 mm não fecha.
+- **"Dentro de corpo" considera também a faixa reta de cada parede.** Duas paredes iguais sobrepostas (o grupo espelhado) deixavam frestas de 0,005 m² na mitra.
+- **`vazio.origens` passou para a F2-2**, onde é usado.
+- **Ambiente de eixo sem vazio** (lascas de 0,00–0,01 m² que os corpos cobrem, nos DXF crus) fica sem `vazio`.
+- **Desempenho:** a junção recebe só as paredes vizinhas (grade) e a união também usa grade, e os resultados são idênticos aos de antes. Com isso:
+  - Garden, 1 parede mudada: 11 → 25 ms;
+  - planta de 792 paredes: 61 → 116 ms.
+
 ### Tarefa F2-2: medidas pelo vazio (quant-1.34.0)
 
 **Arquivos:**

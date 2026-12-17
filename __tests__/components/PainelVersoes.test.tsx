@@ -71,6 +71,12 @@ vi.mock('../../services/clientService', () => ({
   clientService: { listClients: (...a: unknown[]) => listClients(...a) },
 }));
 
+// O vínculo com a topografia é buscado a cada render do painel: sem simular, o teste ia ao banco de
+// verdade e a resposta chegava depois do fim do arquivo — setState sem `window` (CI, 17/12).
+vi.mock('../../services/blueprintSnapshotTopografiaService', () => ({
+  blueprintSnapshotTopografiaService: { porEstudo: () => Promise.resolve({}) },
+}));
+
 vi.mock('../../services/blueprintService', () => ({
   listSnapshots: (...a: unknown[]) => listSnapshots(...a),
   getSnapshot: (...a: unknown[]) => getSnapshot(...a),

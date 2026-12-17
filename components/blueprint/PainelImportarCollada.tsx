@@ -4,18 +4,24 @@
  * o motivo), deixa casar cada grupo de cota com um pavimento do desenho e
  * escolher onde cai; importa num lote só. Molde dos painéis de DXF e IFC.
  *
- * O `.skp` é lido DIRETO desde 16/12/2026: o OpenSKP o converte em COLLADA
- * numa Web Worker (`utils/skpEmSegundoPlano.ts`) e o resto é o mesmo caminho do
- * .dae. Sem os nomes dos grupos — ver `utils/skpParaCollada.ts`.
+ * O `.skp` é lido DIRETO desde 16/12/2026: o OpenSKP o converte em COLLADA e o
+ * resto é o mesmo caminho do .dae. Sem os nomes dos grupos — ver
+ * `utils/skpParaCollada.ts`.
+ *
+ * EM SEGUNDO PLANO (F3, 17/12/2026): ler o arquivo, reconhecer as paredes e tirar
+ * o contorno do lote rodam numa Web Worker que guarda o arquivo enquanto o painel
+ * está aberto (`utils/reconhecimentoEmSegundoPlano.ts`). No TERRAÇO real o
+ * reconhecimento travava a tela ~19 s, e de novo a cada hipótese mudada; agora a
+ * tela diz que está reconhecendo, mantém o resultado anterior e o Importar espera.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, FileUp, Loader2 } from 'lucide-react';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { novoUid } from '../../utils/blueprintKernel';
 import { caixaDePontos, caixaDoDesenho, deslocamentoDaImportacao, type AncoragemIfc } from '../../utils/ancoragemImportacao';
 import { encostarNasFaces } from '../../utils/ifcEncostarParedes';
-import { IGNORAR_NOS_PADRAO, OPCOES_PADRAO, prepararCollada, type ColladaPreparado, type OpcoesDeReconhecimento } from '../../utils/colladaParaKernel';
-import { comandosDoLoteImportado, contornoDosTriangulos, medidasDoAnel, NOME_DE_CAMADA_DE_LOTE } from '../../utils/blueprintLoteDeLinhas';
+import { IGNORAR_NOS_PADRAO, OPCOES_PADRAO, type OpcoesDeReconhecimento } from '../../utils/colladaParaKernel';
+import { comandosDoLoteImportado, NOME_DE_CAMADA_DE_LOTE } from '../../utils/blueprintLoteDeLinhas';
 import { useEscolhaOuNulo } from '../ui/confirm';
 import { DefinirOrigemDoProjeto, OpcaoPontoDeOrigem, useOrigemDaImportacao } from './OrigemDaImportacao';
 import { decidirSobreOLote, loteDoEstudo, type DecisaoDoLote } from '../../utils/blueprintSubstituirLote';
@@ -23,7 +29,8 @@ import ContornosDoLoteImportado from './ContornosDoLoteImportado';
 import { usePreviaDasParedes, type ParedeProposta } from './usePreviaDasParedes';
 import PerguntaDoEsquadro, { grausDoEsquadro, MOTIVO_SEM_ESCOLHA_DO_ESQUADRO, type EscolhaDoEsquadro } from './PerguntaDoEsquadro';
 import { esquadrejarParedes, LIMITE_DO_ESQUADRO_GRAUS } from '../../utils/blueprintEsquadrejar';
-import { lerSkpEmSegundoPlano } from '../../utils/skpEmSegundoPlano';
+import { novaSessaoDoReconhecimento, type SessaoDoReconhecimento } from '../../utils/reconhecimentoEmSegundoPlano';
+import type { Reconhecido } from '../../utils/reconhecimentoDoCollada';
 
 interface Props {
   model: BlueprintModel;
@@ -35,27 +42,6 @@ interface Props {
   onPreviaDasParedes?: (paredes: ParedeProposta[] | null) => void;
 }
 
-/**
- * Os GRUPOS COM SUPERFÍCIE (09/12/2026): os que têm faces olhando para cima (ou para baixo, em declive inclusive)
- * somando ao menos 10 m² em planta — o chão do terreno, a laje. O topo de uma parede (6 m × 15 cm) não chega lá, e a
- * lista não vira a lista de todas as paredes.
- */
-const AREA_MINIMA_DO_GRUPO_M2 = 10;
-function gruposComSuperficie(tris: ColladaPreparado['triangulos']): { nome: string; areaM2: number }[] {
-  const area = new Map<string, number>();
-  for (const t of tris) {
-    if (!t.origem) continue;
-    const [a, b, c] = t.p;
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const n = Math.hypot(nx, ny, nz);
-    if (n === 0 || Math.abs(nz) / n < 0.2) continue;
-    area.set(t.origem, (area.get(t.origem) ?? 0) + Math.abs(nz) / 2 / 1e6);
-  }
-  return [...area].filter(([, m2]) => m2 >= AREA_MINIMA_DO_GRUPO_M2).map(([nome, areaM2]) => ({ nome, areaM2 })).sort((x, y) => y.areaM2 - x.areaM2);
-}
-
 const m2 = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 const NOVO_PAVIMENTO = 'NOVO';
 /** Nome do pavimento criado na importação: "Pavimento +2,80". */
@@ -64,8 +50,15 @@ const nomeDoNovoPavimento = (elevacaoMm: number) => `Pavimento ${elevacaoMm < 0 
 export default function PainelImportarCollada({ model, levelIdAtivo, onImportar, onPreviaDoLote, onPreviaDasParedes }: Props) {
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  // `avisos`: o que a leitura do .skp tem a dizer antes do reconhecimento (tags ocultas deixadas de fora).
-  const [texto, setTexto] = useState<{ nome: string; xml: string; avisos?: string[] } | null>(null);
+  // O arquivo aberto na sessão. `avisos`: o que a leitura do .skp tem a dizer (tags ocultas deixadas de fora).
+  const [arquivo, setArquivo] = useState<{ nome: string; avisos: string[] } | null>(null);
+  const sessao = useRef<SessaoDoReconhecimento | null>(null);
+  /** O último reconhecimento que chegou: fica na tela enquanto um novo (hipótese mudada) é calculado. */
+  const [r, setR] = useState<Reconhecido | null>(null);
+  const [aneisDoLote, setAneisDoLote] = useState<Point[][]>([]);
+  /** Pedidos em curso na sessão, por tipo: a tela diz o que está calculando e o Importar espera. */
+  const [emCurso, setEmCurso] = useState({ reconhecer: 0, contorno: 0 });
+  const ocupado = emCurso.reconhecer + emCurso.contorno > 0;
   const [opcoes, setOpcoes] = useState<OpcoesDeReconhecimento>(OPCOES_PADRAO);
   // L3 (14/12/2026): com origem do projeto, a posição nasce nela; sem, a primeira importação a define.
   const posicao = useOrigemDaImportacao(model, 'ARQUIVO');
@@ -84,54 +77,89 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
   const graus = grausDoEsquadro(escolhaDoEsquadro, limiteDoEsquadro);
   const escolher = useEscolhaOuNulo();
 
-  const preparar = useCallback(async (arquivo: File) => {
+  /** Fecha o arquivo: termina a Worker (e solta a memória dele) e volta à escolha do arquivo. */
+  const fechar = useCallback(() => {
+    sessao.current?.encerrar();
+    sessao.current = null;
+    setArquivo(null);
+    setR(null);
+    setAneisDoLote([]);
+    setEmCurso({ reconhecer: 0, contorno: 0 });
+  }, []);
+  useEffect(() => () => sessao.current?.encerrar(), []);
+
+  /**
+   * Um pedido à sessão. Conta enquanto roda; resposta de sessão já fechada é descartada, e `null` (um pedido mais novo
+   * tomou o lugar) não muda nada. Se falhar (a Worker caiu, o arquivo não se lê), volta à escolha do arquivo com o motivo.
+   */
+  const pedir = useCallback(<T,>(s: SessaoDoReconhecimento, tipo: 'reconhecer' | 'contorno', fazer: () => Promise<T | null>, usar: (v: T) => void) => {
+    setEmCurso((n) => ({ ...n, [tipo]: n[tipo] + 1 }));
+    fazer()
+      .then(
+        (v) => {
+          if (sessao.current === s && v !== null) usar(v);
+        },
+        (e: unknown) => {
+          if (sessao.current !== s) return;
+          fechar();
+          setErro(e instanceof Error ? e.message : String(e));
+        },
+      )
+      .finally(() => {
+        if (sessao.current === s) setEmCurso((n) => ({ ...n, [tipo]: Math.max(0, n[tipo] - 1) }));
+      });
+  }, [fechar]);
+
+  const preparar = useCallback(async (escolhido: File) => {
+    fechar();
     setLendo(true);
     setErro(null);
-    setTexto(null);
     setParPavimento({});
     setPapelDoGrupo({});
     setTerrenoEscolhido(0);
     setCriarLotes(false);
     setEscolhaDoEsquadro(null);
+    const s = novaSessaoDoReconhecimento();
+    sessao.current = s;
     try {
-      if (/\.skp$/i.test(arquivo.name)) {
-        const { xml, tagsOcultas } = await lerSkpEmSegundoPlano(await arquivo.arrayBuffer());
-        setTexto({ nome: arquivo.name, xml, avisos: tagsOcultas.length > 0 ? [`Tag oculta no SketchUp, deixada de fora: ${tagsOcultas.join(', ')}.`] : [] });
-        return;
-      }
-      setTexto({ nome: arquivo.name, xml: await arquivo.text() });
+      const tagsOcultas = await s.abrir(escolhido.name, await escolhido.arrayBuffer());
+      if (sessao.current !== s || tagsOcultas === null) return;
+      setArquivo({ nome: escolhido.name, avisos: tagsOcultas.length > 0 ? [`Tag oculta no SketchUp, deixada de fora: ${tagsOcultas.join(', ')}.`] : [] });
     } catch (e) {
+      if (sessao.current !== s) return;
+      fechar();
       setErro(e instanceof Error ? e.message : String(e));
     } finally {
       setLendo(false);
     }
-  }, []);
+  }, [fechar]);
 
-  const preparado = useMemo<{ r: ColladaPreparado | null; erro: string | null }>(() => {
-    if (!texto) return { r: null, erro: null };
-    try {
-      return { r: prepararCollada(texto.xml, opcoes), erro: null };
-    } catch (e) {
-      return { r: null, erro: e instanceof Error ? e.message : String(e) };
-    }
-  }, [texto, opcoes]);
-  const r = preparado.r;
+  // Reconhecer a cada hipótese mudada — na Worker; o resultado anterior fica na tela até o novo chegar.
+  useEffect(() => {
+    const s = sessao.current;
+    if (!arquivo || !s) return;
+    pedir(s, 'reconhecer', () => s.reconhecer(opcoes), setR);
+  }, [arquivo, opcoes, pedir]);
 
   // ESQUADREJAR antes do encosto (mesma ordem de `r.paredes`): o encosto religa as pontas que o giro afastou.
   const esquadro = useMemo(() => (r && graus ? esquadrejarParedes(r.paredes, graus) : null), [r, graus]);
   const encostado = useMemo(() => (r ? encostarNasFaces((esquadro?.paredes ?? r.paredes).map((p) => ({ ...p }))) : null), [r, esquadro]);
   const paredes = encostado?.paredes ?? [];
   const faltaEscolherEsquadro = paredes.length > 0 && escolhaDoEsquadro === null;
-  // LOTE PELO GRUPO (09/12/2026): o nome do grupo faz o papel do nome da camada no DXF.
-  const grupos = useMemo(() => (r ? gruposComSuperficie(r.triangulos) : []), [r]);
+  // LOTE PELO GRUPO (09/12/2026): o nome do grupo faz o papel do nome da camada no DXF. Os grupos e o contorno saem
+  // dos triângulos, que ficam na Worker (F3).
+  const grupos = r?.grupos ?? [];
   const papelDe = (nome: string): 'TERRENO' | '' => papelDoGrupo[nome] ?? (NOME_DE_CAMADA_DE_LOTE.test(nome) ? 'TERRENO' : '');
   const gruposDoLote = grupos.filter((g) => papelDe(g.nome) === 'TERRENO').map((g) => g.nome);
   const chaveDosGrupos = gruposDoLote.join('\u0000');
-  const aneisDoLote = useMemo(() => {
-    if (!r || !chaveDosGrupos) return [] as Point[][];
-    const doLote = new Set(chaveDosGrupos.split('\u0000'));
-    return contornoDosTriangulos(r.triangulos.filter((t) => t.origem && doLote.has(t.origem))).sort((x, y) => medidasDoAnel(y).areaM2 - medidasDoAnel(x).areaM2);
-  }, [r, chaveDosGrupos]);
+  useEffect(() => {
+    const s = sessao.current;
+    if (!r || !chaveDosGrupos || !s) {
+      setAneisDoLote([]);
+      return;
+    }
+    pedir(s, 'contorno', () => s.contorno(chaveDosGrupos.split('\u0000')), setAneisDoLote);
+  }, [r, chaveDosGrupos, pedir]);
   const terrenoValido = terrenoEscolhido !== null && terrenoEscolhido < aneisDoLote.length ? terrenoEscolhido : null;
   const lotesQueEntram = criarLotes ? aneisDoLote.length - (terrenoValido !== null ? 1 : 0) : 0;
   const doLoteQueEntra = levelIdAtivo ? (terrenoValido !== null ? 1 : 0) + lotesQueEntram : 0;
@@ -159,7 +187,7 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
   const pavimentoDe = (i: number, elevationMm: number) => parPavimento[i] ?? sugestaoDePavimento(elevationMm);
 
   async function importar() {
-    if (!r || paredes.length + doLoteQueEntra === 0 || faltaEscolherEsquadro) return;
+    if (!r || ocupado || paredes.length + doLoteQueEntra === 0 || faltaEscolherEsquadro) return;
     // LOTE (L1, 14/12/2026): a pergunta única, olhando o estudo inteiro, ANTES de qualquer coisa entrar (guia §14).
     // Sem provedor de escolha (painel sozinho, em teste) o lote atual fica e o do arquivo não entra.
     let decisaoDoLote: DecisaoDoLote = { substituir: false, apagarMuros: false };
@@ -215,16 +243,16 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
       comandos.push(...comandosDoLoteImportado(model, levelIdAtivo, aneisNoModelo, { terreno: terrenoValido, criarLotes, ...decisaoDoLote }));
     }
     // L3: a primeira importação define a origem do projeto.
-    comandos.push(...posicao.comandosDaOrigem({ dx, dy }, `Importação SketchUp — ${texto?.nome ?? 'arquivo .dae'}`));
+    comandos.push(...posicao.comandosDaOrigem({ dx, dy }, `Importação SketchUp — ${arquivo?.nome ?? 'arquivo .dae'}`));
     onImportar(comandos);
-    setTexto(null);
+    fechar();
   }
 
   const campo = 'w-20 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400';
 
   return (
     <div className="px-4 py-3" data-testid="painel-importar-collada">
-      {!texto && (
+      {!arquivo && (
         <>
           <p className="text-xs text-slate-500">
             Traz as paredes de um modelo do SketchUp exportado como <strong>COLLADA (.dae)</strong>: Arquivo › Exportar › Modelo 3D › COLLADA. O arquivo só tem faces; o leitor reconhece parede onde há duas faces verticais paralelas a uma distância de parede, com a altura que elas têm. Piso, laje, telhado, mobiliário, vidro e painéis finos ficam de fora, e o que foi recusado aparece com o motivo.
@@ -251,13 +279,36 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
         </>
       )}
 
-      {(erro || preparado.erro) && <p className="mt-2 text-[11px] text-red-700" data-testid="erro-collada">{erro ?? preparado.erro}</p>}
+      {erro && <p className="mt-2 text-[11px] text-red-700" data-testid="erro-collada">{erro}</p>}
 
-      {texto && r && (
+      {arquivo && !r && (
         <>
-          <h4 className="truncate text-xs font-semibold text-slate-700" title={texto.nome}>
-            {texto.nome}
+          <h4 className="truncate text-xs font-semibold text-slate-700" title={arquivo.nome}>
+            {arquivo.nome}
           </h4>
+          <p className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500" data-testid="reconhecendo-collada">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Reconhecendo as paredes… Num modelo grande leva alguns segundos; a tela segue livre.
+          </p>
+          <div className="mt-3 flex">
+            <button type="button" onClick={fechar} className="h-8 rounded-[6px] px-2.5 text-[13px] font-medium text-slate-500 transition-colors hover:text-slate-700">
+              Cancelar
+            </button>
+          </div>
+        </>
+      )}
+
+      {arquivo && r && (
+        <>
+          <h4 className="truncate text-xs font-semibold text-slate-700" title={arquivo.nome}>
+            {arquivo.nome}
+          </h4>
+          {ocupado && (
+            <p className="flex items-center gap-1.5 text-[11px] text-slate-500" data-testid="reconhecendo-collada">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              {emCurso.reconhecer > 0 ? 'Reconhecendo de novo com as hipóteses novas…' : 'Tirando o contorno do lote…'}
+            </p>
+          )}
           <p className="text-[11px] text-slate-500" data-testid="resumo-collada">
             {r.resumo.geometrias} geometria(s) · {r.resumo.instancias} instância(s) · {r.resumo.triangulos} triângulos ({r.resumo.verticais} verticais em {r.resumo.planos} planos) · unidade {r.resumo.unidadeM} m · eixo {r.resumo.upAxis}
           </p>
@@ -355,9 +406,9 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
               </ul>
             </div>
           )}
-          {(texto.avisos?.length ?? 0) + r.avisos.length > 0 && (
+          {arquivo.avisos.length + r.avisos.length > 0 && (
             <ul className="mt-1 space-y-0.5 text-[10px] text-slate-500" data-testid="avisos-collada">
-              {[...(texto.avisos ?? []), ...r.avisos].map((a) => (
+              {[...arquivo.avisos, ...r.avisos].map((a) => (
                 <li key={a}>{a}</li>
               ))}
             </ul>
@@ -413,13 +464,13 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
             <button
               type="button"
               onClick={() => void importar()}
-              disabled={paredes.length + doLoteQueEntra === 0 || (ancoragem === 'ARQUIVO' && longe) || faltaEscolherEsquadro}
-              title={faltaEscolherEsquadro ? MOTIVO_SEM_ESCOLHA_DO_ESQUADRO : ancoragem === 'ARQUIVO' && longe ? 'O desenho está longe demais da origem — escolha outra posição' : paredes.length + doLoteQueEntra === 0 ? 'Nenhuma parede nem lote reconhecido no arquivo' : undefined}
+              disabled={ocupado || paredes.length + doLoteQueEntra === 0 || (ancoragem === 'ARQUIVO' && longe) || faltaEscolherEsquadro}
+              title={ocupado ? 'Aguarde: o reconhecimento das paredes ainda está rodando' : faltaEscolherEsquadro ? MOTIVO_SEM_ESCOLHA_DO_ESQUADRO : ancoragem === 'ARQUIVO' && longe ? 'O desenho está longe demais da origem — escolha outra posição' : paredes.length + doLoteQueEntra === 0 ? 'Nenhuma parede nem lote reconhecido no arquivo' : undefined}
               className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40" data-testid="importar-collada">
               <Check className="h-3.5 w-3.5" />
               Importar {paredes.length}{doLoteQueEntra > 0 ? ` + ${doLoteQueEntra}` : ''}
             </button>
-            <button type="button" onClick={() => setTexto(null)} className="h-8 rounded-[6px] px-2.5 text-[13px] font-medium text-slate-500 transition-colors hover:text-slate-700">
+            <button type="button" onClick={fechar} className="h-8 rounded-[6px] px-2.5 text-[13px] font-medium text-slate-500 transition-colors hover:text-slate-700">
               Cancelar
             </button>
           </div>

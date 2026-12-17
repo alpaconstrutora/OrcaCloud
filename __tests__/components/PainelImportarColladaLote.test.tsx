@@ -40,7 +40,8 @@ describe('importar SketchUp · lote/terreno pelo grupo (09/12/2026)', () => {
     const { xml, model, levelId } = casaComTerreno();
     const { onImportar } = await abrir(xml, model, levelId);
     expect((screen.getByLabelText('Grupo Terreno') as HTMLSelectElement).value).toBe('TERRENO');
-    expect(screen.getByText(/600,00 m²/)).toBeTruthy();
+    // O contorno sai da Worker (F3, 17/12/2026): chega depois das paredes.
+    expect(await screen.findByText(/600,00 m²/)).toBeTruthy();
     // ESQUADREJAR (09/12/2026): o Importar espera a escolha dos ângulos; aqui, como no arquivo.
     fireEvent.click(screen.getByRole('radio', { name: 'Manter como no arquivo' }));
     fireEvent.click(screen.getByTestId('importar-collada'));
@@ -59,7 +60,7 @@ describe('importar SketchUp · lote/terreno pelo grupo (09/12/2026)', () => {
     expect(sel.value).toBe('');
     expect(screen.queryByText(/600,00 m²/)).toBeNull();
     fireEvent.change(sel, { target: { value: 'TERRENO' } });
-    expect(screen.getByText(/600,00 m²/)).toBeTruthy();
+    expect(await screen.findByText(/600,00 m²/)).toBeTruthy();
   });
 });
 

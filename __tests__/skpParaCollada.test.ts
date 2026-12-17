@@ -50,6 +50,21 @@ describe('skpParaCollada', () => {
     expect(Math.max(r.paredes[0].a.y, r.paredes[0].b.y)).toBeLessThan(1000);
   });
 
+  it('peça com tag VISÍVEL dentro de um grupo com tag oculta também fica de fora (no SketchUp, o grupo esconde tudo o que tem dentro)', () => {
+    // Caso real (TERRAÇO, 17/12/2026): árvores na tag "TREE", visível, dentro do grupo "GARDEN 1", de tag oculta — o
+    // .dae que o próprio SketchUp exporta não as traz. A malha do OpenSKP só diz a tag MAIS PRÓXIMA ("TREE").
+    const skp = create();
+    const oculta = skp.addLayer('Estudo antigo', { hidden: true });
+    const visivel = skp.addLayer('Paredes');
+    const parede = skp.addComponentDefinition('Parede', (d) => { for (const f of caixa(0, 3000, 4000, 3150, 2800)) d.addFace(f); });
+    skp.addGroup((g) => g.addInstance(parede, { layer: visivel }), { layer: oculta });
+    for (const f of caixa(0, 0, 4000, 150, 2800)) skp.addFace(f);
+
+    const r = prepararCollada(skpParaCollada(skp.toBytes()).xml);
+    expect(r.paredes).toHaveLength(1);
+    expect(Math.max(r.paredes[0].a.y, r.paredes[0].b.y)).toBeLessThan(1000);
+  });
+
   it('o que não é .skp é recusado com o motivo', () => {
     expect(() => skpParaCollada(new TextEncoder().encode('<COLLADA/>'))).toThrow(/\.skp/);
   });

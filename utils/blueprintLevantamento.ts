@@ -33,13 +33,14 @@
  * da parede. É dela que sai cada camada com composição (`utils/blueprintCamadasNoEnvio.ts`). C4b (levantamento-3): o
  * mesmo para os modelos de PISO e FORRO (uma linha por ambiente) e de REVESTIMENTO (ambiente e trecho desenhado).
  */
-import { computeQuantities, pointInPolygon, type BlueprintModel, type Point, type Quantitativos } from './blueprintKernel';
+import { computeQuantities, type BlueprintModel, type Point, type Quantitativos } from './blueprintKernel';
 import { MEDIDAS, medir, type Dimensao, type ExtrasDaGeracao, type ValorMedido } from './blueprintBudget';
 import { modeloDoPavimento } from './blueprintPranchas';
 import { situacoesDosPavimentos, situacaoDoPavimento, type SituacaoDoPavimento, type TorreDosVinculos } from './blueprintAndaresNaPlanta';
 import { unidadesDasEtiquetas, type ParteDaTorre } from './blueprintTorresDosAmbientes';
 import { contextoDasTorres, fracaoDoPavimento, torreDaPeca, type MotivoDaTorre } from './blueprintTorreDaPeca';
 import { unidadeNoPavimento } from './blueprintUnidadesDoPredio';
+import { ambienteDoPontoNoPavimento, indiceDasPecas, type PecaNoDesenho } from './blueprintOndeEstaAPeca';
 import { medidaDoModelo, pecasComModelo, ROTULO_DA_FAMILIA_NO_ENVIO, variaveisDasCamadas } from './blueprintCamadasNoEnvio';
 
 /** Muda quando a regra muda: a versão gravada com outra regra é recalculada (F1.2). */
@@ -106,59 +107,6 @@ export interface Levantamento {
   linhas: LinhaDoLevantamento[];
 }
 
-/** Onde a peça está: o pavimento e, quando há, o ambiente, a parede ou um ponto dela. */
-interface PecaNoDesenho {
-  levelId: string;
-  spaceId?: string;
-  wallId?: string;
-  ponto?: Point;
-  ehAmbiente?: true;
-}
-
-const meio = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-const media = (ps: readonly Point[]): Point | undefined =>
-  ps.length === 0 ? undefined : { x: ps.reduce((s, p) => s + p.x, 0) / ps.length, y: ps.reduce((s, p) => s + p.y, 0) / ps.length };
-
-/** Um ponto da peça, para achar o ambiente em que ela está: `at`, o meio de `a`–`b`, o centro de `pontos`/`ring`. */
-function pontoDe(x: Record<string, unknown>): Point | undefined {
-  const ehPonto = (p: unknown): p is Point => !!p && typeof (p as Point).x === 'number' && typeof (p as Point).y === 'number';
-  if (ehPonto(x.at)) return x.at;
-  if (ehPonto(x.a) && ehPonto(x.b)) return meio(x.a, x.b);
-  for (const k of ['pontos', 'ring', 'contorno'] as const) {
-    const v = x[k];
-    if (Array.isArray(v) && v.every(ehPonto)) return media(v);
-  }
-  return undefined;
-}
-
-/**
- * uid (ou id, no ambiente sem etiqueta) → onde a peça está. As listas do modelo com `uid` e `levelId` entram todas —
- * uma peça nova do kernel entra sem mexer aqui; a abertura herda o pavimento e a parede da parede dela.
- */
-function indiceDasPecas(model: BlueprintModel): Map<string, PecaNoDesenho> {
-  const out = new Map<string, PecaNoDesenho>();
-  for (const s of model.spaces) {
-    const p: PecaNoDesenho = { levelId: s.levelId, spaceId: s.id, ehAmbiente: true };
-    out.set(s.id, p);
-    if (s.labelUid) out.set(s.labelUid, p);
-  }
-  const paredes = new Map(model.walls.map((w) => [w.id, w]));
-  for (const w of model.walls) out.set(w.uid, { levelId: w.levelId, wallId: w.id, ponto: meio(w.a, w.b) });
-  for (const o of model.openings) {
-    const w = paredes.get(o.wallId);
-    if (w) out.set(o.uid, { levelId: w.levelId, wallId: w.id });
-  }
-  for (const [chave, lista] of Object.entries(model)) {
-    if (!Array.isArray(lista) || chave === 'levels' || chave === 'walls' || chave === 'openings' || chave === 'spaces') continue;
-    for (const x of lista as unknown[]) {
-      if (!x || typeof x !== 'object') continue;
-      const r = x as Record<string, unknown>;
-      if (typeof r.uid !== 'string' || typeof r.levelId !== 'string' || out.has(r.uid)) continue;
-      out.set(r.uid, { levelId: r.levelId, ponto: pontoDe(r) });
-    }
-  }
-  return out;
-}
 
 const iguais = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
 const soma = (vs: readonly ValorMedido[]) => vs.reduce((s, v) => s + v.valor, 0);
@@ -193,8 +141,7 @@ export function levantamentoDaVersao(
     if (!unidadesPorNivel.has(levelId)) unidadesPorNivel.set(levelId, unidadesDasEtiquetas(model, levelId));
     return unidadesPorNivel.get(levelId)!.get(s.labelUid) ?? null;
   };
-  const ambienteDoPonto = (levelId: string, p: Point): string | undefined =>
-    model.spaces.find((s) => s.levelId === levelId && s.ring.length >= 3 && pointInPolygon(s.ring, p) && !s.holes.some((h) => pointInPolygon(h, p)))?.id;
+  const ambienteDoPonto = (levelId: string, p: Point) => ambienteDoPontoNoPavimento(model, levelId, p);
 
   /**
    * A linha da peça; null = a peça é da OUTRA torre, desenhada no pavimento de uma torre só (17/12/2026: "A parte

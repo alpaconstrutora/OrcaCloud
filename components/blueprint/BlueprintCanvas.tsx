@@ -12683,7 +12683,8 @@ export default function BlueprintCanvas({
     // a canto com o zoom afastado; a rede e a varanda entram para não ficarem para trás sem ninguém perceber.
     if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
       e.preventDefault();
-      onSelecionar(idsDeTodasAsPecas(pecasDoLaco));
+      // O que está em meio-tom (camada atenuada, a outra torre no pavimento de uma torre só) não entra — como no laço.
+      onSelecionar(idsDeTodasAsPecas(pecasDoLaco).filter((id) => !atenuados.has(id)));
       return;
     }
 

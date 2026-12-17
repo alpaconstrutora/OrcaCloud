@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { situacoesDosPavimentos, situacaoDoPavimento, type TorreDosVinculos } from '../utils/blueprintAndaresNaPlanta';
 import { applyBatch, applyCommand, emptyModel, point, type Command } from '../utils/blueprintKernel';
-import { contextoDasTorres, torreDaPeca, torreDeCadaAmbiente, type ContextoDasTorres } from '../utils/blueprintTorreDaPeca';
+import { contextoDasTorres, idsDaOutraTorre, torreDaPeca, torreDeCadaAmbiente, type ContextoDasTorres } from '../utils/blueprintTorreDaPeca';
 import type { TorresDoPavimento } from '../utils/blueprintTorresDosAmbientes';
 
 const torre = (torreId: string, vinculos: [number, string][]): TorreDosVinculos => ({
@@ -139,5 +139,58 @@ describe('torreDeCadaAmbiente (17/12/2026, F2 — Vista › Colorir ambientes po
     expect(r.get(sala('Sala A'))?.partes).toEqual([{ torreId: 'A', fracao: 1 }]);
     expect(r.get(sala('Sala B'))?.motivo).toBe('SEM_TORRE');
     expect(r.get(corredor.id)?.motivo).toBe('SEM_TORRE');
+  });
+});
+
+describe('idsDaOutraTorre (17/12/2026, F4 — "a outra seria mostrada em cinza claro … como se fosse bloqueado")', () => {
+  const vinc = (torreId: string, andares: [number, string][]): TorreDosVinculos => torre(torreId, andares);
+  function terreoDaB() {
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const t0 = m.levels[0].id;
+    m = applyBatch(
+      m,
+      [
+        [0, 0, 9000, 0],
+        [9000, 0, 9000, 4000],
+        [9000, 4000, 0, 4000],
+        [0, 4000, 0, 0],
+        [3000, 0, 3000, 4000],
+        [6000, 0, 6000, 4000],
+      ].map(([ax, ay, bx, by]) => ({ type: 'AddWall', levelId: t0, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800 }) as Command),
+    ).model;
+    const sp = (x: number) => m.spaces.find((s) => Math.abs(s.ring.reduce((t, p) => t + p.x, 0) / s.ring.length - x) < 100)!;
+    m = applyBatch(m, [
+      { type: 'NameSpace', spaceId: sp(1500).id, name: 'Sala A' },
+      { type: 'NameSpace', spaceId: sp(4500).id, name: 'Corredor' },
+      { type: 'NameSpace', spaceId: sp(7500).id, name: 'Sala B' },
+    ]).model;
+    const lbl = (nome: string) => m.labels.find((l) => l.uid === m.spaces.find((s) => s.name === nome)!.labelUid)!.id;
+    m = applyBatch(m, [
+      { type: 'AddUnidade', numero: '101', labelIds: [lbl('Sala A')] },
+      { type: 'AddUnidade', numero: '201', labelIds: [lbl('Sala B')] },
+      { type: 'AddStructural', levelId: t0, kind: 'PILAR', pontos: [point(1500, 2000)], larguraMm: 200, profundidadeMm: 200, alturaMm: 2800, baseMm: 0 } as Command,
+    ]).model;
+    const chave = (n: string) => m.unidades!.find((u) => u.numero === n)!.uid;
+    const unidades = new Map([[chave('101'), 'A'], [chave('201'), 'B']]);
+    return { m, t0, unidades, nome: (n: string) => m.spaces.find((s) => s.name === n)!.id };
+  }
+
+  it('no pavimento da Torre B: a Sala A (101), a fachada só dela e o pilar dentro dela são da outra torre; a divisa e o resto, não', () => {
+    const { m, t0, unidades, nome } = terreoDaB();
+    const u0 = m.levels[0].uid;
+    const ids = idsDaOutraTorre(m, t0, contextoDasTorres(m, [vinc('A', []), vinc('B', [[1, u0]])], unidades));
+    const parede = (x: number) => m.walls.find((w) => w.a.x === x && w.b.x === x)!.id;
+    expect(ids.has(nome('Sala A'))).toBe(true);
+    expect(ids.has(parede(0))).toBe(true);
+    expect(ids.has(m.structures.find((e) => e.kind === 'PILAR')!.id)).toBe(true);
+    expect(ids.has(parede(3000))).toBe(false); // divisa: metade de cada
+    expect(ids.has(nome('Corredor'))).toBe(false);
+    expect(ids.has(nome('Sala B'))).toBe(false);
+    expect(ids.has(parede(9000))).toBe(false);
+  });
+
+  it('pavimento sem torre (ou de duas): nada fica bloqueado', () => {
+    const { m, t0, unidades } = terreoDaB();
+    expect(idsDaOutraTorre(m, t0, contextoDasTorres(m, [], unidades)).size).toBe(0);
   });
 });

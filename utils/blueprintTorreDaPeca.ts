@@ -27,6 +27,7 @@
  * (`torreDeCadaAmbiente`, 17/12/2026).
  */
 import type { BlueprintModel, ObjectId } from './blueprintKernel';
+import { ambienteDoPontoNoPavimento, indiceDasPecas } from './blueprintOndeEstaAPeca';
 import { situacaoDoPavimento, situacoesDosPavimentos, type SituacaoDoPavimento, type TorreDosVinculos } from './blueprintAndaresNaPlanta';
 import {
   torresDoPavimentoDoModelo,
@@ -138,6 +139,32 @@ export function torreDeCadaAmbiente(model: BlueprintModel, ctx: ContextoDasTorre
       const unidade = s.labelUid ? (unidades.get(s.labelUid) ?? null) : null;
       out.set(s.id, torreDaPeca({ levelUid: l.uid, unidade, spaceId: s.id }, ctx));
     }
+  }
+  return out;
+}
+
+/**
+ * As peças da OUTRA torre no pavimento ligado a UMA torre (17/12/2026, pedido: *"ao selecionar Torre A - Pavimento 1
+ * … a torre B pavimento 1 ficaria de uma cor diferente … cinza claro … como se fosse bloqueado"*): as que não têm nada
+ * deste pavimento (`fracaoDoPavimento` 0). A planta as mostra em meio-tom e não as deixa selecionar — para editar, abre-se
+ * o pavimento da torre delas. A parede da divisa (metade de cada) fica normal. Pavimento sem torre ou de duas: nada.
+ */
+export function idsDaOutraTorre(model: BlueprintModel, levelId: string, ctx: ContextoDasTorres): Set<string> {
+  const out = new Set<string>();
+  const nivel = model.levels.find((l) => l.id === levelId);
+  if (!nivel) return out;
+  const sit = ctx.situacaoDoPavimento(nivel.uid);
+  if (sit.tipo !== 'TORRE') return out;
+  const unidades = unidadesDasEtiquetas(model, levelId);
+  const vistas = new Set<string>();
+  for (const peca of indiceDasPecas(model).values()) {
+    if (peca.levelId !== levelId || vistas.has(peca.id)) continue;
+    vistas.add(peca.id);
+    const spaceId = peca.spaceId ?? (peca.ponto && !peca.wallId ? ambienteDoPontoNoPavimento(model, levelId, peca.ponto) : undefined);
+    const etiqueta = peca.ehAmbiente ? model.spaces.find((s) => s.id === peca.spaceId)?.labelUid : undefined;
+    const unidade = etiqueta ? (unidades.get(etiqueta) ?? null) : null;
+    const t = torreDaPeca({ levelUid: nivel.uid, unidade, spaceId: spaceId ?? null, wallId: peca.wallId ?? null }, ctx);
+    if (fracaoDoPavimento(t, sit) <= 0) out.add(peca.id);
   }
   return out;
 }

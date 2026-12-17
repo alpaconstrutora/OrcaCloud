@@ -838,7 +838,7 @@ import PainelMuroSelecionado from './PainelMuroSelecionado';
 import PainelAnotacaoSelecionada from './PainelAnotacaoSelecionada';
 import MenuVista from './MenuVista';
 import { coresDaVista, type ModoDeCor, type TorresParaCor } from '../../utils/blueprintPaletas';
-import { contextoDasTorres, torreDeCadaAmbiente } from '../../utils/blueprintTorreDaPeca';
+import { contextoDasTorres, idsDaOutraTorre, torreDeCadaAmbiente } from '../../utils/blueprintTorreDaPeca';
 import { TEMPLATES_DE_FABRICA, type ConfiguracaoDeVista, type Estilo3d, type EstiloDaPlanta, type TemplateDeVista } from '../../utils/blueprintTemplatesDeVista';
 import { pisosHumanizados, resumirPisos, vegetacaoSimbolica } from '../../utils/blueprintHumanizada';
 import { blueprintViewTemplateService } from '../../services/blueprintViewTemplateService';
@@ -10268,10 +10268,16 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   // TORRE (17/12/2026): torres coladas numa planta só (Garden) — a torre de cada ambiente pelo mesmo contexto do
   // levantamento (unidade ligada, pavimento de uma torre só, escolha na tela de Ambientes). Só lido no modo TORRE.
   const torresDoVinculado = empreendimentoDosAmbientes?.torres;
+  const contextoDasTorresDaPlanta = useMemo(
+    () =>
+      torresDoVinculado && torresDoVinculado.length >= 2
+        ? contextoDasTorres(editor.model, andaresNaPlanta.torres ?? [], torresDasUnidadesDoEmpreendimento(torresDoVinculado))
+        : null,
+    [torresDoVinculado, andaresNaPlanta.torres, editor.model],
+  );
   const torresParaCor = useMemo((): TorresParaCor | null => {
-    if (modoDaCor !== 'TORRE' || !torresDoVinculado || torresDoVinculado.length < 2) return null;
-    const ctx = contextoDasTorres(editor.model, andaresNaPlanta.torres ?? [], torresDasUnidadesDoEmpreendimento(torresDoVinculado));
-    const porAmbiente = torreDeCadaAmbiente(editor.model, ctx);
+    if (modoDaCor !== 'TORRE' || !torresDoVinculado || !contextoDasTorresDaPlanta) return null;
+    const porAmbiente = torreDeCadaAmbiente(editor.model, contextoDasTorresDaPlanta);
     return {
       lista: torresDoVinculado.map((t) => ({ id: t.id, nome: t.name })),
       torreDe: (spaceId) => {
@@ -10279,7 +10285,26 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         return t && t.partes.length === 1 ? t.partes[0].torreId : null;
       },
     };
-  }, [modoDaCor, torresDoVinculado, andaresNaPlanta.torres, editor.model]);
+  }, [modoDaCor, torresDoVinculado, contextoDasTorresDaPlanta, editor.model]);
+  /**
+   * A OUTRA TORRE no pavimento de uma torre só (17/12/2026): torres coladas desenhadas juntas — a parte da outra torre
+   * fica em meio-tom e travada (o canvas não deixa clicar, laçar nem Ctrl+A no que está em `atenuados`). Para editá-la,
+   * abre-se o pavimento da torre dela. Soma-se ao meio-tom das camadas.
+   */
+  const idsDaOutraTorreNoPavimento = useMemo(
+    () => (contextoDasTorresDaPlanta && levelId ? idsDaOutraTorre(editor.model, levelId, contextoDasTorresDaPlanta) : null),
+    [contextoDasTorresDaPlanta, levelId, editor.model],
+  );
+  const atenuadosDaPlanta = useMemo(
+    () => (idsDaOutraTorreNoPavimento?.size ? new Set([...idsDasCamadas.atenuados, ...idsDaOutraTorreNoPavimento]) : idsDasCamadas.atenuados),
+    [idsDasCamadas.atenuados, idsDaOutraTorreNoPavimento],
+  );
+  // O que ficou travado sai da seleção (ex.: a torre do ambiente mudou na tela Ambientes).
+  useEffect(() => {
+    if (!idsDaOutraTorreNoPavimento?.size || !editor.selectedIds.some((id) => idsDaOutraTorreNoPavimento.has(id))) return;
+    editor.setSelectedIds(editor.selectedIds.filter((id) => !idsDaOutraTorreNoPavimento.has(id)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só quando o conjunto travado muda
+  }, [idsDaOutraTorreNoPavimento]);
   const coresDoDesenho = useMemo(
     () => coresDaVista(editor.model, modoDaCor, levelId, usosDoAmbiente.catalogo, torresParaCor),
     [editor.model, modoDaCor, levelId, usosDoAmbiente.catalogo, torresParaCor],
@@ -14117,7 +14142,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       }
       extrasChave={extrasDoRelevoNo3dChave}
       ocultos={ocultosNo3d}
-      atenuados={idsDasCamadas.atenuados}
+      atenuados={atenuadosDaPlanta}
       terrenoEmMeioTom={camadas.TERRENO === 'ATENUADA'}
       coresPorUid={coresPorUid.size > 0 ? coresPorUid : undefined}
       // A MESMA seleção do canvas 2D, e o mesmo `selecionar`: escolher
@@ -15438,7 +15463,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               fundo: fundoNaTela,
               // A mesma visibilidade da planta: camada oculta some, atenuada fica em meio-tom (16/12/2026).
               ocultos: ocultosNoCanvas,
-              atenuados: idsDasCamadas.atenuados,
+              atenuados: atenuadosDaPlanta,
               terrenoEmMeioTom: camadas.TERRENO === 'ATENUADA',
             }}
           />
@@ -19551,7 +19576,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   regiao={tarefaAberta === 'gerar-paredes' || tarefaAberta === 'importar-dxf' ? regiao : null}
                   pecasPrevistas={pecasPrevistas}
                   ocultos={ocultosNoCanvas}
-                  atenuados={idsDasCamadas.atenuados}
+                  atenuados={atenuadosDaPlanta}
                   terrenoEmMeioTom={camadas.TERRENO === 'ATENUADA'}
                   onRegiaoDefinida={(r) => {
                     // VISTA DEPENDENTE (P2.17): o arraste armado pelo botão cria (ou

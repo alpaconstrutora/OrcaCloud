@@ -75,7 +75,7 @@ describe('C4c — laje e cobertura com modelo', () => {
   });
 
   it('o levantamento traz uma medida por modelo, no nível PAVIMENTO', () => {
-    expect(lev.versao).toBe('levantamento-4');
+    expect(lev.versao).toBe('levantamento-5');
     const l = lev.linhas.find((x) => x.medida === medidaDoModelo('ESTRUTURA', 'Laje 12'))!;
     expect(l).toMatchObject({ ref: laje.uid, ambiente: null, pavimento: m.levels[0].uid });
     expect(l.variaveis).toMatchObject({ camadas: 2, camada1: 'I-MANTA', camada1Mm: 5, camada2: 'I-CONC', camada2Mm: 120 });

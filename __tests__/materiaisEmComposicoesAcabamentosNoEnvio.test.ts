@@ -58,7 +58,7 @@ describe('C4b — piso, forro e revestimento do ambiente', () => {
   const lev = levantamentoDaVersao(m, quant, { torres: [], torreDaUnidade: new Map() });
 
   it('o levantamento traz uma medida por modelo, uma linha por ambiente, no nível AMBIENTE', () => {
-    expect(lev.versao).toBe('levantamento-4');
+    expect(lev.versao).toBe('levantamento-5');
     const piso = lev.linhas.filter((l) => l.medida === medidaDoModelo('PISO', 'Piso porcelanato'));
     expect(piso).toHaveLength(1);
     expect(piso[0]).toMatchObject({ ref: labelUid, ambiente: labelUid });

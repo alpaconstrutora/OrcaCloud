@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: 'd274a3908137d816920653746b778b6dd25de8f4b6aa11da1e32ba15453f3852',
+    hash: '5314bb5df73ed077f77bac9f1207cc554834bb885966dd308a7743d4db472265',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: '336a7a38d375859730b23a06b622458018a87a572ba5290c70b71591a18099fd',
+    hash: 'db90451f339835405d7476137027caa5c2a75f7770f191452b8893d26b650c07',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: 'ff9ac462c5784d31d3367c1628716fe0f6a3e033ce1dc6edb49ec9125d7c4f7b',
+    hash: '73c3ab02ec17af814305fba988697e051f819889db49e08a766fd6f522864ea4',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: 'd7a29dfdfb0faca6783948b60c562b07f2ef5ad5df09f718a01fbff3c34c0fbd',
+    hash: 'a9213dab8041acee6b367669da222c498d63b2b5acd867180555d03b80d1b4a0',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: 'ac8a82f100af73d6f7a4a8b458a1b44453b2ae60f5a3910f34e5a1485b59f4ec',
+    hash: '99f0e540b093d5272a1201d81ee9221a1b3ba24f0cea389bd5fde6b2e2e7814c',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '67ee283ac75783b782d0e2c648514cf02fa6f78b8a2bf01f037f21831f20fac8',
+    hash: 'ce7d062fed8c11aaa0a9ed4e28b18468f8469132a4ce5ae3d5323c4cb8d8789c',
   },
 };
 
@@ -1056,6 +1056,11 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
  *   0.127.0 → 0.128.0 (16/12/2026): escada de piso ACABADO a piso acabado (camadas do piso do ambiente) e patamar real
  *   (`comPatamares`, `patamarMm`), omitidos quando ausentes. Nenhum dos seis casos tem escada. Mesma prova: com a string
  *   em 0.127.0, goldens, marcos e plantaApi passaram (7 arquivos, 23 testes); depois, só hash.
+ *   0.130.0 → 0.131.0 (17/12/2026): ambiente pelo VAZIO entre os corpos (F2-1 do plano das paredes BIM) — a ponta que
+ *   para na face da vizinha fecha; quem já fechava pelo eixo fica com o anel de sempre, e o vazio (`Space.vazio`) não
+ *   vai ao payload. Os seis casos fecham todos pelo eixo. Mesma prova, ANTES de tocar num hash: com a string em
+ *   0.130.0, goldens e os marcos da casa e do prédio passaram byte a byte (6 arquivos, 19 testes) e o plantaApi só
+ *   acusou o bundle (já em 0.131.0); depois, só hash. O mesmo vale para o Garden real: 784 de 784 ambientes idênticos.
  */
 describe('kernel geométrico · golden files', () => {
   it.each(Object.entries(CASES))('%s mantém o payload canônico', (_name, expected) => {

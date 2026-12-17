@@ -63,7 +63,7 @@ export type { DegrauDaEscada, FatiaDaEscada, FuroDaEscada, LanceDaEscada, Medida
 
 export { mitraDaPonta, poligonoDaJuncao, pontasNaJuncao } from './juncoes';
 // Corpo da parede recortado nas junções — a base das medidas (17/12/2026).
-export { corpoDaParede, corposDoNivel, faceDaCamadaMm, silhuetaDasParedes, type CorpoDaParede, type TrechoDeContorno } from './corpoDaParede';
+export { corpoDaParede, corposDoNivel, faceDaCamadaMm, pecasDasParedes, silhuetaDasParedes, silhuetaDosPoligonos, type CorpoDaParede, type PecaDeCorpo, type TrechoDeContorno } from './corpoDaParede';
 export type { MitraDaPonta, PontaNaJuncao } from './juncoes';
 
 export { buildArrangement, contornoExternoDoNivel, recomputeSpaces, vertexDegrees, encostosSemJuncao, cantosEncostados, pontasSoltasDoNivel, juntasParalelasSemCanto, extensoesAteEncontrar, paredeQueContinuaNaPonta, MAX_EXTENSAO_MM } from './arrangement';

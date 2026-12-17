@@ -966,7 +966,7 @@
  * extintores e iluminação de emergência, que contavam "o próximo da lista ordenada" e pegavam o pavimento de mesma cota
  * (o de referência da massa no subsolo do prédio; o da outra torre). Desenho sem pavimentos na mesma cota: idêntico.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.130.0';
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.131.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

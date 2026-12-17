@@ -32,10 +32,10 @@ const gravar = (m: BlueprintModel, t: string, trechos: { a: Point; b: Point }[])
   applyBatch(m, trechos.map((s): Command => ({ type: 'AddBoundary', levelId: t, a: s.a, b: s.b, kind: 'DIVISA' }))).model;
 
 describe('trechosDoSeparador', () => {
-  it('⚠️ o separador de FACE a FACE, como foi gravado, não divide (o defeito)', () => {
+  it('o separador de FACE a FACE, como foi gravado, já divide (vazios, kernel 0.131.0 — era o defeito de 08/12)', () => {
     const { m, t } = emL();
     expect(ambientes(m, t)).toBe(1);
-    expect(ambientes(gravar(m, t, [{ a: { x: 2100, y: 5000 }, b: { x: 5900, y: 5000 } }]), t)).toBe(1);
+    expect(ambientes(gravar(m, t, [{ a: { x: 2100, y: 5000 }, b: { x: 5900, y: 5000 } }]), t)).toBe(2);
   });
 
   it('traço transversal: cada ponta na face prolonga RETO até o eixo — um trecho só, e divide', () => {
@@ -68,7 +68,8 @@ describe('trechosDoSeparador', () => {
     const { m, t } = emL();
     const velho = [{ a: { x: 2100, y: 2925 }, b: { x: 5900, y: 2925 } }];
     const comVelho = gravar(m, t, velho);
-    expect(ambientes(comVelho, t)).toBe(1);
+    // Desde o kernel 0.131.0 (vazios entre os corpos) o separador antigo, de face a face, já divide sozinho.
+    expect(ambientes(comVelho, t)).toBe(2);
     const r = trechosDoSeparador(m.walls, { x: 2100, y: 2925 }, { x: 5900, y: 2925 });
     expect(r).toContainEqual({ a: { x: 2100, y: 2925 }, b: { x: 6000, y: 2925 } });
     expect(r).toContainEqual({ a: { x: 2100, y: 2925 }, b: { x: 2000, y: 3000 } });

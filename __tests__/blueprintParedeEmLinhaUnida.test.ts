@@ -70,7 +70,9 @@ describe('parede em linha de espessura diferente, encostada ponta com ponta', ()
   it('mesma espessura deslocada de lado (DXF desencontrado) não une: a fina não cabe na grossa — é a junta paralela', () => {
     const m = divisoria([2000, 0, 2000, 1500, 150], [2025, 1500, 2025, 3000, 150]);
     expect(soltas(m)).toEqual(['2000,1500', '2025,1500']);
-    expect(m.spaces).toHaveLength(1);
+    // As pontas seguem soltas pelo eixo, mas os CORPOS se sobrepõem 125 mm: o vazio entre eles já divide (kernel
+    // 0.131.0). Era 1 ambiente pelo eixo.
+    expect(m.spaces).toHaveLength(2);
   });
 
   it('a fina saindo da largura da grossa (desalinho de 6 cm, mais que meia diferença) não une', () => {

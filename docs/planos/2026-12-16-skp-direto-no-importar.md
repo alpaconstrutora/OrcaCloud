@@ -137,6 +137,8 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
   repositório externo e público: só com o OK do usuário).
 - **Nomes de grupo perdidos com `.skp`** ("ignorar móvel/instalação pelo nome" e o lote pelo nome do grupo não
   valem para `.skp`; valem para `.dae`) → F2, só se pedido.
+- `emendarColineares` (a emenda de vãos livres, compartilhada com o importador DXF) compara cada parede com todas:
+  12 mil paredes sintéticas = 1,3 s; no TERRAÇO real, ~30 ms. Só pesa com milhares de paredes; não mexido.
 - **`.skp` acima de ~160 MB derruba a aba** (F5: avisado antes de ler). Ler de fato exigiria o OpenSKP usar menos
   memória, ou ler fora da aba — nenhum dos dois está ao alcance deste plano.
 - Fora deste plano: `__tests__/sindicoPortalDocumentosEdital.test.ts` falha só no Windows (procura `\n` e o

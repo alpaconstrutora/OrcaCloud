@@ -19217,7 +19217,6 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         <ResumoDaAfericao
           linha={fundo.linha}
           underlay={fundo.underlay}
-          onDeclararMmPorPixel={(mm) => void fundo.declararMmPorPixel(mm)}
         />
       )}
       {fundo.erro && (
@@ -19899,6 +19898,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 // e as formas devem acompanhar. `declararEscala` pivota no mesmo
                 // ponto de referência da aferição anterior, então o traçado fica.
                 onDeclararEscala: (n) => void fundo.declararEscala(n),
+                onDeclararMmPorPixel: (mm) => void fundo.declararMmPorPixel(mm),
                 onRemover: (id) =>
                   void fundo.remover(id).then((ok) => {
                     if (ok) setPranchasSalvas((e) => esquecerPrancha(sanearEstadosDasPranchas(e), id));

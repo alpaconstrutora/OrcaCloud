@@ -31,6 +31,7 @@ import { BotaoDaLinha } from './PainelCamadas';
 import { usePersistedState } from '../ui/TableUtils';
 import { gruposDosPavimentos, nomeNaTorre, type GrupoDePavimentos } from '../../utils/blueprintPavimentosPorTorre';
 import type { UnderlayRow } from '../../services/blueprintUnderlayService';
+import { escalaVeioDoArquivo } from '../../utils/blueprintUnderlay';
 import {
   agruparPranchasPorPavimento,
   alternarMeioTomDaPrancha,
@@ -221,6 +222,8 @@ export interface FundoDosPavimentos {
   onAferir: () => void;
   /** Escala DECLARADA (1:N) da prancha da tela — só PDF. */
   onDeclararEscala: (denominador: number) => void;
+  /** Milímetro por pixel da prancha da tela — só a que veio de DXF (rasterizada pelo app, escala exata). */
+  onDeclararMmPorPixel: (mmPorPixel: number) => void;
   /** Já confirmado pelo painel. */
   onRemover: (id: string) => void;
   /** Leva a prancha (e as medições traçadas nela) para outro pavimento — 13/12/2026. */
@@ -272,6 +275,9 @@ function LinhaDaPrancha({
   onRemover: () => void;
 }) {
   const [escala, setEscala] = useState('');
+  /** Rascunho do mm/px — aplicado no Enter, como a escala declarada. */
+  const [mmPx, setMmPx] = useState('');
+  const doDxf = escalaVeioDoArquivo(p);
   const nome = p.nome || p.nome_arquivo;
   const estado = estadoDaPrancha(fundo.estados, p.id);
   const oculta = estado === 'OCULTA';
@@ -403,6 +409,39 @@ function LinhaDaPrancha({
               </span>
             )}
   
+            {/* MM POR PIXEL DA PRANCHA DE DXF (16/12/2026): vinha numa faixa verde de 3 linhas, fixa, sobre o
+                desenho. O fundo de DXF é rasterizado do vetor — não há "1:100" a declarar; o único ajuste é quanto
+                vale um pixel (arquivo em centímetro lido como milímetro, por exemplo). TEXTO, não `number`: em
+                português se digita "1,8636", e `type=number` descarta a vírgula. */}
+            {doDxf && (
+              <span
+                className="inline-flex items-center gap-1 text-[11px] text-slate-600"
+                title={motivoDaEscala ?? 'Escala exata, vinda do arquivo: o desenho foi rasterizado pelo próprio app. Se a medida saiu errada (centímetro lido como milímetro), corrija quanto vale um pixel. Enter aplica.'}
+              >
+                mm/px
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder={p.mm_por_pixel.toFixed(3).replace('.', ',')}
+                  value={mmPx}
+                  disabled={!!motivoDaEscala}
+                  onChange={(e) => setMmPx(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    const n = Number(mmPx.replace(',', '.'));
+                    if (n > 0) {
+                      fundo.onDeclararMmPorPixel(n);
+                      setMmPx('');
+                    }
+                  }}
+                  aria-label={`Milímetros por pixel de ${nome}`}
+                  title={motivoDaEscala ?? undefined}
+                  className="h-7 w-20 rounded-[6px] border border-gray-300 bg-white px-1 text-xs text-gray-900 enabled:hover:border-gray-400 disabled:cursor-not-allowed disabled:bg-gray-50"
+                />
+                <span className="text-emerald-700">exata</span>
+              </span>
+            )}
+
             <span className="inline-flex" title={motivoDeAferir ?? undefined}>
               <button
                 type="button"

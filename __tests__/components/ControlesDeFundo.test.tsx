@@ -188,25 +188,10 @@ describe('ResumoDaAfericao · fundo vindo do arquivo', () => {
     expect(screen.queryByText(/1:110/)).toBeNull();
   });
 
-  it('diz que a escala é exata e de onde ela veio', () => {
-    render(<ResumoDaAfericao linha={linha(DO_DXF)} underlay={U} />);
-    const bloco = screen.getByTestId('fundo-do-arquivo');
-    expect(bloco).toHaveTextContent('exata, vinda do arquivo');
-    expect(bloco).toHaveTextContent('18,636 mm por pixel');
-    expect(bloco).toHaveTextContent('sem clique e sem papel para distorcer');
-    // E explica por que não há "1:100" a declarar.
-    expect(bloco).toHaveTextContent('escala de impressão é coisa de papel');
-  });
-
-  it('o ajuste oferecido é o mm por pixel, aplicado no Enter', async () => {
-    const user = userEvent.setup();
-    const onDeclararMmPorPixel = vi.fn();
-    render(<ResumoDaAfericao linha={linha(DO_DXF)} underlay={U} onDeclararMmPorPixel={onDeclararMmPorPixel} />);
-    const campo = screen.getByLabelText(/Milímetros por pixel/i);
-    await user.type(campo, '1,8636');
-    await user.keyboard('{Enter}');
-    // Vírgula aceita: é como se digita número em português.
-    expect(onDeclararMmPorPixel).toHaveBeenCalledWith(1.8636);
+  it('fundo de DXF: nenhuma faixa sobre o desenho (16/12/2026 — o mm por pixel foi para a linha da prancha)', () => {
+    const { container } = render(<ResumoDaAfericao linha={linha(DO_DXF)} underlay={U} />);
+    expect(screen.queryByTestId('fundo-do-arquivo')).toBeNull();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('o fundo de PDF continua no caminho antigo, com o aviso e a escala 1:N', () => {

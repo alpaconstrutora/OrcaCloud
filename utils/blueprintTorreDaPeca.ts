@@ -14,10 +14,14 @@
  *   1. UNIDADE    a peça está numa unidade ligada ao Empreendimento (`blueprint_unidade_chave` → torre) — antes do
  *                 pavimento desde 16/12/2026 (Garden: pavimento ligado só à Torre B com a 101–104 da Torre A;
  *                 pedido: "A fonte deve ser empreendimento");
- *   2. PAVIMENTO  o pavimento é de uma torre só (`andares_na_planta`);
- *   3. AMBIENTE   a peça está num ambiente: a torre dele (da unidade ou escolhida — nada de palpite, 17/12/2026);
- *   4. PAREDE     a peça é (ou está numa) parede: a torre dos ambientes dos dois lados — entre torres, a DIVISA;
+ *   2. AMBIENTE   a peça está num ambiente: a torre dele (da unidade, escolhida ou — no pavimento de UMA torre — a do
+ *                 pavimento; nada de palpite, 17/12/2026);
+ *   3. PAREDE     a peça é (ou está numa) parede: a torre dos ambientes dos dois lados — entre torres, a DIVISA;
+ *   4. PAVIMENTO  o pavimento é de uma torre só (`andares_na_planta`) e a peça não está em ambiente nem em parede;
  *   5. SEM_TORRE  nada disso: o levantamento a mostra como "Sem torre".
+ *
+ * 17/12/2026: no pavimento de UMA torre, a peça de OUTRA torre (desenhada junto — torres coladas) é dela, não do
+ * pavimento: `fracaoDoPavimento` diz quanto fica nele (o levantamento deixa de fora o resto).
  *
  * Puro. O contexto sai de `contextoDasTorres` — o mesmo para o levantamento e para Vista › Colorir ambientes por › Torre
  * (`torreDeCadaAmbiente`, 17/12/2026).
@@ -67,21 +71,30 @@ export function torreDaPeca(peca: PecaParaTorre, ctx: ContextoDasTorres): TorreD
   const daUnidade = peca.unidade ? ctx.torreDaUnidade(peca.unidade) : null;
   if (daUnidade) return { partes: [{ torreId: daUnidade, fracao: 1 }], motivo: 'UNIDADE' };
 
-  // 2. Pavimento de uma torre só.
   const sit = ctx.situacaoDoPavimento(peca.levelUid);
-  if (sit.tipo === 'TORRE') return { partes: [{ torreId: sit.torreId, fracao: 1 }], motivo: 'PAVIMENTO' };
-
   const doPavimento = ctx.torresDoPavimento(peca.levelUid);
-  // 3. O ambiente.
+  // 2. O ambiente (no pavimento de uma torre só, o sem unidade nem escolha já vem com a torre dele).
   const amb = peca.spaceId ? doPavimento?.ambientes.get(peca.spaceId) : undefined;
-  if (amb && amb.motivo !== 'SEM_TORRE') return { partes: amb.partes, motivo: amb.motivo === 'UNIDADE' ? 'UNIDADE' : amb.motivo };
+  if (amb && amb.motivo !== 'SEM_TORRE') return { partes: amb.partes, motivo: amb.motivo };
 
-  // 4. A parede.
+  // 3. A parede.
   const par = peca.wallId ? doPavimento?.paredes.get(peca.wallId) : undefined;
   if (par && par.motivo !== 'SEM_TORRE') return { partes: par.partes, motivo: par.motivo };
 
+  // 4. Pavimento de uma torre só (a peça fora de ambiente e de parede).
+  if (sit.tipo === 'TORRE') return { partes: [{ torreId: sit.torreId, fracao: 1 }], motivo: 'PAVIMENTO' };
+
   // 5.
   return SEM;
+}
+
+/**
+ * Quanto da peça é do pavimento (17/12/2026): no pavimento ligado a UMA torre, a fração dessa torre — 0 = a peça é da
+ * OUTRA torre (desenhada junto, "bloqueada": fora do levantamento dele); ½ = a parede da divisa. Nos outros, 1.
+ */
+export function fracaoDoPavimento(t: TorreDaPeca, sit: SituacaoDoPavimento): number {
+  if (sit.tipo !== 'TORRE') return 1;
+  return t.partes.filter((p) => p.torreId === sit.torreId).reduce((s, p) => s + p.fracao, 0);
 }
 
 /**
@@ -106,7 +119,9 @@ export function contextoDasTorres(
       if (torres.length === 0) return null;
       if (!porPavimento.has(uid)) {
         const l = nivelPorUid.get(uid);
-        porPavimento.set(uid, l ? torresDoPavimentoDoModelo(model, l.id, daUnidade, (e) => escolhida.get(e) ?? null) : null);
+        const sit = situacaoDoPavimento(situacoes, uid);
+        const doPavimento = sit.tipo === 'TORRE' ? sit.torreId : null;
+        porPavimento.set(uid, l ? torresDoPavimentoDoModelo(model, l.id, daUnidade, (e) => escolhida.get(e) ?? null, doPavimento) : null);
       }
       return porPavimento.get(uid) ?? null;
     },

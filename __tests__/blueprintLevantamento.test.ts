@@ -152,17 +152,30 @@ describe('levantamentoDaVersao — o nível mais fino de cada medida', () => {
 });
 
 describe('levantamentoDaVersao — os vínculos com o Empreendimento', () => {
-  it('pavimento de uma torre só (ligado aos andares): o que é de unidade ligada fica com a torre DELA; o resto, com a do pavimento', () => {
-    // 16/12/2026 (Garden: pavimento ligado só à Torre B com a 101–104 da Torre A): "A fonte deve ser empreendimento".
+  it('pavimento de uma torre só: a parte da OUTRA torre fica de fora; a parede da divisa entra pela metade', () => {
+    // 17/12/2026: "Torre A · Pavimento 1 e Torre B · Pavimento 1 continuam separados … A parte bloqueada fica de fora."
+    // O Térreo ligado só à Torre A, com a Sala B (201, Torre B) desenhada nele: a Sala B é da Torre B — fica no pavimento DELA.
     const l = levantamentoDaVersao(m, quant, { ...VINCULOS, torres: [torre('A', 'Torre A', [[1, uid(t0)]]), torre('B', 'Torre B')] });
     const doTerreo = l.linhas.filter((x) => x.pavimento === uid(t0));
     expect(doTerreo.length).toBeGreaterThan(0);
-    const daUnidade = doTerreo.filter((x) => x.unidade && VINCULOS.torreDaUnidade.get(x.unidade));
-    expect(daUnidade.some((x) => x.torres[0]?.torreId === 'B')).toBe(true);
-    expect(daUnidade.every((x) => x.motivoDaTorre === 'UNIDADE' && x.torres.length === 1 && x.torres[0].torreId === VINCULOS.torreDaUnidade.get(x.unidade!))).toBe(true);
-    const doResto = doTerreo.filter((x) => !daUnidade.includes(x));
-    expect(doResto.length).toBeGreaterThan(0);
-    expect(doResto.every((x) => x.torres.length === 1 && x.torres[0].torreId === 'A' && x.motivoDaTorre === 'PAVIMENTO')).toBe(true);
+    // Nada da Torre B no pavimento da A: nem a Sala B, nem o que está dentro dela.
+    expect(doTerreo.every((x) => x.torres.length === 1 && x.torres[0].torreId === 'A' && x.torres[0].fracao === 1)).toBe(true);
+    const chave201 = [...VINCULOS.torreDaUnidade.entries()].filter(([, t]) => t === 'B').map(([c]) => c);
+    expect(doTerreo.some((x) => x.unidade && chave201.includes(x.unidade))).toBe(false);
+    expect(doTerreo.some((x) => x.ambiente && x.rotulo === 'Sala B')).toBe(false);
+    // A Sala A e o pilar dentro dela: Torre A, inteiros.
+    expect(doTerreo.some((x) => x.ambiente && x.rotulo === 'Sala A' && x.motivoDaTorre === 'UNIDADE')).toBe(true);
+    // A parede do meio (Sala A | Sala B): metade no pavimento da A.
+    const meio = m.walls.find((w) => w.levelId === t0 && w.a.x === 4000 && w.b.x === 4000)!;
+    const inteiro = lev.linhas.filter((x) => x.ref === meio.uid && x.pavimento === uid(t0));
+    const metade = doTerreo.filter((x) => x.ref === meio.uid);
+    expect(metade.length).toBeGreaterThan(0);
+    for (const x of metade) expect(x.valor).toBeCloseTo(inteiro.find((y) => y.medida === x.medida)!.valor / 2, 6);
+    // O total de cada medida é o que ficou nas linhas (cada nível continua somando o Global).
+    for (const d of l.medidas.filter((x) => x.nivel !== 'GLOBAL')) {
+      const soma = l.linhas.filter((x) => x.medida === d.medida).reduce((t, x) => t + x.valor, 0);
+      expect(d.total, d.medida).toBeCloseTo(soma, 5);
+    }
     expect(l.pavimentos.find((p) => p.uid === uid(t0))!.situacao).toMatchObject({ tipo: 'TORRE', torreId: 'A' });
   });
 

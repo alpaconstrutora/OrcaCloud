@@ -38,12 +38,12 @@ import { MEDIDAS, medir, type Dimensao, type ExtrasDaGeracao, type ValorMedido }
 import { modeloDoPavimento } from './blueprintPranchas';
 import { situacoesDosPavimentos, situacaoDoPavimento, type SituacaoDoPavimento, type TorreDosVinculos } from './blueprintAndaresNaPlanta';
 import { unidadesDasEtiquetas, type ParteDaTorre } from './blueprintTorresDosAmbientes';
-import { contextoDasTorres, torreDaPeca, type MotivoDaTorre } from './blueprintTorreDaPeca';
+import { contextoDasTorres, fracaoDoPavimento, torreDaPeca, type MotivoDaTorre } from './blueprintTorreDaPeca';
 import { unidadeNoPavimento } from './blueprintUnidadesDoPredio';
 import { medidaDoModelo, pecasComModelo, ROTULO_DA_FAMILIA_NO_ENVIO, variaveisDasCamadas } from './blueprintCamadasNoEnvio';
 
 /** Muda quando a regra muda: a versão gravada com outra regra é recalculada (F1.2). */
-export const VERSAO_DO_LEVANTAMENTO = 'levantamento-4';
+export const VERSAO_DO_LEVANTAMENTO = 'levantamento-5';
 
 export type NivelDoLevantamento = 'GLOBAL' | 'TORRE' | 'PAVIMENTO' | 'UNIDADE' | 'AMBIENTE';
 export const NIVEIS_DO_LEVANTAMENTO: readonly NivelDoLevantamento[] = ['GLOBAL', 'TORRE', 'PAVIMENTO', 'UNIDADE', 'AMBIENTE'];
@@ -196,21 +196,28 @@ export function levantamentoDaVersao(
   const ambienteDoPonto = (levelId: string, p: Point): string | undefined =>
     model.spaces.find((s) => s.levelId === levelId && s.ring.length >= 3 && pointInPolygon(s.ring, p) && !s.holes.some((h) => pointInPolygon(h, p)))?.id;
 
-  const linhaDoElemento = (medida: string, v: ValorMedido, peca: PecaNoDesenho): LinhaDoLevantamento => {
+  /**
+   * A linha da peça; null = a peça é da OUTRA torre, desenhada no pavimento de uma torre só (17/12/2026: "A parte
+   * bloqueada fica de fora" — ela entra no pavimento da torre dela). A parede da divisa entra pela metade.
+   */
+  const linhaDoElemento = (medida: string, v: ValorMedido, peca: PecaNoDesenho): LinhaDoLevantamento | null => {
     const nivel = nivelPorId.get(peca.levelId);
     const levelUid = nivel?.uid ?? null;
     const spaceId = peca.spaceId ?? (peca.ponto && !peca.wallId ? ambienteDoPonto(peca.levelId, peca.ponto) : undefined);
     const unidade = peca.ehAmbiente && peca.spaceId ? unidadeDoAmbiente(peca.levelId, peca.spaceId) : null;
     const torre = levelUid ? torreDaPeca({ levelUid, unidade, spaceId: spaceId ?? null, wallId: peca.wallId ?? null }, ctx) : { partes: [], motivo: 'SEM_TORRE' as const };
+    const sit = levelUid ? situacaoDoPavimento(situacoes, levelUid) : null;
+    const fracao = sit ? fracaoDoPavimento(torre, sit) : 1;
+    if (fracao <= 0) return null;
     return {
       medida,
       ref: v.ref,
       rotulo: v.rotulo,
-      valor: r6(v.valor),
+      valor: r6(v.valor * fracao),
       formula: v.formula ?? null,
       variaveis: v.variaveis,
       pavimento: levelUid,
-      torres: torre.partes,
+      torres: sit?.tipo === 'TORRE' ? [{ torreId: sit.torreId, fracao: 1 }] : torre.partes,
       motivoDaTorre: torre.motivo,
       unidade,
       ambiente: peca.ehAmbiente ? v.ref : null,
@@ -255,10 +262,16 @@ export function levantamentoDaVersao(
     }
 
     if (valores.every((v) => indice.has(v.ref))) {
-      const daMedida = valores.map((v) => linhaDoElemento(def.id, v, indice.get(v.ref)!));
+      const daMedida = valores.map((v) => linhaDoElemento(def.id, v, indice.get(v.ref)!)).filter((l): l is LinhaDoLevantamento => l !== null);
       linhas.push(...daMedida);
       const ambiente = daMedida.every((l) => l.ambiente !== null);
-      medidas.push({ ...resumo, nivel: ambiente ? 'AMBIENTE' : 'PAVIMENTO', motivo: ambiente ? null : 'A peça não é de um ambiente só: chega ao pavimento e à torre.' });
+      // O total é o que ficou nas linhas: a parte da outra torre fica no pavimento dela (cada nível soma o Global).
+      medidas.push({
+        ...resumo,
+        total: r6(daMedida.reduce((t, l) => t + l.valor, 0)),
+        nivel: ambiente ? 'AMBIENTE' : 'PAVIMENTO',
+        motivo: ambiente ? null : 'A peça não é de um ambiente só: chega ao pavimento e à torre.',
+      });
       continue;
     }
 
@@ -326,6 +339,7 @@ export function levantamentoDaVersao(
       },
       peca,
     );
+    if (!linha) continue; // da outra torre (17/12/2026): fica no pavimento dela
     const atual = porModelo.get(medida) ?? { rotulo: `${ROTULO_DA_FAMILIA_NO_ENVIO[p.familia]} · ${p.modelo}`, linhas: [] };
     atual.linhas.push({ ...linha, ref: p.ref });
     porModelo.set(medida, atual);

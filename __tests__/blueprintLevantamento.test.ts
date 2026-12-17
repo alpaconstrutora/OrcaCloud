@@ -152,11 +152,17 @@ describe('levantamentoDaVersao — o nível mais fino de cada medida', () => {
 });
 
 describe('levantamentoDaVersao — os vínculos com o Empreendimento', () => {
-  it('pavimento de uma torre só (ligado aos andares): tudo dele é dessa torre, até o agregado', () => {
+  it('pavimento de uma torre só (ligado aos andares): o que é de unidade ligada fica com a torre DELA; o resto, com a do pavimento', () => {
+    // 16/12/2026 (Garden: pavimento ligado só à Torre B com a 101–104 da Torre A): "A fonte deve ser empreendimento".
     const l = levantamentoDaVersao(m, quant, { ...VINCULOS, torres: [torre('A', 'Torre A', [[1, uid(t0)]]), torre('B', 'Torre B')] });
     const doTerreo = l.linhas.filter((x) => x.pavimento === uid(t0));
     expect(doTerreo.length).toBeGreaterThan(0);
-    expect(doTerreo.every((x) => x.torres.length === 1 && x.torres[0].torreId === 'A' && x.motivoDaTorre === 'PAVIMENTO')).toBe(true);
+    const daUnidade = doTerreo.filter((x) => x.unidade && VINCULOS.torreDaUnidade.get(x.unidade));
+    expect(daUnidade.some((x) => x.torres[0]?.torreId === 'B')).toBe(true);
+    expect(daUnidade.every((x) => x.motivoDaTorre === 'UNIDADE' && x.torres.length === 1 && x.torres[0].torreId === VINCULOS.torreDaUnidade.get(x.unidade!))).toBe(true);
+    const doResto = doTerreo.filter((x) => !daUnidade.includes(x));
+    expect(doResto.length).toBeGreaterThan(0);
+    expect(doResto.every((x) => x.torres.length === 1 && x.torres[0].torreId === 'A' && x.motivoDaTorre === 'PAVIMENTO')).toBe(true);
     expect(l.pavimentos.find((p) => p.uid === uid(t0))!.situacao).toMatchObject({ tipo: 'TORRE', torreId: 'A' });
   });
 

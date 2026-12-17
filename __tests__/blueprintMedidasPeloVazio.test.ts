@@ -76,7 +76,7 @@ const somaDosRodapes = (m: BlueprintModel, s: Space) =>
 
 describe('medidas pelo vazio (quant-1.34.0)', () => {
   it('versão nova do quantitativo', () => {
-    expect(POLITICA_PADRAO.version).toBe('quant-1.34.0');
+    expect(POLITICA_PADRAO.version).toBe('quant-1.35.0');
   });
 
   it('sala fechada: área útil e de piso 3,85 × 2,85 = 10,9725 m²; rodapé 13,4 − 0,8 da porta = 12,6 m', () => {

@@ -31,6 +31,8 @@ import {
   trechosDoMuro,
   furosDaEscada,
   furosDoNucleo,
+  furosDosAmbientesSemPiso,
+  vaosDosAmbientesSemPisoNoPiso,
   medirAgua,
   pavimentosDoNucleo,
   pointInPolygon,
@@ -1560,7 +1562,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
     const out: { geom: THREE.BufferGeometry; y: number }[] = [];
     for (const level of niveis) {
       for (const anel of contornoExternoDoNivel(model, level)) {
-        const geom = geometriaDaLaje(anel, vaosDaEscadaNoPiso(model, level.id, anel));
+        const geom = geometriaDaLaje(anel, [...vaosDaEscadaNoPiso(model, level.id, anel), ...vaosDosAmbientesSemPisoNoPiso(model, level.id, anel)]);
         if (geom) out.push({ geom, y: level.elevationMm * S });
       }
     }
@@ -1584,6 +1586,12 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
     }
     // NÚCLEO VERTICAL (E2.4): shaft e elevador furam a laje como a escada.
     for (const f of furosDoNucleo(model)) {
+      const lista = porLaje.get(f.structuralId) ?? [];
+      lista.push(f.contorno);
+      porLaje.set(f.structuralId, lista);
+    }
+    // AMBIENTE VAZIO (0.132.0): o buraco não tem a laje do piso dele.
+    for (const f of furosDosAmbientesSemPiso(model)) {
       const lista = porLaje.get(f.structuralId) ?? [];
       lista.push(f.contorno);
       porLaje.set(f.structuralId, lista);

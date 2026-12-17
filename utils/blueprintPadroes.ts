@@ -170,3 +170,18 @@ export function linhasDoPadrao(
   }
   return out;
 }
+
+/**
+ * O X do AMBIENTE VAZIO (buraco — shaft, poço; kernel 0.132.0): as duas diagonais da caixa do contorno, de canto a
+ * canto, recortadas por ele — a marca de vazio do desenho técnico.
+ */
+export function linhasDoVazio(anel: readonly Point[], furos: readonly (readonly Point[])[] = []): Segmento[] {
+  if (anel.length < 3) return [];
+  const xs = anel.map((p) => p.x);
+  const ys = anel.map((p) => p.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return [
+    ...recortarSegmento({ x: x0, y: y0 }, { x: x1, y: y1 }, anel as Point[], furos as Point[][]),
+    ...recortarSegmento({ x: x0, y: y1 }, { x: x1, y: y0 }, anel as Point[], furos as Point[][]),
+  ];
+}

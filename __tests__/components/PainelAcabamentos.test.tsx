@@ -58,6 +58,16 @@ describe('PainelAcabamentos · piso, forro e paredes', () => {
     expect(onAplicar).toHaveBeenCalledWith('s1', expect.objectContaining({ rodape: null, parede: COMPLETO.parede, modeloDoPiso: 'Porcelanato' }));
   });
 
+  it('ambiente vazio (sem piso, 17/12/2026): sem os campos de piso, forro e rodapé — diz por quê; as paredes seguem', () => {
+    montar([ambiente('s1', 'Shaft', { parede: COMPLETO.parede, rodape: null }, { semPiso: true })]);
+    expect(screen.queryByLabelText('Preset de piso para Shaft')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Preset de forro para Shaft')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Rodapé de Shaft')).not.toBeInTheDocument();
+    expect(screen.getByTestId('acabamento-vazio')).toHaveTextContent('Ambiente vazio');
+    expect(screen.getByTestId('acabamento-vazio')).toHaveTextContent('tela Ambientes');
+    expect(screen.queryByTestId('aplicar-aos-iguais')).not.toBeInTheDocument();
+  });
+
   it('remover o piso leva junto o nome do modelo do piso', async () => {
     const { onAplicar, user } = montar([ambiente('s1', 'Banho', COMPLETO)]);
     await user.click(screen.getByRole('button', { name: 'remover piso' }));

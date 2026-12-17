@@ -4071,6 +4071,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             s,
             editor.model.walls.filter((w) => w.levelId === s.levelId),
           ),
+          // VAZIO — SEM PISO (kernel 0.132.0): a área dele sai da útil na tela Ambientes.
+          ...(etiquetaDoAmbiente(s, editor.model.labels)?.semPiso ? { semPiso: true } : {}),
         }));
     },
     [editor.model.spaces, editor.model.walls, editor.model.guardaCorpos, editor.model.labels, editor.model.terminais, levelId],
@@ -4218,6 +4220,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         acabamentos: acabamentosDoAmbiente(editor.model, s),
         // Revestimento (13/12/2026): quantos trechos o ambiente já tem — com eles, "Gerar trechos" desliga.
         trechosDeRevestimento: s.labelUid ? (editor.model.revestimentos ?? []).filter((r) => r.spaceUid === s.labelUid).length : 0,
+        ...(a.semPiso ? { semPiso: true } : {}),
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

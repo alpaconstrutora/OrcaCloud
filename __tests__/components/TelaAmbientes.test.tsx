@@ -271,7 +271,7 @@ describe('TelaAmbientes', () => {
     await user.click(screen.getByRole('button', { name: 'Editar em lote' }));
     const aplicar = screen.getByRole('button', { name: 'Aplicar' });
     expect(aplicar).toBeDisabled();
-    expect(aplicar.closest('[title]')).toHaveAttribute('title', 'Escolha a unidade ou o uso para aplicar');
+    expect(aplicar.closest('[title]')).toHaveAttribute('title', 'Escolha a unidade, o uso ou o piso para aplicar');
   });
 
   it('erro do kernel no lote aparece acima da tabela e a gaveta continua aberta', async () => {

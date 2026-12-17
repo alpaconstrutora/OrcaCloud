@@ -48,6 +48,8 @@ export interface AmbienteComAcabamento {
   acabamentos?: AcabamentosDoAmbiente;
   /** Trechos de revestimento já no desenho para este ambiente (13/12/2026) — com eles, "Gerar trechos" desliga. */
   trechosDeRevestimento?: number;
+  /** Ambiente vazio — buraco (kernel 0.132.0): sem piso, forro nem rodapé; só as paredes. */
+  semPiso?: boolean;
 }
 
 interface Props {
@@ -281,7 +283,13 @@ function EditorDoAmbiente({ ambiente: a, alturaRodapePoliticaMm, iguais, selecio
         <strong>{a.rotulo}</strong> · {resumirAcabamentos(ac, alturaRodapePoliticaMm)}
       </p>
 
+      {a.semPiso && (
+        <p data-testid="acabamento-vazio" className="rounded-[6px] border border-slate-200 bg-white p-2 text-slate-700">
+          Ambiente vazio (buraco): sem piso, forro nem rodapé. Para declarar, tire a marca de vazio na tela Ambientes.
+        </p>
+      )}
       {/* ── PISO ─────────────────────────────────────────────────────────── */}
+      {!a.semPiso && (<>
       <section className="rounded-[6px] border border-slate-200 bg-white p-2">
         <div className="flex flex-wrap items-center gap-2">
           <h5 className="font-semibold text-slate-700">Piso</h5>
@@ -359,6 +367,7 @@ function EditorDoAmbiente({ ambiente: a, alturaRodapePoliticaMm, iguais, selecio
         </div>
       </section>
 
+      </>)}
       {/* ── PAREDES (revestimento, 13/12/2026) ───────────────────────────── */}
       <section className="rounded-[6px] border border-slate-200 bg-white p-2" data-testid="revestimento-do-ambiente">
         <div className="flex flex-wrap items-center gap-2">
@@ -419,6 +428,7 @@ function EditorDoAmbiente({ ambiente: a, alturaRodapePoliticaMm, iguais, selecio
       </section>
 
       {/* ── RODAPÉ ───────────────────────────────────────────────────────── */}
+      {!a.semPiso && (
       <section className="rounded-[6px] border border-slate-200 bg-white p-2">
         <div className="flex flex-wrap items-center gap-2">
           <h5 className="font-semibold text-slate-700">Rodapé</h5>
@@ -446,7 +456,10 @@ function EditorDoAmbiente({ ambiente: a, alturaRodapePoliticaMm, iguais, selecio
           )}
         </div>
       </section>
+      )}
 
+      {/* O vazio não copia: levaria o "sem rodapé" dele aos outros. */}
+      {!a.semPiso && (
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={!ac || iguais.length === 0} onClick={() => onAplicarEmVarios(iguais)} data-testid="aplicar-aos-iguais" className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-blue-300 bg-blue-50 px-2 text-xs font-medium text-blue-800 hover:bg-blue-100 disabled:opacity-50" title="Copia piso, forro, rodapé e paredes deste ambiente para os outros do mesmo tipo de ambiente (NBR 5410) neste pavimento">
           Aplicar aos {iguais.length} do mesmo tipo{a.tipoDeAmbiente ? ` (${ROTULO_TIPO[a.tipoDeAmbiente]})` : ''}
@@ -465,6 +478,7 @@ function EditorDoAmbiente({ ambiente: a, alturaRodapePoliticaMm, iguais, selecio
           <Trash2 className="h-3 w-3" /> Limpar
         </button>
       </div>
+      )}
     </div>
   );
 }

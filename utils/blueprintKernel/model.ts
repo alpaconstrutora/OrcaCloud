@@ -1366,7 +1366,16 @@ export function assinaturaDosAcabamentos(a: AcabamentosDoAmbiente | undefined): 
 /** Os acabamentos que o AMBIENTE herda da etiqueta que o nomeia. */
 export function acabamentosDoAmbiente(model: BlueprintModel, space: Space): AcabamentosDoAmbiente | undefined {
   if (!space.labelUid) return undefined;
-  return (model.labels ?? []).find((l) => l.uid === space.labelUid)?.acabamentos;
+  const etiqueta = (model.labels ?? []).find((l) => l.uid === space.labelUid);
+  if (!etiqueta?.semPiso) return etiqueta?.acabamentos;
+  // VAZIO (0.132.0): sem piso, forro nem rodapé — nem o derivado da política (`rodape: null` = "não tem"). O
+  // revestimento das paredes do buraco fica: a parede existe.
+  return { ...(etiqueta.acabamentos?.parede ? { parede: etiqueta.acabamentos.parede } : {}), rodape: null };
+}
+
+/** Os campos de acabamento que o ambiente vazio não tem — os que ligar `semPiso` apaga da etiqueta. */
+export function acabamentosSemOPiso(a: AcabamentosDoAmbiente | undefined): AcabamentosDoAmbiente | undefined {
+  return a?.parede ? { parede: a.parede } : undefined;
 }
 
 /**
@@ -1493,6 +1502,13 @@ export interface SpaceLabel {
   departamento?: string | null;
   /** Classificação NBR 12721 (0.100.0). Ver `ClassificacaoNbr12721`. Omitida no canônico quando ausente. */
   nbr12721?: ClassificacaoNbr12721;
+  /**
+   * VAZIO — SEM PISO (0.132.0, 17/12/2026): o ambiente é um buraco (shaft, poço, pé-direito duplo). Continua ambiente,
+   * com a área (o usuário precisa dela), mas sem piso, forro nem rodapé (`acabamentosDoAmbiente`), com a área à parte
+   * da útil (`areaVazioM2`) e furando a laje do piso dele (`furosDosAmbientesSemPiso`). Só `true`; ausente = com piso.
+   * Omitido no canônico quando ausente.
+   */
+  semPiso?: true;
 }
 
 /**
@@ -6674,6 +6690,8 @@ export function assertModelInvariants(model: BlueprintModel): void {
         throw new KernelError('BAD_SPACE_KIND', `Etiqueta ${l.id}: id do uso da organização inválido`);
       }
     }
+    // VAZIO (0.132.0): só `true` (ausente = com piso).
+    if (l.semPiso !== undefined && l.semPiso !== true) throw new KernelError('BAD_SPACE_KIND', `Etiqueta ${l.id}: semPiso só pode ser true`);
     // DEPARTAMENTO (P2.22): quando declarado, texto aparado, não vazio, até o limite.
     if (l.departamento != null) {
       if (typeof l.departamento !== 'string' || l.departamento.trim() !== l.departamento || l.departamento.length === 0 || l.departamento.length > MAX_CHARS_DO_DEPARTAMENTO) {

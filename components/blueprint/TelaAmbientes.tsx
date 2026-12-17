@@ -16,7 +16,7 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, Combine, DoorClosed, DoorOpen, Grid3x3, Home, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Redo2, Scissors, Settings2, Shapes, Spline, SquarePlus, Tag, Trash2, Undo2 } from 'lucide-react';
+import { Building2, Combine, DoorClosed, DoorOpen, Grid3x3, Home, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Redo2, Scissors, Settings2, Shapes, Spline, SquareDashed, SquarePlus, Tag, Trash2, Undo2 } from 'lucide-react';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
 import { areasComParedesDoPavimento, dentroDoAmbiente } from '../../utils/blueprintUnidades';
@@ -36,6 +36,7 @@ import { comandosDasUnidades, type LinhaParaTrazer } from '../../utils/blueprint
 import {
   AREA_PEQUENA_M2,
   comandosDeUnidade,
+  comandosDoPiso,
   comandosParaExcluirUso,
   comandosDeUso,
   COR_A_CLASSIFICAR,
@@ -252,6 +253,9 @@ const NAO_ALTERAR = '__manter__';
 const NOVA = '__nova__';
 /** Torre em Editar em lote (F0.4): vazio = apaga a escolha — sem torre, ou a do pavimento no de uma torre só (17/12/2026). */
 const TORRE_SEM = '';
+/** Piso em Editar em lote (17/12/2026): o ambiente vazio (buraco) não tem. */
+const COM_PISO = 'com-piso';
+const SEM_PISO = 'sem-piso';
 const SEM_UNIDADE = 'Área comum / sem unidade';
 const A_CLASSIFICAR = ROTULO_A_CLASSIFICAR;
 
@@ -477,7 +481,9 @@ export default function TelaAmbientes({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const classificados = useMemo(() => linhas.filter(classificado).length, [linhas, catalogo]);
   const pequenos = useMemo(() => linhas.filter((l) => l.areaM2 < AREA_PEQUENA_M2).length, [linhas]);
-  const areaTotal = useMemo(() => linhas.reduce((s, l) => s + l.areaM2, 0), [linhas]);
+  // VAZIO — SEM PISO (17/12/2026): a área do buraco fica à parte da útil (decisão do usuário).
+  const areaTotal = useMemo(() => linhas.reduce((s, l) => s + (l.semPiso ? 0 : l.areaM2), 0), [linhas]);
+  const areaVazios = useMemo(() => linhas.reduce((s, l) => s + (l.semPiso ? l.areaM2 : 0), 0), [linhas]);
   // ÁREA TOTAL (07/12/2026, "crie mais um somatório chamado área total levando em conta as áreas das paredes e soleiras"): o
   // contorno do pavimento pela face EXTERNA das paredes — a mesma área construída do painel lateral (`areaConstruidaMm2`).
   // A da linha de cada unidade é a privativa dela neste pavimento; a da área comum, o resto (as duas fecham a total).
@@ -589,6 +595,11 @@ export default function TelaAmbientes({
         <span className="truncate text-sm font-normal text-gray-700" title={l.rotulo}>
           {l.rotulo}
         </span>
+        {l.semPiso && (
+          <span data-testid={`vazio-${l.id}`} title="Vazio (sem piso): a área fica à parte da útil" className="shrink-0 rounded-[4px] bg-gray-100 px-1.5 text-xs font-medium text-gray-700">
+            vazio
+          </span>
+        )}
         <NaCelula>
           <button
             type="button"
@@ -820,6 +831,15 @@ export default function TelaAmbientes({
   };
 
   /** Tira nome, uso e unidade (volta a "a classificar"); o cômodo isolado pode levar as paredes. */
+  /** VAZIO — SEM PISO (17/12/2026): todos os marcados já vazios → o botão tira a marca; senão, marca. */
+  const marcadas = linhas.filter((l) => selecionados.has(l.id));
+  const todosVazios = marcadas.length > 0 && marcadas.every((l) => l.semPiso);
+  const motivoDoVazio = motivoDaEdicao ?? (selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : null);
+  const alternarVazio = () => {
+    const cmds = comandosDoPiso(linhas, selecionados, !todosVazios);
+    if (cmds.length > 0) aplicar(() => onRunBatch(cmds));
+  };
+
   const excluirAmbientes = async () => {
     const ids = [...selecionados];
     const plano = exclusao;
@@ -1122,6 +1142,7 @@ export default function TelaAmbientes({
     `${linhas.length} ${linhas.length === 1 ? 'ambiente' : 'ambientes'}`,
     `${classificados} de ${linhas.length} classificados`,
     `${m2(areaTotal)} m² úteis`,
+    areaVazios > 0 ? `${m2(areaVazios)} m² de vazios` : null,
     areaComParedes > 0 ? `${m2(areaComParedes)} m² total` : null,
     pequenos > 0 ? `${pequenos} ${pequenos === 1 ? 'pequeno' : 'pequenos'} (< ${AREA_PEQUENA_M2} m²)` : null,
     torresNaTela && contagemDasTorres.semTorre > 0 ? `${contagemDasTorres.semTorre} sem torre` : null,
@@ -1177,12 +1198,19 @@ export default function TelaAmbientes({
                     {classificados} de {linhas.length} classificados
                   </span>{' '}
                   · <strong className="font-medium text-gray-800">{m2(areaTotal)} m²</strong>{' '}
-                  <span title="Soma das áreas úteis, medidas pela face interna">úteis</span>
+                  <span title="Soma das áreas úteis, medidas pela face interna — sem os vazios">úteis</span>
+                  {areaVazios > 0 && (
+                    <>
+                      {' · '}
+                      <strong className="font-medium text-gray-800">{m2(areaVazios)} m²</strong>{' '}
+                      <span title="Soma das áreas dos ambientes vazios (shaft, poço): sem piso, à parte da útil">de vazios</span>
+                    </>
+                  )}
                   {areaComParedes > 0 && (
                     <>
                       {' · '}
                       <strong className="font-medium text-gray-800">{m2(areaComParedes)} m²</strong>{' '}
-                      <span title={`Área útil mais paredes e soleiras (${m2(Math.max(0, areaComParedes - areaTotal))} m²): o contorno do pavimento, medido pela face externa das paredes`}>total</span>
+                      <span title={`Área útil mais vazios, paredes e soleiras (${m2(Math.max(0, areaComParedes - areaTotal))} m²): o contorno do pavimento, medido pela face externa das paredes`}>total</span>
                     </>
                   )}
                   {pequenos > 0 && (
@@ -1274,6 +1302,15 @@ export default function TelaAmbientes({
             <BotaoDoRibbon icone={SquarePlus} rotulo="Criar" nome="Criar ambiente" ativo={ferramenta === 'CRIAR'} disabled={motivoDoCriar != null} ajuda={motivoDoCriar ?? 'Trace na planta o cômodo novo — de paredes ou só de separadores · Esc sai'} onClick={() => usarFerramenta('CRIAR')} />
             <BotaoDoRibbon icone={Spline} rotulo="Separadores" nome="Ajustar separadores" ativo={ferramenta === 'AJUSTAR'} disabled={motivoDoAjustar != null} ajuda={motivoDoAjustar ?? 'Selecione um separador na planta para mover a ponta, deslocar ou apagar · Esc sai'} onClick={() => usarFerramenta('AJUSTAR')} />
             <BotaoDoRibbon icone={Trash2} rotulo="Excluir" nome="Excluir ambiente" perigo disabled={motivoDoExcluir != null} ajuda={motivoDoExcluir ?? 'Tira nome, uso e unidade dos marcados'} onClick={excluirAmbientes} />
+            <BotaoDoRibbon
+              icone={SquareDashed}
+              rotulo="Vazio"
+              nome={todosVazios ? 'Tirar a marca de vazio' : 'Marcar como vazio (sem piso)'}
+              ativo={todosVazios}
+              disabled={motivoDoVazio != null}
+              ajuda={motivoDoVazio ?? (todosVazios ? 'Os marcados voltam a ter piso' : 'Buraco — shaft, poço, pé-direito duplo: o ambiente fica (com a área, à parte da útil), sem piso, forro nem rodapé, e a laje do piso dele é furada')}
+              onClick={alternarVazio}
+            />
             <BotaoDoRibbon icone={DoorClosed} rotulo="Excluir vão" ativo={ferramenta === 'VAO'} disabled={motivoDoExcluirVao != null} ajuda={motivoDoExcluirVao ?? 'Clique no vão livre na planta: só o vão sai, a parede fica · Esc sai'} onClick={() => usarFerramenta('VAO')} />
           </GrupoDoRibbon>
           <GrupoDoRibbon rotulo="Unidades">
@@ -1509,7 +1546,7 @@ export default function TelaAmbientes({
               title: 'Agrupar os ambientes',
               // Pedido de 07/12/2026: quantos ambientes e a soma da área na linha da unidade (exceção ao
               // "total só onde há dinheiro" do guia §6.12 — aqui a área É o dado que a tela confere).
-              valor: (l) => l.areaM2,
+              valor: (l) => (l.semPiso ? 0 : l.areaM2),
               formatarTotal: (n) => `${m2(n)} m² úteis`,
               tituloTotal: 'Soma das áreas úteis dos ambientes do grupo, medidas pela face interna',
               // A área com paredes e soleiras (07/12/2026) — só agrupando por unidade; não é soma das linhas.
@@ -1550,7 +1587,7 @@ export default function TelaAmbientes({
                 case 'torre':
                   return celulaDaTorre(l);
                 case 'area':
-                  return <span className={`text-sm font-normal ${l.areaM2 < AREA_PEQUENA_M2 ? 'text-amber-800' : 'text-gray-700'}`}>{m2(l.areaM2)}</span>;
+                  return <span className={`text-sm font-normal ${!l.semPiso && l.areaM2 < AREA_PEQUENA_M2 ? 'text-amber-800' : 'text-gray-700'}`}>{m2(l.areaM2)}</span>;
                 default:
                   return null;
               }
@@ -1604,7 +1641,7 @@ export default function TelaAmbientes({
             : null
         }
         onFechar={() => setLoteAberto(false)}
-        onAplicar={({ unidade, novaUnidade, uso, torre }) => {
+        onAplicar={({ unidade, novaUnidade, uso, torre, piso }) => {
           let unidadeId: string | null | undefined = unidade === NAO_ALTERAR ? undefined : unidade || null;
           let criada: { id: string; numero: string } | null = null;
           if (unidade === NOVA) {
@@ -1626,6 +1663,7 @@ export default function TelaAmbientes({
           const cmds = [
             ...(unidadeId !== undefined ? comandosDeUnidade(linhas, selecionados, unidadeId) : []),
             ...(uso !== NAO_ALTERAR ? comandosDeUso(linhas, selecionados, catalogo.opcoes.find((o) => o.chave === uso) ?? null) : []),
+            ...(piso !== NAO_ALTERAR ? comandosDoPiso(linhas, selecionados, piso === SEM_PISO) : []),
           ];
           // A torre (F0.4) mora no Empreendimento, não no desenho: grava depois do lote (com o nome dos sem nome no
           // mesmo lote), e a falha aparece na tela.
@@ -1711,18 +1749,20 @@ function EdicaoEmLote({
   torre?: { opcoes: { id: string; nome: string }[]; motivo: string | null; rotuloSemEscolha: string } | null;
   onFechar: () => void;
   /** Devolve o id da unidade que chegou a ser criada quando o resto do lote foi recusado. */
-  onAplicar: (escolha: { unidade: string; novaUnidade: string; uso: string; torre: string }) => string | void;
+  onAplicar: (escolha: { unidade: string; novaUnidade: string; uso: string; torre: string; piso: string }) => string | void;
 }) {
   const [unidade, setUnidade] = useState(NAO_ALTERAR);
   const [novaUnidade, setNovaUnidade] = useState('');
   const [uso, setUso] = useState(NAO_ALTERAR);
   const [torre, setTorre] = useState(NAO_ALTERAR);
+  const [piso, setPiso] = useState(NAO_ALTERAR);
   useEffect(() => {
     if (!aberto) return;
     setUnidade(NAO_ALTERAR);
     setNovaUnidade('');
     setUso(NAO_ALTERAR);
     setTorre(NAO_ALTERAR);
+    setPiso(NAO_ALTERAR);
   }, [aberto]);
   // Pôr numa unidade agora: a torre passa a ser a dela.
   const motivoDaTorre = unidade !== NAO_ALTERAR && unidade !== '' ? 'Com unidade, a torre vem da unidade (a ligação com o Empreendimento)' : (torreDoLote?.motivo ?? null);
@@ -1731,10 +1771,10 @@ function EdicaoEmLote({
   }, [motivoDaTorre]);
 
   const motivo =
-    unidade === NAO_ALTERAR && uso === NAO_ALTERAR && torre === NAO_ALTERAR
+    unidade === NAO_ALTERAR && uso === NAO_ALTERAR && torre === NAO_ALTERAR && piso === NAO_ALTERAR
       ? torreDoLote
-        ? 'Escolha a unidade, o uso ou a torre para aplicar'
-        : 'Escolha a unidade ou o uso para aplicar'
+        ? 'Escolha a unidade, o uso, o piso ou a torre para aplicar'
+        : 'Escolha a unidade, o uso ou o piso para aplicar'
       : unidade === NOVA && !novaUnidade.trim()
         ? 'Informe o número da nova unidade'
         : null;
@@ -1776,6 +1816,16 @@ function EdicaoEmLote({
               ))}
             </select>
           </div>
+          <div className="space-y-1.5">
+            <label className={ROTULO} htmlFor="lote-piso">
+              Piso
+            </label>
+            <select id="lote-piso" className={CAMPO} value={piso} onChange={(e) => setPiso(e.target.value)}>
+              <option value={NAO_ALTERAR}>Não alterar</option>
+              <option value={COM_PISO}>Com piso</option>
+              <option value={SEM_PISO}>Vazio (sem piso)</option>
+            </select>
+          </div>
           {torreDoLote && (
             <div className="space-y-1.5">
               <label className={ROTULO} htmlFor="lote-torre">
@@ -1813,7 +1863,7 @@ function EdicaoEmLote({
           <button
             type="button"
             onClick={() => {
-              const criada = onAplicar({ unidade, novaUnidade, uso, torre });
+              const criada = onAplicar({ unidade, novaUnidade, uso, torre, piso });
               if (criada) {
                 setUnidade(criada);
                 setNovaUnidade('');

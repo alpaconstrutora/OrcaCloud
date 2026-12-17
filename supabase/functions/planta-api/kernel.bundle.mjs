@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.131.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.132.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -617,7 +617,9 @@ var TIPO_NBR5410_DO_USO = {
 };
 function acabamentosDoAmbiente(model, space) {
   if (!space.labelUid) return void 0;
-  return (model.labels ?? []).find((l) => l.uid === space.labelUid)?.acabamentos;
+  const etiqueta = (model.labels ?? []).find((l) => l.uid === space.labelUid);
+  if (!etiqueta?.semPiso) return etiqueta?.acabamentos;
+  return { ...etiqueta.acabamentos?.parede ? { parede: etiqueta.acabamentos.parede } : {}, rodape: null };
 }
 var FORMA_ESTRUTURAL = {
   PILAR: "PONTO",
@@ -3984,6 +3986,8 @@ function projetar(model) {
       departamento: l.departamento ?? void 0,
       // NBR 12721 (0.100.0): só quando classificada.
       nbr12721: nbr12721Canonica(l.nbr12721),
+      // VAZIO — SEM PISO (0.132.0): só quando ligado.
+      semPiso: l.semPiso ? true : void 0,
       // ACABAMENTOS (0.43.0): só quando declarados, campo a campo na ordem
       // fixa — o `stableStringify` ordena chaves, mas a forma tem de ser a
       // mesma na ida e na volta.
@@ -4923,6 +4927,7 @@ function modelFromCanonicalPayload(payload) {
       ...l.usoDoCatalogo ? { usoDoCatalogo: l.usoDoCatalogo } : {},
       ...l.departamento ? { departamento: l.departamento } : {},
       ...l.nbr12721 ? { nbr12721: nbr12721DoCanonico(l.nbr12721) } : {},
+      ...l.semPiso === true ? { semPiso: true } : {},
       ...l.acabamentos ? {
         acabamentos: {
           ...l.acabamentos.piso ? { piso: l.acabamentos.piso.map(camadaDoCanonico) } : {},
@@ -5151,6 +5156,37 @@ function furosDoNucleo(model) {
       const areaMm2 = Math.round(Math.abs(polygonArea(contorno)));
       if (areaMm2 <= 0) continue;
       saida.push({ nucleoId: n4.id, structuralId: laje.id, areaMm2, contorno });
+    }
+  }
+  return saida;
+}
+
+// utils/blueprintKernel/ambienteSemPiso.ts
+var FAIXA_DO_PISO_SEM_PAVIMENTO_ABAIXO_MM = 1e3;
+function furosDosAmbientesSemPiso(model) {
+  const lajes = (model.structures ?? []).filter((s2) => s2.kind === "LAJE");
+  if (lajes.length === 0) return [];
+  const vazias = new Set((model.labels ?? []).filter((l) => l.semPiso).map((l) => l.uid));
+  if (vazias.size === 0) return [];
+  const cotaDoNivel = new Map(model.levels.map((l) => [l.id, l.elevationMm]));
+  const cotas = [...new Set(model.levels.map((l) => l.elevationMm))].sort((a, b) => a - b);
+  const saida = [];
+  for (const s2 of model.spaces) {
+    if (!s2.labelUid || !vazias.has(s2.labelUid) || s2.ring.length < 3) continue;
+    const cota = cotaDoNivel.get(s2.levelId);
+    if (cota === void 0) continue;
+    const abaixo = cotas.filter((c) => c < cota).pop();
+    const desde = abaixo ?? cota - FAIXA_DO_PISO_SEM_PAVIMENTO_ABAIXO_MM;
+    for (const laje of lajes) {
+      const base = cotaDoNivel.get(laje.levelId);
+      if (base === void 0) continue;
+      const cotaDaLaje = base + laje.baseMm;
+      if (cotaDaLaje <= desde || cotaDaLaje > cota) continue;
+      const contorno = recorteComum(s2.ring, contornoEmPlanta(laje));
+      if (contorno.length < 3) continue;
+      const areaMm2 = Math.round(Math.abs(polygonArea(contorno)));
+      if (areaMm2 <= 0) continue;
+      saida.push({ spaceId: s2.id, structuralId: laje.id, areaMm2, contorno });
     }
   }
   return saida;
@@ -5897,7 +5933,10 @@ var POLITICA_PADRAO = {
   // material atrás (os do núcleo também); as portas do ambiente são as das paredes atrás dele, e só as que caem no
   // trecho que dá para ele (a parede comprida que passa por dois cômodos não leva a porta do vizinho). Sem vazio,
   // o caminho de sempre (recuo de meia espessura a partir do eixo).
-  version: "quant-1.34.0",
+  // quant-1.35.0 (17/12/2026, kernel 0.132.0): AMBIENTE VAZIO — a etiqueta com `semPiso` (shaft, poço) sai da área de
+  // piso (do ambiente e do total) para `areaVazioM2`/`totais.areaVaziosM2`, sem piso, forro nem rodapé, e fura a laje
+  // do piso dele (`furosDosAmbientesSemPiso`).
+  version: "quant-1.35.0",
   alturaRodapeMm: 100,
   perdaRevestimento: 0.1,
   casas: 2
@@ -6591,6 +6630,9 @@ ${c.funcao}`;
   for (const f of furosDoNucleo(model)) {
     furoMm2PorLaje.set(f.structuralId, (furoMm2PorLaje.get(f.structuralId) ?? 0) + f.areaMm2);
   }
+  for (const f of furosDosAmbientesSemPiso(model)) {
+    furoMm2PorLaje.set(f.structuralId, (furoMm2PorLaje.get(f.structuralId) ?? 0) + f.areaMm2);
+  }
   const escadas = (model.stairs ?? []).map((e) => {
     const m = medirEscada(model, e);
     return {
@@ -6661,6 +6703,7 @@ ${c.funcao}`;
     else paredesDaAreaPorNivel.set(w.levelId, [w]);
   }
   const ambientesComTrecho = new Set((model.revestimentos ?? []).map((r) => r.spaceUid).filter((u) => !!u));
+  const etiquetasVazias = new Set((model.labels ?? []).filter((l) => l.semPiso).map((l) => l.uid));
   const ambientes = model.spaces.map((s2) => {
     const { areaMm2: pisoMm2, formula } = s2.vazio ? { areaMm2: polygonArea(s2.vazio.ring), formula: "A_vazio entre os corpos (face a face) \u2212 furos" } : areaRecuada(s2.ring, paredesParaArea);
     const buracosMm2 = s2.vazio ? s2.vazio.holes.reduce((soma, h) => soma + polygonArea(h), 0) : s2.holes.reduce((soma, h) => {
@@ -6710,8 +6753,7 @@ ${c.funcao}`;
       uid: s2.labelUid ?? null,
       nome: s2.name,
       areaEixoM2: s2.areaMm2 / MM2_PARA_M2,
-      areaPisoM2: pisoLiquidoMm2 / MM2_PARA_M2,
-      areaPisoComPerdaM2: pisoLiquidoMm2 * (1 + policy.perdaRevestimento) / MM2_PARA_M2,
+      ...s2.labelUid && etiquetasVazias.has(s2.labelUid) ? { semPiso: true, areaVazioM2: pisoLiquidoMm2 / MM2_PARA_M2, areaPisoM2: 0, areaPisoComPerdaM2: 0 } : { areaPisoM2: pisoLiquidoMm2 / MM2_PARA_M2, areaPisoComPerdaM2: pisoLiquidoMm2 * (1 + policy.perdaRevestimento) / MM2_PARA_M2 },
       perimetroEixoM: s2.perimeterMm / 1e3,
       comprimentoRodapeM: rodapeMm / 1e3,
       areaRodapeM2: rodapeMm * alturaRodapeMm / MM2_PARA_M2,
@@ -6893,6 +6935,7 @@ ${c.funcao}`;
       demolicao: resumoDaFase("DEMOLIR"),
       existente: resumoDaFase("EXISTENTE"),
       areaPisoM2: somaPiso,
+      areaVaziosM2: ambientes.reduce((soma, a) => soma + (a.areaVazioM2 ?? 0), 0),
       areaConstruidaM2: somaConstruida,
       areaPisoComPerdaM2: somaPiso * (1 + policy.perdaRevestimento),
       // Duas faces: é o que se reveste e se pinta dos dois lados. quant-1.33.0: a soma das DUAS faces medidas, não

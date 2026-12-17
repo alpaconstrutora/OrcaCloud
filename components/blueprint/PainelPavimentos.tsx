@@ -21,7 +21,9 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Copy, MoreVertical, Pencil, Trash2, Check, X, Layers, Link2, Unlink, ChevronRight, Contrast, Eye, EyeOff, Image as ImageIcon, Ruler, Building2 } from 'lucide-react';
-import { textoDaSituacao, torresDaSituacao, type SituacaoDoPavimento } from '../../utils/blueprintAndaresNaPlanta';
+import { andaresParaCopias, textoDaSituacao, torresDaSituacao, type SituacaoDoPavimento, type TorreDosVinculos } from '../../utils/blueprintAndaresNaPlanta';
+import { novoUid } from '../../utils/blueprintKernel/identity';
+import { useToast } from '../../hooks/useToast';
 import type { BlueprintModel, Command, Level } from '../../utils/blueprintKernel';
 import { useConfirm } from '../ui/confirm';
 import ActionIconButton from '../ui/ActionIconButton';
@@ -188,6 +190,14 @@ export interface TorresDosPavimentos {
   onLigar: (levelId: string) => void;
   /** Por que não dá para ligar agora (leitor, lendo as torres…); null = pode. */
   motivoSemLigar: string | null;
+  /**
+   * "Repetir como pavimento tipo" já liga cada cópia a um andar (16/12/2026): as torres lidas e quem grava. Ausente
+   * (lendo, leitor) = as cópias nascem no topo, sem andar, como antes.
+   */
+  copias?: {
+    vinculos: readonly TorreDosVinculos[];
+    onLigar: (ligacoes: { levelUid: string; torreId: string; andar: number }[]) => Promise<void>;
+  };
 }
 
 const COR_DA_SITUACAO = { TORRE: 'text-slate-600', COMPARTILHADO: 'text-violet-700', SEM_TORRE: 'text-amber-700' } as const;
@@ -544,19 +554,60 @@ export default function PainelPavimentos({
   const copiasDe = (id: string) => model.levels.filter((l) => l.tipoDeId === id).length;
   const [repetindo, setRepetindo] = useState<string | null>(null);
   const [quantasRepeticoes, setQuantasRepeticoes] = useState('3');
+  /** O andar escolhido para cada cópia ("torreId:andar"; '' = sem andar), por cima da sugestão. */
+  const [andarEscolhido, setAndarEscolhido] = useState<Record<number, string>>({});
   const [vinculando, setVinculando] = useState<string | null>(null);
-  /** N cópias vivas acima do topo, uma sobre a outra, com o pé-direito do tipo. */
+  const { showToast } = useToast();
+  const quantasCopias = Math.max(1, Math.min(60, Math.floor(Number(quantasRepeticoes)) || 1));
+  const tipoRepetido = repetindo ? model.levels.find((l) => l.id === repetindo) : undefined;
+  const paraCopias = tipoRepetido && torres?.copias ? andaresParaCopias(torres.copias.vinculos, tipoRepetido.uid, quantasCopias) : null;
+  /** O andar de cada cópia: o escolhido, ou o sugerido. */
+  const andaresDasCopias = paraCopias
+    ? paraCopias.sugeridos.map((s, i) => {
+        const k = andarEscolhido[i] ?? (s ? `${s.torreId}:${s.andar}` : '');
+        return paraCopias.opcoes.find((o) => `${o.torreId}:${o.andar}` === k) ?? null;
+      })
+    : [];
+  const repetido = andaresDasCopias.find((a, i) => a && andaresDasCopias.findIndex((b) => b === a) !== i);
+  const motivoSemRepetir = repetido ? `Duas cópias no mesmo andar: ${repetido.rotulo}` : null;
+  const abrirRepetir = (id: string) => {
+    setAndarEscolhido({});
+    setRepetindo(id);
+  };
+  /**
+   * N cópias vivas com o pé-direito do tipo. A ligada a um andar nasce com o nome dele, na cota que o andar tem em
+   * relação ao tipo; as sem andar, no topo, uma sobre a outra. Depois, a ligação é gravada na torre.
+   */
   const repetir = (l: Level) => {
-    const n = Math.max(1, Math.min(60, Math.floor(Number(quantasRepeticoes)) || 1));
-    const lote: Command[] = [];
-    let cota = topoMm;
-    const jaTem = copiasDe(l.id);
-    for (let k = 1; k <= n; k++) {
-      lote.push({ type: 'AddLevel', name: `${l.name} ${jaTem + k}`, elevationMm: cota, defaultHeightMm: l.defaultHeightMm, tipoDeId: l.id });
-      cota += l.defaultHeightMm;
+    if (motivoSemRepetir) return;
+    const lote: (Command & { type: 'AddLevel' })[] = [];
+    const ligacoes: { levelUid: string; torreId: string; andar: number }[] = [];
+    const doTipo = paraCopias?.doTipo ?? null;
+    let cotaLivre = topoMm;
+    for (const a of andaresDasCopias) {
+      if (!a) continue;
+      const elevationMm = doTipo ? l.elevationMm + (a.andar - doTipo.andar) * l.defaultHeightMm : cotaLivre;
+      const uid = novoUid();
+      lote.push({ type: 'AddLevel', uid, name: a.rotulo, elevationMm, defaultHeightMm: l.defaultHeightMm, tipoDeId: l.id });
+      ligacoes.push({ levelUid: uid, torreId: a.torreId, andar: a.andar });
+      cotaLivre = Math.max(cotaLivre, elevationMm + l.defaultHeightMm);
+    }
+    let jaTem = copiasDe(l.id);
+    const semAndar = paraCopias ? andaresDasCopias.filter((a) => !a).length : quantasCopias;
+    for (let k = 0; k < semAndar; k++) {
+      lote.push({ type: 'AddLevel', uid: novoUid(), name: `${l.name} ${++jaTem}`, elevationMm: cotaLivre, defaultHeightMm: l.defaultHeightMm, tipoDeId: l.id });
+      cotaLivre += l.defaultHeightMm;
     }
     for (const c of lote) run(c);
     setRepetindo(null);
+    // Onde foram parar: o grupo de cada torre ligada abre.
+    const abrir = new Set(ligacoes.map((x) => `torre:${x.torreId}`));
+    if (abrir.size > 0) setGruposFechados((g) => g.filter((c) => !abrir.has(c)));
+    if (ligacoes.length > 0 && torres?.copias) {
+      torres.copias.onLigar(ligacoes).catch((e: unknown) =>
+        showToast(`As cópias foram criadas, mas não deu para ligá-las aos andares: ${e instanceof Error ? e.message : String(e)}`, 'error'),
+      );
+    }
   };
   const vincular = (l: Level, tipoId: string) => {
     run({ type: 'SetLevelProps', levelId: l.id, tipoDeId: tipoId });
@@ -777,7 +828,7 @@ export default function PainelPavimentos({
               { chave: 'duplicar', rotulo: 'Duplicar', icone: Copy, onClick: () => duplicar(l) },
               ...(l.tipoDeId === undefined
                 ? [
-                    { chave: 'repetir', rotulo: 'Repetir como pavimento tipo…', icone: Layers, onClick: () => setRepetindo(l.id), ajuda: 'Cria N cópias vivas deste pavimento; editar aqui propaga a todas' },
+                    { chave: 'repetir', rotulo: 'Repetir como pavimento tipo…', icone: Layers, onClick: () => abrirRepetir(l.id), ajuda: 'Cria N cópias vivas deste pavimento, cada uma ligada ao andar que você escolher; editar aqui propaga a todas' },
                     ...(copiasDe(l.id) === 0 && model.levels.some((t) => t.id !== l.id && t.tipoDeId === undefined)
                       ? [{ chave: 'vincular', rotulo: 'Vincular a um tipo…', icone: Link2, onClick: () => setVinculando(l.id), ajuda: 'Este pavimento passa a ser cópia viva de outro' }]
                       : []),
@@ -823,14 +874,48 @@ export default function PainelPavimentos({
               aria-label={`Quantas cópias de ${l.name}`}
               className="h-7 w-14 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400"
             />
-            <span className="text-[11px] text-slate-500">cópias vivas acima do topo</span>
-            <button type="button" onClick={() => repetir(l)} className="h-7 rounded-[6px] bg-blue-600 px-2 text-[12px] font-medium text-white">
+            <span className="text-[11px] text-slate-500">{paraCopias ? 'cópias vivas' : 'cópias vivas acima do topo'}</span>
+            <button
+              type="button"
+              onClick={() => repetir(l)}
+              disabled={motivoSemRepetir !== null}
+              title={motivoSemRepetir ?? undefined}
+              className="h-7 rounded-[6px] bg-blue-600 px-2 text-[12px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
               Repetir
             </button>
             <button type="button" onClick={() => setRepetindo(null)} className="h-7 px-1 text-[12px] text-slate-500">
               Cancelar
             </button>
           </div>
+        )}
+        {repetindo === l.id && paraCopias && (
+          <ul className="space-y-1 pb-1.5 pl-[42px] pr-2" aria-label={`Andares das cópias de ${l.name}`}>
+            {paraCopias.sugeridos.map((_, i) => {
+              const valor = andaresDasCopias[i] ? `${andaresDasCopias[i]!.torreId}:${andaresDasCopias[i]!.andar}` : '';
+              return (
+                <li key={i} className="flex items-center gap-1.5">
+                  <span className="w-14 shrink-0 text-[11px] text-slate-500">Cópia {i + 1}</span>
+                  <select
+                    value={valor}
+                    onChange={(e) => setAndarEscolhido((s) => ({ ...s, [i]: e.target.value }))}
+                    aria-label={`Andar da cópia ${i + 1}`}
+                    className="h-7 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-1.5 text-xs enabled:hover:border-gray-400"
+                  >
+                    <option value="">Sem andar (no topo)</option>
+                    {paraCopias.opcoes.map((o) => {
+                      const hoje = o.hoje ? model.levels.find((x) => x.uid === o.hoje)?.name ?? 'outro pavimento' : null;
+                      return (
+                        <option key={`${o.torreId}:${o.andar}`} value={`${o.torreId}:${o.andar}`}>
+                          {hoje ? `${o.rotulo} (hoje: ${hoje})` : o.rotulo}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </li>
+              );
+            })}
+          </ul>
         )}
         {vinculando === l.id && (
           <div className="flex flex-wrap items-center gap-1.5 pb-1.5 pl-[42px] pr-2">

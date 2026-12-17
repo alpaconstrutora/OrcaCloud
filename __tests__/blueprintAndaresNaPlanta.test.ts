@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  andaresParaCopias,
   aplicarVinculos,
   escolherTorreDosAmbientes,
   lerAmbientesNaPlanta,
@@ -158,5 +159,32 @@ describe('ambientes escolhidos por torre (F0.4)', () => {
     const auto = escolherTorreDosAmbientes([a, b], ['et-1'], null);
     expect([...auto.keys()]).toEqual(['A']);
     expect(escolherTorreDosAmbientes([a, b], ['et-1'], 'A').size).toBe(0);
+  });
+});
+
+describe('andaresParaCopias — repetir o pavimento tipo e ligar cada cópia a um andar (16/12/2026)', () => {
+  // Pedido: "dê ao usuário a opção de ligar a cópia ao pavimento que ele quiser". No Garden, as 6 cópias de
+  // "Torre B · Pavimento 1" nasceram sem andar e caíram em "Não ligados aos andares".
+  const CADASTRO = [0, 1, 2, 3, 4, 5, 6].map((numero) => ({ numero, nome: numero === 0 ? 'Térreo' : `Pavimento ${numero}` }));
+  const t = (torreId: string, nome: string, vinculos: [number, string][]): TorreDosVinculos => ({ torreId, nome, andaresDoCadastro: CADASTRO, vinculos: new Map(vinculos), ambientes: new Set() });
+  const TORRES = [t('A', 'Torre A', [[1, 'pA1']]), t('B', 'Torre B', [[0, 'pB0'], [1, 'tipo'], [3, 'pB3']])];
+
+  it('sugere os próximos andares LIVRES da torre do tipo, acima do andar dele; faltando, sem andar', () => {
+    const r = andaresParaCopias(TORRES, 'tipo', 5);
+    expect(r.doTipo).toEqual({ torreId: 'B', andar: 1 });
+    expect(r.sugeridos).toEqual([{ torreId: 'B', andar: 2 }, { torreId: 'B', andar: 4 }, { torreId: 'B', andar: 5 }, { torreId: 'B', andar: 6 }, null]);
+  });
+
+  it('as opções são todos os andares de todas as torres, com quem os ocupa hoje', () => {
+    const r = andaresParaCopias(TORRES, 'tipo', 1);
+    expect(r.opcoes).toHaveLength(14);
+    expect(r.opcoes.find((o) => o.torreId === 'B' && o.andar === 3)).toEqual({ torreId: 'B', andar: 3, rotulo: 'Torre B · Pavimento 3', hoje: 'pB3' });
+    expect(r.opcoes.find((o) => o.torreId === 'A' && o.andar === 2)).toMatchObject({ rotulo: 'Torre A · Pavimento 2', hoje: null });
+  });
+
+  it('tipo sem torre (ou de duas): nada sugerido — o usuário escolhe', () => {
+    expect(andaresParaCopias(TORRES, 'solto', 2)).toMatchObject({ doTipo: null, sugeridos: [null, null] });
+    const junto = [t('A', 'Torre A', [[1, 'j']]), t('B', 'Torre B', [[1, 'j']])];
+    expect(andaresParaCopias(junto, 'j', 1)).toMatchObject({ doTipo: null, sugeridos: [null] });
   });
 });

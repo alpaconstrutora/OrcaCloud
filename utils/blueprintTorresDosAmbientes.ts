@@ -8,7 +8,7 @@
  * Num pavimento com torres coladas desenhadas juntas (caso real Garden, 0 m entre as torres), a torre sai do que a
  * Planta já sabe:
  *
- *   - AMBIENTE DE UNIDADE ligada ao Comercial: a torre da unidade (`blueprint_unidade_chave` → `tower_id`);
+ *   - AMBIENTE DE UNIDADE ligada ao Empreendimento: a torre da unidade (`blueprint_unidade_chave` → `tower_id`);
  *   - AMBIENTE ESCOLHIDO pelo usuário na tela de Ambientes (o corredor que encosta nas duas torres);
  *   - PELA PRUMADA (revisão de 14/12, caso Garden: o "Pavimento 1" repete o Térreo e não tem unidade nenhuma): a torre
  *     é vertical — o ambiente que está, em planta, sobre (ou sob) um ambiente de unidade ligada ou escolhido de OUTRO
@@ -66,7 +66,7 @@ export interface Encosto {
 export interface EntradaDasTorres {
   ambientes: readonly AmbienteParaTorre[];
   encostos: readonly Encosto[];
-  /** A torre da unidade pela ligação com o Comercial; null = não ligada. */
+  /** A torre da unidade pela ligação com o Empreendimento; null = não ligada. */
   torreDaUnidade: (chave: string) => string | null;
   /** A torre que o usuário escolheu para o ambiente (pela etiqueta); null = automática. */
   torreEscolhida: (etiquetaUid: string) => string | null;
@@ -107,7 +107,7 @@ export function torresDoPavimento(e: EntradaDasTorres): TorresDoPavimento {
     ambientesDoNo.set(no, [...(ambientesDoNo.get(no) ?? []), a]);
   }
 
-  // O que já se sabe: unidade ligada ao Comercial; ambiente avulso escolhido pelo usuário.
+  // O que já se sabe: unidade ligada ao Empreendimento; ambiente avulso escolhido pelo usuário.
   const doNo = new Map<string, TorreDoAmbiente>();
   for (const [no, lista] of ambientesDoNo) {
     const unidade = lista[0].unidade;
@@ -240,8 +240,8 @@ function ambientesDoPavimento(model: BlueprintModel, levelId: string): (Ambiente
 
 /**
  * As PEGADAS das torres nos outros pavimentos: o contorno de cada ambiente cuja torre é certa (unidade ligada ao
- * Comercial ou escolhida) — o que a prumada usa. Uma torre por ambiente; os pavimentos de uma torre só entram
- * inteiros (o pavimento diz a torre).
+ * Empreendimento ou escolhida) — o que a prumada usa. Uma torre por ambiente; nos pavimentos de uma torre só, o
+ * ambiente sem unidade ligada fica com a torre do pavimento.
  */
 export function pegadasDasTorres(
   model: BlueprintModel,
@@ -255,9 +255,31 @@ export function pegadasDasTorres(
     if (l.id === excetoLevelId) continue;
     const doPavimento = torreDoPavimento(l.id);
     for (const a of ambientesDoPavimento(model, l.id)) {
-      const t = doPavimento ?? (a.unidade ? torreDaUnidade(a.unidade) : null) ?? (a.etiquetaUid ? torreEscolhida(a.etiquetaUid) : null);
+      // A unidade ligada ao Empreendimento vale antes da torre do pavimento (16/12/2026, Garden: pavimento ligado só à
+      // Torre B com a 101–104 da Torre A).
+      const t = (a.unidade ? torreDaUnidade(a.unidade) : null) ?? doPavimento ?? (a.etiquetaUid ? torreEscolhida(a.etiquetaUid) : null);
       if (t) out.push({ ring: a.ring, holes: a.holes, torreId: t });
     }
+  }
+  return out;
+}
+
+/**
+ * Os ambientes de um pavimento ligado a UMA torre (16/12/2026). Pedido: *"A fonte deve ser empreendimento"* — no
+ * Garden, "Torre B · Pavimento 1" (ligado só ao andar 1 da Torre B) tem a 101–104, que no Empreendimento são da
+ * Torre A, e a tela dava Torre B a todas. O ambiente de unidade ligada fica com a torre DA UNIDADE; os outros, com a
+ * do pavimento.
+ */
+export function torresNoPavimentoDeUmaTorre(
+  model: BlueprintModel,
+  levelId: string,
+  torreDoPavimento: string,
+  torreDaUnidade: (chave: string) => string | null,
+): Map<string, TorreDoAmbiente> {
+  const out = new Map<string, TorreDoAmbiente>();
+  for (const a of ambientesDoPavimento(model, levelId)) {
+    const t = (a.unidade ? torreDaUnidade(a.unidade) : null) ?? torreDoPavimento;
+    out.set(a.spaceId, { partes: [{ torreId: t, fracao: 1 }], motivo: 'UNIDADE' });
   }
   return out;
 }
@@ -294,7 +316,7 @@ export function torresDoPavimentoDoModelo(
 
 /**
  * Os andares do Empreendimento que um pavimento desenha, PELAS UNIDADES ligadas que estão nele (14/12/2026, caso
- * Garden: o "Térreo" da Planta tem a 101–104 e a 305–308, que no Comercial são o andar 1 das torres A e B). É a
+ * Garden: o "Térreo" da Planta tem a 101–104 e a 305–308, que no Empreendimento são o andar 1 das torres A e B). É a
  * sugestão de "Ligar aos andares do Empreendimento" — o usuário confirma.
  */
 export function andaresPelasUnidades(
@@ -315,8 +337,8 @@ export function andaresPelasUnidades(
   return [...porAndar.values()].map((g) => ({ ...g, unidades: g.unidades.sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })) }));
 }
 
-/** Chave da unidade na Planta → torre, pela ligação de cada unidade do Comercial (`blueprint_unidade_chave`). */
-export function torresDasUnidadesDoComercial(torres: readonly { id: string; units?: readonly { blueprint_unidade_chave?: string | null }[] | null }[]): Map<string, string> {
+/** Chave da unidade na Planta → torre, pela ligação de cada unidade do Empreendimento (`blueprint_unidade_chave`). */
+export function torresDasUnidadesDoEmpreendimento(torres: readonly { id: string; units?: readonly { blueprint_unidade_chave?: string | null }[] | null }[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const t of torres) for (const u of t.units ?? []) if (u.blueprint_unidade_chave) out.set(u.blueprint_unidade_chave, t.id);
   return out;

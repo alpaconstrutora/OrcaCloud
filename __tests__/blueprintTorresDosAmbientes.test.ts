@@ -11,6 +11,7 @@ import {
   textoDaTorreDoAmbiente,
   torresDoPavimento,
   torresDoPavimentoDoModelo,
+  torresNoPavimentoDeUmaTorre,
   andaresPelasUnidades,
   type AmbienteParaTorre,
   type Encosto,
@@ -228,6 +229,14 @@ describe('pela prumada (a torre é vertical) — caso Garden: o andar de cima re
     // Pavimento de uma torre só (pelo vínculo) também serve de prumada; o de baixo, então, vira todo da A.
     const r2 = torresDoPavimentoDoModelo(m, t1, () => null, () => null, (lid) => (lid === t0 ? 'A' : null));
     expect([...r2.ambientes.values()].map((t) => t.partes[0]?.torreId)).toEqual(['A', 'A']);
+    // 16/12/2026 (Garden: o pavimento ligado só à Torre B tem a 101–104 da Torre A): a UNIDADE ligada ao
+    // Empreendimento vale antes da torre do pavimento — na prumada e no próprio pavimento.
+    const r3 = torresDoPavimentoDoModelo(m, t1, (c) => torreDe[c] ?? null, () => null, (lid) => (lid === t0 ? 'A' : null));
+    expect([...r3.ambientes.values()].map((t) => t.partes[0]?.torreId)).toEqual(['A', 'B']);
+    const deUmaTorre = torresNoPavimentoDeUmaTorre(m, t0, 'A', (c) => torreDe[c] ?? null);
+    expect(deUmaTorre.get(lado(t0, true).id)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'UNIDADE' });
+    expect(deUmaTorre.get(lado(t0, false).id)).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'UNIDADE' });
+    expect(torresNoPavimentoDeUmaTorre(m, t1, 'A', () => null).get(lado(t1, false).id)?.partes).toEqual([{ torreId: 'A', fracao: 1 }]);
     // A sugestão de "Ligar aos andares": o pavimento das unidades ligadas → o andar delas no Comercial.
     const u = (n: string) => m.unidades!.find((x) => x.numero === n)!.uid;
     const cadastro = [

@@ -40,22 +40,29 @@ const ctx: ContextoDasTorres = {
 };
 
 describe('torreDaPeca', () => {
-  it('1. pavimento de uma torre só: a peça é dela, esteja onde estiver', () => {
-    expect(torreDaPeca({ levelUid: 'so-A', unidade: '201', spaceId: 'escolhido' }, ctx)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'PAVIMENTO' });
+  it('1. peça numa unidade ligada ao Empreendimento: a torre DA UNIDADE, mesmo em pavimento ligado a outra torre', () => {
+    // 16/12/2026, Garden: "Torre B · Pavimento 1" ligado só ao andar 1 da Torre B tem a 101–104, que no
+    // Empreendimento são da Torre A — o menu mostrava todas na Torre B. Pedido: "A fonte deve ser empreendimento".
+    expect(torreDaPeca({ levelUid: 'so-A', unidade: '201', spaceId: 'escolhido' }, ctx)).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'UNIDADE' });
   });
 
-  it('2. peça numa unidade ligada ao Comercial: a torre da unidade (também em pavimento não ligado)', () => {
+  it('2. pavimento de uma torre só: a peça fora de unidade ligada é dela', () => {
+    expect(torreDaPeca({ levelUid: 'so-A', spaceId: 'escolhido' }, ctx)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'PAVIMENTO' });
+    expect(torreDaPeca({ levelUid: 'so-A', unidade: '999' }, ctx)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'PAVIMENTO' });
+  });
+
+  it('3. peça numa unidade ligada ao Empreendimento: a torre da unidade (também em pavimento não ligado)', () => {
     expect(torreDaPeca({ levelUid: 'junto', unidade: '201', spaceId: 'hall-a' }, ctx)).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'UNIDADE' });
     expect(torreDaPeca({ levelUid: 'solto', unidade: '101' }, ctx)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'UNIDADE' });
   });
 
-  it('3. peça num ambiente: a torre dele — pelas vizinhas, escolhida ou dividida', () => {
+  it('4. peça num ambiente: a torre dele — pelas vizinhas, escolhida ou dividida', () => {
     expect(torreDaPeca({ levelUid: 'junto', spaceId: 'hall-a' }, ctx)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'VIZINHAS' });
     expect(torreDaPeca({ levelUid: 'junto', spaceId: 'escolhido' }, ctx).motivo).toBe('ESCOLHA');
     expect(torreDaPeca({ levelUid: 'junto', spaceId: 'corredor' }, ctx).partes).toHaveLength(2);
   });
 
-  it('4. parede: a dos ambientes dos lados; entre torres, a divisa meio a meio', () => {
+  it('5. parede: a dos ambientes dos lados; entre torres, a divisa meio a meio', () => {
     expect(torreDaPeca({ levelUid: 'junto', wallId: 'divisa' }, ctx)).toEqual({
       partes: [
         { torreId: 'A', fracao: 0.5 },

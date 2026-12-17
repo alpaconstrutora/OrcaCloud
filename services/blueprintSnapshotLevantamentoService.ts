@@ -22,7 +22,7 @@ import {
   type VinculosDoLevantamento,
 } from '../utils/blueprintLevantamento';
 import { torresDosVinculos } from '../utils/blueprintAndaresNaPlanta';
-import { torresDasUnidadesDoComercial } from '../utils/blueprintTorresDosAmbientes';
+import { torresDasUnidadesDoEmpreendimento } from '../utils/blueprintTorresDosAmbientes';
 import { estruturasDoEmpreendimento } from '../utils/blueprintEstruturaDaTorre';
 import type { EmpreendimentoFloor, EmpreendimentoWithChildren } from '../types/empreendimento';
 import { empreendimentoService } from './empreendimentoService';
@@ -53,7 +53,7 @@ export async function vinculosDoEstudo(studyId: string): Promise<VinculosDoLevan
   for (const f of await empreendimentoService.listFloorsDasTorres(torres.map((t) => t.id))) pavimentosPorTorre.set(f.tower_id, [...(pavimentosPorTorre.get(f.tower_id) ?? []), f]);
   const estruturas = estruturasDoEmpreendimento(torres, pavimentosPorTorre);
   const gravados = await andaresNaPlantaService.listar(estruturas.map((t) => t.torreId));
-  return { torres: torresDosVinculos(estruturas, gravados, studyId), torreDaUnidade: torresDasUnidadesDoComercial(torres) };
+  return { torres: torresDosVinculos(estruturas, gravados, studyId), torreDaUnidade: torresDasUnidadesDoEmpreendimento(torres) };
 }
 
 export const blueprintSnapshotLevantamentoService = {

@@ -19,10 +19,42 @@
  * ao exportar COLLADA, também deixa de fora o que está oculto.
  *
  * O filtro vale por GRUPO/COMPONENTE (a tag da instância, herdada pelos de dentro) — que é como o SketchUp é usado.
+ * E vale para o que está DENTRO de um grupo de tag oculta mesmo com tag visível própria (17/12/2026): no SketchUp o
+ * grupo esconde tudo o que tem dentro, mas a malha do OpenSKP só diz a tag mais próxima. Ver `sobTagOculta`.
  * ⚠️ Face SOLTA marcada direto com uma tag oculta passa: o OpenSKP 1.11 não expõe a tag por face na cena (só
  * resume por definição) nem tem opção de visibilidade de tag no `buildScene`. Medido no teste.
  */
 import { buildScene, toDAE } from 'openskp';
+
+type Cena = ReturnType<typeof buildScene>;
+type No = Cena['sceneHierarchy'];
+type Malha = Cena['meshIndex'][string];
+
+/**
+ * As malhas com um grupo/componente ACIMA numa tag oculta. A malha não diz quem está acima dela; a árvore
+ * (`sceneHierarchy`) diz, com a tag de cada nó. As duas saem da mesma matriz: a colocação é reconhecida por definição,
+ * posição no mundo e profundidade. Se duas colocações coincidem e uma está sob tag oculta e a outra não, a malha FICA
+ * (não some com o que está à vista).
+ */
+function sobTagOculta(cena: Cena, ocultas: Record<string, boolean>): (malha: Malha) => boolean {
+  const chave = (definicao: string, posicao: readonly number[], profundidade: number) => `${definicao}|${posicao.join(',')}|${profundidade}`;
+  const contagem = new Map<string, { oculta: number; visivel: number }>();
+  const visitar = (no: No, profundidade: number, acimaOculta: boolean) => {
+    for (const filho of no.children) {
+      const k = chave(filho.definitionName, filho.positionMm, profundidade + 1);
+      const c = contagem.get(k) ?? { oculta: 0, visivel: 0 };
+      if (acimaOculta) c.oculta++;
+      else c.visivel++;
+      contagem.set(k, c);
+      visitar(filho, profundidade + 1, acimaOculta || !!ocultas[filho.layer]);
+    }
+  };
+  visitar(cena.sceneHierarchy, 0, false);
+  return (malha) => {
+    const c = contagem.get(chave(malha.definitionName, malha.positionMm, malha.path.split(' / ').length - 1));
+    return !!c && c.oculta > 0 && c.visivel === 0;
+  };
+}
 
 export interface SkpLido {
   /** O COLLADA, para `prepararCollada`. */
@@ -40,9 +72,10 @@ export function skpParaCollada(bytes: Uint8Array): SkpLido {
   }
   const ocultas = cena.layerHidden ?? {};
   const tagsOcultas = Object.keys(ocultas).filter((t) => ocultas[t]).sort();
+  const debaixoDeOculta = tagsOcultas.length > 0 ? sobTagOculta(cena, ocultas) : () => false;
   let xml: string;
   try {
-    ({ xml } = toDAE(cena, { include: (_p, meta) => !(meta && ocultas[meta.layer]) }));
+    ({ xml } = toDAE(cena, { include: (_p, meta) => !(meta && (ocultas[meta.layer] || debaixoDeOculta(meta))) }));
   } catch (e) {
     // O COLLADA é um texto só, e o JavaScript não aceita texto acima de ~512 MB (o TERRAÇO real, 106 MB de .skp, dá 384).
     if (!(e instanceof RangeError)) throw e;

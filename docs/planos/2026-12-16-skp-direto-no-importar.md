@@ -16,6 +16,12 @@
 >
 > por que resolver uma pendencia por vez? resolva tudo de uma vez nao e melhor? → (proposto: segurar o F4 na frente,
 > juntar as pendências que não dependem do usuário e publicar num PR só; F2 perguntado à parte) → Posso seguir assim? sim
+>
+> (oferecido: experimentar a leitura instanciada do OpenSKP, conferindo parede a parede; e pedir ao OpenSKP a face
+> solta com tag oculta) → Sim
+>
+> (oferecido: publicar o pedido com o texto mostrado; abrir frente para o vazamento de tag oculta; exportar o
+> BERNARDINO em .dae) → Sim
 
 Sessão: cc91c517-aaa3-41e5-80d6-c6a03373bd00 · 16/12/2026.
 
@@ -124,6 +130,18 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
   - **Face solta com tag oculta**: contado em 80 `.skp` reais de C:/D/ALPA (77 lidos): 12 têm tag oculta, só 2 têm
     face marcada direto com tag oculta — 29 de 182.366 faces e 11 de 536.427 (teto: não confere se o grupo dela já
     sai por outra tag). Sem caminho pela API pública do OpenSKP (`parseToRaw` não é exportado). Não mexido.
+- [x] Experimento — leitura instanciada (`buildInstancedScene`, 17/12, sem código no repositório): triângulos direto
+  da cena instanciada, com o nome de cada grupo. TERRAÇO: as mesmas 35 paredes do caminho atual e do `.dae` do
+  SketchUp, metade do tempo, nomes reais ("Agrupar#9"). Mas em 3 de 7 `.skp` reais as paredes mudam (BERNARDINO
+  79 × 83, predio4 35 × 22, predio9 27 × 28) com a geometria igual a menos de 1 mm: o RECONHECEDOR é sensível a
+  ruído sub-milimétrico (uma causa achada: parede paralela ao eixo x com ruído em `nx` cai em −90° e +90° e o
+  plano vira dois; corrigir só ela não bastou). Não trocado. Achou o vazamento abaixo.
+- [x] F6 — tag oculta HERDADA (17/12): peça com tag visível DENTRO de grupo com tag oculta passava (a malha do
+  OpenSKP só diz a tag mais próxima). No TERRAÇO, 237.833 triângulos de árvores da tag "TREE" dentro de "GARDEN 1";
+  o `.dae` do SketchUp tem só as cópias visíveis. `sobTagOculta`: a árvore da cena marca quem está debaixo de tag
+  oculta; a malha é casada por definição + posição + profundidade (coincidência ambígua = fica). Depois: TERRAÇO
+  1.005.763 triângulos (= a leitura instanciada), predio4 e predio9 −31 mil cada; paredes iguais nos 7 `.skp`.
+- [x] Pedido ao OpenSKP (face solta com tag oculta, repro sintético): https://github.com/iamahsanmehmood/openskp/issues/951
 - [ ] F2 — fora (decisão de 16/12: caminho (a)); só se o usuário pedir os nomes de volta
 
 ## Pendências
@@ -133,8 +151,10 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
   `buildInstancedScene` abre em metade do tempo e TRAZ a hierarquia com nomes — o mesmo passo poderia devolver os
   nomes dos grupos (F2). Pede um leitor novo e conferência parede a parede contra o TERRAÇO; só com o usuário.
 - **Face solta com tag oculta entra na importação** (2 de 77 `.skp` reais, ≤ 40 faces — F5): o OpenSKP 1.11 só
-  expõe tag por instância na cena. Resolver pede mudança no OpenSKP (relatar ao projeto, sem arquivo de cliente —
-  repositório externo e público: só com o OK do usuário).
+  expõe tag por instância na cena. Pedido aberto no projeto: openskp#951.
+- **Reconhecedor sensível a ruído sub-milimétrico** (experimento): vale para `.dae` e `.skp`. Referência para saber
+  qual resultado está certo: o `.dae` do BERNARDINO exportado pelo SketchUp (pedido ao usuário). Depois disso, a
+  leitura instanciada (nomes de volta = F2, abrir 2× mais rápido) pode ser conferida de novo.
 - **Nomes de grupo perdidos com `.skp`** ("ignorar móvel/instalação pelo nome" e o lote pelo nome do grupo não
   valem para `.skp`; valem para `.dae`) → F2, só se pedido.
 - `emendarColineares` (a emenda de vãos livres, compartilhada com o importador DXF) compara cada parede com todas:

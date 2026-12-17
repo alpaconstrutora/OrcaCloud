@@ -135,6 +135,7 @@ import {
   Thermometer,
   ScanSearch,
   SlidersHorizontal,
+  ChevronDown,
   ChevronRight,
 } from 'lucide-react';
 import ActionIconButton from '../ui/ActionIconButton';
@@ -3775,6 +3776,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   /** MOBILIÁRIO (E6.3): sugestão por ambiente do pavimento ativo; overlay opcional no canvas. */
   const [hipotesesDeMobiliario, setHipotesesDeMobiliario] = usePersistedState<HipotesesDeMobiliario>('blueprint:mobiliario', HIPOTESES_MOBILIARIO_PADRAO);
   const [mostrarMobiliario, setMostrarMobiliario] = usePersistedState('blueprint:mostrarMobiliario', false);
+  /** O bloco de pontas soltas do pavimento ativo recolhido (16/12/2026) — no navegador, como as seções do painel. */
+  const [pontasSoltasRecolhidas, setPontasSoltasRecolhidas] = usePersistedState('blueprint:pontasSoltas:recolhido', false);
   /**
    * CAMADAS POR DISCIPLINA (04/10/2026): visível / meio-tom / oculta por
    * camada — ver `utils/blueprintCamadasPorDisciplina.ts`. Substituem os três
@@ -19940,10 +19943,19 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               anel de fechar e a lista de ambientes. */}
           {vaosCandidatos.soltas.length > 0 && (
             <div className="rounded-md border border-amber-200 bg-amber-50 px-2 py-2">
-              <p className="text-xs text-amber-800">
-                <strong>{vaosCandidatos.soltas.length} ponta(s) solta(s).</strong> Enquanto
-                houver ponta sem encontro, o contorno não fecha e o ambiente não aparece.
-              </p>
+              {/* RECOLHER (16/12/2026): "a tela de pontas soltas fica aberta sem opção de recolher" — o cabeçalho
+                  recolhe/expande e a escolha fica no navegador; a explicação foi para a dica. */}
+              <button
+                type="button"
+                aria-expanded={!pontasSoltasRecolhidas}
+                onClick={() => setPontasSoltasRecolhidas((r) => !r)}
+                title="Enquanto houver ponta sem encontro, o contorno não fecha e o ambiente não aparece"
+                className="flex w-full items-center gap-1 text-left text-xs font-semibold text-amber-800"
+              >
+                {pontasSoltasRecolhidas ? <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
+                {vaosCandidatos.soltas.length} ponta(s) solta(s)
+              </button>
+              {!pontasSoltasRecolhidas && (<>
 
               {/* CONECTAR SOB DEMANDA.
                   O passe automático roda uma vez, no carregamento — de propósito,
@@ -20168,6 +20180,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   </p>
                 </>
               )}
+              </>)}
             </div>
           )}
 

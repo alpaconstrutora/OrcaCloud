@@ -1301,7 +1301,7 @@ function ImportarPontos({
   const [opcoes, setOpcoes] = useState<OpcoesDeImportacao>({});
   const [resultado, setResultado] = useState<ResultadoDaImportacao | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  // DWG: a conversão no servidor leva segundos — a tela diz que está andando.
+  // DWG: a conversão (no navegador) pode levar segundos — a tela diz que está andando.
   const [convertendo, setConvertendo] = useState<string | null>(null);
   /**
    * P2.65: lançar as divisas junto. Marcado sozinho quando o arquivo TRAZ o
@@ -1391,9 +1391,9 @@ function ImportarPontos({
             texto: c.dxf,
             formato: 'DXF',
             sha256: hash,
-            rotulo: `DWG ${c.versao} · ${c.release}, convertido para DXF no servidor`,
-            ...(c.codigoLibredwg > 0
-              ? { avisosExtras: [`O conversor de DWG avisou (código ${c.codigoLibredwg}): entidades que ele não conhece foram ignoradas. Confira os pontos antes de aplicar.`] }
+            rotulo: `DWG ${c.versao} · ${c.release}, convertido para DXF no seu navegador`,
+            ...(c.avisos.length > 0
+              ? { avisosExtras: [`O leitor de DWG avisou: ${c.avisos.join(' ')} Confira os pontos antes de aplicar.`] }
               : {}),
           };
           setArquivo(arq);
@@ -1540,8 +1540,8 @@ function ImportarPontos({
         disabled={!!convertendo}
         title={
           convertendo
-            ? `Aguarde: convertendo ${convertendo} de DWG para DXF no servidor`
-            : 'Importar pontos de arquivo: CSV/TXT de estação total (código LQ1, LQ2… marca linha de quebra), GeoJSON, KML, DXF ou DWG (blocos, polilinhas com Z, 3DFACE — o DWG é convertido no servidor), SVG ou LandXML'
+            ? `Aguarde: convertendo ${convertendo} de DWG para DXF`
+            : 'Importar pontos de arquivo: CSV/TXT de estação total (código LQ1, LQ2… marca linha de quebra), GeoJSON, KML, DXF ou DWG (blocos, polilinhas com Z, 3DFACE — o DWG é convertido no seu navegador), SVG ou LandXML'
         }
         className={`inline-flex items-center gap-1 rounded-md border bg-white px-2 py-1 text-[11px] text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50 ${
           apontado ? 'border-blue-400 ring-2 ring-blue-400' : 'border-slate-300'
@@ -1552,7 +1552,7 @@ function ImportarPontos({
       </button>
       {convertendo && (
         <p className="mt-2 w-full basis-full text-[11px] text-slate-500" data-testid="convertendo-dwg">
-          Convertendo {convertendo} de DWG para DXF no servidor…
+          Convertendo {convertendo} de DWG para DXF…
         </p>
       )}
       {(arquivo || erro) && (

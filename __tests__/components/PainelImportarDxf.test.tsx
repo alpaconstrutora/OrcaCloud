@@ -648,13 +648,13 @@ describe('importar DXF · gerar de novo com o desenho guardado (P2.38)', () => {
   });
 });
 
-describe('importar DWG (E9.1) · pela Edge Function, no pipeline do DXF', () => {
+describe('importar DWG (E9.1; no navegador desde 16/12/2026) · no pipeline do DXF', () => {
   it('um .dwg vai ao conversor, volta como DXF e a tela declara a versão; o resultado é a mesma parede que o DXF daria', async () => {
-    converterDwgParaDxf.mockResolvedValue({ dxf: dxfDeUmaParede(), versao: 'AC1032', release: 'AutoCAD 2018+', bytes: 25920, codigoLibredwg: 4 });
+    converterDwgParaDxf.mockResolvedValue({ dxf: dxfDeUmaParede(), versao: 'AC1032', release: 'AutoCAD 2018+', bytes: 25920, avisos: ['The object map was incomplete: 3 objects were found by scanning the objects section.'] });
     const onImportar = vi.fn();
     const { model, levelId } = comNivel();
     const { container } = render(<PainelImportarDxf model={model} levelIdAtivo={levelId} onImportar={onImportar} />);
-    expect(screen.getByTestId('aviso-dwg').textContent).toMatch(/convertido para DXF no servidor/);
+    expect(screen.getByTestId('aviso-dwg').textContent).toMatch(/convertido para DXF no seu navegador/);
     expect((container.querySelector('#importar-dxf-arquivo') as HTMLInputElement).accept).toBe('.dxf,.dwg');
     const input = container.querySelector('#importar-dxf-arquivo') as HTMLInputElement;
     const arquivo = new File([new Uint8Array([0x41, 0x43, 0x31, 0x30, 0x33, 0x32])], 'TERRENO.dwg', { type: 'application/acad' });
@@ -664,7 +664,7 @@ describe('importar DWG (E9.1) · pela Edge Function, no pipeline do DXF', () => 
     expect((converterDwgParaDxf.mock.calls[0][0] as File).name).toBe('TERRENO.dwg');
     const versao = screen.getByTestId('versao-do-dwg');
     expect(versao.textContent).toMatch(/DWG AC1032 · AutoCAD 2018\+ · 25 KB/);
-    expect(versao.textContent).toMatch(/libredwg avisou: código 4/);
+    expect(versao.textContent).toMatch(/convertido para DXF no seu navegador \(o leitor de DWG avisou: The object map was incomplete/);
     importarComoNoArquivo(/Importar/);
     const comandos = semOrigem(onImportar.mock.calls[0][0]);
     expect(comandos).toHaveLength(1);
@@ -672,12 +672,12 @@ describe('importar DWG (E9.1) · pela Edge Function, no pipeline do DXF', () => 
   });
 
   it('a recusa do conversor aparece na tela, e nada é importado', async () => {
-    converterDwgParaDxf.mockRejectedValue(new Error('Conversão DWG → DXF falhou: O libredwg não conseguiu ler este DWG (código 256).'));
+    converterDwgParaDxf.mockRejectedValue(new Error('Não foi possível ler este DWG: damaged R2007 file: no section map page'));
     const { model, levelId } = comNivel();
     const { container } = render(<PainelImportarDxf model={model} levelIdAtivo={levelId} onImportar={vi.fn()} />);
     const input = container.querySelector('#importar-dxf-arquivo') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File([new Uint8Array(10)], 'quebrado.dwg')] } });
-    await waitFor(() => expect(screen.getByText(/código 256/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/no section map page/)).toBeTruthy());
     expect(screen.queryByRole('button', { name: /Importar/ })).toBeNull();
   });
 });

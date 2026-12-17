@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * DWG no "Importar levantamento" (26/09/2026): o .dwg vai à conversão no
- * servidor (a mesma do "Importar do DXF/DWG" de paredes) e o DXF devolvido
+ * DWG no "Importar levantamento" (26/09/2026): o .dwg vai à conversão (no
+ * navegador desde 16/12/2026; a mesma do "Importar do DXF/DWG" de paredes) e o DXF devolvido
  * segue pelo leitor de levantamento — pontos, linhas de quebra, contorno. A
  * prévia diz que era DWG e a versão; aviso do conversor vira aviso da
  * importação; falha da conversão aparece como erro. A proveniência é o hash
@@ -70,7 +70,7 @@ describe('PainelTopografia · levantamento em DWG', () => {
   });
 
   it('⭐ o DWG é convertido e lido como DXF: pontos, quebra, versão na prévia e hash do DWG na proveniência', async () => {
-    conversor.converterDwgParaDxf.mockResolvedValue({ dxf: DXF, versao: 'AC1032', release: 'AutoCAD 2018+', bytes: BYTES_DO_DWG.length, codigoLibredwg: 0 });
+    conversor.converterDwgParaDxf.mockResolvedValue({ dxf: DXF, versao: 'AC1032', release: 'AutoCAD 2018+', bytes: BYTES_DO_DWG.length, avisos: [] });
     const t = hook();
     render(<PainelTopografia topografia={t} temLoteFechado temGeorreferencia={false} />);
     escolherDwg();
@@ -79,7 +79,7 @@ describe('PainelTopografia · levantamento em DWG', () => {
     expect(conversor.converterDwgParaDxf).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('convertendo-dwg')).toBeNull();
     const previa = screen.getByTestId('previa-da-importacao').textContent ?? '';
-    expect(previa).toMatch(/DWG AC1032 · AutoCAD 2018\+, convertido para DXF no servidor/);
+    expect(previa).toMatch(/DWG AC1032 · AutoCAD 2018\+, convertido para DXF no seu navegador/);
     expect(previa).toMatch(/6 pontos lidos/);
     fireEvent.click(screen.getByRole('button', { name: 'Substituir os pontos' }));
     const [pontos, origem, modo, extras] = (t.definirPontosCotados as ReturnType<typeof vi.fn>).mock.calls[0];
@@ -89,15 +89,15 @@ describe('PainelTopografia · levantamento em DWG', () => {
     expect(JSON.stringify(origem)).toContain(await sha256Hex(BYTES_DO_DWG));
   });
 
-  it('aviso do conversor (código > 0) vira aviso da importação', async () => {
-    conversor.converterDwgParaDxf.mockResolvedValue({ dxf: DXF, versao: 'AC1027', release: 'AutoCAD 2013/2017', bytes: 10, codigoLibredwg: 4 });
+  it('aviso do leitor de DWG vira aviso da importação', async () => {
+    conversor.converterDwgParaDxf.mockResolvedValue({ dxf: DXF, versao: 'AC1027', release: 'AutoCAD 2013/2017', bytes: 10, avisos: ['4 entities were not linked from their block and were added at its end.'] });
     render(<PainelTopografia topografia={hook()} temLoteFechado temGeorreferencia={false} />);
     escolherDwg();
-    await waitFor(() => expect(screen.getByTestId('previa-da-importacao').textContent).toMatch(/conversor de DWG avisou \(código 4\)/));
+    await waitFor(() => expect(screen.getByTestId('previa-da-importacao').textContent).toMatch(/O leitor de DWG avisou: 4 entities were not linked/));
   });
 
   it('falha da conversão aparece como erro, e aplicar fica desligado', async () => {
-    conversor.converterDwgParaDxf.mockRejectedValue(new Error('Conversão DWG → DXF falhou: arquivo truncado'));
+    conversor.converterDwgParaDxf.mockRejectedValue(new Error('Não foi possível ler este DWG: arquivo truncado'));
     render(<PainelTopografia topografia={hook()} temLoteFechado temGeorreferencia={false} />);
     escolherDwg();
     await waitFor(() => expect(screen.getByTestId('previa-da-importacao').textContent).toMatch(/arquivo truncado/));

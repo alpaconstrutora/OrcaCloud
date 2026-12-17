@@ -16994,7 +16994,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   rotulo="Do DXF/DWG"
                   ativo={tarefaAberta === 'importar-dxf'}
                   onClick={() => alternarTarefa('importar-dxf')}
-                  ajuda="Importar paredes de um desenho DXF ou DWG (o DWG é convertido no servidor)"
+                  ajuda="Importar paredes de um desenho DXF ou DWG (o DWG é convertido no seu navegador)"
                 />
                 <BotaoDoRibbon
                   icone={Boxes}

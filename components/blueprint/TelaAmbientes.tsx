@@ -249,7 +249,7 @@ const CAMPO_NA_CELULA =
 
 const NAO_ALTERAR = '__manter__';
 const NOVA = '__nova__';
-/** Torre em Editar em lote (F0.4): vazio = sem torre (apaga a escolha; o app não adivinha — 17/12/2026). */
+/** Torre em Editar em lote (F0.4): vazio = apaga a escolha — sem torre, ou a do pavimento no de uma torre só (17/12/2026). */
 const TORRE_SEM = '';
 const SEM_UNIDADE = 'Área comum / sem unidade';
 const A_CLASSIFICAR = ROTULO_A_CLASSIFICAR;
@@ -1531,7 +1531,11 @@ export default function TelaAmbientes({
         quantos={selecionados.size}
         unidades={torresNaTela ? unidades.map((u) => ({ id: u.id, rotulo: comTorre(u.id, u.rotulo) })) : unidades}
         usos={catalogo.visiveis}
-        torre={torresNaTela ? { opcoes: torresNaTela.opcoes, motivo: torresNaTela.motivoSemEscolher(linhas.filter((l) => selecionados.has(l.id))) } : null}
+        torre={
+          torresNaTela
+            ? { opcoes: torresNaTela.opcoes, motivo: torresNaTela.motivoSemEscolher(linhas.filter((l) => selecionados.has(l.id))), rotuloSemEscolha: torresNaTela.rotuloSemEscolha }
+            : null
+        }
         onFechar={() => setLoteAberto(false)}
         onAplicar={({ unidade, novaUnidade, uso, torre }) => {
           let unidadeId: string | null | undefined = unidade === NAO_ALTERAR ? undefined : unidade || null;
@@ -1632,7 +1636,7 @@ function EdicaoEmLote({
   unidades: { id: string; rotulo: string }[];
   usos: OpcaoDeUso[];
   /** F0.4: as torres que dá para escolher, e por que não dá (`motivo`). null = sem torres (o campo some). */
-  torre?: { opcoes: { id: string; nome: string }[]; motivo: string | null } | null;
+  torre?: { opcoes: { id: string; nome: string }[]; motivo: string | null; rotuloSemEscolha: string } | null;
   onFechar: () => void;
   /** Devolve o id da unidade que chegou a ser criada quando o resto do lote foi recusado. */
   onAplicar: (escolha: { unidade: string; novaUnidade: string; uso: string; torre: string }) => string | void;
@@ -1708,7 +1712,7 @@ function EdicaoEmLote({
               <span title={motivoDaTorre ?? undefined} className="block">
                 <select id="lote-torre" className={CAMPO} value={torre} onChange={(e) => setTorre(e.target.value)} disabled={motivoDaTorre !== null}>
                   <option value={NAO_ALTERAR}>Não alterar</option>
-                  <option value={TORRE_SEM}>Sem torre</option>
+                  <option value={TORRE_SEM}>{torreDoLote.rotuloSemEscolha}</option>
                   {torreDoLote.opcoes.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.nome}

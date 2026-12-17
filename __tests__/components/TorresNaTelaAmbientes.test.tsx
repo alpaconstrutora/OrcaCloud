@@ -46,7 +46,7 @@ function cena() {
 
 const torreDoCadastro = (id: string, name: string, chave: string, numero: string) => ({ id, name, units: [{ id: `un-${id}`, name: numero, floor: 1, blueprint_unidade_chave: chave }] }) as unknown as EmpreendimentoTower;
 
-function montar(over: { torres?: Partial<TorresDaTelaAmbientes> | null; corredorNaB?: boolean } = {}) {
+function montar(over: { torres?: Partial<TorresDaTelaAmbientes> | null; corredorNaB?: boolean; soDaB?: boolean } = {}) {
   const { m, sp, un } = cena();
   const linha = (nome: string, unidadeId: string | null): LinhaDoAmbiente => ({ id: sp(nome).id, nome, rotulo: nome, etiquetaId: 'x', unidadeId, uso: null, tipoDeAmbiente: null, areaM2: 12, perimetroM: 14 });
   const empreendimento: EmpreendimentoDaTela = {
@@ -58,7 +58,8 @@ function montar(over: { torres?: Partial<TorresDaTelaAmbientes> | null; corredor
     onLigar: vi.fn(async () => 0),
   };
   const vinculos: TorreDosVinculos[] = [
-    { torreId: 'A', nome: 'Torre A', andaresDoCadastro: [{ numero: 0, nome: 'Térreo' }], vinculos: new Map([[0, m.levels[0].uid]]), ambientes: new Set() },
+    // soDaB (17/12/2026): o Térreo ligado só à Torre B — a Sala A (101) desenhada nele é da outra torre.
+    { torreId: 'A', nome: 'Torre A', andaresDoCadastro: [{ numero: 0, nome: 'Térreo' }], vinculos: new Map(over.soDaB ? [] : [[0, m.levels[0].uid]]), ambientes: new Set() },
     { torreId: 'B', nome: 'Torre B', andaresDoCadastro: [{ numero: 0, nome: 'Térreo' }], vinculos: new Map([[0, m.levels[0].uid]]), ambientes: new Set(over.corredorNaB ? [sp('Corredor').labelUid!] : []) },
   ];
   const onEscolher = vi.fn(async () => undefined);
@@ -152,6 +153,25 @@ describe('Tela Ambientes — a torre de cada ambiente', () => {
     const mudancas = (onEscolher.mock.calls[0] as unknown as [Map<string, Set<string>>])[0];
     expect([...mudancas.keys()]).toEqual(['B']);
     expect([...mudancas.get('B')!]).toEqual([corredorEtiqueta]);
+  });
+
+  it('pavimento de uma torre só (17/12/2026): a área comum da OUTRA torre se escolhe aqui; tirar a escolha = "Do pavimento"', async () => {
+    const user = userEvent.setup();
+    const { onEscolher, corredorEtiqueta, props } = montar({ soDaB: true });
+    const [salaA, corredor] = props.linhas.map((l) => l.id);
+    // Sem escolha, o corredor é do pavimento; a Sala A, da unidade (Torre A).
+    expect(screen.getByTestId(`torre-${corredor}`)).toHaveTextContent('Torre B');
+    expect(screen.getByTestId(`torre-${corredor}`)).toHaveAttribute('title', 'Torre B (pelo pavimento)');
+    expect(screen.getByTestId(`torre-${salaA}`)).toHaveTextContent('Torre A');
+    await user.click(screen.getByLabelText('Selecionar Corredor'));
+    await user.click(screen.getByRole('button', { name: 'Editar em lote' }));
+    const campo = screen.getByLabelText('Torre', { selector: 'select' });
+    expect(campo).toBeEnabled();
+    expect([...(campo as HTMLSelectElement).options].map((o) => o.text)).toEqual(['Não alterar', 'Do pavimento (Torre B)', 'Torre A', 'Torre B']);
+    await user.selectOptions(campo, 'A');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    const mudancas = (onEscolher.mock.calls[0] as unknown as [Map<string, Set<string>>])[0];
+    expect([...mudancas.get('A')!]).toEqual([corredorEtiqueta]);
   });
 
   it('escolhida, o corredor passa a ser da torre (e "Sem torre" a tira)', async () => {

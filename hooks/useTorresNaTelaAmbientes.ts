@@ -44,6 +44,8 @@ export interface TorresNaTela {
   torreDaUnidade: (unidadeId: string) => string | null;
   /** A etiqueta (uid) do ambiente — é nela que a escolha fica. */
   etiquetaDe: (spaceId: string) => string | null;
+  /** O que a opção "sem escolha" quer dizer aqui: "Do pavimento (Torre B)" no pavimento de uma torre só; senão "Sem torre". */
+  rotuloSemEscolha: string;
   /** Por que não dá para escolher a torre destes ambientes; null = dá. */
   motivoSemEscolher: (ambientes: readonly { id: string; unidadeId: string | null }[]) => string | null;
 }
@@ -96,10 +98,12 @@ export function useTorresNaTelaAmbientes(
         return situacao.tipo === 'TORRE' ? situacao.torre : null;
       },
       etiquetaDe,
+      // 17/12/2026: no pavimento de uma torre só, a área comum da OUTRA torre (desenhada junto) se escolhe aqui; tirar a
+      // escolha devolve o ambiente ao pavimento.
+      rotuloSemEscolha: situacao.tipo === 'TORRE' ? `Do pavimento (${situacao.torre})` : 'Sem torre',
       motivoSemEscolher: (ambientes) => {
         if (da.bloqueio) return da.bloqueio;
         if (!da.torres) return da.erro ? `Não deu para ler as torres do Empreendimento: ${da.erro}` : 'Carregando as torres do Empreendimento…';
-        if (situacao.tipo === 'TORRE') return `Este pavimento é só da ${situacao.torre}: os ambientes dele já são dessa torre`;
         if (ambientes.some((a) => a.unidadeId)) return 'A torre de ambiente de unidade vem da unidade (a ligação com o Empreendimento, em "Trazer unidades do Empreendimento") — marque só ambientes sem unidade';
         if (ambientes.some((a) => !etiquetaDe(a.id))) return 'Dê um nome ou uso aos ambientes antes: é pela etiqueta deles que a torre fica guardada';
         return null;

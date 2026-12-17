@@ -434,6 +434,16 @@ describe('TelaAmbientes', () => {
     expect(canvas.props?.componentes).toBe(componentes);
   });
 
+  it('a planta esconde e atenua o que as camadas da planta escondem e atenuam (16/12/2026: "Louças e bancadas")', () => {
+    const ocultos = new Set(['cmp_loucas']);
+    const atenuados = new Set(['cmp_fundo']);
+    montar({ camadas: { ocultos, atenuados, terrenoEmMeioTom: true } as unknown as PropsDaTelaAmbientes['camadas'] });
+    const p = canvas.props as unknown as { ocultos?: ReadonlySet<string>; atenuados?: ReadonlySet<string>; terrenoEmMeioTom?: boolean };
+    expect(p.ocultos).toBe(ocultos);
+    expect(p.atenuados).toBe(atenuados);
+    expect(p.terrenoEmMeioTom).toBe(true);
+  });
+
   it('a seleção vazia do canvas é a MESMA a cada render (um [] novo redesenharia a planta sem parar)', () => {
     const { rerender } = montar();
     const antes = canvas.props!.selectedIds;

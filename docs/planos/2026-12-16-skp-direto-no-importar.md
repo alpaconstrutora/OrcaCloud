@@ -7,6 +7,10 @@
 > Aprofunde nos dois
 >
 > Frente para 1 e 2
+>
+> atualizar status de implementacao e pendencias e incluir levar segundo plano na proxima etapa se houver
+>
+> iniciar f3
 
 Sessão: cc91c517-aaa3-41e5-80d6-c6a03373bd00 · 16/12/2026.
 
@@ -49,7 +53,7 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
   `__tests__/skpParaCollada.test.ts` (3) e o caso do `.skp` em `BlueprintEditor.test.tsx` passam; TERRAÇO r8 `.skp`
   dá as mesmas 35 paredes / 144,3 m do `.dae` do SketchUp; e a Worker roda no navegador de verdade.
   ⚠️ Face SOLTA com tag oculta não é filtrada (o OpenSKP 1.11 não expõe a tag por face) — escrito no código e no teste.
-- **F3 — próxima etapa: reconhecimento em segundo plano.** Hoje `PainelImportarCollada.tsx` chama
+- **F3 — reconhecimento em segundo plano.** Antes do F3, `PainelImportarCollada.tsx` chama
   `prepararCollada(texto.xml, opcoes)` num `useMemo` no fio da tela: ~19 s travados no TERRAÇO (vale para `.skp` e
   `.dae` grandes), e **de novo a cada opção mudada** no painel (o `useMemo` depende de `opcoes`). Levar para a
   mesma Web Worker do F1 (ou uma irmã), com o mesmo recuo sem Worker (jsdom):
@@ -76,12 +80,24 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
     maior pausa da página 64 ms, 4 tags ocultas avisadas.
   - Fica como antes (não é do F1): o reconhecimento das paredes (`prepararCollada`) roda no fio da tela, ~19 s
     neste modelo — igual a importar o `.dae` grande hoje. → F3.
-- [ ] F3 — próxima etapa (reconhecimento em segundo plano); aguarda o usuário mandar começar
+- [x] F3 — reconhecimento em segundo plano (17/12, "iniciar f3"):
+  - `utils/reconhecimentoDoCollada.ts` (o motor: abrir, reconhecer, contorno; guarda o arquivo e os triângulos),
+    `.worker.ts` (a ponte) e `utils/reconhecimentoEmSegundoPlano.ts` (a sessão: um pedido por vez, o pedido novo do
+    mesmo tipo tira o que esperava na fila, Worker caída = mensagem de exportar o `.dae`). Substitui
+    `skpEmSegundoPlano.ts` e `skpParaCollada.worker.ts` do F1.
+  - O painel mostra "Reconhecendo as paredes…" (com Cancelar) e, ao mudar uma hipótese, mantém o resultado anterior
+    com "Reconhecendo de novo…"; o Importar espera dizendo o motivo. Fechar o painel ou Cancelar termina a Worker.
+  - O leitor do .skp é passado ao motor: a Worker o importa direto (o formato `iife` das Workers do projeto não
+    aceita `import()` dentro dela); sem Worker, sob demanda — o OpenSKP segue fora do bundle do editor.
+  - Medido no Chromium, build de produção, TERRAÇO real (abrir → reconhecer → contorno → reconhecer de novo):
+    `.skp` 111 MB: 19 s + 22 s + 0,1 s + 14 s, maior pausa da página **32 ms**, 35 paredes / 144,3 m;
+    `.dae` 153 MB: 0,3 s + 8 s + 0,1 s + 19 s, maior pausa **32 ms**, 35 paredes / 144,3 m.
 - [ ] F2 — fora (decisão de 16/12: caminho (a)); só se o usuário pedir os nomes de volta
 
 ## Pendências
 
-- **F3** acima (tela travada no reconhecimento, `.skp` e `.dae` grandes).
+- ~~F3~~ feito (17/12). Fica: uma hipótese mudada ainda leva o tempo inteiro do reconhecimento (8–22 s no
+  TERRAÇO), agora sem travar; o cálculo em curso não é interrompido (só o que esperava na fila cai).
 - **Face solta com tag oculta entra na importação**: o OpenSKP 1.11 só expõe tag por instância na cena (`parseSkp`
   tem `Face.layer`, a cena não). Resolver pede mudança no OpenSKP (relatar ao projeto, sem arquivo de cliente) ou
   ler pelo `parseSkp`. Na prática o SketchUp põe tag em grupo/componente; só vale atacar se aparecer caso real.

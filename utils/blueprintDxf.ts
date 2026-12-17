@@ -204,7 +204,10 @@ export const CAMADAS = {
    * — fica em PLANTA-ELETRICA). Tudo ligado = a planta unificada.
    */
   ELETRICA_ILUMINACAO: 'PLANTA-ELETRICA-ILUMINACAO',
-  ELETRICA_ILUMINACAO_TEXTO: 'PLANTA-ELETRICA-ILUMINACAO-TEXTO',
+  // "-TXT" e não "-TEXTO" (17/12/2026): o DXF sai em R12, que limita o nome da camada a 31
+  // caracteres — com 32 o AutoCAD descartava o desenho inteiro ("Improper table entry name").
+  // Trava: `blueprintDxfNomesDeCamada.test.ts`.
+  ELETRICA_ILUMINACAO_TEXTO: 'PLANTA-ELETRICA-ILUMINACAO-TXT',
   ELETRICA_FORCA: 'PLANTA-ELETRICA-FORCA',
   ELETRICA_FORCA_TEXTO: 'PLANTA-ELETRICA-FORCA-TEXTO',
   /**
@@ -1602,7 +1605,7 @@ function entidadesDeCota(
  */
 export const COBERTURA_DXF = [
   'Hidrossanitário (quando pedido): tubos na largura real (bifilar), conexões, caixas e pontos em PLANTA-AGUA e PLANTA-ESGOTO; ø, i % e siglas em PLANTA-AGUA-TEXTO e PLANTA-ESGOTO-TEXTO, no tamanho de papel a 1:50. A cota do tubo não está na geometria 2D — só no IFC.',
-  'Elétrica (quando pedida): símbolos NBR 5444 e eletrodutos em PLANTA-ELETRICA-ILUMINACAO (luminárias, interruptores e os eletrodutos só deles) e PLANTA-ELETRICA-FORCA (tomadas, TUE, ligação direta, equipamentos, dados, entrada) — o comum (quadros, caixas, eletroduto de circuitos dos dois tipos) em PLANTA-ELETRICA —, rótulos (sigla · circuito, Ø, #seção, VA) nas camadas -TEXTO de cada uma; os símbolos têm tamanho de papel a 1:50. O quadro de cargas e a legenda saem como TEXT abaixo da planta; o diagrama unifilar (em árvore quando há hierarquia de quadros) em UNIFILAR / UNIFILAR-TEXTO, à direita da planta.',
+  'Elétrica (quando pedida): símbolos NBR 5444 e eletrodutos em PLANTA-ELETRICA-ILUMINACAO (luminárias, interruptores e os eletrodutos só deles) e PLANTA-ELETRICA-FORCA (tomadas, TUE, ligação direta, equipamentos, dados, entrada) — o comum (quadros, caixas, eletroduto de circuitos dos dois tipos) em PLANTA-ELETRICA —, rótulos (sigla · circuito, Ø, #seção, VA) nas camadas de texto de cada uma (PLANTA-ELETRICA-ILUMINACAO-TXT, PLANTA-ELETRICA-FORCA-TEXTO, PLANTA-ELETRICA-TEXTO); os símbolos têm tamanho de papel a 1:50. O quadro de cargas e a legenda saem como TEXT abaixo da planta; o diagrama unifilar (em árvore quando há hierarquia de quadros) em UNIFILAR / UNIFILAR-TEXTO, à direita da planta.',
   'Climatização (quando pedida): linha frigorígena em PLANTA-CLIMA-LINHA, dreno em PLANTA-CLIMA-DRENO e dutos (bifilar na largura real quando cabe) em PLANTA-CLIMA-DUTO; números, Ø líquido/sucção, DN, L×A e capacidade em PLANTA-CLIMA-TEXTO. A cota não está na geometria 2D — só no IFC.',
   'Unidade: MILÍMETRO, declarada em $INSUNITS. O desenho está em 1:1 — a escala é da prancha.',
   'Paredes: sólido fechado por parede, NÃO APARADO nas junções (os retângulos se sobrepõem).',

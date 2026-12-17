@@ -55,7 +55,15 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
 ## Estado
 
 - [x] F0 — nesta frente
-- [ ] F1 — código e testes feitos; falta TERRAÇO real + Worker no navegador
+- [x] F1 — conferido 17/12 na máquina:
+  - TERRAÇO real lido direto = `.dae` exportado do MESMO arquivo salvo, parede a parede (35 paredes, 144,3 m,
+    base 10 / altura 1290 mm, nenhuma só num dos dois). Na primeira comparação as bases divergiam (−12 m × 92 mm):
+    era erro do modelo (platibanda descendo 12 m), confirmado e corrigido pelo usuário no SketchUp; o `.dae` antigo
+    não tinha saído do estado salvo. Lição: `.dae` de referência só vale exportado do mesmo arquivo salvo.
+  - Worker do build de produção (`vite preview`) no Chromium com o mesmo `.skp` (111 MB): 17 s, buffer transferido,
+    maior pausa da página 64 ms, 4 tags ocultas avisadas.
+  - Fica como antes (não é do F1): o reconhecimento das paredes (`prepararCollada`) roda no fio da tela, ~19 s
+    neste modelo — igual a importar o `.dae` grande hoje.
 - [ ] F2 — fora (decisão de 16/12: caminho (a)); só se o usuário pedir os nomes de volta
 
 ## Verificação

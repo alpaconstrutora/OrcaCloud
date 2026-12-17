@@ -49,13 +49,25 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
   `__tests__/skpParaCollada.test.ts` (3) e o caso do `.skp` em `BlueprintEditor.test.tsx` passam; TERRAÇO r8 `.skp`
   dá as mesmas 35 paredes / 144,3 m do `.dae` do SketchUp; e a Worker roda no navegador de verdade.
   ⚠️ Face SOLTA com tag oculta não é filtrada (o OpenSKP 1.11 não expõe a tag por face) — escrito no código e no teste.
+- **F3 — próxima etapa: reconhecimento em segundo plano.** Hoje `PainelImportarCollada.tsx` chama
+  `prepararCollada(texto.xml, opcoes)` num `useMemo` no fio da tela: ~19 s travados no TERRAÇO (vale para `.skp` e
+  `.dae` grandes), e **de novo a cada opção mudada** no painel (o `useMemo` depende de `opcoes`). Levar para a
+  mesma Web Worker do F1 (ou uma irmã), com o mesmo recuo sem Worker (jsdom):
+  - a Worker guarda o XML/triângulos e recalcula só o reconhecimento quando as opções mudam (o XML de 229 MB não
+    volta a atravessar a fronteira);
+  - o painel também usa `r.triangulos` (`gruposComSuperficie`, contorno do lote): devolver já calculados ou em
+    `Float32Array` transferido — nunca o array de objetos por `postMessage` (cópia estruturada de milhões de itens);
+  - enquanto calcula: "Reconhecendo paredes…" com o painel utilizável e o botão Importar desligado dizendo o motivo.
+  Pronto quando: teste do painel com Worker falsa mostra o estado "reconhecendo" e o resultado; os testes atuais
+  (jsdom, sem Worker) seguem passando; no Chromium com o TERRAÇO a maior pausa da página fica < 200 ms do arquivo
+  escolhido até a lista de paredes, e trocar uma opção não trava.
 - **F2** (só se (b)): triângulos com nome, para manter "ignorar móvel pelo nome" e o lote por grupo. Pronto quando a
   divergência (a)×(b) estiver explicada e o TERRAÇO bater com a referência.
 
 ## Estado
 
-- [x] F0 — nesta frente
-- [x] F1 — conferido 17/12 na máquina:
+- [x] F0 — no ar (#1167, 17/12)
+- [x] F1 — no ar (#1180, 17/12; produção conferida em 4b8eb34). Conferido na máquina:
   - TERRAÇO real lido direto = `.dae` exportado do MESMO arquivo salvo, parede a parede (35 paredes, 144,3 m,
     base 10 / altura 1290 mm, nenhuma só num dos dois). Na primeira comparação as bases divergiam (−12 m × 92 mm):
     era erro do modelo (platibanda descendo 12 m), confirmado e corrigido pelo usuário no SketchUp; o `.dae` antigo
@@ -63,8 +75,22 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
   - Worker do build de produção (`vite preview`) no Chromium com o mesmo `.skp` (111 MB): 17 s, buffer transferido,
     maior pausa da página 64 ms, 4 tags ocultas avisadas.
   - Fica como antes (não é do F1): o reconhecimento das paredes (`prepararCollada`) roda no fio da tela, ~19 s
-    neste modelo — igual a importar o `.dae` grande hoje.
+    neste modelo — igual a importar o `.dae` grande hoje. → F3.
+- [ ] F3 — próxima etapa (reconhecimento em segundo plano); aguarda o usuário mandar começar
 - [ ] F2 — fora (decisão de 16/12: caminho (a)); só se o usuário pedir os nomes de volta
+
+## Pendências
+
+- **F3** acima (tela travada no reconhecimento, `.skp` e `.dae` grandes).
+- **Face solta com tag oculta entra na importação**: o OpenSKP 1.11 só expõe tag por instância na cena (`parseSkp`
+  tem `Face.layer`, a cena não). Resolver pede mudança no OpenSKP (relatar ao projeto, sem arquivo de cliente) ou
+  ler pelo `parseSkp`. Na prática o SketchUp põe tag em grupo/componente; só vale atacar se aparecer caso real.
+- **Nomes de grupo perdidos com `.skp`** ("ignorar móvel/instalação pelo nome" e o lote pelo nome do grupo não
+  valem para `.skp`; valem para `.dae`) → F2, só se pedido.
+- **`.skp` de 110–155 MB** usa ~3 GB na Worker: passou no Chromium desta máquina; em máquina com pouca memória a
+  aba pode cair (a mensagem manda exportar o `.dae`). Sem medição em máquina fraca.
+- Fora deste plano: `__tests__/sindicoPortalDocumentosEdital.test.ts` falha só no Windows (procura `\n` e o
+  checkout local é CRLF); no CI (LF) passa.
 
 ## Verificação
 

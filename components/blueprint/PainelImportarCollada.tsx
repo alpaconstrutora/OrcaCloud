@@ -4,8 +4,9 @@
  * o motivo), deixa casar cada grupo de cota com um pavimento do desenho e
  * escolher onde cai; importa num lote só. Molde dos painéis de DXF e IFC.
  *
- * O `.skp` não entra aqui: é binário fechado. No SketchUp, Arquivo › Exportar
- * › Modelo 3D › COLLADA (.dae) — o texto do painel diz isso.
+ * O `.skp` é lido DIRETO desde 16/12/2026: o OpenSKP o converte em COLLADA
+ * numa Web Worker (`utils/skpEmSegundoPlano.ts`) e o resto é o mesmo caminho do
+ * .dae. Sem os nomes dos grupos — ver `utils/skpParaCollada.ts`.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, FileUp, Loader2 } from 'lucide-react';
@@ -22,6 +23,7 @@ import ContornosDoLoteImportado from './ContornosDoLoteImportado';
 import { usePreviaDasParedes, type ParedeProposta } from './usePreviaDasParedes';
 import PerguntaDoEsquadro, { grausDoEsquadro, MOTIVO_SEM_ESCOLHA_DO_ESQUADRO, type EscolhaDoEsquadro } from './PerguntaDoEsquadro';
 import { esquadrejarParedes, LIMITE_DO_ESQUADRO_GRAUS } from '../../utils/blueprintEsquadrejar';
+import { lerSkpEmSegundoPlano } from '../../utils/skpEmSegundoPlano';
 
 interface Props {
   model: BlueprintModel;
@@ -62,7 +64,8 @@ const nomeDoNovoPavimento = (elevacaoMm: number) => `Pavimento ${elevacaoMm < 0 
 export default function PainelImportarCollada({ model, levelIdAtivo, onImportar, onPreviaDoLote, onPreviaDasParedes }: Props) {
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [texto, setTexto] = useState<{ nome: string; xml: string } | null>(null);
+  // `avisos`: o que a leitura do .skp tem a dizer antes do reconhecimento (tags ocultas deixadas de fora).
+  const [texto, setTexto] = useState<{ nome: string; xml: string; avisos?: string[] } | null>(null);
   const [opcoes, setOpcoes] = useState<OpcoesDeReconhecimento>(OPCOES_PADRAO);
   // L3 (14/12/2026): com origem do projeto, a posição nasce nela; sem, a primeira importação a define.
   const posicao = useOrigemDaImportacao(model, 'ARQUIVO');
@@ -91,7 +94,11 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
     setCriarLotes(false);
     setEscolhaDoEsquadro(null);
     try {
-      if (/\.skp$/i.test(arquivo.name)) throw new Error('O .skp é o formato binário fechado do SketchUp e não pode ser lido aqui. No SketchUp: Arquivo › Exportar › Modelo 3D › COLLADA (.dae), e importe o .dae.');
+      if (/\.skp$/i.test(arquivo.name)) {
+        const { xml, tagsOcultas } = await lerSkpEmSegundoPlano(await arquivo.arrayBuffer());
+        setTexto({ nome: arquivo.name, xml, avisos: tagsOcultas.length > 0 ? [`Tag oculta no SketchUp, deixada de fora: ${tagsOcultas.join(', ')}.`] : [] });
+        return;
+      }
       setTexto({ nome: arquivo.name, xml: await arquivo.text() });
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
@@ -223,11 +230,11 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
             Traz as paredes de um modelo do SketchUp exportado como <strong>COLLADA (.dae)</strong>: Arquivo › Exportar › Modelo 3D › COLLADA. O arquivo só tem faces; o leitor reconhece parede onde há duas faces verticais paralelas a uma distância de parede, com a altura que elas têm. Piso, laje, telhado, mobiliário, vidro e painéis finos ficam de fora, e o que foi recusado aparece com o motivo.
           </p>
           <p className="mt-1 text-[11px] text-slate-400" data-testid="aviso-skp">
-            O .skp (binário fechado) não pode ser lido diretamente — só via .dae. Portas, janelas e vãos livres são reconhecidos onde as duas faces da parede não têm triângulo (retângulo de ao menos 300 mm); grupos com nome de móvel/instalação são ignorados.
+            O .skp também é lido direto, sem as tags ocultas; dele não vêm os nomes dos grupos (para ignorar móvel pelo nome ou escolher o lote por grupo, use o .dae). Portas, janelas e vãos livres são reconhecidos onde as duas faces da parede não têm triângulo (retângulo de ao menos 300 mm); grupos com nome de móvel/instalação são ignorados.
           </p>
           <label htmlFor="importar-collada-arquivo" className="mt-2 flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-slate-300 px-2.5 text-[13px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:text-slate-800">
             {lendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileUp className="h-3.5 w-3.5" />}
-            {lendo ? 'Lendo…' : 'Escolher arquivo COLLADA (.dae)'}
+            {lendo ? 'Lendo…' : 'Escolher arquivo (.skp ou .dae)'}
           </label>
           <input
             id="importar-collada-arquivo"
@@ -348,9 +355,9 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
               </ul>
             </div>
           )}
-          {r.avisos.length > 0 && (
+          {(texto.avisos?.length ?? 0) + r.avisos.length > 0 && (
             <ul className="mt-1 space-y-0.5 text-[10px] text-slate-500" data-testid="avisos-collada">
-              {r.avisos.map((a) => (
+              {[...(texto.avisos ?? []), ...r.avisos].map((a) => (
                 <li key={a}>{a}</li>
               ))}
             </ul>

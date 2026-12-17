@@ -35,24 +35,36 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
 
 | Data | Pergunta | Resposta |
 |---|---|---|
-| 16/12 | Caminho (a) ou (b); teto de tamanho do `.skp` | _pendente_ |
+| 16/12 | Caminho (a) `toDAE`→`prepararCollada`, ou (b) triângulos com nome | **(a)**: igual ao .dae, aceitando perder os nomes com .skp |
+| 16/12 | `.skp` grande (110–155 MB passaram de 4 GB): teto ~40 MB ou tentar sempre | **Tentar sempre**, fora do fio da tela; se faltar memória, a mensagem manda exportar o .dae |
 
 ## Plano
 
 - **F0** `utils/colladaParaKernel.ts` — `<triangles>` lido por laço, sem `push(...)`. Pronto quando: teste
   "um <triangles> com 300 mil triângulos num <p> só não estoura a pilha" em `__tests__/colladaParaKernel.test.ts`
   falha antes (RangeError) e passa depois.
-- **F1** (depende da decisão) `package.json` + leitor `.skp` em `utils/` + `PainelImportarCollada.tsx`: aceitar `.skp`,
-  ler fora da thread da tela, filtrar tags ocultas, passar pelo mesmo `prepararCollada`. Pronto quando: TERRAÇO r8
-  `.skp` dá as mesmas 35 paredes / 144,3 m do `.dae` do SketchUp, conferido na tela.
+- **F1** `package.json` (`openskp`), `utils/skpParaCollada.ts` (+ `.worker.ts`), `utils/skpEmSegundoPlano.ts`,
+  `PainelImportarCollada.tsx`: aceitar `.skp`, ler numa Web Worker (sem Worker: no fio da tela, importado sob
+  demanda), filtrar tags ocultas por grupo/componente, passar pelo mesmo `prepararCollada`. Pronto quando:
+  `__tests__/skpParaCollada.test.ts` (3) e o caso do `.skp` em `BlueprintEditor.test.tsx` passam; TERRAÇO r8 `.skp`
+  dá as mesmas 35 paredes / 144,3 m do `.dae` do SketchUp; e a Worker roda no navegador de verdade.
+  ⚠️ Face SOLTA com tag oculta não é filtrada (o OpenSKP 1.11 não expõe a tag por face) — escrito no código e no teste.
 - **F2** (só se (b)): triângulos com nome, para manter "ignorar móvel pelo nome" e o lote por grupo. Pronto quando a
   divergência (a)×(b) estiver explicada e o TERRAÇO bater com a referência.
 
 ## Estado
 
 - [x] F0 — nesta frente
-- [ ] F1 — aguarda decisão
-- [ ] F2 — aguarda decisão
+- [x] F1 — conferido 17/12 na máquina:
+  - TERRAÇO real lido direto = `.dae` exportado do MESMO arquivo salvo, parede a parede (35 paredes, 144,3 m,
+    base 10 / altura 1290 mm, nenhuma só num dos dois). Na primeira comparação as bases divergiam (−12 m × 92 mm):
+    era erro do modelo (platibanda descendo 12 m), confirmado e corrigido pelo usuário no SketchUp; o `.dae` antigo
+    não tinha saído do estado salvo. Lição: `.dae` de referência só vale exportado do mesmo arquivo salvo.
+  - Worker do build de produção (`vite preview`) no Chromium com o mesmo `.skp` (111 MB): 17 s, buffer transferido,
+    maior pausa da página 64 ms, 4 tags ocultas avisadas.
+  - Fica como antes (não é do F1): o reconhecimento das paredes (`prepararCollada`) roda no fio da tela, ~19 s
+    neste modelo — igual a importar o `.dae` grande hoje.
+- [ ] F2 — fora (decisão de 16/12: caminho (a)); só se o usuário pedir os nomes de volta
 
 ## Verificação
 

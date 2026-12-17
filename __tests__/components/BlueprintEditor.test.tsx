@@ -8446,11 +8446,11 @@ describe('BlueprintEditor · plugins (P2.25)', () => {
 
 /**
  * IMPORTAR DO SKETCHUP (21/09/2026, backlog P2): Inserir › Do SketchUp lê um
- * .dae, mostra o reconhecimento (paredes, recusas, pavimento), recusa .skp com
- * a instrução, e importa as paredes num lote.
+ * .dae, mostra o reconhecimento (paredes, recusas, pavimento), e importa as
+ * paredes num lote. Desde 16/12/2026 lê o .skp direto (OpenSKP → COLLADA).
  */
 describe('BlueprintEditor · importar do SketchUp (P2.26)', () => {
-  it('lê o .dae exportado pela própria Planta, mostra 5 paredes e importa; .skp é recusado com instrução', async () => {
+  it('lê o .dae exportado pela própria Planta, mostra 5 paredes e importa; lê o .skp direto e recusa o que não é .skp', async () => {
     const k = await import('../../utils/blueprintKernel');
     const { gerarCollada } = await import('../../utils/blueprintCollada');
     // O arquivo: uma casa de 5 paredes com pilar e laje (que ficam de fora).
@@ -8473,9 +8473,27 @@ describe('BlueprintEditor · importar do SketchUp (P2.26)', () => {
     await user.click(botao(/^do sketchup$/i));
     const painel = await screen.findByTestId('painel-importar-collada');
     expect(painel).toHaveTextContent(/COLLADA \(\.dae\)/);
-    // .skp: recusado com a instrução de exportar .dae.
+    // .skp que não é .skp: recusado com o motivo.
     await user.upload(within(painel).getByTestId('arquivo-collada'), new File(['bin'], 'casa.skp', { type: 'application/octet-stream' }));
-    await waitFor(() => expect(within(painel).getByTestId('erro-collada')).toHaveTextContent(/Exportar › Modelo 3D › COLLADA/));
+    await waitFor(() => expect(within(painel).getByTestId('erro-collada')).toHaveTextContent(/Não foi possível ler o arquivo como \.skp/));
+    // .skp DE VERDADE (montado pelo OpenSKP): uma parede visível e outra num grupo com tag oculta, que fica de fora.
+    const { create } = await import('openskp');
+    const skp = create();
+    const oculta = skp.addLayer('Estudo antigo', { hidden: true });
+    const pol = (mm: number) => mm / 25.4;
+    const caixa = (y0: number) => {
+      const [x1, y1, z] = [pol(4000), pol(y0 + 150), pol(2800)];
+      const y = pol(y0);
+      const q: [number, number][] = [[0, y], [x1, y], [x1, y1], [0, y1]];
+      const lados = q.map((p, i) => { const o = q[(i + 1) % 4]; return [[p[0], p[1], 0], [o[0], o[1], 0], [o[0], o[1], z], [p[0], p[1], z]] as [number, number, number][]; });
+      return [q.map(([a, b]) => [a, b, 0] as [number, number, number]).reverse(), q.map(([a, b]) => [a, b, z] as [number, number, number]), ...lados];
+    };
+    skp.addGroup((g) => { for (const f of caixa(3000)) g.addFace(f); }, { layer: oculta });
+    for (const f of caixa(0)) skp.addFace(f);
+    await user.upload(within(painel).getByTestId('arquivo-collada'), new File([skp.toBytes()], 'casa.skp', { type: 'application/octet-stream' }));
+    await waitFor(() => expect(within(painel).getByTestId('paredes-collada')).toHaveTextContent(/^1 parede\(s\) · 4,00 m no total · espessuras 150 mm/));
+    expect(within(painel).getByTestId('avisos-collada')).toHaveTextContent(/Tag oculta no SketchUp, deixada de fora: Estudo antigo/);
+    await user.click(within(painel).getByRole('button', { name: /^cancelar$/i }));
     // .dae: reconhecimento.
     await user.upload(within(painel).getByTestId('arquivo-collada'), new File([dae], 'casa.dae', { type: 'model/vnd.collada+xml' }));
     await waitFor(() => expect(within(painel).getByTestId('paredes-collada')).toHaveTextContent(/5 parede\(s\) · 24,00 m no total · espessuras 100, 150 mm/));

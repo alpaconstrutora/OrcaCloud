@@ -153,7 +153,8 @@ describe('acabamentos do ambiente: modelos e revestimento de parede', () => {
     const ateOTeto = applyCommand(m, { type: 'NameSpace', spaceId, name: 'Sala', acabamentos: { parede: { camadas: PINTURA, baseMm: 0, topoMm: null } } }).model;
     const q = computeQuantities(ateOTeto, POLITICA_PADRAO);
     const amb = q.ambientes[0];
-    const perimetro = amb.perimetroEixoM;
+    // quant-1.32.0: o revestimento anda pela FACE INTERNA — eixo menos 4 cantos × 0,15.
+    const perimetro = amb.perimetroEixoM - 0.6;
     // Pé-direito 2,80: porta 0,80 × 2,10 e janela 1,20 × 1,00 descontadas inteiras.
     const esperado = perimetro * 2.8 - 0.8 * 2.1 - 1.2 * 1.0;
     const linha = q.totais.porAcabamento.find((x) => x.escopo === 'REVESTIMENTO' && x.itemCode === 'PINT')!;

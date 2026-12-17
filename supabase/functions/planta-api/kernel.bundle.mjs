@@ -1516,7 +1516,12 @@ function pisoAcabadoEm(model, levelId, p) {
   return camadas.reduce((t, c) => t + c.espessuraMm, 0);
 }
 function pisosAcabadosDaEscada(model, escada) {
-  if (ehEscadaDeAcesso(escada) || escada.pontos.length === 0) return { partidaMm: null, chegadaMm: null };
+  if (escada.pontos.length === 0) return { partidaMm: null, chegadaMm: null };
+  if (ehEscadaDeAcesso(escada)) {
+    const a = acessoNoPredio(model, escada);
+    if (!a) return { partidaMm: null, chegadaMm: null };
+    return a.calcadaAbaixo ? { partidaMm: null, chegadaMm: a.pisoMm } : { partidaMm: a.pisoMm, chegadaMm: null };
+  }
   const chegada = nivelDeChegada(model, escada);
   return {
     partidaMm: pisoAcabadoEm(model, escada.levelId, escada.pontos[0]),
@@ -1526,12 +1531,33 @@ function pisosAcabadosDaEscada(model, escada) {
 function desnivelDaEscada(model, escada) {
   const partida = model.levels.find((l) => l.id === escada.levelId);
   if (!partida) return 0;
-  if (ehEscadaDeAcesso(escada)) return Math.abs(partida.elevationMm - escada.desdeCotaMm);
+  if (ehEscadaDeAcesso(escada)) return Math.abs(partida.elevationMm + (acessoNoPredio(model, escada)?.pisoMm ?? 0) - escada.desdeCotaMm);
   const chegada = nivelDeChegada(model, escada);
   const pisos = pisosAcabadosDaEscada(model, escada);
   const naPartida = pisos.partidaMm ?? 0;
   if (!chegada) return partida.defaultHeightMm - naPartida;
   return chegada.elevationMm + (pisos.chegadaMm ?? 0) - (partida.elevationMm + naPartida);
+}
+var ALCANCE_DO_ACESSO_NO_PREDIO_MM = 1e3;
+function acessoNoPredio(model, escada) {
+  const piso = model.levels.find((l) => l.id === escada.levelId);
+  const pts = escada.pontos;
+  if (!piso || pts.length < 2 || !ehEscadaDeAcesso(escada)) return null;
+  const pisoAdiante = (ponta, antes) => {
+    const dx = ponta.x - antes.x;
+    const dy = ponta.y - antes.y;
+    const len = Math.hypot(dx, dy);
+    if (len === 0) return null;
+    for (let d = 0; d <= ALCANCE_DO_ACESSO_NO_PREDIO_MM; d += 25) {
+      const p = point(ponta.x + dx / len * d, ponta.y + dy / len * d);
+      const temAmbiente = (model.spaces ?? []).some((s2) => s2.levelId === piso.id && pointInPolygon(s2.ring, p) && !s2.holes.some((h) => pointInPolygon(h, p)));
+      if (temAmbiente) return pisoAcabadoEm(model, piso.id, p);
+    }
+    return null;
+  };
+  const noFim = pisoAdiante(pts[pts.length - 1], pts[pts.length - 2]);
+  if (escada.desdeCotaMm < piso.elevationMm + (noFim ?? 0)) return { calcadaAbaixo: true, pisoMm: noFim };
+  return { calcadaAbaixo: false, pisoMm: pisoAdiante(pts[0], pts[1]) };
 }
 function ehEscadaDeAcesso(escada) {
   return escada.desdeCotaMm !== void 0 && escada.desdeCotaMm !== null;
@@ -1540,7 +1566,9 @@ function baseDaEscadaMm(model, escada) {
   if (!ehEscadaDeAcesso(escada)) return pisosAcabadosDaEscada(model, escada).partidaMm ?? 0;
   const piso = model.levels.find((l) => l.id === escada.levelId);
   if (!piso) return 0;
-  return Math.min(0, escada.desdeCotaMm - piso.elevationMm);
+  const a = acessoNoPredio(model, escada);
+  if (!a) return Math.min(0, escada.desdeCotaMm - piso.elevationMm);
+  return a.calcadaAbaixo ? escada.desdeCotaMm - piso.elevationMm : a.pisoMm ?? 0;
 }
 function comprimentoDoPercurso(pontos) {
   let total = 0;
@@ -1629,7 +1657,7 @@ function degrausDaEscada(model, escada) {
   return saida;
 }
 function trechosDePatamar(escada) {
-  if (!escada.comPatamares || escada.tipo === "RAMPA") return [];
+  if (!escada.comPatamares) return [];
   const pts = escada.pontos;
   const total = comprimentoDoPercurso(pts);
   const brutos = [];
@@ -1679,15 +1707,15 @@ function repartirEspelhos(comprimentos, n4) {
 function fechoHorario(pontos) {
   const ps = [...new Map(pontos.map((p) => [`${p.x},${p.y}`, p])).values()].sort((a, b) => a.x - b.x || a.y - b.y);
   if (ps.length < 3) return ps;
-  const cruz = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const cruz2 = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
   const baixo = [];
   for (const p of ps) {
-    while (baixo.length >= 2 && cruz(baixo[baixo.length - 2], baixo[baixo.length - 1], p) <= 0) baixo.pop();
+    while (baixo.length >= 2 && cruz2(baixo[baixo.length - 2], baixo[baixo.length - 1], p) <= 0) baixo.pop();
     baixo.push(p);
   }
   const cima = [];
   for (const p of [...ps].reverse()) {
-    while (cima.length >= 2 && cruz(cima[cima.length - 2], cima[cima.length - 1], p) <= 0) cima.pop();
+    while (cima.length >= 2 && cruz2(cima[cima.length - 2], cima[cima.length - 1], p) <= 0) cima.pop();
     cima.push(p);
   }
   return [...baixo.slice(0, -1), ...cima.slice(0, -1)].reverse();
@@ -1702,6 +1730,41 @@ function medirEscada(model, escada) {
   const pisos = pisosAcabadosDaEscada(model, escada);
   const pisoNaPartidaMm = pisos.partidaMm;
   const pisoNaChegadaMm = pisos.chegadaMm;
+  const trechos = trechosDePatamar(escada);
+  const limites = [];
+  let de = 0;
+  for (const t of trechos) {
+    limites.push({ inicioMm: de, fimMm: Math.max(de, t.inicioMm) });
+    de = t.fimMm;
+  }
+  limites.push({ inicioMm: de, fimMm: Math.max(de, comprimentoMm2) });
+  if (escada.tipo === "RAMPA" && trechos.length > 0) {
+    const somaDosLances2 = limites.reduce((t, l) => t + (l.fimMm - l.inicioMm), 0);
+    const alturaDe = (l) => somaDosLances2 > 0 ? desnivelMm * (l.fimMm - l.inicioMm) / somaDosLances2 : 0;
+    const lances2 = limites.map((l) => ({ ...l, degraus: 0, pisoMm: 0, alturaMm: alturaDe(l) }));
+    let acumulado2 = 0;
+    const patamares2 = trechos.map((t, i) => {
+      acumulado2 += lances2[i].alturaMm;
+      return { ...t, cotaMm: acumulado2 };
+    });
+    return {
+      desnivelMm,
+      pisoNaPartidaMm,
+      pisoNaChegadaMm,
+      lances: lances2,
+      patamares: patamares2,
+      nivelDeChegada: chegada,
+      degraus: 0,
+      espelhoMm: 0,
+      pisoMm: 0,
+      comprimentoMm: comprimentoMm2,
+      comprimentoInclinadoMm: Math.hypot(somaDosLances2, desnivelMm) + trechos.reduce((t, p) => t + (p.fimMm - p.inicioMm), 0),
+      inclinacaoPct: somaDosLances2 > 0 ? desnivelMm / somaDosLances2 * 100 : 0,
+      blondelMm: 0,
+      contorno,
+      areaPlantaMm2: contorno.length >= 3 ? Math.round(polygonArea(contorno)) : 0
+    };
+  }
   if (escada.tipo === "RAMPA") {
     return {
       desnivelMm,
@@ -1723,14 +1786,6 @@ function medirEscada(model, escada) {
   }
   const degraus = Math.max(2, Math.round(desnivelMm / escada.alvoEspelhoMm) || 2);
   const espelhoMm = desnivelMm / degraus;
-  const trechos = trechosDePatamar(escada);
-  const limites = [];
-  let de = 0;
-  for (const t of trechos) {
-    limites.push({ inicioMm: de, fimMm: Math.max(de, t.inicioMm) });
-    de = t.fimMm;
-  }
-  limites.push({ inicioMm: de, fimMm: Math.max(de, comprimentoMm2) });
   const contagens = repartirEspelhos(limites.map((l) => l.fimMm - l.inicioMm), degraus);
   const lances = limites.map((l, i) => ({
     ...l,
@@ -1770,10 +1825,9 @@ function furosDaEscada(model) {
   const cotaDoNivel = (levelId) => model.levels.find((l) => l.id === levelId)?.elevationMm ?? null;
   const saida = [];
   for (const escada of model.stairs ?? []) {
-    if (ehEscadaDeAcesso(escada)) continue;
-    const partida = cotaDoNivel(escada.levelId);
-    if (partida === null) continue;
-    const chegada = partida + baseDaEscadaMm(model, escada) + desnivelDaEscada(model, escada);
+    const trecho = trechoVerticalDaEscada(model, escada);
+    if (!trecho) continue;
+    const { partida, chegada } = trecho;
     const pegada = contornoDaEscada(escada);
     if (pegada.length < 3) continue;
     for (const laje of lajes) {
@@ -1790,12 +1844,36 @@ function furosDaEscada(model) {
   }
   return saida;
 }
+function trechoVerticalDaEscada(model, escada) {
+  if (ehEscadaDeAcesso(escada)) return null;
+  const partida = model.levels.find((l) => l.id === escada.levelId)?.elevationMm;
+  if (partida === void 0) return null;
+  return { partida, chegada: partida + baseDaEscadaMm(model, escada) + desnivelDaEscada(model, escada) };
+}
 function cotaNoPercurso(desnivelMm, comprimentoMm2, u) {
   if (comprimentoMm2 <= 0) return 0;
   return desnivelMm * Math.max(0, Math.min(comprimentoMm2, u)) / comprimentoMm2;
 }
 function fatiasDaEscada(model, escada) {
   const m = medirEscada(model, escada);
+  if (escada.tipo === "RAMPA" && m.patamares.length > 0) {
+    const saida2 = [];
+    let cota = 0;
+    m.lances.forEach((l, i) => {
+      if (l.fimMm > l.inicioMm) {
+        const [a0, b0] = ladosNoEixo(escada, l.inicioMm);
+        const [a1, b1] = ladosNoEixo(escada, l.fimMm);
+        saida2.push({ indice: saida2.length, cantos: [a0, a1, b1, b0], cotasMm: [cota, cota + l.alturaMm, cota + l.alturaMm, cota] });
+      }
+      cota += l.alturaMm;
+      const p = m.patamares[i];
+      if (p) {
+        const cantos = fechoHorario(bordasEntre(escada, p.inicioMm, p.fimMm));
+        saida2.push({ indice: saida2.length, cantos, cotasMm: cantos.map(() => p.cotaMm) });
+      }
+    });
+    return saida2;
+  }
   if (escada.tipo === "RAMPA") {
     const { esquerda, direita } = bordasDaEscada(escada);
     if (esquerda.length < 2) return [];
@@ -1842,13 +1920,7 @@ function fatiasDaEscada(model, escada) {
   return saida;
 }
 function bordasEntre(escada, u0, u1) {
-  const meia = escada.larguraMm / 2;
-  const lados = (u) => {
-    const { p, dir } = noPercurso(escada.pontos, u);
-    const n4 = { x: -dir.y, y: dir.x };
-    return [point(roundToMm(p.x + n4.x * meia), roundToMm(p.y + n4.y * meia)), point(roundToMm(p.x - n4.x * meia), roundToMm(p.y - n4.y * meia))];
-  };
-  const saida = [...lados(u0), ...lados(u1)];
+  const saida = [...ladosNoEixo(escada, u0), ...ladosNoEixo(escada, u1)];
   const { esquerda, direita } = bordasDaEscada(escada);
   if (esquerda.length === escada.pontos.length) {
     let u = 0;
@@ -1858,6 +1930,270 @@ function bordasEntre(escada, u0, u1) {
     }
   }
   return saida;
+}
+function ladosNoEixo(escada, u) {
+  const meia = escada.larguraMm / 2;
+  const { p, dir } = noPercurso(escada.pontos, u);
+  const n4 = { x: -dir.y, y: dir.x };
+  return [point(roundToMm(p.x + n4.x * meia), roundToMm(p.y + n4.y * meia)), point(roundToMm(p.x - n4.x * meia), roundToMm(p.y - n4.y * meia))];
+}
+
+// utils/blueprintKernel/juncoes.ts
+var MITRA_MAX = 4;
+var cruz = (a, b) => a.x * b.y - a.y * b.x;
+var rot90 = (v) => ({ x: -v.y, y: v.x });
+var escala = (v, k) => ({ x: v.x * k, y: v.y * k });
+function versorDoEixo(de, para) {
+  const dx = para.x - de.x;
+  const dy = para.y - de.y;
+  const comp = Math.hypot(dx, dy);
+  return comp === 0 ? null : { x: dx / comp, y: dy / comp };
+}
+function pontasNaJuncao(walls, p, toleranciaMm = DEFAULT_TOLERANCE_MM) {
+  const pontas = [];
+  for (const w of walls) {
+    for (const end of ["a", "b"]) {
+      if (Math.hypot(w[end].x - p.x, w[end].y - p.y) > toleranciaMm) continue;
+      const d = versorDoEixo(w[end], end === "a" ? w.b : w.a);
+      if (!d) continue;
+      pontas.push({
+        wallId: w.id,
+        end,
+        d,
+        anguloRad: Math.atan2(d.y, d.x),
+        meiaMm: w.thicknessMm / 2,
+        origem: w[end]
+      });
+    }
+  }
+  pontas.sort((a, b) => a.anguloRad - b.anguloRad || a.wallId.localeCompare(b.wallId));
+  return pontas;
+}
+function avancoAteAReta(V, off, d, Q, w) {
+  const den = cruz(d, w);
+  if (Math.abs(den) < SENO_MINIMO_MITRA) return null;
+  const r = { x: V.x + off.x - Q.x, y: V.y + off.y - Q.y };
+  return cruz(r, w) / den;
+}
+function encostoEm(o, p, meiaPropria) {
+  const dx = o.b.x - o.a.x;
+  const dy = o.b.y - o.a.y;
+  const comp2 = dx * dx + dy * dy;
+  if (comp2 === 0) return null;
+  const comp = Math.sqrt(comp2);
+  const s2 = ((p.x - o.a.x) * dx + (p.y - o.a.y) * dy) / comp;
+  const sPreso = Math.max(0, Math.min(comp, s2));
+  const dist = Math.hypot(o.a.x + sPreso / comp * dx - p.x, o.a.y + sPreso / comp * dy - p.y);
+  if (dist > o.thicknessMm / 2) return null;
+  const margem = o.thicknessMm / 2 + meiaPropria;
+  if (s2 >= margem && s2 <= comp - margem) return { tipo: "MEIO", wall: o };
+  const naPontaA = s2 < comp / 2;
+  return {
+    tipo: "QUINA",
+    wall: o,
+    origem: naPontaA ? o.a : o.b,
+    d: naPontaA ? { x: dx / comp, y: dy / comp } : { x: -dx / comp, y: -dy / comp }
+  };
+}
+function faceDaVizinha(vizinha, lado) {
+  const off = escala(rot90(vizinha.d), lado * vizinha.meiaMm);
+  return { x: vizinha.origem.x + off.x, y: vizinha.origem.y + off.y };
+}
+function lequeNoVertice(walls, p, meiaRef) {
+  const leque = pontasNaJuncao(walls, p);
+  const jaTem = new Set(leque.map((x) => x.wallId));
+  for (const o of walls) {
+    if (jaTem.has(o.id)) continue;
+    const e = encostoEm(o, p, meiaRef);
+    if (e?.tipo !== "QUINA") continue;
+    leque.push({
+      wallId: o.id,
+      // A quina é a ponta DELA que está mais perto; qual das duas, `encostoEm`
+      // já decidiu ao devolver a origem.
+      end: e.origem === o.a ? "a" : "b",
+      d: e.d,
+      anguloRad: Math.atan2(e.d.y, e.d.x),
+      meiaMm: o.thicknessMm / 2,
+      origem: e.origem
+    });
+  }
+  leque.sort((a, b) => a.anguloRad - b.anguloRad || a.wallId.localeCompare(b.wallId));
+  return leque;
+}
+function mitraDaPonta(walls, wall, end) {
+  const V = wall[end];
+  const meia = wall.thicknessMm / 2;
+  const u = versorDoEixo(wall.a, wall.b);
+  if (!u) return { esquerdaMm: 0, direitaMm: 0 };
+  const n4 = rot90(u);
+  const d = end === "a" ? u : { x: -u.x, y: -u.y };
+  const antiHorariaEhEsquerda = end === "a";
+  const offAntiHoraria = escala(rot90(d), meia);
+  const offHoraria = escala(rot90(d), -meia);
+  const limite = (m, meiaOutra) => {
+    const teto = MITRA_MAX * Math.max(meia, meiaOutra);
+    return Math.max(-teto, Math.min(teto, m));
+  };
+  let antiHoraria = 0;
+  let horaria = 0;
+  const leque = lequeNoVertice(walls, V, meia);
+  const iEu = leque.findIndex((x) => x.wallId === wall.id && x.end === end);
+  const hosp = [];
+  for (const o of walls) {
+    if (o.id === wall.id) continue;
+    if (leque.some((x) => x.wallId === o.id)) continue;
+    const e = encostoEm(o, V, meia);
+    if (e?.tipo === "MEIO") hosp.push(o);
+  }
+  if (leque.length >= 2 && iEu >= 0) {
+    const proxima = leque[(iEu + 1) % leque.length];
+    const anterior = leque[(iEu - 1 + leque.length) % leque.length];
+    const aAnti = avancoAteAReta(V, offAntiHoraria, d, faceDaVizinha(proxima, -1), proxima.d);
+    if (aAnti !== null) antiHoraria = limite(aAnti, proxima.meiaMm);
+    const aHor = avancoAteAReta(V, offHoraria, d, faceDaVizinha(anterior, 1), anterior.d);
+    if (aHor !== null) horaria = limite(aHor, anterior.meiaMm);
+  }
+  if (leque.length < 2 && hosp.length === 0) {
+    if (isFreeWallEnd(walls, V, wall.id)) return { esquerdaMm: 0, direitaMm: 0 };
+    const e = extensaoDeCanto(walls, wall, end);
+    return { esquerdaMm: e, direitaMm: e };
+  }
+  for (const o of hosp) {
+    const w = versorDoEixo(o.a, o.b);
+    if (!w) continue;
+    const m = rot90(w);
+    const longe = end === "a" ? wall.b : wall.a;
+    const lado = Math.sign((longe.x - V.x) * m.x + (longe.y - V.y) * m.y) || 1;
+    const Q = {
+      x: o.a.x + m.x * lado * (o.thicknessMm / 2),
+      y: o.a.y + m.y * lado * (o.thicknessMm / 2)
+    };
+    const meiaO = o.thicknessMm / 2;
+    const aAnti = avancoAteAReta(V, offAntiHoraria, d, Q, w);
+    if (aAnti !== null) antiHoraria = Math.min(antiHoraria, limite(aAnti, meiaO));
+    const aHor = avancoAteAReta(V, offHoraria, d, Q, w);
+    if (aHor !== null) horaria = Math.min(horaria, limite(aHor, meiaO));
+  }
+  return antiHorariaEhEsquerda ? { esquerdaMm: antiHoraria, direitaMm: horaria } : { esquerdaMm: horaria, direitaMm: antiHoraria };
+}
+function poligonoDaJuncao(walls, p) {
+  const naPonta = pontasNaJuncao(walls, p);
+  if (!naPonta.length) return null;
+  const pontas = lequeNoVertice(walls, p, Math.max(...naPonta.map((x) => x.meiaMm)));
+  if (pontas.length < 3) return null;
+  const anel = [];
+  for (let i = 0; i < pontas.length; i++) {
+    const eu = pontas[i];
+    const proxima = pontas[(i + 1) % pontas.length];
+    const anterior = pontas[(i - 1 + pontas.length) % pontas.length];
+    const offAnti = escala(rot90(eu.d), eu.meiaMm);
+    const offHor = escala(rot90(eu.d), -eu.meiaMm);
+    const aHor = avancoAteAReta(eu.origem, offHor, eu.d, faceDaVizinha(anterior, 1), anterior.d) ?? 0;
+    const aAnti = avancoAteAReta(eu.origem, offAnti, eu.d, faceDaVizinha(proxima, -1), proxima.d) ?? 0;
+    anel.push({
+      x: eu.origem.x + offHor.x - eu.d.x * aHor,
+      y: eu.origem.y + offHor.y - eu.d.y * aHor
+    });
+    anel.push({
+      x: eu.origem.x + offAnti.x - eu.d.x * aAnti,
+      y: eu.origem.y + offAnti.y - eu.d.y * aAnti
+    });
+  }
+  const limpo = [];
+  for (const q of anel) {
+    const r = { x: roundToMm(q.x), y: roundToMm(q.y) };
+    const ultimo = limpo[limpo.length - 1];
+    if (ultimo && ultimo.x === r.x && ultimo.y === r.y) continue;
+    limpo.push(r);
+  }
+  while (limpo.length > 1) {
+    const primeiro = limpo[0];
+    const ultimo = limpo[limpo.length - 1];
+    if (primeiro.x === ultimo.x && primeiro.y === ultimo.y) limpo.pop();
+    else break;
+  }
+  if (limpo.length < 3) return null;
+  if (Math.abs(signedArea(limpo)) < 100) return null;
+  return limpo;
+}
+
+// utils/blueprintKernel/corpoDaParede.ts
+function parteDoMiolo(walls, wall, p) {
+  const anel = poligonoDaJuncao(walls, p);
+  if (!anel) return 0;
+  const pontas = pontasNaJuncao(walls, p);
+  if (!pontas.length) return 0;
+  const maior = Math.max(...pontas.map((x) => x.meiaMm));
+  const donas = new Set(pontas.filter((x) => x.meiaMm === maior).map((x) => x.wallId));
+  if (!donas.has(wall.id)) return 0;
+  return Math.abs(polygonArea(anel)) / donas.size;
+}
+function cedidoNosCruzamentos(walls, wall) {
+  const ax = wall.a.x, ay = wall.a.y;
+  const ux = wall.b.x - ax, uy = wall.b.y - ay;
+  const L1 = Math.hypot(ux, uy);
+  if (L1 === 0) return 0;
+  let cedido = 0;
+  for (const o of walls) {
+    if (o.id === wall.id) continue;
+    const vx = o.b.x - o.a.x, vy = o.b.y - o.a.y;
+    const L2 = Math.hypot(vx, vy);
+    if (L2 === 0) continue;
+    const den = ux * vy - uy * vx;
+    const sen = Math.abs(den) / (L1 * L2);
+    if (sen < 1e-6) continue;
+    const wx = o.a.x - ax, wy = o.a.y - ay;
+    const s2 = (wx * vy - wy * vx) / den;
+    const r = (wx * uy - wy * ux) / den;
+    const folgaEmMim = o.thicknessMm / 2 / sen + DEFAULT_TOLERANCE_MM;
+    const folgaNela = wall.thicknessMm / 2 / sen + DEFAULT_TOLERANCE_MM;
+    if (s2 * L1 <= folgaEmMim || (1 - s2) * L1 <= folgaEmMim) continue;
+    if (r * L2 <= folgaNela || (1 - r) * L2 <= folgaNela) continue;
+    const faixa = o.thicknessMm / sen;
+    if (Math.abs(wall.thicknessMm - o.thicknessMm) < 0.5) cedido += faixa / 2;
+    else if (wall.thicknessMm < o.thicknessMm) cedido += faixa;
+  }
+  return cedido;
+}
+function corpoDaParede(walls, wall) {
+  const dx = wall.b.x - wall.a.x;
+  const dy = wall.b.y - wall.a.y;
+  const L = Math.hypot(dx, dy);
+  const t = wall.thicknessMm;
+  const h = t / 2;
+  const vazio = { wallId: wall.id, poligono: [], areaPlantaMm2: 0, comprimentoMm: 0, faceEsquerdaMm: 0, faceDireitaMm: 0, mioloMm2: 0 };
+  if (L === 0 || t <= 0) return vazio;
+  const u = { x: dx / L, y: dy / L };
+  const n4 = { x: -u.y, y: u.x };
+  const em = (x, y) => ({ x: wall.a.x + u.x * x + n4.x * y, y: wall.a.y + u.y * x + n4.y * y });
+  const semRecorte = !!wall.arco || !!wall.cortina;
+  const mA = semRecorte ? { esquerdaMm: 0, direitaMm: 0 } : mitraDaPonta(walls, wall, "a");
+  const mB = semRecorte ? { esquerdaMm: 0, direitaMm: 0 } : mitraDaPonta(walls, wall, "b");
+  const face = (ini, fim) => fim >= ini ? [ini, fim] : [(ini + fim) / 2, (ini + fim) / 2];
+  const [eIni, eFim] = face(-mA.esquerdaMm, L + mB.esquerdaMm);
+  const [dIni, dFim] = face(-mA.direitaMm, L + mB.direitaMm);
+  const poligono = [em(dIni, -h), em(dFim, -h), em(eFim, h), em(eIni, h)];
+  const cortado = semRecorte ? 0 : cedidoNosCruzamentos(walls, wall);
+  const faceEsquerdaMm = Math.max(0, eFim - eIni - cortado);
+  const faceDireitaMm = Math.max(0, dFim - dIni - cortado);
+  const areaPlantaMm2 = (faceEsquerdaMm + faceDireitaMm) / 2 * t;
+  const mioloMm2 = semRecorte ? 0 : parteDoMiolo(walls, wall, wall.a) + parteDoMiolo(walls, wall, wall.b);
+  return { wallId: wall.id, poligono, areaPlantaMm2, comprimentoMm: areaPlantaMm2 / t, faceEsquerdaMm, faceDireitaMm, mioloMm2 };
+}
+function corposDoNivel(model, levelId) {
+  const doNivel = model.walls.filter((w) => w.levelId === levelId);
+  return new Map(doNivel.map((w) => [w.id, corpoDaParede(doNivel, w)]));
+}
+function faceDaCamadaMm(corpo, wall, indice) {
+  const camadas = wall.camadas ?? [];
+  const t = wall.thicknessMm;
+  if (!camadas.length || indice < 0 || indice >= camadas.length || t <= 0) {
+    return (corpo.faceEsquerdaMm + corpo.faceDireitaMm) / 2;
+  }
+  let s2 = camadas[indice].espessuraMm / 2;
+  for (let j = 0; j < indice; j++) s2 += camadas[j].espessuraMm;
+  const f = (t - s2) / t;
+  return corpo.faceDireitaMm + (corpo.faceEsquerdaMm - corpo.faceDireitaMm) * f;
 }
 
 // utils/blueprintKernel/arrangement.ts
@@ -2051,6 +2387,16 @@ function pontesEstruturais(model, level) {
   if (estruturas.length === 0) return [];
   const paredes = model.walls.filter((w) => w.levelId === level.id);
   if (paredes.length === 0) return [];
+  const CELULA = 1e3;
+  const grade = /* @__PURE__ */ new Map();
+  paredes.forEach((w, i) => {
+    for (const [k, p] of [[0, w.a], [1, w.b]]) {
+      const chave = `${Math.floor(p.x / CELULA)},${Math.floor(p.y / CELULA)}`;
+      const lista = grade.get(chave);
+      if (lista) lista.push(i * 2 + k);
+      else grade.set(chave, [i * 2 + k]);
+    }
+  });
   const pontes = [];
   for (const s2 of estruturas) {
     if (FORMA_ESTRUTURAL[s2.kind] !== "PONTO") continue;
@@ -2058,12 +2404,28 @@ function pontesEstruturais(model, level) {
     const pegada = contornoEmPlanta(s2);
     if (pegada.length < 3) continue;
     const centro = s2.pontos[0];
-    for (const w of paredes) {
-      for (const ponta of [w.a, w.b]) {
-        if (!pointInPolygon(pegada, ponta)) continue;
-        if (ponta.x === centro.x && ponta.y === centro.y) continue;
-        pontes.push({ a: { ...ponta }, b: { ...centro } });
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of pegada) {
+      if (p.x < x0) x0 = p.x;
+      if (p.x > x1) x1 = p.x;
+      if (p.y < y0) y0 = p.y;
+      if (p.y > y1) y1 = p.y;
+    }
+    const candidatas = [];
+    for (let cx = Math.floor(x0 / CELULA); cx <= Math.floor(x1 / CELULA); cx++) {
+      for (let cy = Math.floor(y0 / CELULA); cy <= Math.floor(y1 / CELULA); cy++) {
+        const lista = grade.get(`${cx},${cy}`);
+        if (lista) candidatas.push(...lista);
       }
+    }
+    candidatas.sort((a, b) => a - b);
+    for (const c of candidatas) {
+      const w = paredes[c >> 1];
+      const ponta = (c & 1) === 0 ? w.a : w.b;
+      if (ponta.x < x0 || ponta.x > x1 || ponta.y < y0 || ponta.y > y1) continue;
+      if (!pointInPolygon(pegada, ponta)) continue;
+      if (ponta.x === centro.x && ponta.y === centro.y) continue;
+      pontes.push({ a: { ...ponta }, b: { ...centro } });
     }
   }
   return pontes;
@@ -2172,14 +2534,29 @@ function encostaEmLinha(w, p, longeW, o, q, longeO, tolerance) {
   const folgaLateral = Math.abs(w.thicknessMm - o.thicknessMm) / 2 + tolerance;
   return lateral > tolerance && lateral <= folgaLateral;
 }
+var MEMORIA_DAS_PONTES = /* @__PURE__ */ new Map();
+var MAX_MEMORIA_DAS_PONTES = 64;
 function pontesEmLinha(paredes, tolerance) {
+  let chave = `${tolerance}|`;
+  for (const w of paredes) chave += `${w.a.x},${w.a.y},${w.b.x},${w.b.y},${w.thicknessMm};`;
+  let pontes = MEMORIA_DAS_PONTES.get(chave);
+  if (!pontes) {
+    pontes = calcularPontesEmLinha(paredes, tolerance);
+    if (MEMORIA_DAS_PONTES.size >= MAX_MEMORIA_DAS_PONTES) MEMORIA_DAS_PONTES.delete(MEMORIA_DAS_PONTES.keys().next().value);
+    MEMORIA_DAS_PONTES.set(chave, pontes);
+  }
+  return pontes.map((g) => ({ a: { ...g.a }, b: { ...g.b } }));
+}
+function calcularPontesEmLinha(paredes, tolerance) {
   const pontes = [];
   for (let i = 0; i < paredes.length; i++) {
     const w = paredes[i];
     for (const [p, longeW] of [[w.a, w.b], [w.b, w.a]]) {
       for (let j = i + 1; j < paredes.length; j++) {
         const o = paredes[j];
+        const raio = 2 * (Math.max(w.thicknessMm, o.thicknessMm) + tolerance);
         for (const [q, longeO] of [[o.a, o.b], [o.b, o.a]]) {
+          if (Math.abs(q.x - p.x) > raio || Math.abs(q.y - p.y) > raio) continue;
           if (encostaEmLinha(w, p, longeW, o, q, longeO, tolerance)) pontes.push({ a: { ...p }, b: { ...q } });
         }
       }
@@ -5121,7 +5498,16 @@ var POLITICA_PADRAO = {
   // (`acabamentos.parede`), medida por (perímetro − lado sem parede) × faixa − vãos na faixa; o trecho desenhado
   // (`revestimentos`) mede comprimento × faixa − vãos das paredes sob ele, e o ambiente com trecho deixa o derivado.
   // Escopo novo `REVESTIMENTO` em `porAcabamento`. Desenho sem revestimento não muda.
-  version: "quant-1.31.0",
+  // quant-1.32.0 (17/12/2026, "Fisicamente uma parede termina na face externa na parede que se liga. Da forma que
+  // está hoje todas as medidas das paredes ficam erradas"): a PAREDE é medida pelo CORPO recortado nas junções
+  // (`corpoDaParede`, a mesma mitra do 3D) — `comprimentoM` = (corpo + parte do miolo) ÷ espessura (o ramo de um T
+  // perde meia espessura da hospedeira; canto em L de espessuras iguais fica igual ao eixo; cruzamento em X: a mais
+  // fina é interrompida), volume sem contagem dupla, cada CAMADA pela reta no meio dela; campos novos
+  // `comprimentoEixoM`, `faceEsquerdaM`/`faceDireitaM` e as duas áreas de face líquidas. Rodapé e revestimento
+  // derivados do ambiente andam pela FACE INTERNA, aresta a aresta (`comprimentoComParedeInternoMm`), só os lados com parede. Plano
+  // `docs/planos/2026-12-17-paredes-bim-medidas-e-ligacao.md`. Muda número de estudo existente (planta real de 06/12:
+  // −2,13 m² de planta de alvenaria contada em dobro).
+  version: "quant-1.32.0",
   alturaRodapeMm: 100,
   perdaRevestimento: 0.1,
   casas: 2
@@ -5267,6 +5653,52 @@ function areaRecuada(ring, walls, sentido = 1) {
     formula: "A_eixo \u2212 \u03A3(espessura/2 \xD7 comprimento) + \u03A3(recuo\xB2 \xD7 tan(giro/2))"
   };
 }
+function ladosRecuados(ring, walls, sentido = 1) {
+  const n4 = ring.length;
+  if (n4 < 3) return ring.map((p, i) => ({ a: p, b: ring[(i + 1) % n4], comprimentoMm: 0 }));
+  const d = [];
+  for (let i = 0; i < n4; i++) d.push(espessuraDoTrecho(walls, ring[i], ring[(i + 1) % n4]) / 2 * sentido);
+  let duasVezes = 0;
+  for (let i = 0; i < n4; i++) duasVezes += ring[i].x * ring[(i + 1) % n4].y - ring[(i + 1) % n4].x * ring[i].y;
+  const orientacao = duasVezes >= 0 ? 1 : -1;
+  const GIRO_MAXIMO = 160 * Math.PI / 180;
+  const QUASE_ALINHADO = 10 * Math.PI / 180;
+  const giro = (i) => {
+    const p = ring[(i - 1 + n4) % n4];
+    const c = ring[i];
+    const q = ring[(i + 1) % n4];
+    const ux = c.x - p.x;
+    const uy = c.y - p.y;
+    const vx = q.x - c.x;
+    const vy = q.y - c.y;
+    const g = orientacao * Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+    return Math.max(-GIRO_MAXIMO, Math.min(GIRO_MAXIMO, g));
+  };
+  const perde = (minha, outra, g) => Math.abs(g) < QUASE_ALINHADO ? (minha + outra) / 2 * Math.tan(g / 2) : (outra - minha * Math.cos(g)) / Math.sin(g);
+  const saida = [];
+  for (let i = 0; i < n4; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % n4];
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (L < 1e-9) {
+      saida.push({ a, b, comprimentoMm: 0 });
+      continue;
+    }
+    const ux = (b.x - a.x) / L;
+    const uy = (b.y - a.y) / L;
+    const nx = -uy * orientacao * d[i];
+    const ny = ux * orientacao * d[i];
+    let ini = perde(d[i], d[(i - 1 + n4) % n4], giro(i));
+    let fim = L - perde(d[i], d[(i + 1) % n4], giro((i + 1) % n4));
+    if (fim < ini) ini = fim = (ini + fim) / 2;
+    saida.push({
+      a: { x: a.x + nx + ux * ini, y: a.y + ny + uy * ini },
+      b: { x: a.x + nx + ux * fim, y: a.y + ny + uy * fim },
+      comprimentoMm: fim - ini
+    });
+  }
+  return saida;
+}
 function areaConstruidaMm2(model, level) {
   const contornos = contornoExternoDoNivel(model, level);
   const paredes = paredesDaArea(model).filter((w) => w.levelId === level.id);
@@ -5352,6 +5784,7 @@ function aberturasDoAmbiente(space, walls, openings) {
     const a = space.ring[i];
     const b = space.ring[(i + 1) % n4];
     for (const w of walls) {
+      if (w.levelId !== space.levelId) continue;
       if (!areCollinear(w.a, w.b, a) || !areCollinear(w.a, w.b, b)) continue;
       if (!isBetween(w.a, w.b, a) || !isBetween(w.a, w.b, b)) continue;
       idsNoContorno.add(w.id);
@@ -5365,13 +5798,12 @@ function ladoSemParede(a, b, levelId, walls, boundaries) {
   if (!noSeparador) return false;
   return !walls.some((w) => w.levelId === levelId && sobre(w.a, w.b));
 }
-function comprimentoSemParedeMm(space, walls, boundaries) {
-  let soma = 0;
+function comprimentoComParedeInternoMm(space, paredesDoNivel, walls, boundaries) {
+  const lados = ladosRecuados(space.ring, paredesDoNivel);
   const n4 = space.ring.length;
+  let soma = 0;
   for (let i = 0; i < n4; i++) {
-    const a = space.ring[i];
-    const b = space.ring[(i + 1) % n4];
-    if (ladoSemParede(a, b, space.levelId, walls, boundaries)) soma += Math.hypot(b.x - a.x, b.y - a.y);
+    if (!ladoSemParede(space.ring[i], space.ring[(i + 1) % n4], space.levelId, walls, boundaries)) soma += lados[i].comprimentoMm;
   }
   return soma;
 }
@@ -5557,8 +5989,15 @@ function computeQuantities(model, policy = POLITICA_PADRAO, kernelVersion = "") 
       quemCede: !quemCedeId ? "NINGUEM" : quemCedeId === d.aId && parede ? "PAREDE" : "CONCRETO"
     };
   });
+  const corpos = /* @__PURE__ */ new Map();
+  for (const l of model.levels) for (const [id, c] of corposDoNivel(model, l.id)) corpos.set(id, c);
   const paredesTodas = model.walls.map((w) => {
-    const compMm = wallLength(w);
+    const corpo = corpos.get(w.id);
+    const eixoMm = wallLength(w);
+    const mioloComoComprimentoMm = corpo && w.thicknessMm > 0 ? corpo.mioloMm2 / w.thicknessMm : 0;
+    const compMm = corpo && w.thicknessMm > 0 ? corpo.comprimentoMm + mioloComoComprimentoMm : eixoMm;
+    const faceEsqMm = corpo ? corpo.faceEsquerdaMm : eixoMm;
+    const faceDirMm = corpo ? corpo.faceDireitaMm : eixoMm;
     const aberturas2 = model.openings.filter((o) => o.wallId === w.id);
     const areaAberturasMm2 = aberturas2.reduce((s2, o) => s2 + o.widthMm * o.heightMm, 0);
     const bruta = compMm * w.heightMm;
@@ -5568,14 +6007,15 @@ function computeQuantities(model, policy = POLITICA_PADRAO, kernelVersion = "") 
     );
     const cedidoFaceMm2 = w.thicknessMm > 0 ? cedidoMm3 / w.thicknessMm : 0;
     const liquidaMm2 = Math.max(0, bruta - areaAberturasMm2 - cedidoFaceMm2);
+    const liquidaDaCamadaMm2 = (i) => Math.max(0, ((corpo ? faceDaCamadaMm(corpo, w, i) : eixoMm) + mioloComoComprimentoMm) * w.heightMm - areaAberturasMm2 - cedidoFaceMm2);
     const camadas = (w.camadas ?? []).map((c, i) => ({
       indice: i,
       itemCode: c.itemCode,
       descricao: c.descricao,
       funcao: c.funcao,
       espessuraM: c.espessuraMm / 1e3,
-      areaFaceM2: liquidaMm2 / MM2_PARA_M2,
-      volumeM3: liquidaMm2 * c.espessuraMm / MM3_PARA_M3,
+      areaFaceM2: liquidaDaCamadaMm2(i) / MM2_PARA_M2,
+      volumeM3: liquidaDaCamadaMm2(i) * c.espessuraMm / MM3_PARA_M3,
       formula: cedidoMm3 > 0 ? "(comprimento \xD7 altura \u2212 aberturas \u2212 estrutura) \xD7 espessura da camada" : "(comprimento \xD7 altura \u2212 aberturas) \xD7 espessura da camada"
     }));
     return {
@@ -5583,6 +6023,11 @@ function computeQuantities(model, policy = POLITICA_PADRAO, kernelVersion = "") 
       fase: faseDe(w),
       uid: w.uid,
       comprimentoM: compMm / 1e3,
+      comprimentoEixoM: eixoMm / 1e3,
+      faceEsquerdaM: faceEsqMm / 1e3,
+      faceDireitaM: faceDirMm / 1e3,
+      areaFaceEsquerdaLiquidaM2: Math.max(0, faceEsqMm * w.heightMm - areaAberturasMm2 - cedidoFaceMm2) / MM2_PARA_M2,
+      areaFaceDireitaLiquidaM2: Math.max(0, faceDirMm * w.heightMm - areaAberturasMm2 - cedidoFaceMm2) / MM2_PARA_M2,
       alturaM: w.heightMm / 1e3,
       espessuraM: w.thicknessMm / 1e3,
       areaFaceBrutaM2: bruta / MM2_PARA_M2,
@@ -5763,6 +6208,12 @@ ${c.funcao}`;
   const somaEstrutural = (tipos, campo) => estruturas.filter((e) => tipos.includes(e.kind)).reduce((s2, e) => s2 + e[campo], 0);
   const FUNDACAO = ["ESTACA", "BLOCO_COROAMENTO", "VIGA_FUNDACAO"];
   const paredesParaArea = paredesDaArea(model);
+  const paredesDaAreaPorNivel = /* @__PURE__ */ new Map();
+  for (const w of paredesParaArea) {
+    const lista = paredesDaAreaPorNivel.get(w.levelId);
+    if (lista) lista.push(w);
+    else paredesDaAreaPorNivel.set(w.levelId, [w]);
+  }
   const ambientesComTrecho = new Set((model.revestimentos ?? []).map((r) => r.spaceUid).filter((u) => !!u));
   const ambientes = model.spaces.map((s2) => {
     const { areaMm2: pisoMm2, formula } = areaRecuada(s2.ring, paredesParaArea);
@@ -5776,8 +6227,8 @@ ${c.funcao}`;
       (o) => o.sillMm === 0
     );
     const vaoPortasMm = interrompemRodape.reduce((soma, o) => soma + o.widthMm, 0);
-    const semParedeMm = comprimentoSemParedeMm(s2, model.walls, model.boundaries);
-    const rodapeDerivadoMm = Math.max(0, s2.perimeterMm - vaoPortasMm - semParedeMm);
+    const comParedeMm = comprimentoComParedeInternoMm(s2, paredesDaAreaPorNivel.get(s2.levelId) ?? [], model.walls, model.boundaries);
+    const rodapeDerivadoMm = Math.max(0, comParedeMm - vaoPortasMm);
     const acab = acabamentosDoAmbiente(model, s2);
     const rodapeMm = acab?.rodape === null ? 0 : rodapeDerivadoMm;
     const alturaRodapeMm = acab?.rodape ? acab.rodape.alturaMm : policy.alturaRodapeMm;
@@ -5800,7 +6251,7 @@ ${c.funcao}`;
         (soma, o) => soma + o.widthMm * alturaDoVaoNaFaixa(o, baseMm, topoMm),
         0
       );
-      const areaMm2 = Math.max(0, (s2.perimeterMm - semParedeMm) * (topoMm - baseMm) - vaosMm2);
+      const areaMm2 = Math.max(0, comParedeMm * (topoMm - baseMm) - vaosMm2);
       revestimento = {
         baseM: baseMm / 1e3,
         topoM: topoMm / 1e3,

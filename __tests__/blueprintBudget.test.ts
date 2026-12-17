@@ -192,13 +192,13 @@ describe('de-para · quantidade gerada', () => {
   });
 
   it('rodapé sai em metro, e o item por metro é aceito', () => {
-    // Perímetro de eixo = 2 × (4 + 3) = 14,00 m, sem porta para descontar.
+    // Perímetro de eixo = 2 × (4 + 3) = 14,00 m, sem porta para descontar; quant-1.32.0: rodapé pela FACE INTERNA — 4 cantos × 0,15 = 0,60 m a menos que o eixo → 13,40.
     const r = gerarLancamentos(
       quantSala(),
       resolvido(mapa({ medida: 'COMPRIMENTO_RODAPE' }), item('88489', 'M')),
       CTX,
     );
-    expect(r.entries[0].quantity).toBeCloseTo(14, 2);
+    expect(r.entries[0].quantity).toBeCloseTo(13.4, 2);
   });
 
   it('parede de duas faces é o dobro de uma face', () => {
@@ -331,7 +331,7 @@ describe('de-para · vão livre não é esquadria', () => {
       resolvido(mapa({ medida: 'COMPRIMENTO_RODAPE' }), item('88489', 'M')),
       CTX,
     );
-    expect(r.entries[0].quantity).toBeCloseTo(13.1, 2);
+    expect(r.entries[0].quantity).toBeCloseTo(12.5, 2); // 14 − 0,60 (face interna, quant-1.32.0) − 0,90
   });
 
   it('janela comum segue sem interromper — o rodapé passa por baixo', () => {
@@ -340,17 +340,17 @@ describe('de-para · vão livre não é esquadria', () => {
       resolvido(mapa({ medida: 'COMPRIMENTO_RODAPE' }), item('88489', 'M')),
       CTX,
     );
-    expect(r.entries[0].quantity).toBeCloseTo(14, 2);
+    expect(r.entries[0].quantity).toBeCloseTo(13.4, 2); // 14 − 0,60 (face interna, quant-1.32.0)
   });
 
   it('e INTERROMPE o rodapé, como porta', () => {
-    // Perímetro de eixo 14,00 m menos os 0,90 m do vão.
+    // Perímetro de eixo 14,00 m − 0,60 (face interna, quant-1.32.0) − os 0,90 m do vão.
     const r = gerarLancamentos(
       salaCom('passage'),
       resolvido(mapa({ medida: 'COMPRIMENTO_RODAPE' }), item('88489', 'M')),
       CTX,
     );
-    expect(r.entries[0].quantity).toBeCloseTo(13.1, 2);
+    expect(r.entries[0].quantity).toBeCloseTo(12.5, 2);
   });
 });
 

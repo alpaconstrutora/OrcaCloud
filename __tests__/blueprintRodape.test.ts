@@ -33,11 +33,12 @@ describe('rodapé como elemento (P2.21)', () => {
     const { m, t } = casa();
     const s = sugerirRodapes(m, t);
     expect(s.pulados.map((p) => [p.nome, p.motivo])).toEqual([['Garagem', 'declarado sem rodapé']]);
-    // Sala: 4 lados, a frente partida em 2 pela porta → 5 trechos; 14 m − 0,9 m.
+    // Sala: 4 lados, a frente partida em 2 pela porta → 5 trechos; 14 m − 0,9 m − 0,6 m (quant-1.32.0: o trecho corre na
+    // FACE INTERNA — 4 cantos de parede 150, cada um tira 2 × 75 mm).
     expect(s.sugestoes).toHaveLength(5);
     expect(s.sugestoes.every((x) => x.nomeDoAmbiente === 'Sala')).toBe(true);
     const total = s.sugestoes.reduce((acc, x) => acc + x.comprimentoMm, 0);
-    expect(Math.round(total)).toBe(14000 - 900);
+    expect(Math.round(total)).toBe(14000 - 900 - 600);
     const cmd = s.sugestoes[0].comando as Extract<Command, { type: 'AddRodape' }>;
     expect(cmd).toMatchObject({ type: 'AddRodape', alturaMm: 100, itemCode: 'ROD-PORC', descricao: 'Rodapé porcelanato', sugerido: true });
     expect(cmd.spaceUid).toBeTruthy();
@@ -45,16 +46,16 @@ describe('rodapé como elemento (P2.21)', () => {
     const lancado = applyBatch(m, s.sugestoes.map((x) => x.comando)).model;
     expect(lancado.rodapes).toHaveLength(5);
     expect(sugerirRodapes(lancado, t).sugestoes).toHaveLength(0);
-    expect(resumirRodapes(lancado, t)).toEqual({ trechos: 5, sugeridos: 5, metros: 13.1 });
+    expect(resumirRodapes(lancado, t)).toEqual({ trechos: 5, sugeridos: 5, metros: 12.5 });
     expect(rotuloCurto(lancado.rodapes[0].uid, 'rodape')).toMatch(/^F-/);
   });
 
   it('comandos e invariantes; quantitativo soma os trechos quando existem (senão o derivado); orçamento por trecho; canônico ida e volta com a etiqueta por índice', () => {
     const { m, t } = casa();
     const qSem = computeQuantities(m, POLITICA_PADRAO, KERNEL_VERSION);
-    expect(POLITICA_PADRAO.version).toBe('quant-1.31.0');
+    expect(POLITICA_PADRAO.version).toBe('quant-1.32.0');
     expect(qSem.totais.origemDoRodape).toBe('DERIVADO');
-    expect(qSem.totais.comprimentoRodapeM).toBeCloseTo(13.1, 3); // Sala 14 − 0,9; Garagem declarou sem rodapé
+    expect(qSem.totais.comprimentoRodapeM).toBeCloseTo(12.5, 3); // Sala 14 − 0,60 (face interna, quant-1.32.0) − 0,9; Garagem declarou sem rodapé
     // Trechos: um à mão de 2 m com 70 mm e os 5 do gerador.
     let r = applyCommand(m, { type: 'AddRodape', levelId: t, pontos: [point(4200, 200), point(6200, 200)], alturaMm: 70, itemCode: 'ROD-MDF', descricao: 'Rodapé MDF' }).model;
     r = applyBatch(r, sugerirRodapes(r, t).sugestoes.map((x) => x.comando)).model;
@@ -62,8 +63,8 @@ describe('rodapé como elemento (P2.21)', () => {
     const q = computeQuantities(r, POLITICA_PADRAO, KERNEL_VERSION);
     expect(q.rodapes).toHaveLength(6);
     expect(q.totais.origemDoRodape).toBe('TRECHOS');
-    expect(q.totais.comprimentoRodapeM).toBeCloseTo(15.1, 3);
-    expect(q.totais.porRodape.map((x) => [x.itemCode, x.alturaMm, Math.round(x.comprimentoM * 100) / 100, x.trechos])).toEqual([['ROD-MDF', 70, 2, 1], ['ROD-PORC', 100, 13.1, 5]]);
+    expect(q.totais.comprimentoRodapeM).toBeCloseTo(14.5, 3); // 2 (à mão) + 12,5 do gerador (face interna, quant-1.32.0)
+    expect(q.totais.porRodape.map((x) => [x.itemCode, x.alturaMm, Math.round(x.comprimentoM * 100) / 100, x.trechos])).toEqual([['ROD-MDF', 70, 2, 1], ['ROD-PORC', 100, 12.5, 5]]);
     const mdf = q.rodapes.find((x) => x.itemCode === 'ROD-MDF')!;
     expect(mdf.areaM2).toBeCloseTo(0.14, 6);
     // Comandos.
@@ -86,7 +87,7 @@ describe('rodapé como elemento (P2.21)', () => {
       {},
     );
     expect(lanc.entries.length).toBeGreaterThan(0);
-    expect(lanc.entries.reduce((acc, l) => acc + l.quantity, 0)).toBeCloseTo(15.1, 2);
+    expect(lanc.entries.reduce((acc, l) => acc + l.quantity, 0)).toBeCloseTo(14.5, 2); // 2 + 12,5 (quant-1.32.0)
     // Canônico.
     expect(KERNEL_VERSION).toBe('blueprint-kernel-ts-0.130.0');
     expect(parseCanonicalPayload(canonicalPayload(m)).rodapes).toBeUndefined();

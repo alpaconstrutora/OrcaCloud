@@ -59,16 +59,18 @@ describe('separador de ambiente (F3)', () => {
   });
 
   it('rodapé derivado (quant-1.27.0): o separador NÃO ganha rodapé — dos dois lados', () => {
-    // Com PAREDE no meio, o rodapé corre dos dois lados dela: 10 m + 14 m de perímetro.
-    expect(rodapeTotalM(salao('parede'))).toBeCloseTo(24, 3);
-    // Com SEPARADOR, os 3 m do meio somem dos dois ambientes: 24 − 2 × 3 = 18 m —
-    // exatamente o perímetro do salão, como se a linha não existisse.
-    expect(rodapeTotalM(salao('separador'))).toBeCloseTo(18, 3);
-    expect(rodapeTotalM(salao('nada'))).toBeCloseTo(18, 3);
+    // quant-1.32.0: rodapé pela FACE INTERNA (parede 150 → cada canto convexo tira 2 × 0,075).
+    // Com PAREDE no meio, o rodapé corre dos dois lados dela: 10 m + 14 m de eixo, menos 4 cantos em cada sala
+    // (4 × 0,15) → 24 − 1,2 = 22,8 m.
+    expect(rodapeTotalM(salao('parede'))).toBeCloseTo(22.8, 3);
+    // Com SEPARADOR, os lados do meio somem dos dois ambientes e no canto parede × separador a parede não encurta:
+    // sobra a face interna do salão menos o separador, 2 × (5,85 + 2,85) = 17,4 m — como se a linha não existisse.
+    expect(rodapeTotalM(salao('separador'))).toBeCloseTo(17.4, 3);
+    expect(rodapeTotalM(salao('nada'))).toBeCloseTo(17.4, 3);
   });
 
   it('separador desenhado SOBRE uma parede não desconta — lá há parede', () => {
-    expect(rodapeTotalM(salao('separador-sobre-parede'))).toBeCloseTo(24, 3);
+    expect(rodapeTotalM(salao('separador-sobre-parede'))).toBeCloseTo(22.8, 3); // = 'parede' (quant-1.32.0, face interna)
   });
 
   it('o gerador de trechos de rodapé não põe trecho sobre o separador', () => {
@@ -81,7 +83,7 @@ describe('separador de ambiente (F3)', () => {
     });
     expect(sobreOSeparador).toHaveLength(0);
     const metros = sugestoes.reduce((soma, s) => soma + s.comprimentoMm, 0) / 1000;
-    expect(metros).toBeCloseTo(18, 3);
+    expect(metros).toBeCloseTo(17.4, 3); // quant-1.32.0: o trecho corre na face interna — o mesmo 17,4 do derivado
   });
 
   it('PDF: o separador sai TRACEJADO — traços curtos ao longo da linha, não um traço contínuo', () => {

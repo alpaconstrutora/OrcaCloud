@@ -157,9 +157,9 @@ describe('quantitativos · paredes e aberturas', () => {
   });
 
   it('porta interrompe o rodapé, janela não', () => {
-    // Sala 4 × 3: perímetro de eixo = 14,00 m.
-    //   com porta de 0,90  -> rodapé = 13,10 m
-    //   com janela de 1,20 -> rodapé = 14,00 m (passa por baixo)
+    // Sala 4 × 3: perímetro de eixo = 14,00 m; pela face interna (quant-1.32.0) = 14 − 4 cantos × 0,15 = 13,40 m.
+    //   com porta de 0,90  -> rodapé = 12,50 m
+    //   com janela de 1,20 -> rodapé = 13,40 m (passa por baixo)
     const { model, levelId } = base();
     const salaBase = applyBatch(model, sala(levelId, 0, 0, 4000, 3000)).model;
 
@@ -172,7 +172,7 @@ describe('quantitativos · paredes e aberturas', () => {
       heightMm: 2100,
       sillMm: 0,
     }).model;
-    expect(computeQuantities(comPorta).ambientes[0].comprimentoRodapeM).toBeCloseTo(13.1, 2);
+    expect(computeQuantities(comPorta).ambientes[0].comprimentoRodapeM).toBeCloseTo(12.5, 2); // 14 − 0,60 (face interna, quant-1.32.0) − 0,90
 
     const comJanela = applyCommand(salaBase, {
       type: 'AddOpening',
@@ -183,7 +183,7 @@ describe('quantitativos · paredes e aberturas', () => {
       heightMm: 1200,
       sillMm: 900,
     }).model;
-    expect(computeQuantities(comJanela).ambientes[0].comprimentoRodapeM).toBeCloseTo(14, 2);
+    expect(computeQuantities(comJanela).ambientes[0].comprimentoRodapeM).toBeCloseTo(13.4, 2);
   });
 });
 
@@ -295,7 +295,7 @@ describe('quantitativos · política', () => {
     // quant-1.19.0 (29/09/2026, E0.3 do roadmap elétrico): o eletroduto ganhou
     // `condutores`/`condutorM`/`condutoresPorSecao` e os totais ganharam fio por
     // seção, quadros, disjuntores e DR — o orçamento comprava tubo e nenhum fio.
-    expect(POLITICA_PADRAO.version).toBe('quant-1.31.0');
+    expect(POLITICA_PADRAO.version).toBe('quant-1.32.0');
   });
 });
 

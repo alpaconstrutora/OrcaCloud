@@ -11,6 +11,7 @@ import {
 } from './blueprintKernel';
 import {
   cadeiasDeParedes,
+  estruturasCriadasForaDasCopias,
   idsPrevistosDeEstrutura,
   nosDeParede,
   paredesDoNivel,
@@ -320,7 +321,7 @@ export function planejarFundacoes(
   const nE = proximoNumeroDoRotulo(model, 'E');
   const nVB = proximoNumeroDoRotulo(model, 'VB');
   const totalEstacas = candidatos.reduce((n, c) => n + c.estacas.length, 0);
-  const ids = idsPrevistosDeEstrutura(model, candidatos.length + totalEstacas + baldramesCandidatas.length);
+  const ids = idsPrevistosDeEstrutura(model, candidatos.length + totalEstacas + baldramesCandidatas.length, levelId);
   let kE = 0;
   const blocos: BlocoPrevisto[] = candidatos.map((c, k) => ({
     ...c,
@@ -431,7 +432,7 @@ export function conferirPlanoDeFundacoes(
   if (plano.comandos.length === 0) return { ok: false, motivo: plano.motivo ?? 'nada a lançar' };
   try {
     const r = applyBatch(model, plano.comandos);
-    const criados = r.diff.created.filter((id) => id.startsWith('str_'));
+    const criados = estruturasCriadasForaDasCopias(r.model, r.diff.created);
     const previstos = [
       ...plano.blocos.map((b) => b.idPrevisto),
       ...plano.estacas.map((e) => e.idPrevisto),

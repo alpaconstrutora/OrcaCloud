@@ -219,13 +219,28 @@ export function proximoNumeroDePilar(model: BlueprintModel): number {
 }
 
 /**
- * Os ids que `applyBatch` vai dar a N `AddStructural` seguidos. Espelha
+ * Os ids que `applyBatch` vai dar a N `AddStructural` seguidos no pavimento `levelId`. Espelha
  * `nextId` do kernel (`str_${n em 4 dígitos}`, sequencial por `model.seq`).
  * `conferirPlanoDePilares` prova antes de gravar que a previsão bate.
+ *
+ * PAVIMENTO TIPO (16/12/2026, Garden "Torre B · Pavimento 1" com 6 cópias): cada peça lançada no tipo nasce também em
+ * cada cópia viva, logo depois dela (a sincronização na cauda do comando) — o passo entre duas peças do tipo é
+ * 1 + nº de cópias. Sem isso a previsão errava a partir da 2ª peça e a prova recusava o lote inteiro.
  */
-export function idsPrevistosDeEstrutura(model: BlueprintModel, quantos: number): ObjectId[] {
+export function idsPrevistosDeEstrutura(model: BlueprintModel, quantos: number, levelId?: ObjectId): ObjectId[] {
   const base = model.seq['str'] ?? 0;
-  return Array.from({ length: quantos }, (_, k) => `str_${String(base + k + 1).padStart(4, '0')}`);
+  const passo = 1 + (levelId ? model.levels.filter((l) => l.tipoDeId === levelId).length : 0);
+  return Array.from({ length: quantos }, (_, k) => `str_${String(base + k * passo + 1).padStart(4, '0')}`);
+}
+
+/**
+ * As peças de estrutura que o lote criou FORA das cópias vivas de pavimento tipo — as que o plano previu. As das
+ * cópias são o espelho que a sincronização dá ao tipo; quem confere o plano olha só as do pavimento lançado.
+ */
+export function estruturasCriadasForaDasCopias(model: BlueprintModel, criados: readonly ObjectId[]): ObjectId[] {
+  const copias = new Set(model.levels.filter((l) => l.tipoDeId !== undefined).map((l) => l.id));
+  const nivelDe = new Map(model.structures.map((s) => [s.id, s.levelId]));
+  return criados.filter((id) => id.startsWith('str_') && !copias.has(nivelDe.get(id) ?? ''));
 }
 
 /** O lado MAIOR vai ao longo da parede (eixo X local, que `contornoEmPlanta` gira por `rotacaoDeg`). */
@@ -896,7 +911,7 @@ export function planejarPilares(
   // 3. Ordem, rótulos, ids, comandos.
   candidatos.sort((p, q) => ordemXY(p.at, q.at) || pesoDoOnde[p.onde] - pesoDoOnde[q.onde]);
   const n0 = proximoNumeroDePilar(model);
-  const ids = idsPrevistosDeEstrutura(model, candidatos.length);
+  const ids = idsPrevistosDeEstrutura(model, candidatos.length, levelId);
   const pilares: PilarPrevisto[] = candidatos.map((c, k) => ({
     idPrevisto: ids[k],
     rotulo: `P${n0 + k}`,
@@ -983,7 +998,7 @@ export function conferirPlanoDePilares(
   if (plano.comandos.length === 0) return { ok: false, motivo: plano.motivo ?? 'nada a lançar' };
   try {
     const r = applyBatch(model, plano.comandos);
-    const criados = r.diff.created.filter((id) => id.startsWith('str_'));
+    const criados = estruturasCriadasForaDasCopias(r.model, r.diff.created);
     const previstos = plano.pilares.map((p) => p.idPrevisto);
     if (criados.length !== previstos.length || criados.some((id, i) => id !== previstos[i])) {
       return {

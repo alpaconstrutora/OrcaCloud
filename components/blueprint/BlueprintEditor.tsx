@@ -12040,7 +12040,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     }
     const n = planoDePilares.pilares.length;
     const m = planoDePilares.paredesQueCedem.length;
-    const criados = editor.runBatch(planoDePilares.comandos);
+    // A recusa (trava, leitor, kernel) vira mensagem — antes o verde de sucesso aparecia com nada gravado (16/12/2026).
+    const lote = editor.tentarLote(planoDePilares.comandos);
+    if (!lote.ok) {
+      setResultadoDePilares({ ok: false, texto: `Nada foi lançado: ${lote.erro}` });
+      return;
+    }
     selecionar([]); // 10/10/2026: nada selecionado depois de criar (o vermelho confundia).
     setResultadoDePilares({
       ok: true,
@@ -12115,7 +12120,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       setResultadoDeVigas({ ok: false, texto: `Nada foi lançado: ${prova.motivo}` });
       return;
     }
-    const criados = editor.runBatch(planoDeVigas.comandos);
+    // A recusa (trava, leitor, kernel) vira mensagem — antes o verde de sucesso aparecia com nada gravado (16/12/2026).
+    const lote = editor.tentarLote(planoDeVigas.comandos);
+    if (!lote.ok) {
+      setResultadoDeVigas({ ok: false, texto: `Nada foi lançado: ${lote.erro}` });
+      return;
+    }
     selecionar([]); // 10/10/2026: nada selecionado depois de criar (o vermelho confundia).
     setResultadoDeVigas({
       ok: true,
@@ -12136,7 +12146,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       setResultadoDeVigas({ ok: false, texto: `Nada foi relançado: ${prova.motivo}` });
       return;
     }
-    const criados = editor.runBatch(planoDeRelancamentoDeVigas.comandos);
+    // A recusa (trava, leitor, kernel) vira mensagem — antes o verde de sucesso aparecia com nada gravado (16/12/2026).
+    const lote = editor.tentarLote(planoDeRelancamentoDeVigas.comandos);
+    if (!lote.ok) {
+      setResultadoDeVigas({ ok: false, texto: `Nada foi relançado: ${lote.erro}` });
+      return;
+    }
     selecionar([]); // 10/10/2026: nada selecionado depois de criar (o vermelho confundia).
     setResultadoDeVigas({
       ok: true,
@@ -12150,7 +12165,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       setResultadoDeLajes({ ok: false, texto: `Nada foi lançado: ${prova.motivo}` });
       return;
     }
-    const criados = editor.runBatch(planoDeLajes.comandos);
+    // A recusa (trava, leitor, kernel) vira mensagem — antes o verde de sucesso aparecia com nada gravado (16/12/2026).
+    const lote = editor.tentarLote(planoDeLajes.comandos);
+    if (!lote.ok) {
+      setResultadoDeLajes({ ok: false, texto: `Nada foi lançado: ${lote.erro}` });
+      return;
+    }
     selecionar([]); // 10/10/2026: nada selecionado depois de criar (o vermelho confundia).
     const area = planoDeLajes.lajes.reduce((a, l) => a + l.areaMm2, 0) / 1_000_000;
     setResultadoDeLajes({
@@ -12172,7 +12192,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       setResultadoDeLajes({ ok: false, texto: `Nada foi relançado: ${prova.motivo}` });
       return;
     }
-    const criados = editor.runBatch(planoDeRelancamentoDeLajes.comandos);
+    // A recusa (trava, leitor, kernel) vira mensagem — antes o verde de sucesso aparecia com nada gravado (16/12/2026).
+    const lote = editor.tentarLote(planoDeRelancamentoDeLajes.comandos);
+    if (!lote.ok) {
+      setResultadoDeLajes({ ok: false, texto: `Nada foi relançado: ${lote.erro}` });
+      return;
+    }
     selecionar([]); // 10/10/2026: nada selecionado depois de criar (o vermelho confundia).
     setResultadoDeLajes({
       ok: true,
@@ -12225,7 +12250,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       setResultadoDeFundacoes({ ok: false, texto: `Nada foi lançado: ${prova.motivo}` });
       return;
     }
-    const criados = editor.runBatch(planoDeFundacoes.comandos);
+    // A recusa (trava, leitor, kernel) vira mensagem — antes o verde de sucesso aparecia com nada gravado (16/12/2026).
+    const lote = editor.tentarLote(planoDeFundacoes.comandos);
+    if (!lote.ok) {
+      setResultadoDeFundacoes({ ok: false, texto: `Nada foi lançado: ${lote.erro}` });
+      return;
+    }
     selecionar([]); // 10/10/2026: nada selecionado depois de criar (o vermelho confundia).
     setResultadoDeFundacoes({
       ok: true,
@@ -12246,7 +12276,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       setResultadoDeFundacoes({ ok: false, texto: `Nada foi relançado: ${prova.motivo}` });
       return;
     }
-    const criados = editor.runBatch(planoDeRelancamentoDeFundacoes.comandos);
+    // A recusa (trava, leitor, kernel) vira mensagem — antes o verde de sucesso aparecia com nada gravado (16/12/2026).
+    const lote = editor.tentarLote(planoDeRelancamentoDeFundacoes.comandos);
+    if (!lote.ok) {
+      setResultadoDeFundacoes({ ok: false, texto: `Nada foi relançado: ${lote.erro}` });
+      return;
+    }
     selecionar([]); // 10/10/2026: nada selecionado depois de criar (o vermelho confundia).
     setResultadoDeFundacoes({
       ok: true,
@@ -12377,7 +12412,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       setResultadoDePilares({ ok: false, texto: `Nada foi relançado: ${prova.motivo}` });
       return;
     }
-    const criados = editor.runBatch(planoDeRelancamento.comandos);
+    // A recusa (trava, leitor, kernel) vira mensagem — antes o verde de sucesso aparecia com nada gravado (16/12/2026).
+    const lote = editor.tentarLote(planoDeRelancamento.comandos);
+    if (!lote.ok) {
+      setResultadoDePilares({ ok: false, texto: `Nada foi relançado: ${lote.erro}` });
+      return;
+    }
     selecionar([]); // 10/10/2026: nada selecionado depois de criar (o vermelho confundia).
     setResultadoDePilares({
       ok: true,

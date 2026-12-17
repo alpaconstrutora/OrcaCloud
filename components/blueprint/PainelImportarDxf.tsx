@@ -148,8 +148,8 @@ import { PareadorDeCamadas } from './PareadorDeCamadas';
  *
  * ─── DWG (E9.1) ─────────────────────────────────────────────────────────────
  *
- * Um .dwg entra pelo MESMO caminho: vai à Edge Function `dwg-converter`
- * (libredwg em wasm), volta como DXF e segue daqui como se fosse DXF. A
+ * Um .dwg entra pelo MESMO caminho: é lido no navegador (16/12/2026; antes,
+ * Edge Function com libredwg), vira DXF e segue daqui como se fosse DXF. A
  * versão do DWG (cabeçalho, "AutoCAD 2018+") fica declarada ao lado do nome.
  * Não há o caminho inverso — exportar para o CAD é o DXF, e a tela diz isso.
  */
@@ -216,8 +216,8 @@ interface Preparado {
   escalas: EscalaSugerida[];
   recusas: RecusaDxf[];
   mmPorUnidadeDeclarado: number | null;
-  /** Só quando o arquivo era DWG: a versão lida do cabeçalho e o código do libredwg. */
-  dwg?: { versao: string; release: string; bytes: number; codigoLibredwg: number };
+  /** Só quando o arquivo era DWG: a versão lida do cabeçalho e os avisos do leitor (mapa de objetos incompleto etc.). */
+  dwg?: { versao: string; release: string; bytes: number; avisos: string[] };
 }
 
 type Modo = 'FACES' | 'EIXOS';
@@ -474,7 +474,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
         nomeArquivo: arquivo.name,
         texto,
         ...p,
-        ...(convertido ? { dwg: { versao: convertido.versao, release: convertido.release, bytes: convertido.bytes, codigoLibredwg: convertido.codigoLibredwg } } : {}),
+        ...(convertido ? { dwg: { versao: convertido.versao, release: convertido.release, bytes: convertido.bytes, avisos: convertido.avisos } } : {}),
       });
       // Palpite inicial: as camadas cujo nome diz parede; sem nenhuma, a mais longa. Quem confirma é a pessoa.
       const deParede = palpiteDeCamadas(p.porCamada);
@@ -1086,7 +1086,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
             desenho: arco só vale como símbolo.
           </p>
           <p className="mt-1 text-[11px] text-slate-400" data-testid="aviso-dwg">
-            DWG é convertido para DXF no servidor (libredwg); a versão do arquivo aparece ao lado do nome.
+            DWG é convertido para DXF no seu navegador (o arquivo não sai do computador); a versão do arquivo aparece ao lado do nome.
             O caminho inverso não existe: para levar o desenho ao CAD, exporte DXF.
           </p>
 
@@ -1216,8 +1216,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
           </h4>
           {preparado.dwg && (
             <p className="text-[11px] text-slate-500" data-testid="versao-do-dwg">
-              DWG {preparado.dwg.versao} · {preparado.dwg.release} · {(preparado.dwg.bytes / 1024).toFixed(0)} KB, convertido para DXF no servidor
-              {preparado.dwg.codigoLibredwg > 0 ? ` (libredwg avisou: código ${preparado.dwg.codigoLibredwg}; entidades desconhecidas foram ignoradas)` : ''}
+              DWG {preparado.dwg.versao} · {preparado.dwg.release} · {(preparado.dwg.bytes / 1024).toFixed(0)} KB, convertido para DXF no seu navegador
+              {preparado.dwg.avisos.length > 0 ? ` (o leitor de DWG avisou: ${preparado.dwg.avisos.join(' ')})` : ''}
             </p>
           )}
 

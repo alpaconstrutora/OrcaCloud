@@ -167,6 +167,13 @@ function lerEntidades(linhas: string[], i: number, emitir: (e: Entidade) => void
   let fechada = false;
   /** `POLYLINE` acumula pelos `VERTEX` que vêm depois dela. */
   let emPolyline = false;
+  /**
+   * Já passou do cabeçalho da `POLYLINE` para os `VERTEX` (16/12/2026). O cabeçalho traz um ponto (0, 0, elevação)
+   * que NÃO é vértice, e cada `VERTEX` traz camada (8) e flag (70) próprios que NÃO são da polilinha. Os três
+   * entravam: segmento a mais saindo da origem, a curva inteira na camada "0" do vértice, e o 70 do último vértice
+   * apagando o "fechada". Achado comparando o DWG real por dois conversores (plano 2026-12-16-cadcraft, A1a).
+   */
+  let emVertices = false;
   let raio = 0;
   let ang0 = 0;
   let ang1 = 360;
@@ -242,7 +249,10 @@ function lerEntidades(linhas: string[], i: number, emitir: (e: Entidade) => void
     if (codigo === '0') {
       // `VERTEX` acumula na POLYLINE aberta em vez de fechar nada; `SEQEND`
       // é que encerra o conjunto.
-      if (valor === 'VERTEX' && emPolyline) continue;
+      if (valor === 'VERTEX' && emPolyline) {
+        emVertices = true;
+        continue;
+      }
       if (valor === 'SEQEND' && emPolyline) {
         tipo = 'SEQEND';
         fecharEntidade();
@@ -263,26 +273,36 @@ function lerEntidades(linhas: string[], i: number, emitir: (e: Entidade) => void
       tipo = valor;
       camada = '';
       emPolyline = valor === 'POLYLINE';
+      emVertices = false;
       continue;
     }
 
+    // A camada do VERTEX é a mesma da POLYLINE (o 8 do vértice é ignorado); a do bloco, a do INSERT.
     if (codigo === '8') {
-      camada = valor;
+      if (!emVertices) camada = valor;
       continue;
     }
-    // A camada do VERTEX é a mesma da POLYLINE; a do bloco, a do INSERT.
-    if (codigo === '10') xs.push(Number(valor));
-    else if (codigo === '20') ys.push(Number(valor));
+    // O ponto do cabeçalho da POLYLINE é (0, 0, elevação): não é vértice.
+    const cabecalhoDaPolyline = tipo === 'POLYLINE' && emPolyline && !emVertices;
+    if (codigo === '10') {
+      if (!cabecalhoDaPolyline) xs.push(Number(valor));
+    } else if (codigo === '20') {
+      if (!cabecalhoDaPolyline) ys.push(Number(valor));
+    }
     else if (codigo === '11' && tipo === 'LINE') x2 = Number(valor);
     else if (codigo === '21' && tipo === 'LINE') y2 = Number(valor);
-    else if (codigo === '70' && (tipo === 'LWPOLYLINE' || tipo === 'POLYLINE')) {
+    else if (codigo === '70' && (tipo === 'LWPOLYLINE' || (tipo === 'POLYLINE' && !emVertices))) {
       fechada = (Number(valor) & 1) === 1;
     } else if (codigo === '40' && (tipo === 'ARC' || tipo === 'CIRCLE')) raio = Number(valor);
     else if (codigo === '50' && tipo === 'ARC') ang0 = Number(valor);
     else if (codigo === '51' && tipo === 'ARC') ang1 = Number(valor);
     else if (codigo === '2' && (tipo === 'INSERT' || tipo === 'BLOCK' || tipo === 'ATTRIB')) nome = valor;
-    else if (codigo === '1' && (tipo === 'TEXT' || tipo === 'MTEXT' || tipo === 'ATTRIB')) conteudo = valor;
-    else if (codigo === '3' && tipo === 'MTEXT') conteudo = valor + conteudo; // MTEXT longo: pedaços em 3, o resto em 1
+    // MTEXT longo: os pedaços vêm no 3, em ordem, e o fim no 1 (referência DXF). Até 16/12/2026 o 1 SOBRESCREVIA os
+    // pedaços, e o texto chegava só com o fim ("lação vigente.").
+    // O valor de TEXTO vai sem aparar: o corte de 250 caracteres pode cair logo depois de um espaço, e aparar colaria
+    // as duas palavras da emenda (quem normaliza os espaços é o `limparMtext`, no fim).
+    else if (codigo === '1' && (tipo === 'TEXT' || tipo === 'MTEXT' || tipo === 'ATTRIB')) conteudo += linhas[i + 1];
+    else if (codigo === '3' && tipo === 'MTEXT') conteudo += linhas[i + 1];
     else if (codigo === '41' && tipo === 'INSERT') sx = Number(valor) || 1;
     else if (codigo === '42' && tipo === 'INSERT') sy = Number(valor) || 1;
     else if (codigo === '50' && tipo === 'INSERT') rotacao = Number(valor) || 0;
@@ -363,7 +383,10 @@ export function lerDxf(texto: string): LeituraDxf {
     if (e.tipo === 'LINE') {
       const a = aplicar(t, e.a);
       const b = aplicar(t, e.b);
-      if (a.x === b.x && a.y === b.y) return;
+      // Comprimento ZERO, com folga para o ruído do double (16/12/2026): com coordenada UTM (~7.500.000) o vértice
+      // repetido do CAD chega a 1e-13…1e-10 de distância, e a igualdade exata deixava passar 19 segmentos nulos num
+      // DWG real. 1e-9 fica muito abaixo de qualquer medida desenhada, em mm ou em m.
+      if (Math.hypot(b.x - a.x, b.y - a.y) <= 1e-9) return;
       segmentos.push({ camada, a, b, ...(bloco ? { bloco } : {}), ...daInstancia });
     } else if (e.tipo === 'ARC') {
       // Os ângulos passam pela parte LINEAR da transformação (giro, escala, espelho), medidos

@@ -128,6 +128,72 @@ describe('DXF · as formas', () => {
     expect(r.segmentos.every((s) => s.camada === 'PLANTA-PAREDES')).toBe(true);
   });
 
+  it('POLYLINE como o CAD escreve: ponto do cabeçalho, camada e flag de cada VERTEX não entram no desenho (16/12/2026)', () => {
+    // Achado ao comparar o DWG real convertido por dois conversores (plano 2026-12-16-cadcraft, A1a). O AutoCAD e o
+    // libredwg escrevem a POLYLINE com um ponto (0, 0, elevação) no cabeçalho, e cada VERTEX com camada e flag 70
+    // próprios. Os três entravam: um segmento a mais saindo da ORIGEM, a curva de nível inteira na camada "0" do
+    // vértice, e o 70 = 0 do último vértice apagando o "fechada" da polilinha.
+    const pares: [string, string][] = [
+      ['0', 'POLYLINE'],
+      ['8', 'MDT1_CURVAS'],
+      ['66', '1'],
+      ['70', '1'],
+      ['10', '0'],
+      ['20', '0'],
+      ['30', '882.5'],
+      ['0', 'VERTEX'],
+      ['8', '0'],
+      ['10', '500'],
+      ['20', '500'],
+      ['30', '882.5'],
+      ['70', '0'],
+      ['0', 'VERTEX'],
+      ['8', '0'],
+      ['10', '600'],
+      ['20', '500'],
+      ['30', '882.5'],
+      ['70', '0'],
+      ['0', 'VERTEX'],
+      ['8', '0'],
+      ['10', '600'],
+      ['20', '600'],
+      ['30', '882.5'],
+      ['70', '0'],
+      ['0', 'SEQEND'],
+      ['8', 'MDT1_CURVAS'],
+    ];
+    const r = lerDxf(dxf([...CABECALHO, ...pares, ...RODAPE], true));
+    expect(r.segmentos).toHaveLength(3);
+    expect(r.segmentos.some((s) => (s.a.x === 0 && s.a.y === 0) || (s.b.x === 0 && s.b.y === 0))).toBe(false);
+    expect(r.segmentos.every((s) => s.camada === 'MDT1_CURVAS')).toBe(true);
+    expect(r.segmentos[2]).toEqual({ camada: 'MDT1_CURVAS', a: { x: 600, y: 600 }, b: { x: 500, y: 500 } });
+  });
+
+  it('segmento de comprimento ZERO com ruído do double (coordenada UTM) é descartado; 1 mm não (16/12/2026)', () => {
+    const pares: [string, string][] = [
+      ...LINHA('391214.0640000001', '7498879.95', '391214.064', '7498879.95'),
+      ...LINHA('391214.064', '7498879.95', '391214.065', '7498879.95'),
+    ];
+    const r = lerDxf(dxf([...CABECALHO, ...pares, ...RODAPE]));
+    expect(r.segmentos).toHaveLength(1);
+    expect(r.segmentos[0].b.x).toBe(391214.065);
+  });
+
+  it('MTEXT longo (pedaços no código 3, o fim no 1) chega INTEIRO e na ordem (16/12/2026)', () => {
+    // O código 1 sobrescrevia os pedaços do 3: de "ÁREA TOTAL … legislação vigente." sobrava "lação vigente.".
+    const pares: [string, string][] = [
+      ['0', 'MTEXT'],
+      ['8', 'TEXTO'],
+      ['10', '10'],
+      ['20', '20'],
+      ['3', 'Primeiro pedaço, '],
+      ['3', 'segundo pedaço, '],
+      ['1', 'e o fim.'],
+    ];
+    const r = lerDxf(dxf([...CABECALHO, ...pares, ...RODAPE]));
+    expect(r.textos).toEqual([{ camada: 'TEXTO', x: 10, y: 20, texto: 'Primeiro pedaço, segundo pedaço, e o fim.' }]);
+  });
+
   it('ARCO e CÍRCULO são LIDOS como arcos (centro, raio, ângulos) — não viram parede, viram símbolo (P2.33)', () => {
     // O kernel não tem parede curva, e retificar mudaria a área do ambiente em
     // silêncio. Mas o arco é o giro da folha de porta: 38 deles na camada

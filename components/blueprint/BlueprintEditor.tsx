@@ -15471,6 +15471,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               componentes: componentesDoNivelAtivo,
               anotacoes: anotacoesDoNivelAtivo,
               fundo: fundoNaTela,
+              // A mesma visibilidade da planta: camada oculta some, atenuada fica em meio-tom (16/12/2026).
+              ocultos: ocultosNoCanvas,
+              atenuados: idsDasCamadas.atenuados,
+              terrenoEmMeioTom: camadas.TERRENO === 'ATENUADA',
             }}
           />
         </div>

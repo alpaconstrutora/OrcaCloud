@@ -61,10 +61,12 @@ import SeletorDeUso, { ROTULO_A_CLASSIFICAR, ROTULO_USO_EXCLUIDO } from './Selet
 /**
  * As CAMADAS que a planta da tela mostra além de paredes e aberturas — as mesmas que o editor passa ao canvas
  * principal. São elas que dizem o uso do cômodo: a cama, a bacia, a pia e o texto "DORM"/"BWC" do DXF de fundo.
+ * `ocultos`/`atenuados`/`terrenoEmMeioTom` (16/12/2026): a camada escondida ou em meio-tom na planta fica assim aqui
+ * também — "ocultar camadas na planta não oculta na tela de Ambientes (ex.: Louças e bancadas)".
  */
 export type CamadasDaPlanta = Pick<
   React.ComponentProps<typeof BlueprintCanvas>,
-  'fundo' | 'mapaDeFundo' | 'referenciasEmPlanta' | 'componentes' | 'mobiliario' | 'anotacoes' | 'vagas' | 'nucleos' | 'rodapes' | 'subRegioes' | 'contornoDasUnidades' | 'vegetacao' | 'fases'
+  'fundo' | 'mapaDeFundo' | 'referenciasEmPlanta' | 'componentes' | 'mobiliario' | 'anotacoes' | 'vagas' | 'nucleos' | 'rodapes' | 'subRegioes' | 'contornoDasUnidades' | 'vegetacao' | 'fases' | 'ocultos' | 'atenuados' | 'terrenoEmMeioTom'
 >;
 
 export interface PropsDaTelaAmbientes {

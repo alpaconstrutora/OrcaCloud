@@ -96,6 +96,16 @@ describe('PainelEscadaSelecionada · piso acabado e patamares (F1, 0.128.0)', ()
     expect(onProps).toHaveBeenCalledWith({ comPatamares: true });
   });
 
+  it('RAMPA com vértice no meio: a caixa aparece, e com patamar a frase conta os lances (16/12/2026)', () => {
+    // Rampa reta de 41,2 m com vértice alinhado em 20 m, patamar de 1200: lances de 19,4 e 20,6 m, 7,3 % nos dois.
+    const a = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });
+    const b = applyCommand(a.model, { type: 'AddLevel', name: 'Pavimento 1', elevationMm: 2920, defaultHeightMm: 2800 });
+    const m = applyCommand(b.model, { type: 'AddEscada', levelId: b.model.levels[0].id, tipo: 'RAMPA', pontos: [point(0, 0), point(20000, 0), point(41200, 0)], larguraMm: 1200, patamarMm: 1200, comPatamares: true }).model;
+    montar(m);
+    expect(screen.getByRole('checkbox', { name: /Patamares nos vértices/ })).toBeChecked();
+    expect(screen.getByText(/de inclinação/)).toHaveTextContent('7,3% de inclinação em 2 lances (1,42 m + 1,50 m de desnível)');
+  });
+
   it('lance reto sem vértice no meio: não há onde pôr patamar, a caixa não aparece', () => {
     montar(modelo(4600));
     expect(screen.queryByRole('checkbox', { name: /Patamares nos vértices/ })).toBeNull();

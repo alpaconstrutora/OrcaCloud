@@ -357,3 +357,11 @@ Exemplo para o teste:
   Marcos: a caixa fica 2,2 m mais curta — R8 −4 m² (1 subsolo), R12 −8 m² (2), rota de fuga do subsolo mais curta
   (R12 pior 56,9 → 50,8 m), menos placas/luminárias/extintor e um furo de compatibilização a menos (uma parede da
   caixa saiu do caminho de um tubo).
+- **Pontos anotados com o usuário (16/12).** (1) 3D sem laje estrutural: a laje fina do piso de cada pavimento é furada
+  pelo vão da escada (`vaosDaEscadaNoPiso`, mesma conta de cota de `furosDaEscada`) — #1160. (2) Ir a um elemento a
+  partir de qualquer tela liga a ferramenta Selecionar (`irAoElemento`; decisão do usuário) — #1159. (3) NBR 9050
+  conferida — #1156. (4) **Rampa com patamar:** `comPatamares` vale na rampa; o desnível se reparte só nos lances, todos
+  com a mesma inclinação; patamar plano na cota do lance de baixo; `fatiasDaEscada` dá lance inclinado + patamar plano;
+  a regra 6.6.2 (desnível por segmento) lê o maior lance. (5) Escada de acesso soma a camada de piso do ambiente na
+  ponta que toca o prédio (1º ambiente no prolongamento do eixo, até 1 m; decisão do usuário) — #1161. Sem mudança
+  de versão do kernel: o payload não muda, só contas derivadas.

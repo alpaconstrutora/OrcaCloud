@@ -403,7 +403,8 @@ export function degrausDaEscada(model: BlueprintModel, escada: Escada): DegrauDa
 }
 
 /**
- * Os trechos do eixo que são PATAMAR (0.128.0), em ordem. Vazio sem `comPatamares` (e na rampa, por ora).
+ * Os trechos do eixo que são PATAMAR (0.128.0), em ordem. Vazio sem `comPatamares`. Vale também na RAMPA (16/12/2026:
+ * a NBR 9050 6.6.2 limita o desnível de cada segmento — o patamar plano é o que separa os segmentos).
  *
  * Cada vértice interno vira um patamar centrado nele: na DOBRA, meia largura para cada lado — o quadrado da largura
  * (IT 08 CBMMG 5.7.3.3 b); no vértice ALINHADO, `patamarMm` (ausente = a largura). Dois patamares separados por menos
@@ -413,7 +414,7 @@ export function degrausDaEscada(model: BlueprintModel, escada: Escada): DegrauDa
  * ⚠️ Dobras de 90° e 180° (L e U, as do gerador). Num ângulo agudo, o recorte do patamar deixa de ser retângulo.
  */
 function trechosDePatamar(escada: Escada): { inicioMm: number; fimMm: number }[] {
-  if (!escada.comPatamares || escada.tipo === 'RAMPA') return [];
+  if (!escada.comPatamares) return [];
   const pts = escada.pontos;
   const total = comprimentoDoPercurso(pts);
   const brutos: { inicioMm: number; fimMm: number }[] = [];
@@ -509,6 +510,46 @@ export function medirEscada(model: BlueprintModel, escada: Escada): MedidaEscada
   const pisoNaPartidaMm = pisos.partidaMm;
   const pisoNaChegadaMm = pisos.chegadaMm;
 
+  // Os LANCES são o eixo MENOS os patamares (0.128.0; na rampa, 16/12/2026). Sem `comPatamares`, um lance só.
+  const trechos = trechosDePatamar(escada);
+  const limites: { inicioMm: number; fimMm: number }[] = [];
+  let de = 0;
+  for (const t of trechos) {
+    limites.push({ inicioMm: de, fimMm: Math.max(de, t.inicioMm) });
+    de = t.fimMm;
+  }
+  limites.push({ inicioMm: de, fimMm: Math.max(de, comprimentoMm) });
+
+  if (escada.tipo === 'RAMPA' && trechos.length > 0) {
+    // RAMPA COM PATAMAR: o desnível se reparte só nos lances, todos com a MESMA inclinação (a do desnível sobre a soma
+    // dos lances); cada patamar fica plano na cota do topo do lance de baixo.
+    const somaDosLances = limites.reduce((t, l) => t + (l.fimMm - l.inicioMm), 0);
+    const alturaDe = (l: { inicioMm: number; fimMm: number }) => (somaDosLances > 0 ? (desnivelMm * (l.fimMm - l.inicioMm)) / somaDosLances : 0);
+    const lances: LanceDaEscada[] = limites.map((l) => ({ ...l, degraus: 0, pisoMm: 0, alturaMm: alturaDe(l) }));
+    let acumulado = 0;
+    const patamares: PatamarDaEscada[] = trechos.map((t, i) => {
+      acumulado += lances[i].alturaMm;
+      return { ...t, cotaMm: acumulado };
+    });
+    return {
+      desnivelMm,
+      pisoNaPartidaMm,
+      pisoNaChegadaMm,
+      lances,
+      patamares,
+      nivelDeChegada: chegada,
+      degraus: 0,
+      espelhoMm: 0,
+      pisoMm: 0,
+      comprimentoMm,
+      comprimentoInclinadoMm: Math.hypot(somaDosLances, desnivelMm) + trechos.reduce((t, p) => t + (p.fimMm - p.inicioMm), 0),
+      inclinacaoPct: somaDosLances > 0 ? (desnivelMm / somaDosLances) * 100 : 0,
+      blondelMm: 0,
+      contorno,
+      areaPlantaMm2: contorno.length >= 3 ? Math.round(polygonArea(contorno)) : 0,
+    };
+  }
+
   if (escada.tipo === 'RAMPA') {
     return {
       desnivelMm,
@@ -539,16 +580,8 @@ export function medirEscada(model: BlueprintModel, escada: Escada): MedidaEscada
   const espelhoMm = desnivelMm / degraus;
 
   // ── LANCES E PATAMARES (0.128.0) ─────────────────────────────────────────
-  // Os lances são o eixo MENOS os patamares; a contagem de cada um sai da geometria (`repartirEspelhos`), e o patamar
-  // fica na cota do topo do lance de baixo. Sem `comPatamares`, um lance só do 0 ao fim — a conta de sempre.
-  const trechos = trechosDePatamar(escada);
-  const limites: { inicioMm: number; fimMm: number }[] = [];
-  let de = 0;
-  for (const t of trechos) {
-    limites.push({ inicioMm: de, fimMm: Math.max(de, t.inicioMm) });
-    de = t.fimMm;
-  }
-  limites.push({ inicioMm: de, fimMm: Math.max(de, comprimentoMm) });
+  // A contagem de cada lance sai da geometria (`repartirEspelhos`), e o patamar fica na cota do topo do lance de baixo.
+  // Sem `comPatamares`, um lance só do 0 ao fim — a conta de sempre.
   const contagens = repartirEspelhos(limites.map((l) => l.fimMm - l.inicioMm), degraus);
   const lances: LanceDaEscada[] = limites.map((l, i) => ({
     ...l,
@@ -723,6 +756,27 @@ function cotaNoPercurso(desnivelMm: number, comprimentoMm: number, u: number): n
 export function fatiasDaEscada(model: BlueprintModel, escada: Escada): FatiaDaEscada[] {
   const m = medirEscada(model, escada);
 
+  if (escada.tipo === 'RAMPA' && m.patamares.length > 0) {
+    // Com patamar (16/12/2026): cada lance é um prisma inclinado entre as transversais das pontas (dentro de um lance
+    // não há vértice — todo vértice interno é patamar), e cada patamar, o fecho plano das bordas, como na escada.
+    const saida: FatiaDaEscada[] = [];
+    let cota = 0;
+    m.lances.forEach((l, i) => {
+      if (l.fimMm > l.inicioMm) {
+        const [a0, b0] = ladosNoEixo(escada, l.inicioMm);
+        const [a1, b1] = ladosNoEixo(escada, l.fimMm);
+        saida.push({ indice: saida.length, cantos: [a0, a1, b1, b0], cotasMm: [cota, cota + l.alturaMm, cota + l.alturaMm, cota] });
+      }
+      cota += l.alturaMm;
+      const p = m.patamares[i];
+      if (p) {
+        const cantos = fechoHorario(bordasEntre(escada, p.inicioMm, p.fimMm));
+        saida.push({ indice: saida.length, cantos, cotasMm: cantos.map(() => p.cotaMm) });
+      }
+    });
+    return saida;
+  }
+
   if (escada.tipo === 'RAMPA') {
     const { esquerda, direita } = bordasDaEscada(escada);
     if (esquerda.length < 2) return [];
@@ -776,13 +830,7 @@ export function fatiasDaEscada(model: BlueprintModel, escada: Escada): FatiaDaEs
 
 /** As bordas da escada entre `u0` e `u1` do eixo: as duas pontas transversais e as mitras dos vértices no meio. */
 function bordasEntre(escada: Escada, u0: number, u1: number): Point[] {
-  const meia = escada.larguraMm / 2;
-  const lados = (u: number): Point[] => {
-    const { p, dir } = noPercurso(escada.pontos, u);
-    const n = { x: -dir.y, y: dir.x };
-    return [point(roundToMm(p.x + n.x * meia), roundToMm(p.y + n.y * meia)), point(roundToMm(p.x - n.x * meia), roundToMm(p.y - n.y * meia))];
-  };
-  const saida = [...lados(u0), ...lados(u1)];
+  const saida = [...ladosNoEixo(escada, u0), ...ladosNoEixo(escada, u1)];
   const { esquerda, direita } = bordasDaEscada(escada);
   if (esquerda.length === escada.pontos.length) {
     let u = 0;
@@ -792,4 +840,12 @@ function bordasEntre(escada: Escada, u0: number, u1: number): Point[] {
     }
   }
   return saida;
+}
+
+/** Os dois lados da escada na transversal a `u` mm do eixo: [esquerda (+n), direita (−n)], em mm inteiro. */
+function ladosNoEixo(escada: Escada, u: number): [Point, Point] {
+  const meia = escada.larguraMm / 2;
+  const { p, dir } = noPercurso(escada.pontos, u);
+  const n = { x: -dir.y, y: dir.x };
+  return [point(roundToMm(p.x + n.x * meia), roundToMm(p.y + n.y * meia)), point(roundToMm(p.x - n.x * meia), roundToMm(p.y - n.y * meia))];
 }

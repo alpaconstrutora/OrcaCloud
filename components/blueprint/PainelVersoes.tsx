@@ -639,15 +639,9 @@ export default function PainelVersoes({
   }
 
   return (
+    // Título e a regra ("cada versão publicada é imutável…") moram no cabeçalho
+    // da gaveta que abre este painel (BlueprintEditor, 17/12/2026).
     <div className="overflow-y-auto">
-      <div className="border-b border-slate-200 px-4 py-3">
-        <h2 className="text-sm font-semibold text-slate-800">Versões</h2>
-        <p className="text-xs text-slate-500">
-          Cada versão publicada é imutável. Exportar sempre parte dela, nunca do
-          rascunho na tela.
-        </p>
-      </div>
-
       {carregando ? (
         <p className="px-4 py-3 text-xs text-slate-500">Carregando…</p>
       ) : snapshots.length === 0 ? (

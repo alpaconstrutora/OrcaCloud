@@ -986,8 +986,8 @@ function cabecalhoDaSecao(nome: RegExp) {
  * Abre um RELATÓRIO em DRAWER (14/09/2026): Quantitativos, Orçamento,
  * Conflitos e Medições moram na aba Analisar do ribbon e abrem num `Sheet`
  * (pedido: "converter em drawer: analisar < conflitos; medições;
- * quantitativos; orçamento"). Só Comentários e Versões (Colaborar) seguem no
- * dock embaixo do canvas. Eram seções do acordeão até 13/09.
+ * quantitativos; orçamento"). Versões foi para a gaveta em 17/12/2026; só
+ * Comentários segue no dock embaixo do canvas. Eram seções do acordeão até 13/09.
  */
 async function abrirRelatorio(nome: RegExp, aba: RegExp = /^analisar$/i) {
   await abrirAba(aba);
@@ -3867,14 +3867,22 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(within(tela).getAllByRole('row').some((r) => /P1/.test(r.textContent ?? ''))).toBe(true);
   });
 
-  it('Comentários e Versões (Colaborar) continuam no dock, embaixo do canvas', async () => {
+  // 17/12/2026: *"O painel versões aparece no rodape da tela. Pessimo UX"* — Versões
+  // abre na gaveta, como os relatórios de Analisar; só Comentários segue no dock.
+  it('Versões abre na gaveta lateral, não no rodapé; Comentários segue no dock', async () => {
     await montar();
     await abrirAba(/^colaborar$/i);
-    await userEvent.setup().click(screen.getByRole('button', { name: /^versões$/i }));
-    expect(screen.getByRole('region', { name: /^relatório:/i })).toHaveAccessibleName(/versões/i);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: /fechar o relatório/i }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^versões$/i }));
+    const gaveta = await screen.findByRole('dialog');
+    expect(within(gaveta).getAllByText(/^versões$/i)).toHaveLength(1);
+    expect(within(gaveta).getByText(/Exportar sempre parte dela, nunca do/)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /^relatório:/i })).not.toBeInTheDocument();
+    await user.click(within(gaveta).getAllByRole('button', { name: /fechar/i })[0]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^comentários$/i }));
+    expect(screen.getByRole('region', { name: /^relatório:/i })).toHaveAccessibleName(/comentários/i);
   });
 });
 
@@ -6697,7 +6705,7 @@ describe('BlueprintEditor · ocultar componentes na planta baixa', () => {
 
     // EXPORTAR: abre Versões (a exportação continua saindo da versão publicada)
     await user.click(barra().getByRole('button', { name: /^exportar a vista atual/i }));
-    // Dois títulos "Versões" (o do dock e o do painel): o que importa é o painel com a regra da versão publicada.
+    // A gaveta do Versões, com a regra da versão publicada.
     expect(await screen.findByText(/Exportar sempre parte dela, nunca do/)).toBeInTheDocument();
   });
 

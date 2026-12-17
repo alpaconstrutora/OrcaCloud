@@ -2326,8 +2326,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * O que abre em DRAWER (13/09–14/09/2026): primeiro o quadro de cargas
    * (onde se edita); depois, a pedido, os quatro de Analisar — *"Converter em
    * drawer: analisar < conflitos; medições; quantitativos; orçamento"*. O dock
-   * fica só com Comentários e Versões (Colaborar), que se leem olhando o
-   * desenho ao lado.
+   * fica só com Comentários, que se lê olhando o desenho ao lado. Versões saiu
+   * do dock em 17/12/2026 (*"O painel versões aparece no rodape da tela.
+   * Pessimo UX"*): exportar e publicar não usam o canvas.
    */
   // "Armadura" entrou aqui em 16/09/2026 (*"criar tela própria para armadura"*): é da aba Analisar, não da elétrica — o nome do tipo ficou pelo histórico.
   // "Quantitativos" virou TELA em 17/09/2026 (*"criar nova tela também em vez de drawer"*).
@@ -2352,6 +2353,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     'mapa-do-lote',
     'medicoes',
     'orcamento',
+    'versoes',
   ]);
   const relatorioNoDock = relatorioAberto && !RELATORIOS_EM_DRAWER.has(relatorioAberto) ? relatorioAberto : null;
   const relatorioNoDrawer = relatorioAberto && RELATORIOS_EM_DRAWER.has(relatorioAberto) ? relatorioAberto : null;
@@ -19705,44 +19707,6 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 membros={membrosDaOrgDoEstudo}
               />
             )}
-
-            {relatorioAberto === 'versoes' && (
-              <PainelVersoes
-                // A chave reinicia o painel quando "Exportar a vista atual" é
-                // clicado noutra vista: o estado inicial é lido uma vez só.
-                key={pranchaParaExportar?.join('|') ?? 'versoes'}
-                pranchasIniciais={pranchaParaExportar}
-                mostrarEixos={mostrarEixos}
-                zona={zonaParaExportacao}
-                // O corte da prancha com o MESMO terreno da tela (a camada "Curvas de nível")
-                // e as mesmas escolhas de Vista › Exibir (13/10/2026).
-                terrenoDoCorte={mostrarCurvasDeNivel ? terrenoParaCorteComPlato : null}
-                pisosDaMassa={pisosDaMassa}
-                exibirNaMassa={{ blocos: mostrarNomesDosBlocosNaVista, unidades: mostrarUnidadesNaVista, posicao: mostrarPosicaoNaVista, pavimentos: mostrarPavimentosNaVista }}
-                materiaisPorCodigo={bibliotecaDaAparencia.porCodigo}
-                cotasDoTerrenoNoCorte={mostrarCotasDoTerrenoNoCorte}
-                comprimentosNoCorte={mostrarComprimentosNoCorte}
-                hipotesesDeIncendio={incendioDoEstudo.hipoteses}
-                hipotesesDeClimatizacao={climatizacaoDoEstudo.hipoteses}
-                study={study}
-                custoPorUid={custoPorUid}
-                hipotesesEletricas={hipotesesEletricas}
-                hipotesesDeArmadura={hipotesesDeArmadura}
-                // As curvas vão para o DXF da prancha nas camadas TOPO-*, no
-                // mesmo mm da planta — a versão EXIBIDA, que é a que se vê.
-                topografia={
-                  topografia.selecionada
-                    ? {
-                        curvas: topografia.selecionada.curvas,
-                        pontosCotados: topografia.selecionada.pontos_cotados,
-                        // Fase 8: drenagem e muros nas camadas TOPO-DRENAGEM / TOPO-MURO.
-                        drenagem: terraplenagem.drenagem.map((l) => ({ nome: l.nome, pontos: l.pontos })),
-                        muros: (terraplenagemCalc?.muros ?? []).map((m) => ({ a: m.a, b: m.b, normal: m.normal })),
-                      }
-                    : undefined
-                }
-              />
-            )}
           </DockDeRelatorios>
         )}
         </div>
@@ -24163,6 +24127,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               {relatorioNoDrawer === 'vias' && <Milestone className="h-5 w-5 text-blue-700" />}
               {relatorioNoDrawer === 'medicoes' && <Ruler className="h-5 w-5 text-blue-700" />}
               {relatorioNoDrawer === 'orcamento' && <Calculator className="h-5 w-5 text-blue-700" />}
+              {relatorioNoDrawer === 'versoes' && <History className="h-5 w-5 text-blue-700" />}
               {relatorioNoDrawer === 'lote-digitado' && loteParaEditar ? 'Editar o lote digitando' : RELATORIOS_DO_DOCK[relatorioNoDrawer].rotulo}
               {relatorioNoDrawer === 'conflitos' && (
                 <span
@@ -24198,6 +24163,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               'As intenções declaradas — sobre o eixo, distância ao eixo, comprimento travado, mesmo comprimento, paralela — conferidas contra o desenho. A restrição não trava o gesto: a violada mostra o desvio e oferece Ajustar (um comando, Ctrl+Z desfaz).'}
             {relatorioNoDrawer === 'orcamento' &&
               'A ponte com Engenharia › Orçamentos: o destino (Empreendimento › Obra › Orçamento), o de-para dos itens e a prévia do que a versão publicada gera. As linhas vão ao orçamento pela tela do levantamento, dentro dele ("Abrir no orçamento").'}
+            {relatorioNoDrawer === 'versoes' &&
+              'Cada versão publicada é imutável. Exportar sempre parte dela, nunca do rascunho na tela.'}
             {relatorioNoDrawer === 'loteamento' &&
               'Área e testada mínimas, lote encravado, número repetido na quadra e o percentual de áreas públicas. Os mínimos vêm da zona do estudo quando informados; senão, do piso da Lei 6.766/79. Só acusa — nada trava o desenho.'}
             {relatorioNoDrawer === 'sigef' &&
@@ -24536,6 +24503,44 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                         pedirAberturaDoLevantamento(orcamentoId);
                         onAbrirOrcamento(orcamentoId);
                       })
+                  : undefined
+              }
+            />
+          )}
+
+          {relatorioNoDrawer === 'versoes' && (
+            <PainelVersoes
+              // A chave reinicia o painel quando "Exportar a vista atual" é
+              // clicado noutra vista: o estado inicial é lido uma vez só.
+              key={pranchaParaExportar?.join('|') ?? 'versoes'}
+              pranchasIniciais={pranchaParaExportar}
+              mostrarEixos={mostrarEixos}
+              zona={zonaParaExportacao}
+              // O corte da prancha com o MESMO terreno da tela (a camada "Curvas de nível")
+              // e as mesmas escolhas de Vista › Exibir (13/10/2026).
+              terrenoDoCorte={mostrarCurvasDeNivel ? terrenoParaCorteComPlato : null}
+              pisosDaMassa={pisosDaMassa}
+              exibirNaMassa={{ blocos: mostrarNomesDosBlocosNaVista, unidades: mostrarUnidadesNaVista, posicao: mostrarPosicaoNaVista, pavimentos: mostrarPavimentosNaVista }}
+              materiaisPorCodigo={bibliotecaDaAparencia.porCodigo}
+              cotasDoTerrenoNoCorte={mostrarCotasDoTerrenoNoCorte}
+              comprimentosNoCorte={mostrarComprimentosNoCorte}
+              hipotesesDeIncendio={incendioDoEstudo.hipoteses}
+              hipotesesDeClimatizacao={climatizacaoDoEstudo.hipoteses}
+              study={study}
+              custoPorUid={custoPorUid}
+              hipotesesEletricas={hipotesesEletricas}
+              hipotesesDeArmadura={hipotesesDeArmadura}
+              // As curvas vão para o DXF da prancha nas camadas TOPO-*, no
+              // mesmo mm da planta — a versão EXIBIDA, que é a que se vê.
+              topografia={
+                topografia.selecionada
+                  ? {
+                      curvas: topografia.selecionada.curvas,
+                      pontosCotados: topografia.selecionada.pontos_cotados,
+                      // Fase 8: drenagem e muros nas camadas TOPO-DRENAGEM / TOPO-MURO.
+                      drenagem: terraplenagem.drenagem.map((l) => ({ nome: l.nome, pontos: l.pontos })),
+                      muros: (terraplenagemCalc?.muros ?? []).map((m) => ({ a: m.a, b: m.b, normal: m.normal })),
+                    }
                   : undefined
               }
             />

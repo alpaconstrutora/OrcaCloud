@@ -1,9 +1,8 @@
 import { supabase } from '../lib/supabase';
 import { storageService } from './storageService';
 import { motivoDaEntrada, reduzirImagem } from '../utils/imagemParaWebp';
-import {
-    paginaDeVendaDoEmpreendimento, type ImagemDaPagina, type PaginaFachadaQueAcende,
-} from '../utils/paginaDeVenda/fachadaQueAcende';
+import type { ImagemDaPagina } from '../utils/paginaDeVenda/fachadaQueAcende';
+import { imagensDaPaginaDeVenda, lerPaginaDeVenda, type PaginaDeVenda } from '../utils/paginaDeVenda/pagina';
 
 /**
  * PÁGINA DE VENDA (docs/planos/2026-12-15-pagina-de-venda.md, F1) — a configuração mora em
@@ -19,33 +18,30 @@ const LARGURA_CELULAR = 1920;
 export interface ImagemEnviada { imagem: ImagemDaPagina; largura: number; altura: number }
 
 /** Os caminhos no bucket que uma página usa. */
-export function caminhosDaPagina(p: PaginaFachadaQueAcende | null): string[] {
-    if (!p) return [];
-    return [p.imagens.noite, p.imagens.acesa, p.imagens.dia]
-        .flatMap(i => (i ? [i.path, i.path_celular] : []))
-        .filter((c): c is string => !!c);
+export function caminhosDaPagina(p: PaginaDeVenda | null): string[] {
+    return imagensDaPaginaDeVenda(p).flatMap(i => [i.path, i.path_celular]).filter((c): c is string => !!c);
 }
 
 export const paginaDeVendaService = {
     /** A página gravada; null = o empreendimento ainda não tem (ou o formato é desconhecido). */
-    async ler(empreendimentoId: string): Promise<PaginaFachadaQueAcende | null> {
+    async ler(empreendimentoId: string): Promise<PaginaDeVenda | null> {
         const { data, error } = await supabase.from('empreendimentos').select('pagina_de_venda').eq('id', empreendimentoId).maybeSingle();
         if (error) throw error;
-        return paginaDeVendaDoEmpreendimento((data as { pagina_de_venda?: unknown } | null)?.pagina_de_venda ?? null);
+        return lerPaginaDeVenda((data as { pagina_de_venda?: unknown } | null)?.pagina_de_venda ?? null);
     },
 
     /**
      * Grava a página inteira (null tira a página) e devolve o que ficou no banco. Sem linha devolvida = sem permissão
      * (a RLS não acusa erro no UPDATE que não alcança nenhuma linha).
      */
-    async gravar(empreendimentoId: string, pagina: PaginaFachadaQueAcende | null): Promise<PaginaFachadaQueAcende | null> {
+    async gravar(empreendimentoId: string, pagina: PaginaDeVenda | null): Promise<PaginaDeVenda | null> {
         const { data, error } = await supabase.from('empreendimentos')
             .update({ pagina_de_venda: pagina })
             .eq('id', empreendimentoId)
             .select('pagina_de_venda');
         if (error) throw error;
         if (!data || data.length === 0) throw new Error('Não foi possível gravar a página de venda: o empreendimento não está ao seu alcance.');
-        return paginaDeVendaDoEmpreendimento((data[0] as { pagina_de_venda?: unknown }).pagina_de_venda ?? null);
+        return lerPaginaDeVenda((data[0] as { pagina_de_venda?: unknown }).pagina_de_venda ?? null);
     },
 
     /**

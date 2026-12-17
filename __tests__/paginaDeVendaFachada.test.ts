@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FORMATOS, formatoDoCatalogo } from '../utils/paginaDeVenda/formatos';
+import { paginaDeVendaPublica } from '../utils/paginaDeVenda/pagina';
 import {
-    paginaDeVendaPublica,
     celulasNaImagem, enquadrar, estadoNaRolagem, motivoDaPagina, paginaDeVendaDoEmpreendimento, paginaVazia,
     paradasPadrao, plantaDaUnidade, roteiro, rotuloDaSituacao, tituloDaUnidade, unidadesDeBaixoParaCima, vistaDaParada,
     type PaginaFachadaQueAcende,
@@ -177,8 +177,10 @@ describe('células em pixels e cartão', () => {
 describe('paginaDeVendaPublica (F2: o que os links recebem)', () => {
   it('lê página, unidades e plantas; preço de quem não está disponível some', () => {
     const r = paginaDeVendaPublica(paginaDeVendaPublicaBruta());
-    expect(r?.pagina.paradas).toEqual(['u101']);
-    expect(r?.pagina.imagens.acesa?.url).toBe('https://x/acesa.webp');
+    const pagina = r?.pagina;
+    if (pagina?.formato !== 'FACHADA_QUE_ACENDE') throw new Error('formato errado');
+    expect(pagina.paradas).toEqual(['u101']);
+    expect(pagina.imagens.acesa?.url).toBe('https://x/acesa.webp');
     expect(r?.unidades.map(u => [u.nome, u.situacao, u.preco])).toEqual([['101', 'disponivel', 900000], ['102', 'vendida', null]]);
     expect(r?.plantas).toEqual([{ tipologia_chave: 'tipo 3', imagem_url: 'https://x/tipo3.webp' }]);
   });

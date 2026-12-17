@@ -14,7 +14,7 @@
  * dúzia de chamadas de desenho. O toque devolve o triângulo; `prismaDaFace` diz de qual unidade ele é. Quadro só
  * quando algo muda (`frameloop="demand"`): parado, o espelho não gasta bateria do tablet.
  */
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useThree } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
@@ -51,6 +51,10 @@ export interface Espelho3DCenaProps {
   sol?: [number, number, number] | null;
   /** Os prédios vizinhos (E4), em cinza, no referencial do desenho das torres. null/ausente = não desenha. */
   vizinhos?: readonly VizinhoNoEspelho[] | null;
+  /** Unidades esmaecidas por um filtro de quem chama (página de venda "Prédio que gira"); seguem tocáveis. */
+  foraDoFiltro?: ReadonlySet<string> | null;
+  /** Gira devagar sozinho até a primeira interação (página de venda); com movimento reduzido, nunca. */
+  girarSozinho?: boolean;
 }
 
 /** O cinza dos vizinhos: neutro, para não competir com a cor do status. */
@@ -141,7 +145,8 @@ function medidasDaCena(cena: CenaDoEspelho) {
  * Aqui dentro, o efeito que libera roda no MESMO reconciliador das malhas, depois de elas trocarem.
  * Sonda: c:/tmp/pwtest/sonda-vazamento-espelho.cjs (fora do repositório: o jsdom não tem WebGL).
  */
-const CorpoDaCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, selecionada, onSelecionar, luz = LUZES_DO_DIA[LUZ_PADRAO], sol = null, vizinhos = null }) => {
+const CorpoDaCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, selecionada, onSelecionar, luz = LUZES_DO_DIA[LUZ_PADRAO], sol = null, vizinhos = null, foraDoFiltro = null, girarSozinho = false }) => {
+  const [girando, setGirando] = useState(() => girarSozinho && !reduzMovimento());
   const fracaoAcesa = luz.janelas.fracao;
   const { cx, cy, fundo, topo, temSubsolo, raio, raioDaCena } = medidasDaCena(cena);
   const alvo = useMemo<[number, number, number]>(() => [0, (fundo + topo) / 2, 0], [fundo, topo]);
@@ -166,9 +171,9 @@ const CorpoDaCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, sel
   const { malhas, arestas } = useMemo(() => {
     const ms: MalhaDoGrupo[] = [];
     const linhas: THREE.BufferGeometry[] = [];
-    for (const g of gruposDoEspelho(cena.prismas)) {
+    for (const g of gruposDoEspelho(cena.prismas, foraDoFiltro)) {
       // O piso sem unidade nunca acende; de dia ninguém acende (um grupo só por status, como sempre foi).
-      const acesas = g.chave === 'piso' ? [] : g.prismas.filter((p) => janelaAcesa(p.unitId, fracaoAcesa));
+      const acesas = g.chave === 'piso' || g.chave === 'fora' ? [] : g.prismas.filter((p) => janelaAcesa(p.unitId, fracaoAcesa));
       const partesDoGrupo = acesas.length > 0 ? [g.prismas.filter((p) => !acesas.includes(p)), acesas] : [g.prismas];
       partesDoGrupo.forEach((prismas, k) => {
         if (prismas.length === 0) return;
@@ -182,7 +187,7 @@ const CorpoDaCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, sel
     const juntas = linhas.length > 0 ? mergeGeometries(linhas, false) : null;
     for (const l of linhas) l.dispose();
     return { malhas: ms, arestas: juntas };
-  }, [cena.prismas, cx, cy, fracaoAcesa]);
+  }, [cena.prismas, cx, cy, fracaoAcesa, foraDoFiltro]);
   useEffect(
     () => () => {
       for (const m of malhas) m.geometria.dispose();
@@ -206,8 +211,8 @@ const CorpoDaCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, sel
   );
 
   const inicioDoToque = useRef<{ x: number; y: number } | null>(null);
-  const corDe = (chave: ChaveDoGrupo) => (chave === 'piso' ? COR_DO_PISO_SEM_UNIDADE : destaque && chave !== destaque ? COR_DA_UNIDADE_APAGADA : paleta[chave].cor);
-  const apagado = (chave: ChaveDoGrupo) => chave !== 'piso' && destaque != null && chave !== destaque;
+  const corDe = (chave: ChaveDoGrupo) => (chave === 'piso' ? COR_DO_PISO_SEM_UNIDADE : chave === 'fora' || (destaque && chave !== destaque) ? COR_DA_UNIDADE_APAGADA : paleta[chave].cor);
+  const apagado = (chave: ChaveDoGrupo) => chave === 'fora' || (chave !== 'piso' && destaque != null && chave !== destaque);
 
   return (
     <>
@@ -335,6 +340,9 @@ const CorpoDaCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, sel
         maxPolarAngle={Math.PI / 2 - 0.04}
         minDistance={raio * 0.35}
         maxDistance={raio * 5}
+        autoRotate={girando}
+        autoRotateSpeed={1.2}
+        onStart={() => setGirando(false)}
       />
     </>
   );

@@ -9,8 +9,8 @@ import LandingVistas from './LandingVistas';
 import LandingNumeros from './LandingNumeros';
 import LandingCronograma from './LandingCronograma';
 import LandingRiscos from './LandingRiscos';
-import FachadaQueAcende from '../paginaDeVenda/FachadaQueAcende';
-import { paginaDeVendaPublica } from '../../utils/paginaDeVenda/fachadaQueAcende';
+import CenaDaPaginaDeVenda from '../paginaDeVenda/CenaDaPaginaDeVenda';
+import { paginaDeVendaPublica } from '../../utils/paginaDeVenda/pagina';
 
 /** Fora dos buscadores enquanto a página está aberta: o link é pessoal. */
 function useForaDosBuscadores() {
@@ -39,7 +39,7 @@ const LandingDaOportunidade: React.FC<{ dados: Extract<DadosDaLanding, { estado:
         <main className="landing min-h-screen">
             <LandingAbertura op={op} />
             {paginaDeVenda && (
-                <FachadaQueAcende pagina={paginaDeVenda.pagina} unidades={paginaDeVenda.unidades} plantas={paginaDeVenda.plantas}
+                <CenaDaPaginaDeVenda pagina={paginaDeVenda.pagina} unidades={paginaDeVenda.unidades} plantas={paginaDeVenda.plantas}
                     nomeDoEmpreendimento={op.local?.empreendimento_nome || op.title} />
             )}
             {frases.length > 0 && <LandingFrases frases={frases} />}

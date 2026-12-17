@@ -7,22 +7,24 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-const sql = readFileSync(path.join(__dirname, '../supabase/migrations/aplicar_20271216700000_pagina_de_venda_nos_links.sql'), 'utf8')
-  .replace(/--.*$/gm, '');
-const corpo = (nome: string) => {
-  const i = sql.indexOf(`FUNCTION public.${nome}(`);
+const ler = (arquivo: string) => readFileSync(path.join(__dirname, '../supabase/migrations', arquivo), 'utf8').replace(/--.*$/gm, '');
+const sql = ler('aplicar_20271216700000_pagina_de_venda_nos_links.sql');
+// O miolo foi redefinido depois (P1 do "Prédio que gira": formato GIRO_VISTAS) — as travas valem para a ÚLTIMA definição.
+const sqlDoMiolo = ler('aplicar_20271217700000_pagina_de_venda_giro_vistas.sql');
+const corpo = (nome: string, fonte = sql) => {
+  const i = fonte.indexOf(`FUNCTION public.${nome}(`);
   expect(i, nome).toBeGreaterThan(-1);
-  const fim = sql.slice(i).search(/\$(F|function)\$;/);
-  return sql.slice(i, i + fim);
+  const fim = fonte.slice(i).search(/\$(F|function)\$;/);
+  return fonte.slice(i, i + fim);
 };
 
-describe('fn_pagina_de_venda_resposta (miolo)', () => {
-  const f = corpo('fn_pagina_de_venda_resposta');
+describe('fn_pagina_de_venda_resposta (miolo, última definição)', () => {
+  const f = corpo('fn_pagina_de_venda_resposta', sqlDoMiolo);
 
   it('só responde página publicada e escolhe chave por chave', () => {
     expect(f).toContain(`(v_p -> 'publicada') IS DISTINCT FROM 'true'::jsonb`);
     expect(f).not.toMatch(/to_jsonb\s*\(|row_to_json\s*\(/i);
-    for (const chave of ['quartos', 'suites', 'vagas', 'situacao', 'preco', 'tipologia_chave', 'imagem_url', 'url_celular']) {
+    for (const chave of ['quartos', 'suites', 'vagas', 'situacao', 'preco', 'tipologia_chave', 'imagem_url', 'url_celular', 'vistas', 'fachadas', 'paradas']) {
       expect(f, chave).toContain(`'${chave}'`);
     }
   });
@@ -41,6 +43,33 @@ describe('fn_pagina_de_venda_resposta (miolo)', () => {
   it('a situação é a mesma regra D13 da landing (cópia fiel do CASE)', () => {
     const caso = (t: string) => t.slice(t.indexOf('WHEN u.is_vendavel IS FALSE'), t.indexOf('END AS situacao')).replace(/\s+/g, ' ');
     expect(caso(f)).toBe(caso(corpo('fn_landing_resposta')));
+  });
+});
+
+describe('formato GIRO_VISTAS (P1 do "Prédio que gira")', () => {
+  const f = corpo('fn_pagina_de_venda_resposta', sqlDoMiolo);
+
+  it('responde os dois formatos e nenhum outro', () => {
+    expect(f).toContain(`v_formato NOT IN ('FACHADA_QUE_ACENDE', 'GIRO_VISTAS')`);
+    expect(f).toContain(`'formato', 'GIRO_VISTAS'`);
+    expect(f).toContain(`'formato', 'FACHADA_QUE_ACENDE'`);
+  });
+
+  it('vista: imagem só com url e url_celular; vista sem imagem fica de fora', () => {
+    expect(f).toMatch(/'imagem', jsonb_build_object\('url', [^)]*'url_celular', [^)]*\)/);
+    expect(f).toContain(`WHERE jsonb_typeof(vi.v -> 'imagem') = 'object'`);
+  });
+
+  it('as unidades vêm das células de todas as vistas, pela mesma consulta da fachada', () => {
+    expect(f).toMatch(/jsonb_array_elements\(v_vistas\)[\s\S]*jsonb_array_elements\(vi\.v -> 'fachadas'\)/);
+    expect(f.match(/FROM public\.empreendimento_units u/g)).toHaveLength(1);
+  });
+
+  it('só o miolo muda: os links seguem com a definição da F2; ACL repetida', () => {
+    expect(sqlDoMiolo).not.toMatch(/FUNCTION public\.fn_landing_resposta|FUNCTION public\.fn_espelho_publico_get/);
+    expect(sqlDoMiolo).toContain('REVOKE ALL ON FUNCTION public.fn_pagina_de_venda_resposta(uuid, uuid[]) FROM PUBLIC, anon, authenticated;');
+    expect(sqlDoMiolo).toContain('GRANT EXECUTE ON FUNCTION public.fn_pagina_de_venda_resposta(uuid, uuid[]) TO service_role;');
+    expect(sqlDoMiolo).not.toMatch(/CREATE POLICY|GRANT EXECUTE[^;]*\b(anon|authenticated)\b/i);
   });
 });
 

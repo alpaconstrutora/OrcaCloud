@@ -79,7 +79,8 @@ describe('um lote por estudo (L1, 14/12/2026)', () => {
   it('sem quem pergunte (painel sozinho): o lote atual fica e o do arquivo não entra — nunca substitui calado', async () => {
     const { xml, model, levelId } = comLoteNoPav1();
     const { onImportar } = await abrir(xml, model, levelId);
-    expect(screen.getByTestId('contornos-lote-substitui').textContent).toMatch(/pergunta se substitui/);
+    // O contorno sai da Worker (F3, 17/12/2026): chega depois das paredes, e o Importar espera por ele.
+    expect((await screen.findByTestId('contornos-lote-substitui')).textContent).toMatch(/pergunta se substitui/);
     fireEvent.click(screen.getByRole('radio', { name: 'Manter como no arquivo' }));
     fireEvent.click(screen.getByTestId('importar-collada'));
     await waitFor(() => expect(onImportar).toHaveBeenCalled());
@@ -101,6 +102,7 @@ describe('um lote por estudo (L1, 14/12/2026)', () => {
     Object.defineProperty(arquivo, 'text', { value: async () => xml });
     fireEvent.change(input, { target: { files: [arquivo] } });
     await waitFor(() => expect(screen.getByTestId('paredes-collada')).toBeTruthy());
+    await screen.findByTestId('contornos-lote-substitui');
     fireEvent.click(screen.getByRole('radio', { name: 'Manter como no arquivo' }));
     fireEvent.click(screen.getByTestId('importar-collada'));
     expect(await screen.findByText('Substituir o lote atual?')).toBeTruthy();

@@ -145,7 +145,7 @@ Decisões que ficam com o usuário **antes** de construir (não assumir):
 
 ## Estado
 
-- [ ] A1a — em andamento: itens 1, 2 e 3 feitos; falta o 4 (no app, pelo caminho do usuário).
+- [x] A1a — feito (17/12): os 4 itens de "Como sei que terminou" conferidos.
   - [x] 1 e 2. Comparador (17/12): nos 11 DWG reais, `lerDxf` e `lerDxfTopografia` do DXF do libredwg × do DXF do cc-dwg
     dão os MESMOS segmentos, arcos, inserções, textos, recusas e entidades de topografia. As diferenças restantes são
     todas de acento que o libredwg estraga: 57 textos do "1 - ALTAIR CASA 1" (R2000: "PROPRIET�RIO") e 1 MTEXT longo da
@@ -161,8 +161,11 @@ Decisões que ficam com o usuário **antes** de construir (não assumir):
   - [x] Extra: no Chrome (`c:/tmp/pwtest/prova-dwg-navegador.cjs`), o serviço do app lê os 11 DWG por Web Worker, no dev
     e no worker EMPACOTADO do build, e o DXF sai idêntico, byte a byte, ao do Node; nenhuma chamada a Edge Function;
     o maior (5,8 MB) em 1,3 s.
-  - [ ] 4. No app, logado (Planta › Do DXF/DWG e Terreno › Levantamento): roteiro pronto em
-    `c:/tmp/pwtest/conferencia-dwg-a1a.cjs`; parado porque a sessão da conta de conferência venceu (17/12).
+  - [x] 4. No app, logado com a conta do usuário (liberada por ele em 17/12), planta descartável arquivada no fim
+    (`c:/tmp/pwtest/conferencia-dwg-a1a.cjs`): Planta › Do DXF/DWG com "1 - ALTAIR CASA 1.dwg" (AC1015, 939 KB, 451 ms:
+    "convertido para DXF no seu navegador", 23 camadas/blocos para parear, 803 paredes plausíveis) e Terreno ›
+    Levantamento com "CURVAS_NIVEL_ALTAIR_RV00.DWG" (AC1027, prévia com o mesmo rótulo). Leitura por Web Worker, 0
+    chamadas à Edge Function, 0 erro de página; prints olhados.
 - [ ] A1b
 - [ ] A1c (depende de A1a no ar e do usuário)
 - [ ] A2 (decisão pendente)

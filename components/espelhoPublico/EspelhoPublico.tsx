@@ -2,15 +2,17 @@ import React from 'react';
 import { Building2, Loader2 } from 'lucide-react';
 import Espelho3D from '../espelho3d/Espelho3D';
 import ChamarCorretor from './ChamarCorretor';
+import FachadaQueAcende from '../paginaDeVenda/FachadaQueAcende';
 import { espelhoPublicoService, type EspelhoPublico as DadosDoEspelhoPublico } from '../../services/espelhoPublicoService';
 import { PALETA_DO_CORRETOR } from '../../utils/espelhoDoEstoque';
 import { montarEspelhoPublico, resumoDoComprador } from '../../utils/espelhoPublico';
+import { paginaDeVendaPublica } from '../../utils/paginaDeVenda/fachadaQueAcende';
 
 /**
  * A PÁGINA DO COMPRADOR: `/espelho/<token>`, sem login (E2 de docs/planos/2026-12-02-espelho-publico-do-comprador.md).
  *
  * O link é do corretor, por empreendimento. Mostra o prédio em 3D colorido pela situação (Disponível, Reservada,
- * Vendida), a ficha com preço de tabela e a condição do Plano de vendas, planta, vista e decorado, e o "Chamar corretor"
+ * Vendida) — antes dele, a página de venda (F2 de docs/planos/2026-12-15-pagina-de-venda.md), se publicada —, a ficha com preço de tabela e a condição do Plano de vendas, planta, vista e decorado, e o "Chamar corretor"
  * (E3: vira lead do corretor dono do link). Sem WebGL, o próprio `Espelho3D` mostra a lista por andar.
  */
 
@@ -34,6 +36,7 @@ export const EspelhoPublico: React.FC<{ token: string }> = ({ token }) => {
 
     const dados = estado.fase === 'pronto' ? estado.dados : null;
     const espelho = React.useMemo(() => (dados ? montarEspelhoPublico(dados) : null), [dados]);
+    const paginaDeVenda = React.useMemo(() => (dados ? paginaDeVendaPublica(dados.pagina_de_venda) : null), [dados]);
 
     React.useEffect(() => {
         if (dados) document.title = `${dados.empreendimento.nome} · Espelho de vendas`;
@@ -81,6 +84,11 @@ export const EspelhoPublico: React.FC<{ token: string }> = ({ token }) => {
                     </div>
                 </div>
             </header>
+
+            {paginaDeVenda && (
+                <FachadaQueAcende pagina={paginaDeVenda.pagina} unidades={paginaDeVenda.unidades} plantas={paginaDeVenda.plantas}
+                    nomeDoEmpreendimento={empreendimento.nome} />
+            )}
 
             <main className="max-w-5xl mx-auto px-4 py-4 space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

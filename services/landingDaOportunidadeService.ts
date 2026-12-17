@@ -29,6 +29,8 @@ export type OportunidadeDaLanding = Pick<InvestorOpportunity,
     areas_de_lazer?: AreaDeLazer[];
     /** E3: as unidades que alguma célula de fachada usa, na situação de hoje (nunca comprador). */
     unidades_da_fachada?: UnidadeDaFachada[];
+    /** Página de venda (F2): a cena do empreendimento, se publicada — ler com `paginaDeVendaPublica`. */
+    pagina_de_venda?: unknown;
 };
 
 /** O recorte da versão publicada que a página mostra (régua, marcos, quantos meses, riscos, rótulo). */

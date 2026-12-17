@@ -16,6 +16,11 @@ vi.mock('../../components/espelho3d/Espelho3DCena', () => ({
         </>
     ),
 }));
+vi.mock('../../components/paginaDeVenda/FachadaQueAcende', () => ({
+    default: (p: { nomeDoEmpreendimento: string; unidades: unknown[]; pagina: { paradas: string[] } }) => (
+        <section aria-label="Página de venda">{p.nomeDoEmpreendimento} · {p.unidades.length} unidades · {p.pagina.paradas.length} paradas</section>
+    ),
+}));
 vi.mock('../../services/espelhoPublicoService', async (importOriginal) => {
     const real = await importOriginal<typeof import('../../services/espelhoPublicoService')>();
     return { ...real, espelhoPublicoService: { ler: vi.fn() } };
@@ -24,6 +29,7 @@ vi.mock('../../services/espelhoPublicoService', async (importOriginal) => {
 import EspelhoPublico from '../../components/espelhoPublico/EspelhoPublico';
 import { espelhoPublicoService, type EspelhoPublico as Dados } from '../../services/espelhoPublicoService';
 import type { ImovelDoEstoque } from '../../utils/espelhoDoEstoque';
+import { paginaDeVendaPublicaBruta } from '../fixtures/paginaDeVendaPublica';
 
 const ler = espelhoPublicoService.ler as unknown as ReturnType<typeof vi.fn>;
 const imovel = (id: string, floor: number, status: string, extra: Partial<ImovelDoEstoque> = {}): ImovelDoEstoque => ({
@@ -50,6 +56,19 @@ const sp = (s: string | null | undefined) => (s ?? '').replace(/ /g, ' ');
 beforeEach(() => { ler.mockReset(); });
 
 describe('EspelhoPublico', () => {
+    it('Página de venda (F2): publicada, a cena abre a página antes do 3D; sem ela, o 3D abre direto', async () => {
+        ler.mockResolvedValue({ ...DADOS, pagina_de_venda: paginaDeVendaPublicaBruta() });
+        const { unmount } = render(<EspelhoPublico token={'a'.repeat(64)} />);
+        const cena = await screen.findByRole('region', { name: 'Página de venda' });
+        expect(cena.textContent).toBe('Garden Cambuhy · 2 unidades · 1 paradas');
+        expect(cena.compareDocumentPosition(screen.getByTestId('espelho-publico-resumo')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        unmount();
+        ler.mockResolvedValue(DADOS);
+        render(<EspelhoPublico token={'a'.repeat(64)} />);
+        await screen.findByTestId('espelho-publico-resumo');
+        expect(screen.queryByRole('region', { name: 'Página de venda' })).toBeNull();
+    });
+
     it('cabeçalho, resumo e corretor; a ficha da disponível mostra preço e condição em R$', async () => {
         ler.mockResolvedValue(DADOS);
         render(<EspelhoPublico token={'a'.repeat(64)} />);

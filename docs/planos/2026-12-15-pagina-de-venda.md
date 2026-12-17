@@ -81,12 +81,12 @@ repositório (render e dados de cliente) e tinha tudo como constante: pixels das
 
 ### F2 — os dois links mostram a cena
 
-- [ ] Migration `aplicar_<prefixo>_pagina_de_venda_nos_links.sql`:
+- [x] Migration `aplicar_20271216700000_pagina_de_venda_nos_links.sql`:
   - `fn_pagina_de_venda_resposta`, um miolo sem EXECUTE;
   - `fn_landing_resposta` e `fn_espelho_publico_get` recriadas do `pg_get_functiondef` vivo, com a chave
     `pagina_de_venda`.
   - **Pronto quando** os testes de migration apontam para a última definição e o ensaio passa.
-- [ ] `LandingDaOportunidade.tsx` e `EspelhoPublico.tsx` mostram a cena quando ela está publicada.
+- [x] `LandingDaOportunidade.tsx` e `EspelhoPublico.tsx` mostram a cena quando ela está publicada.
   - **Pronto quando** os testes de componente passam e o harness dos dois links dá 0 erro.
 
 ### Caso real
@@ -106,6 +106,15 @@ repositório (render e dados de cliente) e tinha tudo como constante: pixels das
   - `check-ui-standard.sh` limpo na aba, no `EmpreendimentoDetail` e na cena.
   - Migration ensaiada com ROLLBACK e aplicada com autorização do usuário (15/12): coluna jsonb e CHECK no banco,
     0 linhas preenchidas.
+- F2: 2 de 2 (16/12).
+  - Definições de `fn_landing_resposta` e `fn_espelho_publico_get` tiradas do banco (`pg_get_functiondef`), só com a
+    chave `pagina_de_venda`. No espelho do comprador, o empreendimento do prédio precisa ser da MESMA organização dona
+    do prédio (hoje os 6 ligados são).
+  - Ensaio com ROLLBACK e uma página de teste: chaves só as combinadas, imagens sem o caminho do bucket, unidade fora
+    do corretor sai indisponível, despublicada = null, a oportunidade publicada segue respondendo. Aplicada com
+    autorização do usuário (16/12); ACL das três funções igual à de antes.
+  - `tsc` limpo; testes novos em `paginaDeVendaNosLinksMigration`, `paginaDeVendaFachada` (leitor público),
+    `components/LandingDaOportunidade` e `components/EspelhoPublico`.
 
 ## Verificação
 

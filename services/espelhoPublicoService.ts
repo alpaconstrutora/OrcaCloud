@@ -18,6 +18,8 @@ export interface EspelhoPublico extends EstruturaDoEspelho {
     imoveis: ImovelDoEstoque[];
     /** A condição de tabela do Plano de vendas ativo do prédio (E1); null = o plano não publica. */
     condicao: CondicaoDeTabela | null;
+    /** Página de venda (F2): a cena do empreendimento, se publicada — ler com `paginaDeVendaPublica`. */
+    pagina_de_venda?: unknown;
 }
 
 export interface LinkDoEspelho {

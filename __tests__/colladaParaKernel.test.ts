@@ -198,18 +198,26 @@ describe('paredes com muitos planos', () => {
   ];
 
   it('12 mil paredes paralelas: todas reconhecidas, sem comparar todos com todos', () => {
-    const n = 12_000;
-    const tris: TrianguloNoMundo[] = [];
-    for (let i = 0; i < n; i++) tris.push(...face(0, i * 1000, 3000, i * 1000), ...face(0, i * 1000 + 150, 3000, i * 1000 + 150));
-    const { planos } = planosVerticais(tris);
-    expect(planos).toHaveLength(2 * n);
-    const inicio = performance.now();
-    const r = paredesDosPlanos(planos, OPCOES_PADRAO);
-    const ms = performance.now() - inicio;
-    expect(r.paredes).toHaveLength(n);
-    expect(r.paredes.every((p) => p.espessuraMm === 150 && p.comprimentoMm === 3000)).toBe(true);
-    // Comparando todos com todos, 24 mil planos levavam 7,4 s nesta máquina; pelo índice, bem menos de 1 s.
-    expect(ms).toBeLessThan(3000);
+    // Só o pareamento das faces (o que o índice mudou): sem a emenda de vãos livres (0 = nunca), que compara cada
+    // parede com as outras e só pesa com milhares delas (no TERRAÇO real, ~30 ms).
+    const SO_O_PAREAMENTO = { ...OPCOES_PADRAO, vaoLivreMaxMm: 0 };
+    const medir = (n: number) => {
+      const tris: TrianguloNoMundo[] = [];
+      for (let i = 0; i < n; i++) tris.push(...face(0, i * 1000, 3000, i * 1000), ...face(0, i * 1000 + 150, 3000, i * 1000 + 150));
+      const { planos } = planosVerticais(tris);
+      const inicio = performance.now();
+      const r = paredesDosPlanos(planos, SO_O_PAREAMENTO);
+      return { r, ms: performance.now() - inicio };
+    };
+    medir(1500); // aquecimento do JIT
+    const pouco = medir(1500);
+    const muito = medir(12_000);
+    expect(muito.r.paredes).toHaveLength(12_000);
+    expect(muito.r.paredes.every((p) => p.espessuraMm === 150 && p.comprimentoMm === 3000)).toBe(true);
+    // Pela RAZÃO, não pelo relógio (o runner do CI chegou a ser 3× mais lento que esta máquina): com 8× mais paredes,
+    // comparar todos com todos custou 73× (mutação conferida, 16 s); pelo índice, ~6× (170 ms nesta máquina).
+    const razao = muito.ms / pouco.ms;
+    expect(razao, `12 mil paredes = ${muito.ms.toFixed(0)} ms = ${razao.toFixed(1)}× as 1.500 (${pouco.ms.toFixed(0)} ms)`).toBeLessThan(25);
   });
 
   it('placas quase norte-sul de lados opostos do índice de direções: o índice dá a volta (painel fino, como antes)', () => {

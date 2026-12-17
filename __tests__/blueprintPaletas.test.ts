@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, point, snapshotHash, type Command } from '../utils/blueprintKernel';
 import { corDoAmbiente } from '../utils/blueprintCoresAmbiente';
-import { coresDaVista, PALETA_DO_TIPO_DE_AMBIENTE } from '../utils/blueprintPaletas';
+import { COR_SEM_TORRE, coresDaVista, PALETA_CICLICA, PALETA_DO_TIPO_DE_AMBIENTE } from '../utils/blueprintPaletas';
 import { COR_DO_USO } from '../utils/blueprintAmbientesEmLote';
 import { catalogoDeUsos } from '../utils/blueprintUsosDaOrganizacao';
 import { CONFIGURACAO_PADRAO, configuracaoDaColuna, diferencas, mesmaConfiguracao, TEMPLATES_DE_FABRICA, validarTemplate } from '../utils/blueprintTemplatesDeVista';
@@ -117,5 +117,35 @@ describe('cor "Uso" da Vista pelo catálogo da organização', () => {
     expect(r.porAmbiente.get(banheiro.id)).toBe('#654321');
     expect(r.legenda.map((l) => l.rotulo)).toContain('Elevador');
     expect(r.legenda.map((l) => l.rotulo)).not.toContain('Banheiro');
+  });
+});
+
+describe('colorir por TORRE (17/12/2026) — torres coladas numa planta só', () => {
+  const lista = [
+    { id: 'A', nome: 'Torre A' },
+    { id: 'B', nome: 'Torre B' },
+  ];
+  it('uma cor por torre, na ordem do cadastro; ambiente sem torre em cinza neutro, por último na legenda', () => {
+    const { m, t } = casa();
+    const id = (nome: string) => m.spaces.find((s) => s.name === nome)!.id;
+    const torreDe = (spaceId: string) => (spaceId === id('Banheiro') ? 'A' : spaceId === id('Sala de estar') ? 'B' : null);
+    const todos = coresDaVista(m, 'TORRE', null, undefined, { lista, torreDe });
+    expect(todos.porAmbiente.get(id('Banheiro'))).toBe(PALETA_CICLICA[0]);
+    expect(todos.porAmbiente.get(id('Sala de estar'))).toBe(PALETA_CICLICA[1]);
+    expect(todos.porAmbiente.get(id('Dormitório 1'))).toBe(COR_SEM_TORRE);
+    expect(todos.legenda.map((l) => [l.rotulo, l.quantidade])).toEqual([
+      ['Torre A', 1],
+      ['Torre B', 1],
+      ['Sem torre (área comum)', 1],
+    ]);
+    // O recorte do pavimento: só o que está nele.
+    expect(coresDaVista(m, 'TORRE', t, undefined, { lista, torreDe }).legenda.map((l) => l.rotulo)).toEqual(['Torre A', 'Torre B']);
+  });
+
+  it('sem Empreendimento de 2+ torres: tudo neutro, e a legenda diz por quê', () => {
+    const { m } = casa();
+    const r = coresDaVista(m, 'TORRE', null, undefined, null);
+    expect(new Set(r.porAmbiente.values())).toEqual(new Set([COR_SEM_TORRE]));
+    expect(r.legenda.map((l) => l.rotulo)).toEqual(['Sem torre (sem Empreendimento de 2+ torres)']);
   });
 });

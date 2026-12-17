@@ -97,6 +97,7 @@ const OPCOES_MODO_DE_COR: readonly OpcaoDeExibicao[] = [
   { valor: 'UNIDADE', rotulo: 'Unidade' },
   { valor: 'USO', rotulo: 'Uso do programa' },
   { valor: 'PAVIMENTO', rotulo: 'Pavimento' },
+  { valor: 'TORRE', rotulo: 'Torre' },
   { valor: 'DEPARTAMENTO', rotulo: 'Departamento (setor)' },
 ];
 

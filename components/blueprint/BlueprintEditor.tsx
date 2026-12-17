@@ -715,7 +715,7 @@ import { useUnidadesDoEmpreendimento } from '../../hooks/useUnidadesDoEmpreendim
 import { useAndaresNaPlanta } from '../../hooks/useAndaresNaPlanta';
 import LigarPavimentoAosAndares from './LigarPavimentoAosAndares';
 import { aplicarVinculos, situacaoDoPavimento } from '../../utils/blueprintAndaresNaPlanta';
-import { andaresPelasUnidades } from '../../utils/blueprintTorresDosAmbientes';
+import { andaresPelasUnidades, torresDasUnidadesDoEmpreendimento } from '../../utils/blueprintTorresDosAmbientes';
 import { blueprintEstudoDoEmpreendimento } from '../../services/blueprintEstudoDoEmpreendimento';
 import type { EmpreendimentoDaTela } from './TrazerUnidadesDoEmpreendimento';
 import type { EmpreendimentoUnit } from '../../types/empreendimento';
@@ -837,7 +837,8 @@ import PainelGuardaCorpoSelecionado from './PainelGuardaCorpoSelecionado';
 import PainelMuroSelecionado from './PainelMuroSelecionado';
 import PainelAnotacaoSelecionada from './PainelAnotacaoSelecionada';
 import MenuVista from './MenuVista';
-import { coresDaVista, type ModoDeCor } from '../../utils/blueprintPaletas';
+import { coresDaVista, type ModoDeCor, type TorresParaCor } from '../../utils/blueprintPaletas';
+import { contextoDasTorres, torreDeCadaAmbiente } from '../../utils/blueprintTorreDaPeca';
 import { TEMPLATES_DE_FABRICA, type ConfiguracaoDeVista, type Estilo3d, type EstiloDaPlanta, type TemplateDeVista } from '../../utils/blueprintTemplatesDeVista';
 import { pisosHumanizados, resumirPisos, vegetacaoSimbolica } from '../../utils/blueprintHumanizada';
 import { blueprintViewTemplateService } from '../../services/blueprintViewTemplateService';
@@ -4306,12 +4307,6 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     [quant],
   );
   quantRef.current = quant;
-  /** COLORIR POR (E8.2): cor por ambiente e legenda do recorte atual. */
-  // PLANTA DE DEPARTAMENTOS (P2.22): a vista força o modo DEPARTAMENTO por cima do escolhido, sem gravá-lo.
-  const coresDoDesenho = useMemo(
-    () => coresDaVista(editor.model, vistaDePlanta === 'departamentos' ? 'DEPARTAMENTO' : modoDeCor, levelId, usosDoAmbiente.catalogo),
-    [editor.model, modoDeCor, levelId, vistaDePlanta, usosDoAmbiente.catalogo],
-  );
   /** PLANTA HUMANIZADA (E8.4): piso por ambiente e vegetação do pavimento — só quando o estilo pede (é derivação sobre todos os ambientes). */
   const humanizada = estiloPlanta === 'HUMANIZADA';
   const pisosDoDesenho = useMemo(() => (humanizada ? pisosHumanizados(editor.model, levelId) : undefined), [humanizada, editor.model, levelId]);
@@ -4424,40 +4419,6 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       else if (c.item === 'mostrarHipsometria') setMostrarHipsometria(c.valor);
     }
   };
-  const menuVista = (
-    <MenuVista
-      em3d={em3d}
-      configuracaoAtual={configuracaoDeVista}
-      templates={templatesDeVista}
-      carregando={templatesCarregando}
-      indisponivel={templatesIndisponiveis}
-      legenda={coresDoDesenho.legenda}
-      onModoDeCor={(m) => {
-        setModoDeCor(m);
-        aplicarConsequenciasDaEscolha('modoDeCor', m);
-      }}
-      onEstilo3d={setEstilo3d}
-      onEstiloPlanta={(e) => {
-        setEstiloPlanta(e);
-        // Humanizada sem preenchimento não mostra piso nenhum: ligar junto, como o "Colorir por" faz.
-        aplicarConsequenciasDaEscolha('estiloPlanta', e);
-      }}
-      resumoDosPisos={resumoDosPisos}
-      onFase={setFiltroDeFase}
-      onAplicar={aplicarConfiguracaoDeVista}
-      onSalvar={async (nome) => {
-        const alvo = await resolverOrgDeEscrita('all-allowed');
-        if (!alvo) throw new Error('Escolha a organização em que o template será gravado.');
-        const { failed } = await forEachTargetOrg(alvo, (org) => blueprintViewTemplateService.create(org, nome, configuracaoDeVista));
-        if (failed.length) throw new Error(failed.map((f) => (f.error instanceof Error ? f.error.message : String(f.error))).join('; '));
-        recarregarTemplates();
-      }}
-      onRemover={async (id) => {
-        await blueprintViewTemplateService.remove(id);
-        recarregarTemplates();
-      }}
-    />
-  );
   /** USO de cada código no desenho (E7.4): o que a tela Materiais mostra ao lado de cada material. */
   const usosPorCodigo = useMemo(() => {
     const mapa = new Map<string, UsoDeMaterial[]>();
@@ -10300,6 +10261,62 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const andaresNaPlanta = useAndaresNaPlanta(
     study.id,
     empreendimentoVinculado && unidadesDoEmpreendimento.carregadoDe === empreendimentoVinculado.id ? estruturasDaCasa : null,
+  );
+  /** COLORIR POR (E8.2): cor por ambiente e legenda do recorte atual. */
+  // PLANTA DE DEPARTAMENTOS (P2.22): a vista força o modo DEPARTAMENTO por cima do escolhido, sem gravá-lo.
+  const modoDaCor: ModoDeCor = vistaDePlanta === 'departamentos' ? 'DEPARTAMENTO' : modoDeCor;
+  // TORRE (17/12/2026): torres coladas numa planta só (Garden) — a torre de cada ambiente pelo mesmo contexto do
+  // levantamento (unidade ligada, pavimento de uma torre só, escolha na tela de Ambientes). Só lido no modo TORRE.
+  const torresDoVinculado = empreendimentoDosAmbientes?.torres;
+  const torresParaCor = useMemo((): TorresParaCor | null => {
+    if (modoDaCor !== 'TORRE' || !torresDoVinculado || torresDoVinculado.length < 2) return null;
+    const ctx = contextoDasTorres(editor.model, andaresNaPlanta.torres ?? [], torresDasUnidadesDoEmpreendimento(torresDoVinculado));
+    const porAmbiente = torreDeCadaAmbiente(editor.model, ctx);
+    return {
+      lista: torresDoVinculado.map((t) => ({ id: t.id, nome: t.name })),
+      torreDe: (spaceId) => {
+        const t = porAmbiente.get(spaceId);
+        return t && t.partes.length === 1 ? t.partes[0].torreId : null;
+      },
+    };
+  }, [modoDaCor, torresDoVinculado, andaresNaPlanta.torres, editor.model]);
+  const coresDoDesenho = useMemo(
+    () => coresDaVista(editor.model, modoDaCor, levelId, usosDoAmbiente.catalogo, torresParaCor),
+    [editor.model, modoDaCor, levelId, usosDoAmbiente.catalogo, torresParaCor],
+  );
+  const menuVista = (
+    <MenuVista
+      em3d={em3d}
+      configuracaoAtual={configuracaoDeVista}
+      templates={templatesDeVista}
+      carregando={templatesCarregando}
+      indisponivel={templatesIndisponiveis}
+      legenda={coresDoDesenho.legenda}
+      onModoDeCor={(m) => {
+        setModoDeCor(m);
+        aplicarConsequenciasDaEscolha('modoDeCor', m);
+      }}
+      onEstilo3d={setEstilo3d}
+      onEstiloPlanta={(e) => {
+        setEstiloPlanta(e);
+        // Humanizada sem preenchimento não mostra piso nenhum: ligar junto, como o "Colorir por" faz.
+        aplicarConsequenciasDaEscolha('estiloPlanta', e);
+      }}
+      resumoDosPisos={resumoDosPisos}
+      onFase={setFiltroDeFase}
+      onAplicar={aplicarConfiguracaoDeVista}
+      onSalvar={async (nome) => {
+        const alvo = await resolverOrgDeEscrita('all-allowed');
+        if (!alvo) throw new Error('Escolha a organização em que o template será gravado.');
+        const { failed } = await forEachTargetOrg(alvo, (org) => blueprintViewTemplateService.create(org, nome, configuracaoDeVista));
+        if (failed.length) throw new Error(failed.map((f) => (f.error instanceof Error ? f.error.message : String(f.error))).join('; '));
+        recarregarTemplates();
+      }}
+      onRemover={async (id) => {
+        await blueprintViewTemplateService.remove(id);
+        recarregarTemplates();
+      }}
+    />
   );
   /** Por que "Importar do Empreendimento" (seção Pavimentos) está desligado — botão desligado sempre diz o motivo. */
   const motivoSemImportarPavimentos = somenteLeitura

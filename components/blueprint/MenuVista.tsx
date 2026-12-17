@@ -142,7 +142,7 @@ export default function MenuVista({ em3d, configuracaoAtual, templates, carregan
               {legenda.map((l) => (
                 <li key={l.rotulo} className="flex items-center gap-2">
                   <span className="inline-block h-3 w-3 rounded-sm border border-slate-300" style={{ backgroundColor: l.cor }} />
-                  <span className="truncate">{l.rotulo}</span>
+                  <span className="truncate" title={l.rotulo}>{l.rotulo}</span>
                   <span className="ml-auto text-slate-400">{l.quantidade}</span>
                 </li>
               ))}

@@ -37,8 +37,8 @@ import { computeQuantities, pointInPolygon, type BlueprintModel, type Point, typ
 import { MEDIDAS, medir, type Dimensao, type ExtrasDaGeracao, type ValorMedido } from './blueprintBudget';
 import { modeloDoPavimento } from './blueprintPranchas';
 import { situacoesDosPavimentos, situacaoDoPavimento, type SituacaoDoPavimento, type TorreDosVinculos } from './blueprintAndaresNaPlanta';
-import { torresDoPavimentoDoModelo, unidadesDasEtiquetas, type ParteDaTorre, type TorresDoPavimento } from './blueprintTorresDosAmbientes';
-import { torreDaPeca, type ContextoDasTorres, type MotivoDaTorre } from './blueprintTorreDaPeca';
+import { unidadesDasEtiquetas, type ParteDaTorre } from './blueprintTorresDosAmbientes';
+import { contextoDasTorres, torreDaPeca, type MotivoDaTorre } from './blueprintTorreDaPeca';
 import { unidadeNoPavimento } from './blueprintUnidadesDoPredio';
 import { medidaDoModelo, pecasComModelo, ROTULO_DA_FAMILIA_NO_ENVIO, variaveisDasCamadas } from './blueprintCamadasNoEnvio';
 
@@ -173,33 +173,15 @@ export function levantamentoDaVersao(
 ): Levantamento {
   const niveis = [...model.levels].sort((a, b) => a.elevationMm - b.elevationMm);
   const nivelPorId = new Map(niveis.map((l) => [l.id, l]));
-  const nivelPorUid = new Map(niveis.map((l) => [l.uid, l]));
   const situacoes = situacoesDosPavimentos(vinculos.torres);
   const comTorres = vinculos.torres.length > 0;
 
-  // ── As torres de cada peça (F0) ──────────────────────────────────────────
-  const escolhida = new Map<string, string>();
-  for (const t of vinculos.torres) for (const uid of t.ambientes) escolhida.set(uid, t.torreId);
+  // ── As torres de cada peça (F0) — o mesmo contexto de Vista › Colorir ambientes por › Torre ─────────────
+  const ctx = contextoDasTorres(model, vinculos.torres, vinculos.torreDaUnidade);
   const torreDoNivel = (levelId: string): string | null => {
     const l = nivelPorId.get(levelId);
     const s = l ? situacaoDoPavimento(situacoes, l.uid) : null;
     return s?.tipo === 'TORRE' ? s.torreId : null;
-  };
-  const torresPorPavimento = new Map<string, TorresDoPavimento | null>();
-  const ctx: ContextoDasTorres = {
-    situacaoDoPavimento: (uid) => situacaoDoPavimento(situacoes, uid),
-    torreDaUnidade: (chave) => vinculos.torreDaUnidade.get(chave) ?? null,
-    torresDoPavimento: (uid) => {
-      if (!comTorres) return null;
-      if (!torresPorPavimento.has(uid)) {
-        const l = nivelPorUid.get(uid);
-        torresPorPavimento.set(
-          uid,
-          l ? torresDoPavimentoDoModelo(model, l.id, (c) => vinculos.torreDaUnidade.get(c) ?? null, (e) => escolhida.get(e) ?? null) : null,
-        );
-      }
-      return torresPorPavimento.get(uid) ?? null;
-    },
   };
 
   // ── Onde cada peça está ──────────────────────────────────────────────────

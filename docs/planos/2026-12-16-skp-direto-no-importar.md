@@ -22,6 +22,11 @@
 >
 > (oferecido: publicar o pedido com o texto mostrado; abrir frente para o vazamento de tag oculta; exportar o
 > BERNARDINO em .dae) → Sim
+>
+> nao tenho a maquete do bernardino
+>
+> (perguntado, com a planta do TERRAÇO: as 5 linhas vermelhas são mesmo a platibanda, que deveria virar parede?)
+> sao paredes
 
 Sessão: cc91c517-aaa3-41e5-80d6-c6a03373bd00 · 16/12/2026.
 
@@ -142,6 +147,22 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
   oculta; a malha é casada por definição + posição + profundidade (coincidência ambígua = fica). Depois: TERRAÇO
   1.005.763 triângulos (= a leitura instanciada), predio4 e predio9 −31 mil cada; paredes iguais nos 7 `.skp`.
 - [x] Pedido ao OpenSKP (face solta com tag oculta, repro sintético): https://github.com/iamahsanmehmood/openskp/issues/951
+- [x] F7 — reconhecedor estável a ruído (17/12). Sem o `.dae` do BERNARDINO, o critério passou a ser: 0,001 mm de
+  ruído nos vértices (3 sementes) e a leitura instanciada não podem mudar NENHUMA parede. Causas achadas e tiradas,
+  uma a uma, nos 7 `.skp` reais: (1) caixinhas fixas de 0,5° × 5 mm com d pela normal de cada triângulo (longe da
+  origem o erro da normal vira mm); (2) o corte do círculo em ±90°, onde fica toda parede alinhada a y; (3) limite de
+  largura nos agrupamentos, que cortava contínuos onde o ruído mandasse — no predio4 há face larga em quase todo
+  centésimo de grau perto de 0°, e um plano a 0,46° da parede a tornava "fina"; (4) triângulo degenerado (fio de
+  27 mm, Apto 32) virando face vertical de altura zero; (5) medidas exatamente no limite (FOLGA de 0,5 mm). Agora:
+  grupos de direção por pico (só faces ≥ 20 mm), círculo aberto no maior vão, plano novo num salto de d > 5,5 mm.
+  Duas regras do pareamento mudaram de base: "fino" vale por TRECHO (a jardineira 2 m adiante no mesmo alinhamento
+  tirava a platibanda), e parede inteira dentro de outra mais grossa sai (o vidro no meio do vão — antes só saía por
+  dividir o plano com a folha da porta). Resultado: os 7 `.skp` iguais com os 3 ruídos e com a leitura instanciada.
+  Paredes (produção → agora, `prepararCollada`): TERRAÇO 35 → 42 (as 35 + as 5 de platibanda confirmadas pelo
+  usuário + 2 trechos de platibanda), Apto 32 10 → 18 (paredes internas de 1 m, como as outras desse modelo),
+  predio4 22 → 62 (a maioria do contorno; 3–4 na linha da fachada com janelas, 264–547 mm × 2,5 m, parecem
+  armário/esquadria), predio9 28 → 50, BERNARDINO 83 → 85, SALA REUNIAO 1 → 1, SALA 305 0 → 1.
+  Chromium (build, Worker): TERRAÇO 42 paredes / 190,8 m, reconhecer 1,9 s, maior pausa 22 ms.
 - [ ] F2 — fora (decisão de 16/12: caminho (a)); só se o usuário pedir os nomes de volta
 
 ## Pendências
@@ -152,9 +173,12 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
   nomes dos grupos (F2). Pede um leitor novo e conferência parede a parede contra o TERRAÇO; só com o usuário.
 - **Face solta com tag oculta entra na importação** (2 de 77 `.skp` reais, ≤ 40 faces — F5): o OpenSKP 1.11 só
   expõe tag por instância na cena. Pedido aberto no projeto: openskp#951.
-- **Reconhecedor sensível a ruído sub-milimétrico** (experimento): vale para `.dae` e `.skp`. Referência para saber
-  qual resultado está certo: o `.dae` do BERNARDINO exportado pelo SketchUp (pedido ao usuário). Depois disso, a
-  leitura instanciada (nomes de volta = F2, abrir 2× mais rápido) pode ser conferida de novo.
+- ~~Reconhecedor sensível a ruído sub-milimétrico~~ resolvido (F7). Com isso a leitura instanciada (nomes de volta =
+  F2, abrir 2× mais rápido) dá as mesmas paredes nos 7 `.skp` — trocar o caminho de leitura fica possível, com o
+  usuário.
+- **Caixa alta e funda vira parede** (F7, predio4): sem o "fino" valendo pelo plano inteiro, um armário de 2,5 m
+  encostado (ou camadas da fachada com janela) pareia como parede de 264–547 mm. É geometria igual à de parede; o
+  filtro é o nome do grupo (`.dae`) ou apagar na Planta.
 - **Nomes de grupo perdidos com `.skp`** ("ignorar móvel/instalação pelo nome" e o lote pelo nome do grupo não
   valem para `.skp`; valem para `.dae`) → F2, só se pedido.
 - `emendarColineares` (a emenda de vãos livres, compartilhada com o importador DXF) compara cada parede com todas:

@@ -289,6 +289,14 @@ interface Plano {
 }
 
 /**
+ * FOLGA NOS LIMITES (17/12/2026): medida que bate EXATAMENTE num limite — pilar de 200 × 400 contra "comprimento ≥ 2×
+ * espessura", plano a 50,000 mm de outro contra "painel fino < 50 mm", faces de dois andares que se TOCAM em z = 3,00 m
+ * — não pode entrar ou sair conforme um ruído de 0,001 mm na leitura (no BERNARDINO real, mudava paredes). Vale o
+ * valor nominal: o que está exatamente no limite fica do lado de antes.
+ */
+const FOLGA_MM = 0.5;
+
+/**
  * Une as projeções das faces de um plano em trechos. Duas faces entram no
  * mesmo trecho quando se tocam ao longo do plano (emenda ≤ 20 mm) E se
  * sobrepõem em Z: a borda da laje (2,80–2,92 m) que passa sobre a testa da
@@ -303,7 +311,7 @@ function unirTrechos(itens: { t0: number; t1: number; z0: number; z1: number; or
     mudou = false;
     const saida: Plano['trechos'] = [];
     for (const t of trechos.sort((x, y) => x.t0 - y.t0)) {
-      const alvo = saida.find((u) => t.t0 <= u.t1 + emendaMm && t.t1 >= u.t0 - emendaMm && Math.min(t.z1, u.z1) - Math.max(t.z0, u.z0) > 0);
+      const alvo = saida.find((u) => t.t0 <= u.t1 + emendaMm + FOLGA_MM && t.t1 >= u.t0 - emendaMm - FOLGA_MM && Math.min(t.z1, u.z1) - Math.max(t.z0, u.z0) > FOLGA_MM);
       if (alvo) {
         alvo.t0 = Math.min(alvo.t0, t.t0);
         alvo.t1 = Math.max(alvo.t1, t.t1);
@@ -318,41 +326,181 @@ function unirTrechos(itens: { t0: number; t1: number; z0: number; z1: number; or
   return trechos.sort((x, y) => x.t0 - y.t0);
 }
 
-/** Agrupa as faces verticais por plano (0,5° / 5 mm). */
+/**
+ * Grupos de DIREÇÃO por pico (ver `planosVerticais`, passo 1). `faces` em ordem de ângulo (desenrolado, sem volta).
+ * Rodada 1, só as faces largas: o pico é a face com mais área a até ±0,05° dela; o centro do grupo é o ângulo médio
+ * (pela área) das faces largas livres nessa janela, e o grupo leva TODA face livre — larga ou estreita — a até 0,5°
+ * desse centro. Depois o próximo pico entre as livres. Rodada 2: o mesmo, com as faces que sobraram (todas estreitas).
+ * O `centro` devolvido — a direção da normal do grupo — é o ângulo médio das faces largas do grupo INTEIRO: com o do
+ * pico, uma placa 0,3° fora dele, de 4 m, tinha os dois triângulos a 7 mm de d e se partia em dois planos.
+ */
+function gruposPorPico<F extends { ang: number; area: number; larga: boolean }>(faces: readonly F[]): { centro: number; faces: F[] }[] {
+  const JANELA_PICO = 0.05, RAIO = 0.5;
+  const n = faces.length;
+  const livre = new Uint8Array(n).fill(1);
+  // Próxima posição livre a partir de k (com atalho), para varrer cada janela sem repassar as já tomadas.
+  const prox = Int32Array.from({ length: n + 1 }, (_, k) => k);
+  const proxLivre = (k: number): number => {
+    let r = k;
+    while (prox[r] !== r) r = prox[r];
+    while (prox[k] !== r) {
+      const seg = prox[k];
+      prox[k] = r;
+      k = seg;
+    }
+    return r;
+  };
+  const tomar = (k: number) => {
+    livre[k] = 0;
+    prox[k] = k + 1;
+  };
+  /** Primeira posição com ângulo >= alvo. */
+  const desde = (alvo: number) => {
+    let lo = 0, hi = n;
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (faces[m].ang < alvo) lo = m + 1;
+      else hi = m;
+    }
+    return lo;
+  };
+  const grupos: { centro: number; faces: F[] }[] = [];
+  const rodada = (candidata: (k: number) => boolean) => {
+    const cands: number[] = [];
+    for (let k = 0; k < n; k++) if (livre[k] && candidata(k)) cands.push(k);
+    // Densidade de cada candidata: área das candidatas a até ±JANELA_PICO (dois ponteiros).
+    const dens = new Float64Array(cands.length);
+    let a = 0, b = 0, soma = 0;
+    for (let j = 0; j < cands.length; j++) {
+      const ang = faces[cands[j]].ang;
+      while (b < cands.length && faces[cands[b]].ang <= ang + JANELA_PICO) soma += faces[cands[b++]].area;
+      while (faces[cands[a]].ang < ang - JANELA_PICO) soma -= faces[cands[a++]].area;
+      dens[j] = soma;
+    }
+    const ordem = cands.map((_, j) => j).sort((x, y) => dens[y] - dens[x] || cands[x] - cands[y]);
+    for (const j of ordem) {
+      const k0 = cands[j];
+      if (!livre[k0]) continue;
+      let sa = 0, area = 0;
+      for (let k = proxLivre(desde(faces[k0].ang - JANELA_PICO)); k < n && faces[k].ang <= faces[k0].ang + JANELA_PICO; k = proxLivre(k + 1)) {
+        if (!candidata(k)) continue;
+        sa += faces[k].ang * faces[k].area;
+        area += faces[k].area;
+      }
+      const centro = sa / area;
+      const g: F[] = [];
+      let sg = 0, ag = 0;
+      for (let k = proxLivre(desde(centro - RAIO)); k < n && faces[k].ang <= centro + RAIO; k = proxLivre(k + 1)) {
+        g.push(faces[k]);
+        tomar(k);
+        if (candidata(k)) {
+          sg += faces[k].ang * faces[k].area;
+          ag += faces[k].area;
+        }
+      }
+      grupos.push({ centro: sg / ag, faces: g });
+    }
+  };
+  rodada((k) => faces[k].larga);
+  rodada(() => true);
+  return grupos;
+}
+
+/**
+ * Agrupa as faces verticais por plano: mesma DIREÇÃO (a até 0,5°) e mesmo AFASTAMENTO.
+ *
+ * ⚠️ ESTÁVEL A RUÍDO (17/12/2026). Antes, cada triângulo ia para uma caixinha fixa de 0,5° × 5 mm, com o afastamento
+ * calculado pela normal DELE. Longe da origem o afastamento d = n·p amplifica o erro da normal (a 150 m, 0,00001 rad
+ * = 1,5 mm), e o mesmo plano físico se espalhava por caixinhas vizinhas: no BERNARDINO real, mudar os vértices em
+ * 0,001 mm levava as paredes de 79 a 16–33; a mesma geometria lida por dois caminhos (COLLADA × cena instanciada do
+ * OpenSKP, diferença < 1 mm) dava 79 × 83. Regra geral: nenhum corte cai onde o ruído decide. Agora:
+ *   1. direção (a reta da face, 0–180°): o círculo é aberto no MAIOR vão sem faces — não em ±90°, onde fica toda
+ *      parede alinhada a y e o sinal da normal virava com o ruído. Grupos POR PICO (`gruposPorPico`): a direção com mais
+ *      área leva tudo a até 0,5° dela, depois a próxima. Num prédio real (predio4) as faces não formam picos
+ *      isolados: há face larga em quase todo centésimo de grau de 179,2° a 0,3° — encadear (salto ≤ 0,1°, largura
+ *      ≤ 0,5°) cortava esse contínuo onde o ruído mandasse, e um plano a 0,46° da parede, com d pela normal dele
+ *      (a 10 m da origem, 80 mm de diferença), a tornava "painel fino". Os picos nascem só das faces com 20 mm ou mais
+ *      de largura na horizontal (a direção de um filete de caixilho de 1 mm o ruído vira em 0,06°);
+ *   2. a normal do grupo é a do centro dele — com o sentido dado pela abertura do círculo, o mesmo para todos;
+ *   3. afastamento: com a normal DO GRUPO, cada face em ordem de d; um plano novo começa num salto > 5 mm (+ a folga
+ *      de 0,5 mm). Sem limite de largura: ele cortava a pilha de faces de um caixilho onde o ruído mandasse. O salto
+ *      não pode ser menor: uma face 0,3° fora do centro do grupo, de 4 m, tem os triângulos a 3,5 mm de d um do
+ *      outro. (O encadeamento junta no mesmo plano coisas distantes no mesmo alinhamento — por isso "fino" é por
+ *      TRECHO em `paredesDosPlanos`.)
+ * A ordem dos planos é a da primeira face de cada um no arquivo (como antes: decide empates no pareamento).
+ */
 export function planosVerticais(triangulos: readonly TrianguloNoMundo[]): { planos: Plano[]; verticais: number } {
-  const grupos = new Map<string, { nx: number; ny: number; d: number; itens: { t0: number; t1: number; z0: number; z1: number; origem: string | null }[] }>();
-  let verticais = 0;
-  for (const t of triangulos) {
+  type Face = { i: number; t: TrianguloNoMundo; ang: number; area: number; larga: boolean };
+  let faces: Face[] = [];
+  triangulos.forEach((t, i) => {
     const [a, b, c] = t.p;
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz;
     const nz = ux * vy - uy * vx;
     const comp = Math.hypot(nx, ny, nz);
-    if (comp < 1e-6) continue;
-    if (Math.abs(nz) / comp > 0.05) continue; // não vertical
-    verticais++;
-    const h = Math.hypot(nx, ny);
-    nx /= h;
-    ny /= h;
-    if (nx < 0 || (Math.abs(nx) < 1e-9 && ny < 0)) {
-      nx = -nx;
-      ny = -ny;
+    // Triângulo degenerado (altura < 0,01 mm, dez vezes a precisão da leitura): a normal é o ruído que decide. No
+    // Apto 32 real, um fio horizontal de 27 mm, com 0,001 mm de ruído em z, virava "face vertical" de altura zero —
+    // e a face da parede a 47 mm dele, "painel fino".
+    const maiorLado = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]));
+    if (comp < 1e-6 || comp / maiorLado < 0.01) return;
+    if (Math.abs(nz) / comp > 0.05) return; // não vertical
+    let ang = (Math.atan2(ny, nx) * 180) / Math.PI;
+    if (ang < 0) ang += 180;
+    if (ang >= 180) ang -= 180;
+    const largura = Math.max(Math.hypot(ux, uy), Math.hypot(vx, vy), Math.hypot(c[0] - b[0], c[1] - b[1]));
+    faces.push({ i, t, ang, area: comp / 2, larga: largura >= 20 });
+  });
+
+  // 1. Direção: abre o círculo no maior vão; daí em diante, ângulo "desenrolado" em [início, início + 180).
+  faces.sort((x, y) => x.ang - y.ang || x.i - y.i);
+  if (faces.length) {
+    let corte = 0, maior = faces[0].ang + 180 - faces[faces.length - 1].ang;
+    for (let k = 1; k < faces.length; k++) {
+      if (faces[k].ang - faces[k - 1].ang > maior) {
+        maior = faces[k].ang - faces[k - 1].ang;
+        corte = k;
+      }
     }
-    if (Math.abs(nx) < 1e-9) nx = 0;
-    const d = (nx * (a[0] + b[0] + c[0]) + ny * (a[1] + b[1] + c[1])) / 3;
-    const ang = Math.round((Math.atan2(ny, nx) * 180) / Math.PI / 0.5);
-    const chave = `${ang}|${Math.round(d / 5)}`;
-    const ts = [a, b, c].map((p) => -ny * p[0] + nx * p[1]);
-    const zs = [a[2], b[2], c[2]];
-    const item = { t0: Math.min(...ts), t1: Math.max(...ts), z0: Math.min(...zs), z1: Math.max(...zs), origem: t.origem };
-    const g = grupos.get(chave);
-    if (g) g.itens.push(item);
-    else grupos.set(chave, { nx, ny, d, itens: [item] });
+    for (let k = 0; k < corte; k++) faces[k].ang += 180;
+    faces = faces.slice(corte).concat(faces.slice(0, corte));
   }
-  const planos: Plano[] = [];
-  for (const g of grupos.values()) planos.push({ nx: g.nx, ny: g.ny, d: g.d, trechos: unirTrechos(g.itens), faces: g.itens.map((it) => ({ t0: it.t0, t1: it.t1, z0: it.z0, z1: it.z1 })) });
-  return { planos, verticais };
+  const direcoes = gruposPorPico(faces);
+
+  // 2 e 3. Normal do grupo e afastamento.
+  const SALTO_D = 5 + FOLGA_MM;
+  const grupos: { primeira: number; nx: number; ny: number; d: number; itens: { t0: number; t1: number; z0: number; z1: number; origem: string | null }[] }[] = [];
+  for (const { centro, faces: g } of direcoes) {
+    const nx = Math.cos((centro * Math.PI) / 180), ny = Math.sin((centro * Math.PI) / 180);
+    const comD = g.map((f) => {
+      const [a, b, c] = f.t.p;
+      return { f, d: (nx * (a[0] + b[0] + c[0]) + ny * (a[1] + b[1] + c[1])) / 3 };
+    });
+    comD.sort((x, y) => x.d - y.d || x.f.i - y.f.i);
+    let atual: typeof comD = [];
+    const fechar = () => {
+      if (!atual.length) return;
+      let area = 0, sd = 0, primeira = Infinity;
+      const itens = atual.map(({ f, d }) => {
+        area += f.area;
+        sd += d * f.area;
+        primeira = Math.min(primeira, f.i);
+        const ts = f.t.p.map((p) => -ny * p[0] + nx * p[1]);
+        const zs = f.t.p.map((p) => p[2]);
+        return { t0: Math.min(...ts), t1: Math.max(...ts), z0: Math.min(...zs), z1: Math.max(...zs), origem: f.t.origem };
+      });
+      grupos.push({ primeira, nx, ny, d: sd / area, itens });
+      atual = [];
+    };
+    for (const x of comD) {
+      if (atual.length && x.d - atual[atual.length - 1].d > SALTO_D) fechar();
+      atual.push(x);
+    }
+    fechar();
+  }
+  grupos.sort((x, y) => x.primeira - y.primeira);
+  const planos: Plano[] = grupos.map((g) => ({ nx: g.nx, ny: g.ny, d: g.d, trechos: unirTrechos(g.itens), faces: g.itens.map((it) => ({ t0: it.t0, t1: it.t1, z0: it.z0, z1: it.z1 })) }));
+  return { planos, verticais: faces.length };
 }
 
 /**
@@ -360,8 +508,8 @@ export function planosVerticais(triangulos: readonly TrianguloNoMundo[]): { plan
  * `alcanceMm` de afastamento — sem comparar com todos. Antes, cada plano olhava todos os outros, duas vezes: 35 mil
  * planos no TERRAÇO real (.skp) eram ~16 s a cada hipótese mudada no painel.
  *
- * Faixas de 1° de direção (a normal canônica tem nx ≥ 0: o ângulo vai de −90° a +90°, e as duas pontas são a mesma
- * direção — a faixa dá a volta); dentro da faixa, os planos em ordem de `d`. Dois planos paralelos pela regra estão na
+ * Faixas de 1° de direção (a reta, módulo 180°: a normal e a oposta caem na mesma faixa, e a faixa dá a volta);
+ * dentro da faixa, os planos em ordem de `d`. Dois planos paralelos pela regra estão na
  * mesma faixa ou em faixas vizinhas. A busca devolve um SUPERCONJUNTO, em ordem de `planos` — quem chama aplica as
  * mesmas condições de antes, e a ordem (que decide empate) não muda.
  */
@@ -397,13 +545,56 @@ function indiceDosPlanos(planos: readonly Plano[]): (A: Plano, alcanceMm: number
   };
 }
 
+/** O volume de uma parede no referencial do plano dela: afastamento (d0–d1), ao longo (t0–t1) e altura (z0–z1). */
+type Volume = { direcao: string; d0: number; d1: number; t0: number; t1: number; z0: number; z1: number };
+
+/**
+ * As paredes inteiras dentro de outra mais grossa (ver `paredesDosPlanos`). Só entre volumes da mesma direção — os
+ * planos de um grupo de direção têm a MESMA normal (`planosVerticais`). Por direção, em ordem de d0: quem contém
+ * está a até `espessuraMaxMm` antes.
+ */
+function dentroDeOutra(volumes: readonly Volume[], espessuraMaxMm: number): Set<number> {
+  const porDirecao = new Map<string, number[]>();
+  volumes.forEach((v, i) => {
+    const lista = porDirecao.get(v.direcao);
+    if (lista) lista.push(i);
+    else porDirecao.set(v.direcao, [i]);
+  });
+  const dentro = new Set<number>();
+  const F = FOLGA_MM;
+  const contem = (w: Volume, v: Volume) =>
+    w.d1 - w.d0 > v.d1 - v.d0 && w.d0 - F <= v.d0 && v.d1 <= w.d1 + F && w.t0 - F <= v.t0 && v.t1 <= w.t1 + F && w.z0 - F <= v.z0 && v.z1 <= w.z1 + F;
+  for (const lista of porDirecao.values()) {
+    lista.sort((x, y) => volumes[x].d0 - volumes[y].d0);
+    for (let j = 0; j < lista.length; j++) {
+      const v = volumes[lista[j]];
+      let k = j;
+      while (k > 0 && volumes[lista[k - 1]].d0 >= v.d0 - espessuraMaxMm - F) k--;
+      for (; k < lista.length && volumes[lista[k]].d0 <= v.d0 + F; k++) {
+        if (k !== j && contem(volumes[lista[k]], v)) {
+          dentro.add(lista[j]);
+          break;
+        }
+      }
+    }
+  }
+  return dentro;
+}
+
 /**
  * Reconhece paredes nos planos verticais pareados.
  *
  * Duas escolhas que os casos reais forçaram:
- * - Plano FINO (tem um paralelo a menos de `espessuraMinMm`, com sobreposição)
+ * - Trecho FINO (tem um paralelo a menos de `espessuraMinMm` sobreposto a ele)
  *   é painel de porta/janela ou vidro: sai do jogo — como face A e como par.
  *   Sem isso a face da porta (a 55 mm da face da parede) virava "parede".
+ *   ⚠️ Por TRECHO, não pelo plano inteiro (17/12/2026): no TERRAÇO real, a
+ *   platibanda e uma jardineira 2 m adiante têm a face no mesmo x; a jardineira
+ *   tem a outra face a 11 mm, e o plano todo — platibanda junto — saía do jogo.
+ * - Parede DENTRO de outra (mais grossa, contendo-a em planta, comprimento e
+ *   altura) é peça do vão — o vidro da janela, uma face só no meio da parede,
+ *   pareado com cada face dela: sai. Antes isso só não acontecia quando o vidro
+ *   dividia o plano com a folha da porta (fina), e o plano todo saía.
  * - Para cada trecho de face, o par escolhido é o que mais COBRE o trecho
  *   (empate: o mais próximo), não simplesmente o mais próximo: entre as duas
  *   faces de uma parede ficam as testas das paredes perpendiculares, e a mais
@@ -411,35 +602,41 @@ function indiceDosPlanos(planos: readonly Plano[]): (A: Plano, alcanceMm: number
  */
 export function paredesDosPlanos(planos: readonly Plano[], o: OpcoesDeReconhecimento = OPCOES_PADRAO): { paredes: ParedeLida[]; semPar: number; baixos: number; curtos: number } {
   const paredes: ParedeLida[] = [];
+  const volumes: Volume[] = [];
   const chaves = new Set<string>();
   const usados = new Set<Plano>();
   let baixos = 0;
   let curtos = 0;
   const paralelos = (a: Plano, b: Plano) => Math.abs(a.nx * b.nx + a.ny * b.ny) > 0.99996; // ~0,5°
-  const sobrepoe = (a: Plano, b: Plano) => a.trechos.some((ta) => b.trechos.some((tb) => Math.min(ta.t1, tb.t1) - Math.max(ta.t0, tb.t0) > 1));
   const vizinhos = indiceDosPlanos(planos);
-  const finos = new Set<Plano>();
+  const finos = new Set<Plano['trechos'][number]>();
   for (const A of planos) {
-    if (vizinhos(A, o.espessuraMinMm).some((B) => B !== A && paralelos(A, B) && Math.abs(B.d - A.d) > 0.5 && Math.abs(B.d - A.d) < o.espessuraMinMm && sobrepoe(A, B))) finos.add(A);
+    for (const B of vizinhos(A, o.espessuraMinMm)) {
+      if (!paralelos(A, B) || Math.abs(B.d - A.d) <= 0.5 || Math.abs(B.d - A.d) >= o.espessuraMinMm - FOLGA_MM) continue;
+      for (const ta of A.trechos) if (B.trechos.some((tb) => Math.min(ta.t1, tb.t1) - Math.max(ta.t0, tb.t0) > 1)) finos.add(ta);
+    }
   }
+  const todoFino = (p: Plano) => p.trechos.length > 0 && p.trechos.every((t) => finos.has(t));
   for (const A of planos) {
-    if (finos.has(A)) continue;
-    const candidatos = vizinhos(A, o.espessuraMaxMm).filter((B) => B !== A && !finos.has(B) && paralelos(A, B) && Math.abs(B.d - A.d) >= o.espessuraMinMm && Math.abs(B.d - A.d) <= o.espessuraMaxMm);
+    if (todoFino(A)) continue;
+    const candidatos = vizinhos(A, o.espessuraMaxMm + FOLGA_MM).filter((B) => !todoFino(B) && paralelos(A, B) && Math.abs(B.d - A.d) >= o.espessuraMinMm - FOLGA_MM && Math.abs(B.d - A.d) <= o.espessuraMaxMm + FOLGA_MM);
     for (const lado of [1, -1] as const) {
       for (const tr of A.trechos) {
+        if (finos.has(tr)) continue;
         let melhor: { B: Plano; tb: Plano['trechos'][number]; t0: number; t1: number; z0: number; z1: number; dist: number; cobertura: number } | null = null;
         let viuBaixo = false;
         for (const B of candidatos) {
           const dist = B.d - A.d;
           if (Math.sign(dist) !== lado) continue;
           for (const tb of B.trechos) {
+            if (finos.has(tb)) continue;
             const t0 = Math.max(tr.t0, tb.t0);
             const t1 = Math.min(tr.t1, tb.t1);
             if (t1 - t0 < 1) continue;
             // A faixa de Z COMUM às duas faces: a borda da laje (2,80–2,92 m) sobre a face da parede (0–2,80 m) não é parede.
             const z0 = Math.max(tr.z0, tb.z0);
             const z1 = Math.min(tr.z1, tb.z1);
-            if (z1 - z0 < o.alturaMinMm) {
+            if (z1 - z0 < o.alturaMinMm - FOLGA_MM) {
               viuBaixo = true;
               continue;
             }
@@ -457,7 +654,7 @@ export function paredesDosPlanos(planos: readonly Plano[], o: OpcoesDeReconhecim
         const espessura = Math.abs(melhor.dist);
         const comprimento = melhor.t1 - melhor.t0;
         const { z0, z1 } = melhor;
-        if (comprimento < o.comprimentoMinMm || comprimento < 2 * espessura) {
+        if (comprimento < o.comprimentoMinMm - FOLGA_MM || comprimento < 2 * espessura - FOLGA_MM) {
           curtos++;
           continue;
         }
@@ -478,10 +675,12 @@ export function paredesDosPlanos(planos: readonly Plano[], o: OpcoesDeReconhecim
         // A parede nasce em `pa` = t0 e cresce no sentido de u: o offset da abertura é medido a partir de t0.
         const aberturas = aberturasDaParede(A, melhor.B, melhor.t0, melhor.t1, z0, z1, o).map((ab) => ({ ...ab, offsetMm: Math.round(ab.offsetMm) }));
         paredes.push({ a: pa, b: pb, espessuraMm: Math.round(espessura), alturaMm: Math.round(z1 - z0), baseMm: Math.round(z0), comprimentoMm: Math.round(comprimento), origem, aberturas });
+        volumes.push({ direcao: `${A.nx},${A.ny}`, d0: Math.min(A.d, melhor.B.d), d1: Math.max(A.d, melhor.B.d), t0: melhor.t0, t1: melhor.t1, z0, z1 });
       }
     }
   }
-  return { paredes: emendarVaosLivres(paredes, o), semPar: planos.filter((p) => !usados.has(p) && !finos.has(p)).length, baixos, curtos };
+  const dentro = dentroDeOutra(volumes, o.espessuraMaxMm);
+  return { paredes: emendarVaosLivres(paredes.filter((_, i) => !dentro.has(i)), o), semPar: planos.filter((p) => !usados.has(p) && !todoFino(p)).length, baixos, curtos };
 }
 
 /**

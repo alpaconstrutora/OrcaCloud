@@ -30,7 +30,8 @@ export interface ParteDaTorre {
   fracao: number;
 }
 
-export type MotivoDoAmbiente = 'UNIDADE' | 'ESCOLHA' | 'SEM_TORRE';
+/** PAVIMENTO (17/12/2026): no pavimento ligado a UMA torre, o ambiente sem unidade nem escolha é dela. */
+export type MotivoDoAmbiente = 'UNIDADE' | 'ESCOLHA' | 'PAVIMENTO' | 'SEM_TORRE';
 export type MotivoDaParede = 'AMBIENTES' | 'DIVISA' | 'SEM_TORRE';
 
 export interface TorreDoAmbiente {
@@ -67,6 +68,11 @@ export interface EntradaDasTorres {
   torreDaUnidade: (chave: string) => string | null;
   /** A torre que o usuário escolheu para o ambiente (pela etiqueta); null = nenhuma (sem torre). */
   torreEscolhida: (etiquetaUid: string) => string | null;
+  /**
+   * A torre do pavimento, quando ele é ligado a UMA torre (17/12/2026: Torre A · Pavimento 1 e Torre B · Pavimento 1
+   * "continuam separados"): o ambiente sem unidade nem escolha é dela. null/ausente = pavimento sem torre ou de duas.
+   */
+  torreDoPavimento?: string | null;
 }
 
 export interface TorresDoPavimento {
@@ -90,8 +96,11 @@ export function torresDoPavimento(e: EntradaDasTorres): TorresDoPavimento {
   // Só o que foi INFORMADO: a unidade ligada ao Empreendimento, ou a escolha do usuário para o ambiente sem unidade.
   const ambientes = new Map<string, TorreDoAmbiente>();
   for (const a of e.ambientes) {
-    const t = a.unidade ? e.torreDaUnidade(a.unidade) : a.etiquetaUid ? e.torreEscolhida(a.etiquetaUid) : null;
-    ambientes.set(a.spaceId, t ? { partes: inteira(t), motivo: a.unidade ? 'UNIDADE' : 'ESCOLHA' } : SEM_TORRE_AMBIENTE);
+    const daUnidade = a.unidade ? e.torreDaUnidade(a.unidade) : null;
+    const escolhida = !a.unidade && a.etiquetaUid ? e.torreEscolhida(a.etiquetaUid) : null;
+    const t = daUnidade ?? escolhida ?? e.torreDoPavimento ?? null;
+    const motivo: MotivoDoAmbiente = daUnidade ? 'UNIDADE' : escolhida ? 'ESCOLHA' : 'PAVIMENTO';
+    ambientes.set(a.spaceId, t ? { partes: inteira(t), motivo } : SEM_TORRE_AMBIENTE);
   }
 
   // Paredes: o comprimento de cada face vai para a torre do ambiente daquele lado (meio para cada lado na parede entre
@@ -132,7 +141,7 @@ export function torresDoPavimento(e: EntradaDasTorres): TorresDoPavimento {
 export function textoDaTorreDoAmbiente(t: TorreDoAmbiente, nomeDaTorre: (torreId: string) => string): string {
   if (t.partes.length === 0) return 'Sem torre';
   const nome = nomeDaTorre(t.partes[0].torreId);
-  return t.motivo === 'ESCOLHA' ? `${nome} (escolhida)` : nome;
+  return t.motivo === 'ESCOLHA' ? `${nome} (escolhida)` : t.motivo === 'PAVIMENTO' ? `${nome} (pelo pavimento)` : nome;
 }
 
 /**
@@ -161,38 +170,21 @@ function ambientesDoPavimento(model: BlueprintModel, levelId: string): AmbienteP
     .map((s) => ({ spaceId: s.id, etiquetaUid: s.labelUid ?? null, unidade: s.labelUid ? (unidadeDe.get(s.labelUid) ?? null) : null }));
 }
 
-/**
- * Os ambientes de um pavimento ligado a UMA torre (16/12/2026). Pedido: *"A fonte deve ser empreendimento"* — no
- * Garden, "Torre B · Pavimento 1" (ligado só ao andar 1 da Torre B) tem a 101–104, que no Empreendimento são da
- * Torre A, e a tela dava Torre B a todas. O ambiente de unidade ligada fica com a torre DA UNIDADE; os outros, com a
- * do pavimento.
- */
-export function torresNoPavimentoDeUmaTorre(
-  model: BlueprintModel,
-  levelId: string,
-  torreDoPavimento: string,
-  torreDaUnidade: (chave: string) => string | null,
-): Map<string, TorreDoAmbiente> {
-  const out = new Map<string, TorreDoAmbiente>();
-  for (const a of ambientesDoPavimento(model, levelId)) {
-    const t = (a.unidade ? torreDaUnidade(a.unidade) : null) ?? torreDoPavimento;
-    out.set(a.spaceId, { partes: [{ torreId: t, fracao: 1 }], motivo: 'UNIDADE' });
-  }
-  return out;
-}
-
 /** As torres dos ambientes e paredes de um pavimento do modelo (o grafo espacial dele). */
 export function torresDoPavimentoDoModelo(
   model: BlueprintModel,
   levelId: string,
   torreDaUnidade: (chave: string) => string | null,
   torreEscolhida: (etiquetaUid: string) => string | null,
+  /** A torre do pavimento ligado a UMA torre; null = sem torre ou de duas. */
+  torreDoPavimento: string | null = null,
 ): TorresDoPavimento {
   return torresDoPavimento({
     ambientes: ambientesDoPavimento(model, levelId),
     encostos: encostosDoGrafo(construirGrafoEspacial(model, levelId)),
     torreDaUnidade,
     torreEscolhida,
+    torreDoPavimento,
   });
 }
 

@@ -5,7 +5,6 @@ import {
   textoDaTorreDoAmbiente,
   torresDasUnidadesDoEmpreendimento,
   torresDoPavimentoDoModelo,
-  torresNoPavimentoDeUmaTorre,
   type TorreDoAmbiente,
 } from '../utils/blueprintTorresDosAmbientes';
 import { unidadeNoPavimento } from '../utils/blueprintUnidadesDoPredio';
@@ -69,23 +68,18 @@ export function useTorresNaTelaAmbientes(
     return m;
   }, [da?.torres]);
   const torreDoPavimentoId = situacao.tipo === 'TORRE' ? situacao.torreId : null;
-  const daTorreDoPavimento = useMemo(
-    () => (ativo && levelId && torreDoPavimentoId ? torresNoPavimentoDeUmaTorre(model, levelId, torreDoPavimentoId, (c) => porUnidade.get(c) ?? null) : null),
-    [ativo, model, levelId, torreDoPavimentoId, porUnidade],
-  );
+  // No pavimento de UMA torre (17/12/2026), o ambiente sem unidade nem escolha é dela; a unidade e a escolha da OUTRA
+  // torre valem antes (a parte dela, desenhada junto, é da torre dela — não deste pavimento).
   const doPavimento = useMemo(() => {
-    if (!ativo || !levelId || situacao.tipo === 'TORRE') return null;
-    return torresDoPavimentoDoModelo(model, levelId, (c) => porUnidade.get(c) ?? null, (e) => escolhida.get(e) ?? null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a situação entra pelo tipo
-  }, [ativo, model, levelId, situacao.tipo, porUnidade, escolhida]);
+    if (!ativo || !levelId) return null;
+    return torresDoPavimentoDoModelo(model, levelId, (c) => porUnidade.get(c) ?? null, (e) => escolhida.get(e) ?? null, torreDoPavimentoId);
+  }, [ativo, model, levelId, porUnidade, escolhida, torreDoPavimentoId]);
 
   return useMemo((): TorresNaTela | null => {
     if (!ativo || !da || !levelId) return null;
     const nomeDe = (id: string) => lista.find((t) => t.id === id)?.nome ?? 'Torre';
     const torreDe = (spaceId: string): TorreDoAmbiente =>
-      situacao.tipo === 'TORRE'
-        ? (daTorreDoPavimento?.get(spaceId) ?? { partes: [{ torreId: situacao.torreId, fracao: 1 }], motivo: 'UNIDADE' })
-        : (doPavimento?.ambientes.get(spaceId) ?? SEM);
+      doPavimento?.ambientes.get(spaceId) ?? (situacao.tipo === 'TORRE' ? { partes: [{ torreId: situacao.torreId, fracao: 1 }], motivo: 'PAVIMENTO' } : SEM);
     const opcoes = situacao.tipo === 'COMPARTILHADO' ? situacao.torres.map((t) => ({ id: t.torreId, nome: t.torre })) : lista;
     const etiquetaDe = (spaceId: string) => model.spaces.find((s) => s.id === spaceId)?.labelUid ?? null;
     return {
@@ -111,5 +105,5 @@ export function useTorresNaTelaAmbientes(
         return null;
       },
     };
-  }, [ativo, da, levelId, lista, situacao, doPavimento, daTorreDoPavimento, model, porUnidade]);
+  }, [ativo, da, levelId, lista, situacao, doPavimento, model, porUnidade]);
 }

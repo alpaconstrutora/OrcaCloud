@@ -12,7 +12,6 @@ import {
   textoDaTorreDoAmbiente,
   torresDoPavimento,
   torresDoPavimentoDoModelo,
-  torresNoPavimentoDeUmaTorre,
   andaresPelasUnidades,
   type AmbienteParaTorre,
   type Encosto,
@@ -152,6 +151,30 @@ describe('torresDoPavimento — sobre o grafo espacial de verdade', () => {
   });
 });
 
+describe('pavimento ligado a UMA torre (17/12/2026: "continuam separados … a parte bloqueada fica de fora")', () => {
+  // O pavimento é da Torre B; a A1/A2 (101) e o que o usuário pôs na A são da OUTRA torre. O resto é do pavimento.
+  const r = torresDoPavimento({ ...entrada({ 'et-H': 'A' }), torreDoPavimento: 'B' });
+
+  it('ambiente sem unidade nem escolha: a torre do pavimento; unidade ligada e escolha valem antes', () => {
+    expect(r.ambientes.get('C')).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'PAVIMENTO' });
+    expect(r.ambientes.get('U1')).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'PAVIMENTO' });
+    expect(r.ambientes.get('A1')).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'UNIDADE' });
+    expect(r.ambientes.get('H')).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'ESCOLHA' });
+    // O depósito X só encosta no hall da A, mas não herda nada: sem escolha, é do pavimento.
+    expect(r.ambientes.get('X')?.partes).toEqual([{ torreId: 'B', fracao: 1 }]);
+  });
+
+  it('parede: pelos lados — inteira na outra torre, meio a meio na divisa, do pavimento entre ambientes dele', () => {
+    expect(r.paredes.get('w-interna')).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'AMBIENTES' });
+    expect(r.paredes.get('w-divisa')?.motivo).toBe('DIVISA');
+    expect(r.paredes.get('w-u2')).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'AMBIENTES' });
+  });
+
+  it('o texto: "pelo pavimento"', () => {
+    expect(textoDaTorreDoAmbiente(r.ambientes.get('C')!, (id) => `Torre ${id}`)).toBe('Torre B (pelo pavimento)');
+  });
+});
+
 describe('textoDaTorreDoAmbiente', () => {
   const nome = (id: string) => `Torre ${id}`;
   it('cada motivo no texto da tela', () => {
@@ -195,10 +218,10 @@ describe('sem prumada (17/12/2026) — o andar de cima repete o de baixo e não 
     expect([...r0.ambientes.values()].map((t) => t.partes[0]?.torreId).sort()).toEqual(['A', 'B']);
     const meio = m.walls.find((w) => w.levelId === t0 && w.a.x === 4000 && w.b.x === 4000)!.id;
     expect(r0.paredes.get(meio)?.motivo).toBe('DIVISA');
-    const deUmaTorre = torresNoPavimentoDeUmaTorre(m, t0, 'A', (c) => torreDe[c] ?? null);
+    const deUmaTorre = torresDoPavimentoDoModelo(m, t0, (c) => torreDe[c] ?? null, () => null, 'A').ambientes;
     expect(deUmaTorre.get(lado(t0, true).id)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'UNIDADE' });
     expect(deUmaTorre.get(lado(t0, false).id)).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'UNIDADE' });
-    expect(torresNoPavimentoDeUmaTorre(m, t1, 'A', () => null).get(lado(t1, false).id)?.partes).toEqual([{ torreId: 'A', fracao: 1 }]);
+    expect(torresDoPavimentoDoModelo(m, t1, () => null, () => null, 'A').ambientes.get(lado(t1, false).id)).toEqual({ partes: [{ torreId: 'A', fracao: 1 }], motivo: 'PAVIMENTO' });
     // A sugestão de "Ligar aos andares": o pavimento das unidades ligadas → o andar delas no Comercial.
     const u = (n: string) => m.unidades!.find((x) => x.numero === n)!.uid;
     const cadastro = [

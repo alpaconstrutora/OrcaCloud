@@ -1131,7 +1131,9 @@ export function gerarDxf(model: BlueprintModel, o: OpcoesDxf): string {
   if (o.topografia) dxf += entidadesDaTopografia(o.topografia);
 
   for (const s of model.spaces) {
-    dxf += polilinha(CAMADAS.AMBIENTES, s.ring);
+    // F2-3 (17/12/2026, opção B): o ambiente no limite — o vazio entre as faces; cada furo do vazio, outra polilinha
+    // fechada. Sem vazio, o anel de eixo. O texto continua no meio do anel de eixo (o mesmo lugar de sempre).
+    for (const anel of s.vazio ? [s.vazio.ring, ...s.vazio.holes] : [s.ring]) dxf += polilinha(CAMADAS.AMBIENTES, anel);
     const cx = s.ring.reduce((soma, p) => soma + p.x, 0) / s.ring.length;
     const cy = s.ring.reduce((soma, p) => soma + p.y, 0) / s.ring.length;
     if (s.name) dxf += texto(CAMADAS.TEXTO, { x: cx, y: cy }, s.name, 200);
@@ -1643,7 +1645,7 @@ export const COBERTURA_DXF = [
   'Unidade: MILÍMETRO, declarada em $INSUNITS. O desenho está em 1:1 — a escala é da prancha.',
   'Paredes: contorno unido das paredes do pavimento em PLANTA-PAREDES — cada parede termina na face da que a recebe, como é medida; sem linha de mitra nem de junta. O sólido de cada parede, recortado nas junções, sai como polilinha fechada em PLANTA-PAREDES-CORPO, camada DESLIGADA (ligue-a para pegar uma parede inteira).',
   'Eixos: em camada própria, para reeditar as paredes.',
-  'Ambientes: polígono do EIXO das paredes, não do piso acabado.',
+  'Ambientes: polígono do VAZIO entre as faces das paredes (o limite do ambiente, área útil), em PLANTA-AMBIENTES; o núcleo e a parede solta no meio do ambiente saem como outra polilinha fechada, o furo. O texto da área útil fica no meio do ambiente.',
   'Aberturas: apenas as bordas do vão. Não há bloco de porta nem de janela.',
   AVISO_COTA_POR_FACE,
   'Estrutura: contorno em planta por peça, em PLANTA-ESTRUTURA (acima do piso) e PLANTA-FUNDACAO (abaixo). Seção redonda sai como CIRCLE, não como quadrado.',

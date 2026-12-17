@@ -394,9 +394,10 @@ describe('IFC · a cobertura É o requisito', () => {
     expect(COBERTURA_IFC.join(' ')).toMatch(/CONTÉM tipos de porta e janela/);
   });
 
-  it('avisa que o contorno do ambiente é do EIXO, e que a área de piso vai na quantidade', () => {
-    expect(COBERTURA_IFC.join(' ')).toMatch(/pelo EIXO das paredes/);
-    expect(COBERTURA_IFC.join(' ')).toMatch(/NetFloorArea é a área de PISO/);
+  it('avisa que o contorno do ambiente é o VAZIO entre as faces (F2-3), a GrossFloorArea pelo eixo e a útil na quantidade', () => {
+    expect(COBERTURA_IFC.join(' ')).toMatch(/contorno do IfcSpace é o VAZIO entre as faces/);
+    expect(COBERTURA_IFC.join(' ')).toMatch(/GrossFloorArea é pelo EIXO das paredes/);
+    expect(COBERTURA_IFC.join(' ')).toMatch(/NetFloorArea é a área útil/);
   });
 });
 

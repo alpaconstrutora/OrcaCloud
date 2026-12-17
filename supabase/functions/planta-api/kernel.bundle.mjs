@@ -7919,7 +7919,7 @@ var COBERTURA_IFC = [
   // A cobertura é requisito do arquivo: uma negativa falsa aqui vale menos que
   // nenhuma cobertura, porque quem lê confia nela para saber o que NÃO procurar.
   "CONT\xC9M tipos de parede e de laje (IfcWallType, IfcSlabType): um por MODELO aplicado (13/12/2026), com o nome do modelo e IfcRelDefinesByType ligando as pe\xE7as dele \u2014 como o Revit pensa uma fam\xEDlia; o IfcMaterialLayerSet dessas paredes leva o nome do modelo. Pe\xE7a sem modelo n\xE3o ganha tipo: agrupar por medida inventaria uma fam\xEDlia que ningu\xE9m declarou.",
-  "Ambientes: o contorno do IfcSpace e a GrossFloorArea s\xE3o pelo EIXO das paredes; a NetFloorArea \xE9 a \xE1rea de PISO (contorno recuado em meia espessura, ~9% menor). O TIPO do ambiente (BANHEIRO, COZINHA_SERVICO, VARANDA, SALA_DORMITORIO, OUTRO \u2014 as classes da NBR 5410) vai no ObjectType do IfcSpace, em Pset_SpaceCommon.Reference e em Pset_OpuraPlanta.SpaceKind/SpaceKindLabel; ambiente sem tipo n\xE3o recebe nenhum dos tr\xEAs.",
+  "Ambientes: o contorno do IfcSpace \xE9 o VAZIO entre as faces das paredes (o limite do ambiente, como o Revit exporta o room), com o n\xFAcleo e a parede solta como vazios do perfil; a GrossFloorArea \xE9 pelo EIXO das paredes; a NetFloorArea \xE9 a \xE1rea \xFAtil (a do vazio, ~9% menor). O TIPO do ambiente (BANHEIRO, COZINHA_SERVICO, VARANDA, SALA_DORMITORIO, OUTRO \u2014 as classes da NBR 5410) vai no ObjectType do IfcSpace, em Pset_SpaceCommon.Reference e em Pset_OpuraPlanta.SpaceKind/SpaceKindLabel; ambiente sem tipo n\xE3o recebe nenhum dos tr\xEAs.",
   "Geometria por extrus\xE3o simples; canto de parede fechado por avan\xE7o, mas pe\xE7as estruturais se INTERPENETRAM no encontro. O corpo da parede \xE9 s\xF3lido: o v\xE3o vem da rela\xE7\xE3o IfcRelVoidsElement.",
   "Uso pretendido: COORDENA\xC7\xC3O geom\xE9trica e de identidade. As quantidades s\xE3o as do estudo preliminar e n\xE3o substituem projeto executivo."
 ];
@@ -9624,9 +9624,13 @@ function emitirRevestimentos(ctx, espacoProduto, espaco, q, psetOpura) {
 }
 function emitirAmbiente(espaco, peDireitoMm, ctx, localNivel, tipoDeAmbiente = null) {
   const { emitir, guidDe, historico, dirZ, dirX, subContexto } = ctx;
-  const pontos = espaco.ring.map((p) => emitir(`IFCCARTESIANPOINT((${n(p.x)},${n(p.y)}))`));
-  const contorno = emitir(`IFCPOLYLINE((${pontos.join(",")},${pontos[0]}))`);
-  const perfil = emitir(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${contorno})`);
+  const polilinha = (anel) => {
+    const pontos = anel.map((p) => emitir(`IFCCARTESIANPOINT((${n(p.x)},${n(p.y)}))`));
+    return emitir(`IFCPOLYLINE((${pontos.join(",")},${pontos[0]}))`);
+  };
+  const contorno = polilinha(espaco.vazio?.ring ?? espaco.ring);
+  const furos = (espaco.vazio?.holes ?? []).filter((h) => h.length >= 3).map(polilinha);
+  const perfil = furos.length ? emitir(`IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,$,${contorno},(${furos.join(",")}))`) : emitir(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${contorno})`);
   const pontoBase = emitir("IFCCARTESIANPOINT((0.,0.,0.))");
   const eixoBase = emitir(`IFCAXIS2PLACEMENT3D(${pontoBase},${dirZ},${dirX})`);
   const solido = emitir(`IFCEXTRUDEDAREASOLID(${perfil},${eixoBase},${dirZ},${n(peDireitoMm)})`);

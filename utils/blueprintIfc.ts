@@ -95,6 +95,7 @@ import {
   type QuantidadeAmbiente,
   type QuantidadeEstrutural,
   type QuantidadeParede,
+  type Point,
   type Space,
   type Structural,
   type Quadro,
@@ -212,7 +213,7 @@ export const COBERTURA_IFC = [
   // A cobertura é requisito do arquivo: uma negativa falsa aqui vale menos que
   // nenhuma cobertura, porque quem lê confia nela para saber o que NÃO procurar.
   'CONTÉM tipos de parede e de laje (IfcWallType, IfcSlabType): um por MODELO aplicado (13/12/2026), com o nome do modelo e IfcRelDefinesByType ligando as peças dele — como o Revit pensa uma família; o IfcMaterialLayerSet dessas paredes leva o nome do modelo. Peça sem modelo não ganha tipo: agrupar por medida inventaria uma família que ninguém declarou.',
-  'Ambientes: o contorno do IfcSpace e a GrossFloorArea são pelo EIXO das paredes; a NetFloorArea é a área de PISO (contorno recuado em meia espessura, ~9% menor). O TIPO do ambiente (BANHEIRO, COZINHA_SERVICO, VARANDA, SALA_DORMITORIO, OUTRO — as classes da NBR 5410) vai no ObjectType do IfcSpace, em Pset_SpaceCommon.Reference e em Pset_OpuraPlanta.SpaceKind/SpaceKindLabel; ambiente sem tipo não recebe nenhum dos três.',
+  'Ambientes: o contorno do IfcSpace é o VAZIO entre as faces das paredes (o limite do ambiente, como o Revit exporta o room), com o núcleo e a parede solta como vazios do perfil; a GrossFloorArea é pelo EIXO das paredes; a NetFloorArea é a área útil (a do vazio, ~9% menor). O TIPO do ambiente (BANHEIRO, COZINHA_SERVICO, VARANDA, SALA_DORMITORIO, OUTRO — as classes da NBR 5410) vai no ObjectType do IfcSpace, em Pset_SpaceCommon.Reference e em Pset_OpuraPlanta.SpaceKind/SpaceKindLabel; ambiente sem tipo não recebe nenhum dos três.',
   'Geometria por extrusão simples; canto de parede fechado por avanço, mas peças estruturais se INTERPENETRAM no encontro. O corpo da parede é sólido: o vão vem da relação IfcRelVoidsElement.',
   'Uso pretendido: COORDENAÇÃO geométrica e de identidade. As quantidades são as do estudo preliminar e não substituem projeto executivo.',
 ];
@@ -3201,9 +3202,17 @@ function emitirAmbiente(
   tipoDeAmbiente: string | null = null,
 ): string {
   const { emitir, guidDe, historico, dirZ, dirX, subContexto } = ctx;
-  const pontos = espaco.ring.map((p) => emitir(`IFCCARTESIANPOINT((${n(p.x)},${n(p.y)}))`));
-  const contorno = emitir(`IFCPOLYLINE((${pontos.join(',')},${pontos[0]}))`);
-  const perfil = emitir(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${contorno})`);
+  // F2-3 (17/12/2026, opção B): o sólido sai do VAZIO — o ambiente no limite, como o Revit exporta o room —, com os
+  // furos do vazio (núcleo, parede solta) como vazios do perfil. Sem vazio, o anel de eixo, como sempre.
+  const polilinha = (anel: readonly Point[]) => {
+    const pontos = anel.map((p) => emitir(`IFCCARTESIANPOINT((${n(p.x)},${n(p.y)}))`));
+    return emitir(`IFCPOLYLINE((${pontos.join(',')},${pontos[0]}))`);
+  };
+  const contorno = polilinha(espaco.vazio?.ring ?? espaco.ring);
+  const furos = (espaco.vazio?.holes ?? []).filter((h) => h.length >= 3).map(polilinha);
+  const perfil = furos.length
+    ? emitir(`IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,$,${contorno},(${furos.join(',')}))`)
+    : emitir(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${contorno})`);
   const pontoBase = emitir('IFCCARTESIANPOINT((0.,0.,0.))');
   const eixoBase = emitir(`IFCAXIS2PLACEMENT3D(${pontoBase},${dirZ},${dirX})`);
   const solido = emitir(`IFCEXTRUDEDAREASOLID(${perfil},${eixoBase},${dirZ},${n(peDireitoMm)})`);

@@ -1,5 +1,5 @@
 {
-  "modelo": "513c68d64f2fc06928f9fd112b6735fece1189c57c73eb11c17d78f4f5405d5b",
+  "modelo": "77c9463ad13ba4daefc46cb0b490012b46a8ea5efde489b98c833e45b2c8df94",
   "unidades": "6874fb31f521eb11f704a287f9a5f001e3e131e09027eadc777e3c2205ef1740",
   "pavimentos": 6,
   "copias": 2,
@@ -9,7 +9,7 @@
   "nucleos": 1,
   "estruturas": 201,
   "quadros": 11,
-  "terminais": 798,
+  "terminais": 777,
   "trechosDeAgua": 455,
   "agua": {
     "pontos": 36,

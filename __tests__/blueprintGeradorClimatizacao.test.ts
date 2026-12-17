@@ -35,6 +35,9 @@ function casa(): { m: BlueprintModel; t: string } {
     { type: 'NameSpace', spaceId: coz.id, name: 'Cozinha' },
     { type: 'AddOpening', wallId: divisa.id, kind: 'door', offsetMm: 1500, widthMm: 800, heightMm: 2100, sillMm: 0 } as never,
     { type: 'AddOpening', wallId: sul.id, kind: 'window', offsetMm: 1000, widthMm: 2000, heightMm: 1000, sillMm: 1000 } as never,
+    // quant-1.34.0: a janela de 1000–3000 na parede sul de 8 m é da SALA; antes a regra a dava também à cozinha (a parede
+    // passa pelas duas). A cozinha ganha a janela dela, do mesmo tamanho — sem janela, ela pede exaustor (rede de ar).
+    { type: 'AddOpening', wallId: sul.id, kind: 'window', offsetMm: 5000, widthMm: 2000, heightMm: 1000, sillMm: 1000 } as never,
   ]).model;
   return { m, t };
 }

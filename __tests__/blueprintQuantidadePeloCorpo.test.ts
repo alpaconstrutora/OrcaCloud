@@ -35,7 +35,7 @@ const q = (m: BlueprintModel) => computeQuantities(m, POLITICA_PADRAO, KERNEL_VE
 
 describe('quantitativo pelo corpo da parede (quant-1.32.0)', () => {
   it('versão nova', () => {
-    expect(POLITICA_PADRAO.version).toBe('quant-1.33.0');
+    expect(POLITICA_PADRAO.version).toBe('quant-1.34.0');
   });
 
   it('canto em L de 150: comprimento = eixo; faces 3,925 (dentro) e 4,075 (fora) medidas separadas', () => {

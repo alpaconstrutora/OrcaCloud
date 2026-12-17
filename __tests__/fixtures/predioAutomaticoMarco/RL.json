@@ -1,5 +1,5 @@
 {
-  "modelo": "aca6156eb29f2aa96002efeb934cbf26b24bf69ebcfb765263cb39f67315428f",
+  "modelo": "5b96445de15945a81bc604a30ba4cb23c2615fed3c59570246bf7cc263b52589",
   "unidades": "5a94fe3ecef93fb40957f6e09edff38f94f1df340db13e5d5b00f657b55ccf84",
   "pavimentos": 10,
   "copias": 6,
@@ -9,7 +9,7 @@
   "nucleos": 2,
   "estruturas": 1179,
   "quadros": 100,
-  "terminais": 10165,
+  "terminais": 10053,
   "trechosDeAgua": 6600,
   "agua": {
     "pontos": 229,
@@ -227,13 +227,13 @@
   "vagas": 0,
   "compatibilizacao": {
     "conflitos": {
-      "ABERTURA": 441,
+      "ABERTURA": 371,
       "PILAR": 0,
       "REDE": 108,
       "EQUIPAMENTO": 0,
       "OUTRO": 1
     },
-    "encostos": 42,
+    "encostos": 0,
     "passagens": {
       "furos": 783,
       "noNucleo": 46,

@@ -55,7 +55,8 @@ describe('separador de ambiente (F3)', () => {
     const levelId = m.levels[0].id;
     expect(ladoSemParede(point(2000, 0), point(2000, 3000), levelId, m.walls, m.boundaries)).toBe(true);
     expect(ladoSemParede(point(0, 0), point(2000, 0), levelId, m.walls, m.boundaries)).toBe(false);
-    for (const s of m.spaces) expect(comprimentoSemParedeMm(s, m.walls, m.boundaries)).toBeCloseTo(3000, 0);
+    // quant-1.34.0: o lado sem parede é o do VAZIO, de face a face: 3000 − 2 × 75 = 2850 (antes, o do eixo: 3000).
+    for (const s of m.spaces) expect(comprimentoSemParedeMm(s, m.walls, m.boundaries)).toBeCloseTo(2850, 0);
   });
 
   it('rodapé derivado (quant-1.27.0): o separador NÃO ganha rodapé — dos dois lados', () => {

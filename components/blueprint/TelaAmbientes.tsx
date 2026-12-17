@@ -107,7 +107,7 @@ export interface PropsDaTelaAmbientes {
   empreendimento?: EmpreendimentoDaTela | null;
   /**
    * As torres do Empreendimento vinculado (14/12/2026, F0.4): a torre de cada ambiente — da unidade, das vizinhas ou
-   * escolhida em Editar em lote › Torre. Ausente/`null` = sem Empreendimento (a tela não fala de torre).
+   * escolhida na coluna Torre ou em Editar em lote › Torre. Ausente/`null` = sem Empreendimento (a tela não fala de torre).
    */
   torres?: TorresDaTelaAmbientes | null;
   /** "Dividir ambiente" (07/12/2026): o separador traçado na planta — o `adicionarLimite` do editor (DIVISA). */
@@ -150,10 +150,11 @@ const COLUNAS: StandardTableColumn[] = [
  * montagem não entra nas visíveis gravadas (`useTableColumns`) — com a chave nova ela nasce visível.
  */
 const COLUNAS_COM_TORRE: StandardTableColumn[] = [
-  { key: 'nome', label: 'Nome', width: 160 },
-  { key: 'uso', label: 'Uso', width: 150 },
-  { key: 'unidade', label: 'Unidade', width: 140 },
-  { key: 'torre', label: 'Torre', width: 110 },
+  { key: 'nome', label: 'Nome', width: 150 },
+  { key: 'uso', label: 'Uso', width: 140 },
+  { key: 'unidade', label: 'Unidade', width: 130 },
+  // Seletor (17/12/2026): cabe "Torre B (do pavimento)".
+  { key: 'torre', label: 'Torre', width: 140 },
   { key: 'area', label: 'Área (m²)', width: 80, align: 'right' },
 ];
 /** Planta e lista com a mesma altura: o que sobra da janela abaixo do cabeçalho da tela. */
@@ -366,15 +367,80 @@ export default function TelaAmbientes({
   const rotuloDoGrupoDaUnidade = (unidadeId: string) => comTorre(unidadeId, rotuloDaUnidadeId.get(unidadeId) ?? unidadeId);
   /** O rótulo da unidade com a torre dela (botões, seletores, grupo), quando há torres. */
   const comTorre = (unidadeId: string, rotulo: string) => (torresNaTela ? `${rotulo} · ${torresNaTela.torreDaUnidade(unidadeId) ?? 'sem torre'}` : rotulo);
-  /** A célula da coluna Torre: o nome; o motivo (da unidade ou escolhida) no título. */
+  /**
+   * ESCOLHER A TORRE de ambientes sem unidade (coluna Torre e Editar em lote — 17/12/2026: *"na coluna Torre continuo
+   * sem poder alterar"*). A escolha mora no Empreendimento, pela ETIQUETA do ambiente; o ambiente sem nome ganha antes
+   * o nome que a tela já mostra ("Ambiente 24", como o Uso faz), e a torre é gravada quando a etiqueta nova chega no
+   * modelo. `antes` = comandos do mesmo lote (unidade, uso) que vão no mesmo Ctrl+Z.
+   */
+  const [torreAGravar, setTorreAGravar] = useState<{ etiquetas: string[]; criadas: string[]; torreId: string | null } | null>(null);
+  const gravarTorre = (etiquetas: readonly string[], torreId: string | null) => {
+    if (!torres?.torres) return;
+    const mudancas = escolherTorreDosAmbientes(torres.torres, etiquetas, torreId);
+    if (mudancas.size > 0) void torres.onEscolher(mudancas).catch((e) => setErroLocal(`A torre dos ambientes não foi gravada: ${mensagem(e)}`));
+  };
+  const escolherTorre = (ambientes: readonly LinhaDoAmbiente[], torreId: string | null, antes: Command[] = []): boolean => {
+    if (!torresNaTela) return false;
+    const etiquetas = ambientes.map((l) => torresNaTela.etiquetaDe(l.id)).filter((uid): uid is string => !!uid);
+    // Sem etiqueta não há escolha guardada: "sem torre"/"do pavimento" nele já é o que vale.
+    const semNome = torreId ? ambientes.filter((l) => !torresNaTela.etiquetaDe(l.id)) : [];
+    const cmds = [...antes, ...semNome.map((l): Command => ({ type: 'NameSpace', spaceId: l.id, name: l.rotulo }))];
+    let criadas: string[] = [];
+    if (cmds.length > 0) {
+      try {
+        criadas = onRunBatch(cmds);
+      } catch (e) {
+        setErroLocal(mensagem(e));
+        return false;
+      }
+    }
+    if (semNome.length > 0 && criadas.length > 0) setTorreAGravar({ etiquetas, criadas, torreId });
+    else gravarTorre(etiquetas, torreId);
+    return true;
+  };
+  useEffect(() => {
+    if (!torreAGravar) return;
+    const novas = model.labels.filter((x) => torreAGravar.criadas.includes(x.id)).map((x) => x.uid);
+    if (novas.length === 0) return;
+    setTorreAGravar(null);
+    gravarTorre([...torreAGravar.etiquetas, ...novas], torreAGravar.torreId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model.labels, torreAGravar]);
+
+  /**
+   * A célula da coluna Torre: ambiente sem unidade = seletor, como Uso e Unidade (o rótulo sem escolha é "Sem torre",
+   * ou "Torre B (do pavimento)" no pavimento de uma torre só — a torre na frente, que a coluna é estreita); de unidade (ou leitor) = o nome, com o porquê no título.
+   */
   const celulaDaTorre = (l: LinhaDoAmbiente) => {
     if (!torresNaTela) return null;
     const t = torresNaTela.torreDe(l.id);
     const texto = torresNaTela.textoDe(l.id);
+    const motivo = torresNaTela.motivoSemEscolher([l]);
+    if (!motivo) {
+      return (
+        <NaCelula>
+          <select
+            data-testid={`torre-${l.id}`}
+            value={t.motivo === 'ESCOLHA' ? (t.partes[0]?.torreId ?? TORRE_SEM) : TORRE_SEM}
+            onChange={(e) => escolherTorre([l], e.target.value || null)}
+            aria-label={`Torre do ambiente ${l.rotulo}`}
+            title={texto}
+            className={CAMPO_NA_CELULA}
+          >
+            <option value={TORRE_SEM}>{torresNaTela.rotuloSemEscolha}</option>
+            {torresNaTela.opcoes.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.nome}
+              </option>
+            ))}
+          </select>
+        </NaCelula>
+      );
+    }
     const curto = t.partes.length === 0 ? 'Sem torre' : (torresNaTela.lista.find((x) => x.id === t.partes[0].torreId)?.nome ?? texto);
     const cor = t.partes.length === 0 ? 'text-amber-800' : 'text-gray-700';
     return (
-      <span data-testid={`torre-${l.id}`} title={texto} className={`text-sm font-normal ${cor}`}>
+      <span data-testid={`torre-${l.id}`} title={`${texto}. ${motivo}`} className={`text-sm font-normal ${cor}`}>
         {curto}
       </span>
     );
@@ -1132,7 +1198,7 @@ export default function TelaAmbientes({
                       <span
                         data-testid="ambientes-sem-torre"
                         className="text-amber-800"
-                        title="Sem unidade ligada ao Empreendimento e sem torre escolhida — o app não adivinha. Para dar a torre: traga ou ligue as unidades (Trazer unidades do Empreendimento) ou escolha em Editar em lote › Torre."
+                        title="Sem unidade ligada ao Empreendimento e sem torre escolhida — o app não adivinha. Para dar a torre: traga ou ligue as unidades (Trazer unidades do Empreendimento) ou escolha na coluna Torre (ou em Editar em lote › Torre)."
                       >
                         {contagemDasTorres.semTorre} sem torre
                       </span>
@@ -1560,18 +1626,23 @@ export default function TelaAmbientes({
             ...(unidadeId !== undefined ? comandosDeUnidade(linhas, selecionados, unidadeId) : []),
             ...(uso !== NAO_ALTERAR ? comandosDeUso(linhas, selecionados, catalogo.opcoes.find((o) => o.chave === uso) ?? null) : []),
           ];
-          try {
-            if (cmds.length > 0) onRunBatch(cmds);
-          } catch (e) {
-            // A unidade já existe: a gaveta passa a apontar para ela, e reaplicar não cria outra.
-            setErroLocal(criada ? `Unidade ${criada.numero} criada, mas os ambientes não foram atribuídos: ${mensagem(e)}` : mensagem(e));
-            return criada?.id;
+          // A torre (F0.4) mora no Empreendimento, não no desenho: grava depois do lote (com o nome dos sem nome no
+          // mesmo lote), e a falha aparece na tela.
+          const comTorre = torre !== NAO_ALTERAR && !!torres?.torres && !!torresNaTela;
+          let foi = true;
+          if (comTorre) foi = escolherTorre(linhas.filter((l) => selecionados.has(l.id)), torre || null, cmds);
+          else {
+            try {
+              if (cmds.length > 0) onRunBatch(cmds);
+            } catch (e) {
+              setErroLocal(mensagem(e));
+              foi = false;
+            }
           }
-          // A torre (F0.4) mora no Empreendimento, não no desenho: grava depois do lote, e a falha aparece na tela.
-          if (torre !== NAO_ALTERAR && torres?.torres && torresNaTela) {
-            const etiquetas = [...selecionados].map((id) => torresNaTela.etiquetaDe(id)).filter((uid): uid is string => !!uid);
-            const mudancas = escolherTorreDosAmbientes(torres.torres, etiquetas, torre || null);
-            if (mudancas.size > 0) void torres.onEscolher(mudancas).catch((e) => setErroLocal(`A torre dos ambientes não foi gravada: ${mensagem(e)}`));
+          if (!foi) {
+            // A unidade já existe: a gaveta passa a apontar para ela, e reaplicar não cria outra.
+            if (criada) setErroLocal((erro) => `Unidade ${criada.numero} criada, mas os ambientes não foram atribuídos: ${erro ?? ''}`);
+            return criada?.id;
           }
           setErroLocal(null);
           setLoteAberto(false);

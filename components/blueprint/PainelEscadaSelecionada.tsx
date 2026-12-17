@@ -107,7 +107,12 @@ export default function PainelEscadaSelecionada({ model, escada, onProps, onExcl
               : `${med.degraus} degraus de ${Math.round(med.espelhoMm)} mm${lances} · ${piso}`}
             , vencendo {m(med.desnivelMm)} m {chegada}.
           </p>
-          {!ehEscadaDeAcesso(escada) && (
+          {ehEscadaDeAcesso(escada) ? (
+            // A de acesso liga a calçada (sem camada) ao piso ACABADO do ambiente onde toca o prédio (16/12/2026).
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Piso acabado no prédio {acabado(med.pisoNaChegadaMm ?? med.pisoNaPartidaMm)} · calçada sem camada
+            </p>
+          ) : (
             <p className="mt-0.5 text-[11px] text-slate-500">
               Piso acabado — partida {acabado(med.pisoNaPartidaMm)} · chegada{' '}
               {med.nivelDeChegada ? acabado(med.pisoNaChegadaMm) : 'sem pavimento acima'}

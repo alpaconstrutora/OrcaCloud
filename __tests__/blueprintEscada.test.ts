@@ -32,6 +32,7 @@ import {
   nivelDeChegada,
   parseCanonicalPayload,
   payloadDoHash,
+  pisosAcabadosDaEscada,
   point,
   polygonArea,
   vaosDaEscadaNoPiso,
@@ -716,5 +717,43 @@ describe('escada · 8. a escada de ACESSO (0.103.0, F25 da casa automática)', (
     const { model: dois, terreo: t0, pav1 } = doisPavimentos();
     const comAcesso = applyCommand(dois, { type: 'AddEscada', levelId: t0, pontos: [point(0, 0), point(0, 2000)], desdeCotaMm: -800 }).model;
     esperaCodigo(() => applyCommand(comAcesso, { type: 'SetEscadaProps', escadaId: comAcesso.stairs[0].id, ateLevelId: pav1 }), 'BAD_STAIR_LEVELS');
+  });
+  /**
+   * PISO ACABADO na ponta que toca o prédio (16/12/2026, decisão do usuário: "somar"). A ponta da escada fica na FACE
+   * da fachada, fora do ambiente: o piso é o do 1º ambiente no prolongamento do eixo, para dentro. A calçada não tem
+   * camada. Casa: fachada com eixo em y = 2315 (parede de 150, face externa em 2240), ambiente "Sala" com 50 mm de piso.
+   */
+  function comSala(desdeCotaMm: number, pontos: [number, number][]): { model: BlueprintModel; escada: Escada } {
+    const { model, terreo } = terreoNoPlato();
+    const c = [point(-3000, 2315), point(3000, 2315), point(3000, 6315), point(-3000, 6315)];
+    let m = applyBatch(model, c.map((a, j): Command => ({ type: 'AddWall', levelId: terreo, a, b: c[(j + 1) % 4], thicknessMm: 150, heightMm: 2800 }))).model;
+    const sala = m.spaces.find((s) => s.levelId === terreo)!;
+    m = applyCommand(m, { type: 'NameSpace', spaceId: sala.id, name: 'Sala', acabamentos: { piso: [{ espessuraMm: 50, itemCode: '', descricao: 'contrapiso + piso', funcao: 'ACABAMENTO' }] } }).model;
+    const r = applyCommand(m, { type: 'AddEscada', levelId: terreo, pontos: pontos.map(([x, y]) => point(x, y)), larguraMm: 1200, alvoEspelhoMm: 163, desdeCotaMm });
+    return { model: r.model, escada: r.model.stairs[0] };
+  }
+
+  it('calçada ABAIXO: o topo é o piso ACABADO do ambiente onde a escada chega (laje + camadas)', () => {
+    // Da calçada (0) ao piso acabado (1300 + 50 = 1350): n = round(1350 / 163) = 8, espelho 168,75. A base segue na calçada.
+    const { model, escada } = comSala(0, [[0, 0], [0, 2240]]);
+    expect(pisosAcabadosDaEscada(model, escada)).toEqual({ partidaMm: null, chegadaMm: 50 });
+    expect(desnivelDaEscada(model, escada)).toBe(1350);
+    expect(baseDaEscadaMm(model, escada)).toBe(-1300);
+    expect(medirEscada(model, escada).espelhoMm).toBeCloseTo(168.75, 6);
+  });
+
+  it('calçada ACIMA: a escada desce até o piso ACABADO — a base sobe a camada', () => {
+    // Do piso acabado (1350) à calçada (2000): desnível 650; os pontos vão do baixo (o prédio) para o alto (a rua).
+    const { model, escada } = comSala(2000, [[0, 2240], [0, 0]]);
+    expect(pisosAcabadosDaEscada(model, escada)).toEqual({ partidaMm: 50, chegadaMm: null });
+    expect(desnivelDaEscada(model, escada)).toBe(650);
+    expect(baseDaEscadaMm(model, escada)).toBe(50);
+  });
+
+  it('sem ambiente no prolongamento do eixo (ou sem camadas), segue na laje', () => {
+    // A escada aponta para fora da casa: nenhum ambiente até 1 m adiante — a conta de antes.
+    const { model, escada } = comSala(0, [[0, 2240], [0, 0]]);
+    expect(pisosAcabadosDaEscada(model, escada)).toEqual({ partidaMm: null, chegadaMm: null });
+    expect(desnivelDaEscada(model, escada)).toBe(1300);
   });
 });

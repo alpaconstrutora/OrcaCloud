@@ -40,6 +40,13 @@ export function skpParaCollada(bytes: Uint8Array): SkpLido {
   }
   const ocultas = cena.layerHidden ?? {};
   const tagsOcultas = Object.keys(ocultas).filter((t) => ocultas[t]).sort();
-  const { xml } = toDAE(cena, { include: (_p, meta) => !(meta && ocultas[meta.layer]) });
+  let xml: string;
+  try {
+    ({ xml } = toDAE(cena, { include: (_p, meta) => !(meta && ocultas[meta.layer]) }));
+  } catch (e) {
+    // O COLLADA é um texto só, e o JavaScript não aceita texto acima de ~512 MB (o TERRAÇO real, 106 MB de .skp, dá 384).
+    if (!(e instanceof RangeError)) throw e;
+    throw new Error('O modelo é grande demais para o navegador ler de uma vez. Numa cópia no SketchUp, apague o que não é parede (mobiliário, vegetação, entorno), ou exporte só a seleção em COLLADA (.dae).');
+  }
   return { xml, tagsOcultas };
 }

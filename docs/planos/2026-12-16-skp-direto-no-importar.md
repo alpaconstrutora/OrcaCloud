@@ -13,6 +13,9 @@
 > iniciar f3
 >
 > as pendencias nao foram resolvidas no f3? → (oferecido: começar pela hipótese mudada, medindo antes) → sim
+>
+> por que resolver uma pendencia por vez? resolva tudo de uma vez nao e melhor? → (proposto: segurar o F4 na frente,
+> juntar as pendências que não dependem do usuário e publicar num PR só; F2 perguntado à parte) → Posso seguir assim? sim
 
 Sessão: cc91c517-aaa3-41e5-80d6-c6a03373bd00 · 16/12/2026.
 
@@ -104,19 +107,38 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
     pelo nome" relê. Reaproveitado = lido de novo nas 8 comparações no TERRAÇO.
   - Chromium, build de produção, TERRAÇO: `.skp` reconhecer 22 → 2,5 s, hipótese mudada 14 → 0,18 s; `.dae` 8 → 2,1 s
     e 19 → 0,12 s; maior pausa da página 32 ms. Abrir o `.skp` (OpenSKP) segue 19–30 s — não mexido.
+- [x] F5 — as pendências que não dependem do usuário, junto com o F4 no mesmo PR (17/12):
+  - **`.skp` grande**. Medido no Chrome instalado (build de produção, só abrir): `.skp` reais de 107, 122, 144 e
+    162 MB abriram; os de 183 e 203 MB esgotaram a memória do JavaScript (≈4 GB por aba) e **a aba inteira parou** —
+    não chega erro nenhum à página (nem `onerror` da Worker; uma trava Web Locks também não ajuda: a página morre
+    junto). No Node, sem esse teto, o de 251 e o de 504 MB param no `toDAE` ("Invalid string length": texto acima de
+    ~512 MB; o TERRAÇO dá 384 MB de COLLADA). Em C:/D/ALPA, 136 dos 1.162 `.skp` têm 150 MB ou mais. Feito, mantendo
+    "tentar sempre": a partir de 150 MB o painel avisa ANTES de ler (pode fechar a aba; como deixar o arquivo mais
+    leve) e lê só com "Ler mesmo assim"; o "Invalid string length" virou mensagem em português com a saída.
+  - **Abrir o `.skp` (19–30 s)**: perfil de CPU no TERRAÇO — o tempo é do OpenSKP: normais suavizadas para desenho
+    (`addSide`/`buildLocalFaceGroups`/`smoothCornerNormals`, que o reconhecimento não usa), formatar os números do
+    XML (`fmtFloat`) e coleta de lixo. Sem opção para pular as normais. O `buildInstancedScene` (uma cópia por
+    definição, não por colocação) mediu 13,7 s / 3,0 GB no TERRAÇO (contra ~28 s / 4,8 GB) e 47,6 s / 6,5 GB no de
+    251 MB (contra 8,8 GB) — ganho que não resolve os grandes e pede um caminho de leitura novo, com o risco de
+    divergir das 35 paredes de referência como o caminho (b) divergiu. Não mexido; ver Pendências.
+  - **Face solta com tag oculta**: contado em 80 `.skp` reais de C:/D/ALPA (77 lidos): 12 têm tag oculta, só 2 têm
+    face marcada direto com tag oculta — 29 de 182.366 faces e 11 de 536.427 (teto: não confere se o grupo dela já
+    sai por outra tag). Sem caminho pela API pública do OpenSKP (`parseToRaw` não é exportado). Não mexido.
 - [ ] F2 — fora (decisão de 16/12: caminho (a)); só se o usuário pedir os nomes de volta
 
 ## Pendências
 
 - ~~F3~~ e ~~hipótese mudada lenta~~ feitos (17/12, F3 + F4): hipótese mudada 0,1–0,2 s no TERRAÇO.
-- Abrir o `.skp` leva 19–30 s no TERRAÇO (a conversão do OpenSKP), sem travar a tela. Não mexido.
-- **Face solta com tag oculta entra na importação**: o OpenSKP 1.11 só expõe tag por instância na cena (`parseSkp`
-  tem `Face.layer`, a cena não). Resolver pede mudança no OpenSKP (relatar ao projeto, sem arquivo de cliente) ou
-  ler pelo `parseSkp`. Na prática o SketchUp põe tag em grupo/componente; só vale atacar se aparecer caso real.
+- Abrir o `.skp` leva 19–30 s no TERRAÇO (a conversão do OpenSKP), sem travar a tela. Caminho medido (F5): o
+  `buildInstancedScene` abre em metade do tempo e TRAZ a hierarquia com nomes — o mesmo passo poderia devolver os
+  nomes dos grupos (F2). Pede um leitor novo e conferência parede a parede contra o TERRAÇO; só com o usuário.
+- **Face solta com tag oculta entra na importação** (2 de 77 `.skp` reais, ≤ 40 faces — F5): o OpenSKP 1.11 só
+  expõe tag por instância na cena. Resolver pede mudança no OpenSKP (relatar ao projeto, sem arquivo de cliente —
+  repositório externo e público: só com o OK do usuário).
 - **Nomes de grupo perdidos com `.skp`** ("ignorar móvel/instalação pelo nome" e o lote pelo nome do grupo não
   valem para `.skp`; valem para `.dae`) → F2, só se pedido.
-- **`.skp` de 110–155 MB** usa ~3 GB na Worker: passou no Chromium desta máquina; em máquina com pouca memória a
-  aba pode cair (a mensagem manda exportar o `.dae`). Sem medição em máquina fraca.
+- **`.skp` acima de ~160 MB derruba a aba** (F5: avisado antes de ler). Ler de fato exigiria o OpenSKP usar menos
+  memória, ou ler fora da aba — nenhum dos dois está ao alcance deste plano.
 - Fora deste plano: `__tests__/sindicoPortalDocumentosEdital.test.ts` falha só no Windows (procura `\n` e o
   checkout local é CRLF); no CI (LF) passa.
 

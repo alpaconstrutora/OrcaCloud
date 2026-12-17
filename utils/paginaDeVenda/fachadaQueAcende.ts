@@ -66,7 +66,7 @@ const objeto = (v: unknown): v is Record<string, unknown> => typeof v === 'objec
 const texto = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const positivo = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : null);
 
-function imagemDaPagina(bruto: unknown): ImagemDaPagina | null {
+export function imagemDaPagina(bruto: unknown): ImagemDaPagina | null {
     if (!objeto(bruto)) return null;
     const url = texto(bruto.url);
     if (!url) return null;
@@ -107,36 +107,6 @@ export function paginaDeVendaDoEmpreendimento(bruto: unknown): PaginaFachadaQueA
         fachadas,
         paradas,
     };
-}
-
-const numero = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-const SITUACOES: readonly SituacaoDaUnidade[] = ['disponivel', 'reservada', 'vendida', 'indisponivel'];
-
-/** O que os links públicos recebem (fn_pagina_de_venda_resposta, F2): a página publicada, as unidades e as plantas. */
-export interface PaginaDeVendaPublica { pagina: PaginaFachadaQueAcende; unidades: UnidadeDaPagina[]; plantas: PlantaDaPagina[] }
-
-/**
- * Leitura tolerante da chave `pagina_de_venda` dos dois links: null (não publicada, sem as duas imagens da noite ou
- * formato desconhecido) = a página segue sem a cena. Nunca derruba a página do link.
- */
-export function paginaDeVendaPublica(bruto: unknown): PaginaDeVendaPublica | null {
-    const pagina = paginaDeVendaDoEmpreendimento(bruto);
-    if (!pagina || !pagina.publicada || !pagina.imagens.noite || !pagina.imagens.acesa || !objeto(bruto)) return null;
-    const unidades: UnidadeDaPagina[] = [];
-    for (const u of Array.isArray(bruto.unidades) ? bruto.unidades : []) {
-        if (!objeto(u) || !texto(u.id)) continue;
-        const situacao = SITUACOES.includes(u.situacao as SituacaoDaUnidade) ? (u.situacao as SituacaoDaUnidade) : 'indisponivel';
-        unidades.push({
-            id: texto(u.id), nome: texto(u.nome), tipologia: texto(u.tipologia) || null, area_privativa: numero(u.area_privativa),
-            andar: numero(u.andar), quartos: numero(u.quartos), suites: numero(u.suites), vagas: numero(u.vagas),
-            situacao, preco: situacao === 'disponivel' ? numero(u.preco) : null,
-        });
-    }
-    const plantas: PlantaDaPagina[] = [];
-    for (const pl of Array.isArray(bruto.plantas) ? bruto.plantas : []) {
-        if (objeto(pl) && texto(pl.tipologia_chave) && texto(pl.imagem_url)) plantas.push({ tipologia_chave: texto(pl.tipologia_chave), imagem_url: texto(pl.imagem_url) });
-    }
-    return { pagina, unidades, plantas };
 }
 
 /** "1º andar · Tipo 3": o que vem acima do título da unidade no cartão e na ficha. */

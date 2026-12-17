@@ -2,11 +2,11 @@ import React from 'react';
 import { Building2, Loader2 } from 'lucide-react';
 import Espelho3D from '../espelho3d/Espelho3D';
 import ChamarCorretor from './ChamarCorretor';
-import FachadaQueAcende from '../paginaDeVenda/FachadaQueAcende';
+import CenaDaPaginaDeVenda from '../paginaDeVenda/CenaDaPaginaDeVenda';
 import { espelhoPublicoService, type EspelhoPublico as DadosDoEspelhoPublico } from '../../services/espelhoPublicoService';
 import { PALETA_DO_CORRETOR } from '../../utils/espelhoDoEstoque';
 import { montarEspelhoPublico, resumoDoComprador } from '../../utils/espelhoPublico';
-import { paginaDeVendaPublica } from '../../utils/paginaDeVenda/fachadaQueAcende';
+import { paginaDeVendaPublica } from '../../utils/paginaDeVenda/pagina';
 
 /**
  * A PÁGINA DO COMPRADOR: `/espelho/<token>`, sem login (E2 de docs/planos/2026-12-02-espelho-publico-do-comprador.md).
@@ -86,7 +86,7 @@ export const EspelhoPublico: React.FC<{ token: string }> = ({ token }) => {
             </header>
 
             {paginaDeVenda && (
-                <FachadaQueAcende pagina={paginaDeVenda.pagina} unidades={paginaDeVenda.unidades} plantas={paginaDeVenda.plantas}
+                <CenaDaPaginaDeVenda pagina={paginaDeVenda.pagina} unidades={paginaDeVenda.unidades} plantas={paginaDeVenda.plantas}
                     nomeDoEmpreendimento={empreendimento.nome} />
             )}
 

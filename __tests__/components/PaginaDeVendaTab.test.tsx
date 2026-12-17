@@ -36,6 +36,7 @@ vi.mock('../../services/empreendimentoTipologiaPlantasService', () => ({
 }));
 vi.mock('../../components/ui/confirm', () => ({ useConfirm: () => vi.fn(async () => true) }));
 vi.mock('../../components/paginaDeVenda/FachadaQueAcende', () => ({ default: () => <div data-testid="cena" /> }));
+vi.mock('../../components/paginaDeVenda/CenaDaPaginaDeVenda', () => ({ default: () => <div data-testid="cena" /> }));
 
 const FACHADA: FachadaDaVista = {
   id: 'f1', tower_id: 't1',
@@ -62,9 +63,9 @@ const imagem = (n: number, largura = 3840, altura = 2160) => ({
   largura, altura,
 });
 
-async function abrirComFormato() {
+async function abrirComFormato(nome = 'Fachada que acende') {
   render(<PaginaDeVendaTab empreendimento={EMP} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Usar este formato' }));
+  fireEvent.click(await screen.findByRole('button', { name: `Usar este formato: ${nome}` }));
 }
 
 beforeEach(() => {
@@ -133,5 +134,42 @@ describe('PaginaDeVendaTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Desmarcar todas' }));
     expect(screen.getByRole('checkbox', { name: /Publicar no link do comprador/ })).toBeDisabled();
     expect(screen.getByText('Marque ao menos um apartamento para parar a rolagem.')).toBeInTheDocument();
+  });
+
+  it('Prédio que gira — vistas: cada vista com a sua fachada, na ordem escolhida; tirar a vista não salva apaga a imagem', async () => {
+    await abrirComFormato('Prédio que gira — vistas');
+    expect(screen.getByRole('region', { name: 'Prédio que gira — vistas' })).toBeInTheDocument();
+    const publicar = () => screen.getByRole('checkbox', { name: /Publicar no link do comprador/ });
+    expect(publicar()).toBeDisabled();
+    expect(screen.getByText('Envie ao menos 2 imagens do prédio, de ângulos diferentes (faltam 2).')).toBeInTheDocument();
+
+    svc.enviarImagem.mockResolvedValueOnce(imagem(1));
+    fireEvent.click(screen.getByRole('button', { name: 'enviar imagem' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'marcar fachada' }));
+    expect(await screen.findByText('Envie ao menos 2 imagens do prédio, de ângulos diferentes (falta 1).')).toBeInTheDocument();
+
+    svc.enviarImagem.mockResolvedValueOnce(imagem(2, 1920, 1080));
+    fireEvent.click(screen.getByRole('button', { name: 'enviar imagem' }));
+    expect(await screen.findByText('Marque a fachada da vista "Vista 2": a torre, os andares e os apartamentos por andar.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'marcar fachada' }));
+    await waitFor(() => expect(publicar()).toBeEnabled());
+
+    // Uma 3ª vista enviada e tirada antes de salvar sai do bucket na hora.
+    svc.enviarImagem.mockResolvedValueOnce(imagem(3));
+    fireEvent.click(screen.getByRole('button', { name: 'enviar imagem' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tirar a vista Vista 3' }));
+    await waitFor(() => expect(svc.apagarArquivos).toHaveBeenCalledWith(['org1/e1/pagina-de-venda/3.webp', 'org1/e1/pagina-de-venda/3-m.webp']));
+    expect(screen.queryByRole('button', { name: 'Tirar a vista Vista 3' })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Nome da vista 1'), { target: { value: 'Frente' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Trazer a vista Vista 2 para antes' }));
+    fireEvent.click(publicar());
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(svc.gravar).toHaveBeenCalledTimes(1));
+    const gravada = svc.gravar.mock.calls[0][1];
+    expect(gravada).toMatchObject({ formato: 'GIRO_VISTAS', publicada: true });
+    expect(gravada.vistas.map((v: { nome: string | null; largura: number; imagem: { url: string }; fachadas: unknown[] }) => [v.nome, v.largura, v.imagem.url, v.fachadas.length]))
+      .toEqual([[null, 1920, 'https://x/2.webp', 1], ['Frente', 3840, 'https://x/1.webp', 1]]);
+    expect(await screen.findByRole('status')).toHaveTextContent('Página salva e publicada.');
   });
 });

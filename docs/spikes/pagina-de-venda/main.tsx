@@ -1,20 +1,20 @@
 /**
  * Harness da página de venda (ver vite.prova.config.ts).
- * - `?dados=<url do JSON>`: "Fachada que acende", montada como os links públicos montam (leitura tolerante antes).
+ * - `?dados=<url do JSON>`: a página no formato do JSON ("Fachada que acende" ou "Prédio que gira — vistas"), montada
+ *   como os links públicos montam (leitura tolerante antes).
  * - `?giro3d=<url do JSON>`: "Prédio que gira", variante 3D (docs/planos/2026-12-17-predio-que-gira.md, P0). O JSON
  *   tem o formato do link do comprador ({ empreendimento, imoveis, torres, plantas }); fica fora do repo.
  */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import FachadaQueAcende from '../../../components/paginaDeVenda/FachadaQueAcende';
+import CenaDaPaginaDeVenda from '../../../components/paginaDeVenda/CenaDaPaginaDeVenda';
 import PredioQueGira from '../../../components/paginaDeVenda/PredioQueGira';
 import PalcoDoPredio3D from '../../../components/paginaDeVenda/PalcoDoPredio3D';
 import { montarEspelhoPublico } from '../../../utils/espelhoPublico';
 import type { EspelhoPublico } from '../../../services/espelhoPublicoService';
 import type { SituacaoDaUnidade } from '../../../utils/landingFachada';
-import {
-    paginaDeVendaDoEmpreendimento, type PlantaDaPagina, type UnidadeDaPagina,
-} from '../../../utils/paginaDeVenda/fachadaQueAcende';
+import type { PlantaDaPagina, UnidadeDaPagina } from '../../../utils/paginaDeVenda/fachadaQueAcende';
+import { lerPaginaDeVenda } from '../../../utils/paginaDeVenda/pagina';
 
 interface Dados { nome: string; pagina: unknown; unidades: UnidadeDaPagina[]; plantas: PlantaDaPagina[] }
 
@@ -58,11 +58,11 @@ const ProvaDaFachada: React.FC = () => {
     }, []);
     if (erro) return <p style={{ color: '#fff', padding: 24 }}>{erro}</p>;
     if (!dados) return null;
-    const pagina = paginaDeVendaDoEmpreendimento(dados.pagina);
-    if (!pagina) return <p style={{ color: '#fff', padding: 24 }}>A página do JSON não é do formato FACHADA_QUE_ACENDE.</p>;
+    const pagina = lerPaginaDeVenda(dados.pagina);
+    if (!pagina) return <p style={{ color: '#fff', padding: 24 }}>O formato da página do JSON é desconhecido.</p>;
     return (
         <>
-            <FachadaQueAcende pagina={pagina} unidades={dados.unidades} plantas={dados.plantas} nomeDoEmpreendimento={dados.nome} />
+            <CenaDaPaginaDeVenda pagina={pagina} unidades={dados.unidades} plantas={dados.plantas} nomeDoEmpreendimento={dados.nome} />
             <section style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', color: '#f5efe4', fontFamily: 'Georgia, serif', fontSize: '2rem' }}>
                 Depois da cena
             </section>

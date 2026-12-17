@@ -59,9 +59,17 @@ Continua o plano `docs/planos/2026-12-15-pagina-de-venda.md` (formato 1 "Fachada
     celular emulado, com 0 erro de console.
 
 ### P1 — vistas fixas
-- [ ] Palco de vistas (imagem + polígonos das células por vista, fusão na troca).
-- [ ] Editor na aba (imagens, `MarcarFachada` por vista, ordem das vistas), gravação no formato `GIRO_VISTAS`.
-- [ ] Miolo SQL e os dois links com o formato.
+- [x] Palco de vistas (`PalcoDasVistas.tsx`): imagem inteira no palco, células pintadas pela situação, fusão na troca;
+  setas, pontos, arrasto e teclado; passa sozinho até o 1º toque (nunca com movimento reduzido); escolher na lista vai
+  para a vista em que a unidade aparece maior (`vistaQueMostra`). Só a vista atual e as vizinhas baixam a imagem.
+- [x] Editor na aba (`PaginaDeVendaGiroVistas.tsx`): nova vista = enviar a imagem; nome, ordem (antes/depois), tirar
+  (pergunta se já tem fachada; o arquivo não salvo sai do bucket); `MarcarFachada` na vista escolhida. A aba virou
+  parte comum + um editor por formato (`PaginaDeVendaFachada.tsx` com o que era da "Fachada que acende").
+- [x] `utils/paginaDeVenda/pagina.ts`: leitor geral por formato, motivo, imagens, `paginaDeVendaPublica` (saiu de
+  `fachadaQueAcende.ts`); `CenaDaPaginaDeVenda.tsx` escolhe a cena nos dois links e na prévia.
+- [x] Migration `aplicar_20271217700000_pagina_de_venda_giro_vistas.sql`: só o miolo, a partir da definição viva
+  (conferida igual à da F2 em 17/12); chaves explícitas das vistas, sem `path`. **Ensaiar e aplicar: falta a
+  autorização.**
 
 ### P2 — vídeo 360°
 - [ ] Quadros do vídeo no navegador; quadros-chave, interpolação e prévia; gravação `GIRO_VIDEO`.
@@ -77,5 +85,8 @@ Continua o plano `docs/planos/2026-12-15-pagina-de-venda.md` (formato 1 "Fachada
 ## Estado
 
 - Plano escrito (17/12).
+- P1 pronta na frente (17/12), menos a migration aplicada: tsc 0; check-ui limpo; travas 195/195; afetados 339/339;
+  prova com o Garden (3 vistas do mesmo ângulo — dia, entardecer, noite — só para a mecânica) 0 erro nos dois
+  tamanhos.
 - P0 pronta na frente (17/12): 0 erro de console nos dois tamanhos; filtro, lista → destaque no 3D, toque no 3D →
   ficha; tsc 0; check-ui limpo; testes vizinhos 152/152. Falta o usuário ver os vídeos antes da P1.

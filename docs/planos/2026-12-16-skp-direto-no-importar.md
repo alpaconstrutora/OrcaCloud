@@ -11,6 +11,8 @@
 > atualizar status de implementacao e pendencias e incluir levar segundo plano na proxima etapa se houver
 >
 > iniciar f3
+>
+> as pendencias nao foram resolvidas no f3? → (oferecido: começar pela hipótese mudada, medindo antes) → sim
 
 Sessão: cc91c517-aaa3-41e5-80d6-c6a03373bd00 · 16/12/2026.
 
@@ -92,12 +94,22 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
   - Medido no Chromium, build de produção, TERRAÇO real (abrir → reconhecer → contorno → reconhecer de novo):
     `.skp` 111 MB: 19 s + 22 s + 0,1 s + 14 s, maior pausa da página **32 ms**, 35 paredes / 144,3 m;
     `.dae` 153 MB: 0,3 s + 8 s + 0,1 s + 19 s, maior pausa **32 ms**, 35 paredes / 144,3 m.
+- [x] F4 — hipótese mudada rápida (17/12, "sim"). Medido antes de mexer (TERRAÇO, Node): ler 1,9–3,0 s, planos
+  0,2 s, **achar as paredes 6,7–16,2 s** — o tempo estava em `paredesDosPlanos`, que comparava cada plano com todos
+  os outros, duas vezes (25–35 mil planos). Feito:
+  - `indiceDosPlanos` (faixas de 1° de direção, com a volta em ±90°, e ordem de `d`): candidatos sem comparar todos;
+    as mesmas condições de antes sobre um superconjunto, na mesma ordem. Antigo × novo no TERRAÇO (.dae e .skp, três
+    hipóteses): **idênticos**; o reconhecimento inteiro de 9–18 s para 2–3 s.
+  - `lerParaReconhecer` / `reconhecerNoLido`: o motor guarda o arquivo lido (triângulos e planos); só "ignorar grupos
+    pelo nome" relê. Reaproveitado = lido de novo nas 8 comparações no TERRAÇO.
+  - Chromium, build de produção, TERRAÇO: `.skp` reconhecer 22 → 2,5 s, hipótese mudada 14 → 0,18 s; `.dae` 8 → 2,1 s
+    e 19 → 0,12 s; maior pausa da página 32 ms. Abrir o `.skp` (OpenSKP) segue 19–30 s — não mexido.
 - [ ] F2 — fora (decisão de 16/12: caminho (a)); só se o usuário pedir os nomes de volta
 
 ## Pendências
 
-- ~~F3~~ feito (17/12). Fica: uma hipótese mudada ainda leva o tempo inteiro do reconhecimento (8–22 s no
-  TERRAÇO), agora sem travar; o cálculo em curso não é interrompido (só o que esperava na fila cai).
+- ~~F3~~ e ~~hipótese mudada lenta~~ feitos (17/12, F3 + F4): hipótese mudada 0,1–0,2 s no TERRAÇO.
+- Abrir o `.skp` leva 19–30 s no TERRAÇO (a conversão do OpenSKP), sem travar a tela. Não mexido.
 - **Face solta com tag oculta entra na importação**: o OpenSKP 1.11 só expõe tag por instância na cena (`parseSkp`
   tem `Face.layer`, a cena não). Resolver pede mudança no OpenSKP (relatar ao projeto, sem arquivo de cliente) ou
   ler pelo `parseSkp`. Na prática o SketchUp põe tag em grupo/componente; só vale atacar se aparecer caso real.

@@ -356,6 +356,48 @@ export function planosVerticais(triangulos: readonly TrianguloNoMundo[]): { plan
 }
 
 /**
+ * O ÍNDICE DOS PLANOS (17/12/2026): os candidatos a par de um plano — os paralelos (|cos| > 0,99996, ~0,51°) a até
+ * `alcanceMm` de afastamento — sem comparar com todos. Antes, cada plano olhava todos os outros, duas vezes: 35 mil
+ * planos no TERRAÇO real (.skp) eram ~16 s a cada hipótese mudada no painel.
+ *
+ * Faixas de 1° de direção (a normal canônica tem nx ≥ 0: o ângulo vai de −90° a +90°, e as duas pontas são a mesma
+ * direção — a faixa dá a volta); dentro da faixa, os planos em ordem de `d`. Dois planos paralelos pela regra estão na
+ * mesma faixa ou em faixas vizinhas. A busca devolve um SUPERCONJUNTO, em ordem de `planos` — quem chama aplica as
+ * mesmas condições de antes, e a ordem (que decide empate) não muda.
+ */
+function indiceDosPlanos(planos: readonly Plano[]): (A: Plano, alcanceMm: number) => Plano[] {
+  const FAIXAS = 180;
+  const faixa = (p: Plano) => (((Math.floor((Math.atan2(p.ny, p.nx) * 180) / Math.PI + 90) % FAIXAS) + FAIXAS) % FAIXAS);
+  const posicao = new Map<Plano, number>();
+  const porFaixa: number[][] = Array.from({ length: FAIXAS }, () => []);
+  planos.forEach((p, i) => {
+    posicao.set(p, i);
+    porFaixa[faixa(p)].push(i);
+  });
+  for (const lista of porFaixa) lista.sort((x, y) => planos[x].d - planos[y].d);
+  /** Primeira posição da lista com `d >= alvo`. */
+  const primeiro = (lista: number[], alvo: number) => {
+    let lo = 0, hi = lista.length;
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (planos[lista[m]].d < alvo) lo = m + 1;
+      else hi = m;
+    }
+    return lo;
+  };
+  return (A, alcanceMm) => {
+    const f = faixa(A);
+    const achados: number[] = [];
+    for (const k of new Set([(f + FAIXAS - 1) % FAIXAS, f, (f + 1) % FAIXAS])) {
+      const lista = porFaixa[k];
+      for (let i = primeiro(lista, A.d - alcanceMm); i < lista.length && planos[lista[i]].d <= A.d + alcanceMm; i++) achados.push(lista[i]);
+    }
+    const eu = posicao.get(A);
+    return achados.filter((i) => i !== eu).sort((x, y) => x - y).map((i) => planos[i]);
+  };
+}
+
+/**
  * Reconhece paredes nos planos verticais pareados.
  *
  * Duas escolhas que os casos reais forçaram:
@@ -375,13 +417,14 @@ export function paredesDosPlanos(planos: readonly Plano[], o: OpcoesDeReconhecim
   let curtos = 0;
   const paralelos = (a: Plano, b: Plano) => Math.abs(a.nx * b.nx + a.ny * b.ny) > 0.99996; // ~0,5°
   const sobrepoe = (a: Plano, b: Plano) => a.trechos.some((ta) => b.trechos.some((tb) => Math.min(ta.t1, tb.t1) - Math.max(ta.t0, tb.t0) > 1));
+  const vizinhos = indiceDosPlanos(planos);
   const finos = new Set<Plano>();
   for (const A of planos) {
-    if (planos.some((B) => B !== A && paralelos(A, B) && Math.abs(B.d - A.d) > 0.5 && Math.abs(B.d - A.d) < o.espessuraMinMm && sobrepoe(A, B))) finos.add(A);
+    if (vizinhos(A, o.espessuraMinMm).some((B) => B !== A && paralelos(A, B) && Math.abs(B.d - A.d) > 0.5 && Math.abs(B.d - A.d) < o.espessuraMinMm && sobrepoe(A, B))) finos.add(A);
   }
   for (const A of planos) {
     if (finos.has(A)) continue;
-    const candidatos = planos.filter((B) => B !== A && !finos.has(B) && paralelos(A, B) && Math.abs(B.d - A.d) >= o.espessuraMinMm && Math.abs(B.d - A.d) <= o.espessuraMaxMm);
+    const candidatos = vizinhos(A, o.espessuraMaxMm).filter((B) => B !== A && !finos.has(B) && paralelos(A, B) && Math.abs(B.d - A.d) >= o.espessuraMinMm && Math.abs(B.d - A.d) <= o.espessuraMaxMm);
     for (const lado of [1, -1] as const) {
       for (const tr of A.trechos) {
         let melhor: { B: Plano; tb: Plano['trechos'][number]; t0: number; t1: number; z0: number; z1: number; dist: number; cobertura: number } | null = null;
@@ -550,9 +593,33 @@ export function pavimentosDasParedes(paredes: readonly ParedeLida[]): PavimentoL
   return grupos;
 }
 
-export function prepararCollada(texto: string, o: OpcoesDeReconhecimento = OPCOES_PADRAO): ColladaPreparado {
-  const { triangulos, resumo: r, avisos } = trianguloesDoCollada(texto, o.ignorarNos);
+/**
+ * O ARQUIVO LIDO, antes das hipóteses (17/12/2026): triângulos e planos só dependem de `ignorarNos`; o resto das
+ * hipóteses entra em `reconhecerNoLido`. Quem reconhece de novo com outra hipótese (o painel do Importar do SketchUp)
+ * guarda isto e não relê — ler leva 2–3 s no TERRAÇO real; achar as paredes, uma fração disso.
+ */
+export interface ColladaLido {
+  triangulos: TrianguloNoMundo[];
+  planos: ReturnType<typeof planosVerticais>['planos'];
+  verticais: number;
+  resumo: ReturnType<typeof trianguloesDoCollada>['resumo'];
+  avisos: readonly string[];
+}
+
+export function lerParaReconhecer(texto: string, ignorarNos: RegExp | null): ColladaLido {
+  const { triangulos, resumo, avisos } = trianguloesDoCollada(texto, ignorarNos);
   const { planos, verticais } = planosVerticais(triangulos);
+  return { triangulos, planos, verticais, resumo, avisos };
+}
+
+export function prepararCollada(texto: string, o: OpcoesDeReconhecimento = OPCOES_PADRAO): ColladaPreparado {
+  return reconhecerNoLido(lerParaReconhecer(texto, o.ignorarNos), o);
+}
+
+/** As paredes do arquivo lido, com as hipóteses. Não muda `lido` (ele é reaproveitado). */
+export function reconhecerNoLido(lido: ColladaLido, o: OpcoesDeReconhecimento = OPCOES_PADRAO): ColladaPreparado {
+  const { triangulos, planos, verticais, resumo: r } = lido;
+  const avisos = [...lido.avisos];
   const rec = paredesDosPlanos(planos, o);
   const pavimentos = pavimentosDasParedes(rec.paredes);
   if (triangulos.length === 0) avisos.push('Nenhum triângulo posicionado: o arquivo não tem malhas ou a cena está vazia.');

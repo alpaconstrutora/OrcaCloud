@@ -7,9 +7,12 @@
  *
  * O motor GUARDA o arquivo (o COLLADA do .skp passa de 200 MB) e os triângulos do último reconhecimento: a tela recebe
  * só o resultado, sem os triângulos — o que ela usava deles (os grupos com superfície e o contorno do lote) sai daqui.
+ *
+ * E guarda o arquivo JÁ LIDO (triângulos e planos, 17/12/2026): só "ignorar grupos pelo nome" muda a leitura; as
+ * outras hipóteses só a busca das paredes. No TERRAÇO real, reler eram 2–3 s a cada hipótese mudada.
  */
 import type { Point } from './blueprintKernel';
-import { prepararCollada, type ColladaPreparado, type OpcoesDeReconhecimento } from './colladaParaKernel';
+import { lerParaReconhecer, reconhecerNoLido, type ColladaLido, type ColladaPreparado, type OpcoesDeReconhecimento } from './colladaParaKernel';
 import { contornoDosTriangulos, medidasDoAnel } from './blueprintLoteDeLinhas';
 import type { SkpLido } from './skpParaCollada';
 
@@ -65,10 +68,13 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function criarMotorDoCollada(lerSkp: LeitorDeSkp): (pedido: PedidoAoMotor) => Promise<RespostaDoMotor> {
   let xml: string | null = null;
   let triangulos: ColladaPreparado['triangulos'] = [];
+  /** A leitura guardada e a regra de nomes com que foi feita (pelo texto: a cópia da Worker cria outro RegExp). */
+  let lido: { regra: string; lido: ColladaLido } | null = null;
   return async (pedido) => {
     try {
       if (pedido.tipo === 'abrir') {
         triangulos = [];
+        lido = null;
         if (/\.skp$/i.test(pedido.nome)) {
           const lido = await lerSkp(new Uint8Array(pedido.bytes));
           xml = lido.xml;
@@ -79,7 +85,10 @@ export function criarMotorDoCollada(lerSkp: LeitorDeSkp): (pedido: PedidoAoMotor
       }
       if (xml === null) return { ok: false, erro: 'Nenhum arquivo aberto.' };
       if (pedido.tipo === 'reconhecer') {
-        const { triangulos: tris, ...resto } = prepararCollada(xml, pedido.opcoes);
+        const { ignorarNos } = pedido.opcoes;
+        const regra = ignorarNos ? `${ignorarNos.source}/${ignorarNos.flags}` : '';
+        if (!lido || lido.regra !== regra) lido = { regra, lido: lerParaReconhecer(xml, ignorarNos) };
+        const { triangulos: tris, ...resto } = reconhecerNoLido(lido.lido, pedido.opcoes);
         triangulos = tris;
         return { ok: true, tipo: 'reconhecer', r: { ...resto, grupos: gruposComSuperficie(tris) } };
       }

@@ -428,6 +428,29 @@ describe('TelaAmbientes', () => {
     expect(canvas.props!.navegacao!.seq).toBeGreaterThan(seq);
   });
 
+  it('Desfazer e Refazer na linha de botões (16/12/2026: "faltam botões como desfazer e refazer")', async () => {
+    const user = userEvent.setup();
+    const desfazer = vi.fn();
+    const refazer = vi.fn();
+    montar({ historico: { onDesfazer: desfazer, onRefazer: refazer, podeDesfazer: true, podeRefazer: false, bloqueio: null } });
+    await user.click(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(desfazer).toHaveBeenCalledTimes(1);
+    const r = screen.getByRole('button', { name: 'Refazer' });
+    expect(r).toBeDisabled();
+    expect(r.closest('[title]')).toHaveAttribute('title', 'Nada a refazer');
+  });
+
+  it('Desfazer desligado diz por quê: nada a desfazer, ou outra pessoa no ramo', () => {
+    const base = { onDesfazer: vi.fn(), onRefazer: vi.fn(), podeDesfazer: false, podeRefazer: false };
+    const { unmount } = montar({ historico: { ...base, bloqueio: null } });
+    expect(screen.getByRole('button', { name: 'Desfazer' }).closest('[title]')).toHaveAttribute('title', 'Nada a desfazer');
+    unmount();
+    montar({ historico: { ...base, podeDesfazer: true, bloqueio: 'Desligado enquanto há outra pessoa neste ramo' } });
+    const d = screen.getByRole('button', { name: 'Desfazer' });
+    expect(d).toBeDisabled();
+    expect(d.closest('[title]')).toHaveAttribute('title', 'Desligado enquanto há outra pessoa neste ramo');
+  });
+
   it('a planta recebe as camadas do editor (móveis, louças, desenho de fundo)', () => {
     const componentes = [{ id: 'cmp_1' }];
     montar({ camadas: { componentes } as unknown as PropsDaTelaAmbientes['camadas'] });

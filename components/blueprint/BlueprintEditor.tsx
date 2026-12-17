@@ -15457,6 +15457,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             foco={focoDosAmbientes}
             detalhes={(l) => detalhesDoAmbiente(l.id)}
             erro={editor.lastError}
+            historico={{
+              onDesfazer: editor.undo,
+              onRefazer: editor.redo,
+              podeDesfazer: editor.canUndo,
+              podeRefazer: editor.canRedo,
+              bloqueio: desfazerBloqueado ? 'Desligado enquanto há outra pessoa neste ramo' : null,
+            }}
             camadas={{
               referenciasEmPlanta: referenciasEmPlanta.length ? referenciasEmPlanta : undefined,
               mapaDeFundo,

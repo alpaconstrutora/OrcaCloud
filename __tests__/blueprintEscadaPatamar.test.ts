@@ -29,6 +29,7 @@ import {
   type Command,
   type Point,
 } from '../utils/blueprintKernel';
+import { avaliarRegrasDaEscada, REGRAS_SEMENTE } from '../utils/blueprintRegras';
 
 const camada = (espessuraMm: number): CamadaParede => ({ espessuraMm, itemCode: '', descricao: '', funcao: 'ACABAMENTO' });
 
@@ -198,5 +199,61 @@ describe('comandos, invariantes e canônico', () => {
     const sem = payloadDoHash(escada([point(0, 0), point(4600, 0)]));
     expect(sem).not.toContain('comPatamares');
     expect(sem).not.toContain('patamarMm');
+  });
+});
+
+describe('RAMPA com patamar (comPatamares, 16/12/2026 — NBR 9050 6.6.2: desnível por segmento)', () => {
+  // Rampa reta com um vértice alinhado em 20.000 e patamar de 1200: patamar de 19.400 a 20.600 do eixo. Lances de
+  // 19.400 e 20.600 (Σ 40.000) vencendo 2920: inclinação 2920 / 40.000 = 7,3 % nos dois; alturas 1416,2 e 1503,8.
+  const rampa = (comPatamares: boolean, pontos = [point(0, 0), point(20000, 0), point(41200, 0)], extra = {}) =>
+    escada(pontos, { tipo: 'RAMPA', patamarMm: 1200, ...(comPatamares ? { comPatamares: true } : {}), ...extra });
+
+  it('o desnível se reparte só nos lances inclinados; o patamar fica plano na cota do lance de baixo', () => {
+    const m = rampa(true);
+    const med = medirEscada(m, m.stairs[0]);
+    expect(med.degraus).toBe(0);
+    expect(med.inclinacaoPct).toBeCloseTo(7.3, 6);
+    expect(med.lances.map((l) => [l.inicioMm, l.fimMm])).toEqual([[0, 19400], [20600, 41200]]);
+    expect(med.lances[0].alturaMm).toBeCloseTo(1416.2, 6);
+    expect(med.lances[1].alturaMm).toBeCloseTo(1503.8, 6);
+    expect(med.patamares).toHaveLength(1);
+    expect(med.patamares[0]).toMatchObject({ inicioMm: 19400, fimMm: 20600 });
+    expect(med.patamares[0].cotaMm).toBeCloseTo(1416.2, 6);
+    // O que se percorre: a inclinada dos lances (mesma inclinação: a hipotenusa da soma) + o patamar.
+    expect(med.comprimentoInclinadoMm).toBeCloseTo(Math.hypot(40000, 2920) + 1200, 6);
+  });
+
+  it('as fatias: lance inclinado, patamar plano, lance inclinado — a cota fecha no topo', () => {
+    const m = rampa(true);
+    const f = fatiasDaEscada(m, m.stairs[0]);
+    expect(f).toHaveLength(3);
+    const [a, p, b] = f;
+    expect(Math.min(...a.cotasMm)).toBeCloseTo(0, 6);
+    expect(Math.max(...a.cotasMm)).toBeCloseTo(1416.2, 6);
+    expect(p.cotasMm.every((c) => Math.abs(c - 1416.2) < 1e-6)).toBe(true);
+    expect(Math.min(...b.cotasMm)).toBeCloseTo(1416.2, 6);
+    expect(Math.max(...b.cotasMm)).toBeCloseTo(2920, 6);
+    // O patamar ocupa 1200 × 1200 em planta.
+    expect(Math.abs(areaComSinal(p.cantos))).toBeCloseTo(1200 * 1200, 0);
+  });
+
+  it('a regra do segmento da NBR 9050 lê o maior lance: sem patamar viola, com 4 lances de 0,73 m atende', () => {
+    // 4 lances de 10.000 com patamares de 1200 nos vértices 10.600, 21.800 e 33.000: 7,3 %, 730 mm por lance (≤ 0,80).
+    const pts = [point(0, 0), point(10600, 0), point(21800, 0), point(33000, 0), point(43600, 0)];
+    const segmento = (comPatamares: boolean) => {
+      const m = rampa(comPatamares, pts, { protecao: 'NE' });
+      return avaliarRegrasDaEscada(m, m.stairs[0], REGRAS_SEMENTE).find((r) => r.regraId === 'nbr9050-rampa-segmento')?.estado;
+    };
+    expect(segmento(false)).toBe('VIOLADA');
+    expect(segmento(true)).toBe('CONFORME');
+  });
+
+  it('sem comPatamares, a rampa de antes fica idêntica: um prisma por trecho, inclinação contínua', () => {
+    const m = rampa(false);
+    const med = medirEscada(m, m.stairs[0]);
+    expect(med.lances).toEqual([]);
+    expect(med.patamares).toEqual([]);
+    expect(med.inclinacaoPct).toBeCloseTo(2920 / 41200 * 100, 6);
+    expect(fatiasDaEscada(m, m.stairs[0])).toHaveLength(2);
   });
 });

@@ -87,7 +87,13 @@ export default function PainelEscadaSelecionada({ model, escada, onProps, onExcl
   const menor = pisadas.length > 0 ? Math.min(...pisadas) : Math.round(med.pisoMm);
   const maior = pisadas.length > 0 ? Math.max(...pisadas) : menor;
   const piso = menor === maior ? `piso de ${menor} mm` : `piso de ${menor} a ${maior} mm`;
-  const lances = med.lances.length > 1 ? ` em ${med.lances.length} lances (${med.lances.map((l) => l.degraus).join(' + ')})` : '';
+  // Na rampa com patamar (16/12/2026), cada lance diz o desnível que vence — é o que a NBR 9050 limita por segmento.
+  const lances =
+    med.lances.length <= 1
+      ? ''
+      : ehRampa
+        ? ` em ${med.lances.length} lances (${med.lances.map((l) => `${m(l.alturaMm)} m`).join(' + ')} de desnível)`
+        : ` em ${med.lances.length} lances (${med.lances.map((l) => l.degraus).join(' + ')})`;
   const acabado = (v: number | null) => (v === null ? 'sem camadas (altura em osso)' : `${v} mm`);
 
   return (
@@ -103,7 +109,7 @@ export default function PainelEscadaSelecionada({ model, escada, onProps, onExcl
               desenha e o que o orçamento conta. */}
           <p className="mt-0.5 text-[11px] text-slate-500">
             {ehRampa
-              ? `${med.inclinacaoPct.toFixed(1).replace('.', ',')}% de inclinação`
+              ? `${med.inclinacaoPct.toFixed(1).replace('.', ',')}% de inclinação${lances}`
               : `${med.degraus} degraus de ${Math.round(med.espelhoMm)} mm${lances} · ${piso}`}
             , vencendo {m(med.desnivelMm)} m {chegada}.
           </p>
@@ -188,7 +194,7 @@ export default function PainelEscadaSelecionada({ model, escada, onProps, onExcl
       />
 
       {/* PATAMAR REAL (0.128.0): só faz sentido com vértice no meio do eixo (L, U ou reta com vértice). */}
-      {!ehRampa && escada.pontos.length > 2 && (
+      {escada.pontos.length > 2 && (
         <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-500">
           <input
             type="checkbox"

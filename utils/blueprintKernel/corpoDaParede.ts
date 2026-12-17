@@ -37,7 +37,7 @@
  * da corda): o corpo de arco não passa por `mitraDaPonta`. Declarado no plano.
  */
 import type { Point } from './geom';
-import { polygonArea } from './geom';
+import { pointInPolygon, polygonArea } from './geom';
 import { mitraDaPonta, poligonoDaJuncao, pontasNaJuncao } from './juncoes';
 import type { BlueprintModel, ObjectId, Wall } from './model';
 import { DEFAULT_TOLERANCE_MM } from './units';
@@ -183,4 +183,111 @@ export function faceDaCamadaMm(corpo: CorpoDaParede, wall: Wall, indice: number)
   // Fração a partir da face direita (1 = na esquerda).
   const f = (t - s) / t;
   return corpo.faceDireitaMm + (corpo.faceEsquerdaMm - corpo.faceDireitaMm) * f;
+}
+
+
+/** Um trecho de linha em planta. */
+export interface TrechoDeContorno {
+  a: Point;
+  b: Point;
+}
+
+/**
+ * O CONTORNO UNIDO das paredes de um pavimento (17/12/2026, Tarefa 4 do plano
+ * `2026-12-17-paredes-bim-medidas-e-ligacao.md`) — o que se desenha como parede: os corpos (`corpoDaParede`) e os
+ * miolos das junções de 3+ pontas (`poligonoDaJuncao`), sem as linhas de dentro. O ramo de um T termina na face da
+ * hospedeira, o canto não tem a linha da mitra, o cruzamento em X vira uma cruz.
+ *
+ * A regra é a da união, pedaço a pedaço: cada aresta é cortada onde encontra as dos outros polígonos, e um pedaço
+ * é contorno quando de UM lado dele há parede e do outro não. Uma regra só para T, L, X, miolo e junção desalinhada
+ * — tirar apenas as arestas repetidas não bastaria: no T a ponta do ramo cobre só um pedaço da face da hospedeira,
+ * e no X os corpos se sobrepõem. Pedaço sobre aresta de outro polígono (as duas faces coincidem) sai uma vez só.
+ */
+export function silhuetaDasParedes(model: BlueprintModel, levelId: ObjectId): TrechoDeContorno[] {
+  const TOL = 0.5; // mm: abaixo disto, dois pontos são o mesmo e uma linha está sobre a outra
+  const LADO = 1; // mm: distância do ponto de prova de cada lado do pedaço (> TOL)
+  const doNivel = model.walls.filter((w) => w.levelId === levelId);
+  const polis: Point[][] = [];
+  for (const c of corposDoNivel(model, levelId).values()) {
+    if (c.poligono.length >= 3 && Math.abs(polygonArea(c.poligono)) > 1) polis.push(c.poligono);
+  }
+  const vistos = new Set<string>();
+  for (const w of doNivel) {
+    for (const p of [w.a, w.b]) {
+      const chave = `${Math.round(p.x)}|${Math.round(p.y)}`;
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
+      const anel = poligonoDaJuncao(doNivel, p);
+      if (anel && anel.length >= 3 && Math.abs(polygonArea(anel)) > 1) polis.push(anel);
+    }
+  }
+  const caixas = polis.map((pl) => ({
+    x0: Math.min(...pl.map((p) => p.x)) - LADO, x1: Math.max(...pl.map((p) => p.x)) + LADO,
+    y0: Math.min(...pl.map((p) => p.y)) - LADO, y1: Math.max(...pl.map((p) => p.y)) + LADO,
+  }));
+  const dentroDeAlguma = (p: Point) =>
+    polis.some((pl, k) => p.x >= caixas[k].x0 && p.x <= caixas[k].x1 && p.y >= caixas[k].y0 && p.y <= caixas[k].y1 && pointInPolygon(pl, p));
+
+  const saida: TrechoDeContorno[] = [];
+  polis.forEach((pl, i) => {
+    for (let e = 0; e < pl.length; e++) {
+      const p = pl[e];
+      const q = pl[(e + 1) % pl.length];
+      const L = Math.hypot(q.x - p.x, q.y - p.y);
+      if (L < TOL) continue;
+      const ux = (q.x - p.x) / L;
+      const uy = (q.y - p.y) / L;
+      const lateral = (r: Point) => (r.x - p.x) * uy - (r.y - p.y) * ux; // distância com sinal à reta da aresta
+      const aoLongo = (r: Point) => (r.x - p.x) * ux + (r.y - p.y) * uy;
+      const cortes = [0, L];
+      /** Polígonos ANTERIORES com aresta sobre esta, por intervalo — o pedaço já saiu por eles. */
+      const jaDesenhado: [number, number][] = [];
+      polis.forEach((outro, j) => {
+        if (j === i) return;
+        const c = caixas[j];
+        if (Math.max(p.x, q.x) < c.x0 || Math.min(p.x, q.x) > c.x1 || Math.max(p.y, q.y) < c.y0 || Math.min(p.y, q.y) > c.y1) return;
+        for (let f = 0; f < outro.length; f++) {
+          const r = outro[f];
+          const s2 = outro[(f + 1) % outro.length];
+          const d1 = lateral(r);
+          const d2 = lateral(s2);
+          if (Math.abs(d1) < TOL && Math.abs(d2) < TOL) {
+            const t1 = aoLongo(r);
+            const t2 = aoLongo(s2);
+            cortes.push(t1, t2);
+            if (j < i) jaDesenhado.push([Math.min(t1, t2), Math.max(t1, t2)]);
+          } else if (d1 * d2 <= 0) {
+            const k = d1 / (d1 - d2);
+            const x = { x: r.x + (s2.x - r.x) * k, y: r.y + (s2.y - r.y) * k };
+            cortes.push(aoLongo(x));
+          }
+        }
+      });
+      const ts = cortes.filter((t) => t >= 0 && t <= L).sort((x, y) => x - y);
+      let aberto: number | null = null;
+      let fim = 0;
+      const fechar = () => {
+        if (aberto !== null && fim - aberto > TOL) {
+          saida.push({ a: { x: p.x + ux * aberto, y: p.y + uy * aberto }, b: { x: p.x + ux * fim, y: p.y + uy * fim } });
+        }
+        aberto = null;
+      };
+      for (let k = 1; k < ts.length; k++) {
+        const t0 = ts[k - 1];
+        const t1 = ts[k];
+        if (t1 - t0 <= TOL / 10) continue;
+        const tm = (t0 + t1) / 2;
+        const m = { x: p.x + ux * tm, y: p.y + uy * tm };
+        const esquerda = dentroDeAlguma({ x: m.x - uy * LADO, y: m.y + ux * LADO });
+        const direita = dentroDeAlguma({ x: m.x + uy * LADO, y: m.y - ux * LADO });
+        const contorno = esquerda !== direita && !jaDesenhado.some(([x0, x1]) => tm > x0 && tm < x1);
+        if (contorno) {
+          if (aberto === null) aberto = t0;
+          fim = t1;
+        } else fechar();
+      }
+      fechar();
+    }
+  });
+  return saida;
 }

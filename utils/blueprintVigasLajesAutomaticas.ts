@@ -17,6 +17,7 @@ import {
 import {
   cadeiasDeParedes,
   coordenadaNaCadeia,
+  estruturasCriadasForaDasCopias,
   idsPrevistosDeEstrutura,
   nosDeParede,
   paredesDoNivel,
@@ -310,7 +311,7 @@ export function planejarVigas(
 
   candidatas.sort((p, q) => p.a.x - q.a.x || p.a.y - q.a.y || p.b.x - q.b.x || p.b.y - q.b.y);
   const n0 = proximoNumeroDoRotulo(model, 'V');
-  const ids = idsPrevistosDeEstrutura(model, candidatas.length);
+  const ids = idsPrevistosDeEstrutura(model, candidatas.length, levelId);
   const vigas: VigaPrevista[] = candidatas.map((c, k) => ({
     idPrevisto: ids[k],
     rotulo: `V${n0 + k}`,
@@ -363,7 +364,7 @@ export function conferirPlanoDeVigas(
   if (plano.comandos.length === 0) return { ok: false, motivo: plano.motivo ?? 'nada a lançar' };
   try {
     const r = applyBatch(model, plano.comandos);
-    const criados = r.diff.created.filter((id) => id.startsWith('str_'));
+    const criados = estruturasCriadasForaDasCopias(r.model, r.diff.created);
     const previstos = plano.vigas.map((v) => v.idPrevisto);
     if (criados.length !== previstos.length || criados.some((id, i) => id !== previstos[i])) {
       return { ok: false, motivo: `ids previstos (${previstos.join(', ')}) diferem dos criados (${criados.join(', ')})` };
@@ -471,7 +472,7 @@ export function planejarLajes(
   }
   candidatas.sort((p, q) => p.pontos[0].x - q.pontos[0].x || p.pontos[0].y - q.pontos[0].y || q.areaMm2 - p.areaMm2);
   const n0 = proximoNumeroDoRotulo(model, 'L');
-  const ids = idsPrevistosDeEstrutura(model, candidatas.length);
+  const ids = idsPrevistosDeEstrutura(model, candidatas.length, levelId);
   const lajes: LajePrevista[] = candidatas.map((c, k) => ({ idPrevisto: ids[k], rotulo: `L${n0 + k}`, ...c }));
   const comandos: Command[] = lajes.map(
     (l): Command => ({
@@ -508,7 +509,7 @@ export function conferirPlanoDeLajes(
   if (plano.comandos.length === 0) return { ok: false, motivo: plano.motivo ?? 'nada a lançar' };
   try {
     const r = applyBatch(model, plano.comandos);
-    const criados = r.diff.created.filter((id) => id.startsWith('str_'));
+    const criados = estruturasCriadasForaDasCopias(r.model, r.diff.created);
     const previstos = plano.lajes.map((l) => l.idPrevisto);
     if (criados.length !== previstos.length || criados.some((id, i) => id !== previstos[i])) {
       return { ok: false, motivo: `ids previstos (${previstos.join(', ')}) diferem dos criados (${criados.join(', ')})` };

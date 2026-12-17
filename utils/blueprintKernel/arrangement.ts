@@ -408,6 +408,20 @@ function pontesEstruturais(model: BlueprintModel, level: Level): Segment[] {
   const paredes = model.walls.filter((w) => w.levelId === level.id);
   if (paredes.length === 0) return [];
 
+  // DESEMPENHO (16/12/2026, Garden: 446 pilares no tipo com 6 cópias em 75 s): roda a CADA comando em cada pavimento,
+  // e cruzar toda peça com toda ponta era O(peças × paredes). As pontas vão para uma grade; cada peça testa só as das
+  // células sob a caixa dela — na MESMA ordem de antes (parede, depois a → b), que o arranjo memoriza pela sequência.
+  const CELULA = 1000;
+  const grade = new Map<string, number[]>();
+  paredes.forEach((w, i) => {
+    for (const [k, p] of [[0, w.a], [1, w.b]] as const) {
+      const chave = `${Math.floor(p.x / CELULA)},${Math.floor(p.y / CELULA)}`;
+      const lista = grade.get(chave);
+      if (lista) lista.push(i * 2 + k);
+      else grade.set(chave, [i * 2 + k]);
+    }
+  });
+
   const pontes: Segment[] = [];
   for (const s of estruturas) {
     // Só peça VERTICAL que atravessa o piso empresta ponte. Viga e laje passam
@@ -421,14 +435,31 @@ function pontesEstruturais(model: BlueprintModel, level: Level): Segment[] {
     if (pegada.length < 3) continue;
     const centro = s.pontos[0];
 
-    for (const w of paredes) {
-      for (const ponta of [w.a, w.b]) {
-        if (!pointInPolygon(pegada, ponta)) continue;
-        // Ponta exatamente no centro não vira segmento: seria degenerada, e o
-        // grafo já a tem como vértice.
-        if (ponta.x === centro.x && ponta.y === centro.y) continue;
-        pontes.push({ a: { ...ponta }, b: { ...centro } });
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of pegada) {
+      if (p.x < x0) x0 = p.x;
+      if (p.x > x1) x1 = p.x;
+      if (p.y < y0) y0 = p.y;
+      if (p.y > y1) y1 = p.y;
+    }
+    const candidatas: number[] = [];
+    for (let cx = Math.floor(x0 / CELULA); cx <= Math.floor(x1 / CELULA); cx++) {
+      for (let cy = Math.floor(y0 / CELULA); cy <= Math.floor(y1 / CELULA); cy++) {
+        const lista = grade.get(`${cx},${cy}`);
+        if (lista) candidatas.push(...lista);
       }
+    }
+    candidatas.sort((a, b) => a - b);
+
+    for (const c of candidatas) {
+      const w = paredes[c >> 1];
+      const ponta = (c & 1) === 0 ? w.a : w.b;
+      if (ponta.x < x0 || ponta.x > x1 || ponta.y < y0 || ponta.y > y1) continue;
+      if (!pointInPolygon(pegada, ponta)) continue;
+      // Ponta exatamente no centro não vira segmento: seria degenerada, e o
+      // grafo já a tem como vértice.
+      if (ponta.x === centro.x && ponta.y === centro.y) continue;
+      pontes.push({ a: { ...ponta }, b: { ...centro } });
     }
   }
   return pontes;
@@ -582,14 +613,39 @@ function encostaEmLinha(w: Wall, p: Point, longeW: Point, o: Wall, q: Point, lon
   return lateral > tolerance && lateral <= folgaLateral;
 }
 
+/**
+ * MEMÓRIA DAS PONTES EM LINHA (16/12/2026, Garden: 433 pilares em 47 s). As pontes são função PURA das pontas e
+ * espessuras das paredes do nível — e todo comando as recalculava, O(n²), em cada pavimento com paredes (o tipo e
+ * as 6 cópias, que têm as mesmas paredes). Lançar pilar, viga ou laje não mexe em parede: a memória responde.
+ */
+const MEMORIA_DAS_PONTES = new Map<string, Segment[]>();
+const MAX_MEMORIA_DAS_PONTES = 64;
+
 function pontesEmLinha(paredes: readonly Wall[], tolerance: number): Segment[] {
+  let chave = `${tolerance}|`;
+  for (const w of paredes) chave += `${w.a.x},${w.a.y},${w.b.x},${w.b.y},${w.thicknessMm};`;
+  let pontes = MEMORIA_DAS_PONTES.get(chave);
+  if (!pontes) {
+    pontes = calcularPontesEmLinha(paredes, tolerance);
+    if (MEMORIA_DAS_PONTES.size >= MAX_MEMORIA_DAS_PONTES) MEMORIA_DAS_PONTES.delete(MEMORIA_DAS_PONTES.keys().next().value!);
+    MEMORIA_DAS_PONTES.set(chave, pontes);
+  }
+  return pontes.map((g) => ({ a: { ...g.a }, b: { ...g.b } }));
+}
+
+function calcularPontesEmLinha(paredes: readonly Wall[], tolerance: number): Segment[] {
   const pontes: Segment[] = [];
   for (let i = 0; i < paredes.length; i++) {
     const w = paredes[i];
     for (const [p, longeW] of [[w.a, w.b], [w.b, w.a]] as const) {
       for (let j = i + 1; j < paredes.length; j++) {
         const o = paredes[j];
+        // DESEMPENHO (16/12/2026, Garden: 433 pilares em 47 s): roda a CADA comando em cada pavimento com paredes, O(n²).
+        // `encostaEmLinha` só aceita ponta a menos de uma espessura ao longo e meia diferença + tolerância de lado —
+        // além de 2 × (espessura maior + tolerância) em x ou y nada pode encostar. Corte barato, mesmo resultado.
+        const raio = 2 * (Math.max(w.thicknessMm, o.thicknessMm) + tolerance);
         for (const [q, longeO] of [[o.a, o.b], [o.b, o.a]] as const) {
+          if (Math.abs(q.x - p.x) > raio || Math.abs(q.y - p.y) > raio) continue;
           if (encostaEmLinha(w, p, longeW, o, q, longeO, tolerance)) pontes.push({ a: { ...p }, b: { ...q } });
         }
       }

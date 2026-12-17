@@ -101,9 +101,10 @@ describe('etapas de obra', () => {
     const q = quadroDeEtapas(m1, computeQuantities(m1, POLITICA_PADRAO, KERNEL_VERSION));
     expect(q.map((l) => [l.etapa.nome, l.nascem.paredes, l.nascem.comprimentoParedeM, l.saem.paredes, l.nascem.aberturas])).toEqual([
       ['Existente', 4, 20, 0, 0],
-      ['Fase 1', 1, 4, 0, 0],
+      // quant-1.32.0: a interna é um T nas duas pontas, em paredes de 150 → 4 − 2 × 0,075 = 3,85 m (corpo real).
+      ['Fase 1', 1, 3.85, 0, 0],
       ['Fase 2', 0, 0, 1, 1],
     ]);
-    expect(q[2].saem.comprimentoParedeM).toBe(4);
+    expect(q[2].saem.comprimentoParedeM).toBeCloseTo(3.85, 9);
   });
 });

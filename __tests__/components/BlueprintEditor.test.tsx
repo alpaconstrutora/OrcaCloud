@@ -8260,11 +8260,12 @@ describe('BlueprintEditor · rodapé como elemento (P2.21)', () => {
     await user.click(botao(/^rodapés/i));
     const gaveta = await screen.findByTestId('tarefa-rodapes');
     expect(gaveta).toHaveTextContent(/Sugestões \(5 trecho\(s\) em 1 ambiente\(s\)\)/);
-    expect(gaveta).toHaveTextContent(/Sala · 5 trecho\(s\) · 13,10 m/);
+    // quant-1.32.0: trechos na FACE INTERNA — 14 − 4 cantos × 0,15 − porta 0,90 = 12,50 m.
+    expect(gaveta).toHaveTextContent(/Sala · 5 trecho\(s\) · 12,50 m/);
     const { saveDraft } = await import('../../services/blueprintService');
     vi.mocked(saveDraft).mockClear();
     await user.click(within(gaveta).getByTestId('lancar-rodapes'));
-    await waitFor(() => expect(screen.getByTestId('tarefa-rodapes')).toHaveTextContent(/5 trecho\(s\) de rodapé desenhado\(s\), 13,10 m \(5 sugerido\(s\)\)/));
+    await waitFor(() => expect(screen.getByTestId('tarefa-rodapes')).toHaveTextContent(/5 trecho\(s\) de rodapé desenhado\(s\), 12,50 m \(5 sugerido\(s\)\)/));
     await user.click(within(screen.getByTestId('tarefa-rodapes')).getByTestId('aceitar-rodapes'));
     await waitFor(() => expect(screen.getByTestId('tarefa-rodapes')).not.toHaveTextContent(/sugerido\(s\)\)/));
     await waitFor(() => expect(saveDraft).toHaveBeenCalled(), { timeout: 5000 });

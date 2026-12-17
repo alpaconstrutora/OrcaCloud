@@ -727,6 +727,8 @@ import {
   envelopeConstrutivo,
   faixasRestritas,
   linhasDoQuadro,
+  abrirQuadroAoFecharOLote,
+  type FotoDoLote,
   medidasPorPapel,
   medirTerreno,
   divisasDoLote,
@@ -7124,24 +7126,30 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * sendo uma coisa que dá para esquecer — e lado sem papel não recua, produzindo
    * um envelope errado sem nenhum aviso na tela.
    *
+   * Só na TRANSIÇÃO aberto → fechado no mesmo pavimento (`abrirQuadroAoFecharOLote`,
+   * 16/12/2026): abrir a planta, recarregar ou trocar de pavimento com o lote já
+   * fechado não abre — antes reabria a cada planta aberta.
+   *
    * ⚠️ A guarda `jaAbriuOQuadro` é o que impede o painel de reabrir a cada
-   * edição. Sem ela, apagar o papel dos quatro lados (ou desfazer até antes da
-   * classificação) traria o painel de volta por cima do desenho, no meio de outro
+   * edição. Sem ela, apagar o papel dos quatro lados e desfazer até antes do
+   * fechamento traria o painel de volta por cima do desenho, no meio de outro
    * trabalho.
    */
   const jaAbriuOQuadro = useRef(false);
+  const loteAntes = useRef<FotoDoLote | null>(null);
   useEffect(() => {
-    if (!terreno?.fechado) return;
-    if (jaAbriuOQuadro.current) return;
-    if (linhasDoLote.some((l) => l.papel !== null)) {
-      // Lote que veio de um snapshot já classificado não precisa do passo de
-      // criação — mas também não pode disparar depois, se alguém limpar tudo.
-      jaAbriuOQuadro.current = true;
+    if (editor.loading) {
+      loteAntes.current = null;
       return;
     }
+    const agora: FotoDoLote = { levelId, fechado: !!terreno?.fechado };
+    const antes = loteAntes.current;
+    loteAntes.current = agora;
+    if (jaAbriuOQuadro.current) return;
+    if (!abrirQuadroAoFecharOLote(antes, agora, linhasDoLote.some((l) => l.papel !== null))) return;
     jaAbriuOQuadro.current = true;
     setQuadroAberto(true);
-  }, [terreno?.fechado, linhasDoLote]);
+  }, [editor.loading, levelId, terreno?.fechado, linhasDoLote]);
 
   /** Aplica a frente apontada e deriva os demais — UM passo de histórico. */
   function apontarFrente(boundaryId: string) {

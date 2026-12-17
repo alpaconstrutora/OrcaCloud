@@ -752,3 +752,20 @@ export function medidasPorPapel(
   });
   return soma;
 }
+
+/** O lote de um pavimento num instante: de qual pavimento, e se o contorno está fechado. */
+export interface FotoDoLote {
+  levelId: string | null;
+  fechado: boolean;
+}
+
+/**
+ * O quadro "Divisas do lote" abre SOZINHO só na TRANSIÇÃO aberto → fechado do mesmo pavimento, sem papel em lado
+ * nenhum (16/12/2026). Antes abria sempre que o lote ESTAVA fechado e sem papéis — a guarda era por montagem do
+ * editor, então reabria a cada planta aberta. Pedido: *"Toda vez que uma planta é aberta, o drawer Divisas do lote
+ * abre. Isso nao deve acontecer."* `antes` nulo (planta carregando) ou de outro pavimento = só registra, não abre.
+ */
+export function abrirQuadroAoFecharOLote(antes: FotoDoLote | null, agora: FotoDoLote, algumLadoComPapel: boolean): boolean {
+  if (!antes || antes.levelId !== agora.levelId) return false;
+  return !antes.fechado && agora.fechado && !algumLadoComPapel;
+}

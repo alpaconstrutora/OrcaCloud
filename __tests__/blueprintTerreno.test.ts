@@ -31,6 +31,7 @@ import {
   medirTerreno,
   papeisSugeridos,
   RECUOS_ZERO,
+  abrirQuadroAoFecharOLote,
 } from '../utils/blueprintTerreno';
 
 const H = 2800;
@@ -668,5 +669,25 @@ describe('linhasDoQuadro e medidasPorPapel', () => {
     expect(medidas.FRENTE).toBe(20_000);
     expect('FUNDOS' in medidas).toBe(false);
     expect(medidas.LATERAL_DIREITA).toBeUndefined();
+  });
+});
+
+describe('abrirQuadroAoFecharOLote — o quadro "Divisas do lote" abre SÓ quando o lote fecha durante o trabalho', () => {
+  // 16/12/2026: "Toda vez que uma planta é aberta, o drawer Divisas do lote abre. Isso nao deve acontecer."
+  const A = { levelId: 'lvl_1', fechado: false };
+  const F = { levelId: 'lvl_1', fechado: true };
+  it('fechar o contorno agora, sem papel em nenhum lado: abre', () => {
+    expect(abrirQuadroAoFecharOLote(A, F, false)).toBe(true);
+  });
+  it('a planta abre (ou recarrega) com o lote já fechado: não abre', () => {
+    expect(abrirQuadroAoFecharOLote(null, F, false)).toBe(false);
+  });
+  it('trocar para um pavimento cujo lote já está fechado: não abre', () => {
+    expect(abrirQuadroAoFecharOLote({ levelId: 'lvl_2', fechado: false }, F, false)).toBe(false);
+  });
+  it('já fechado antes, ou algum lado com papel, ou ainda aberto: não abre', () => {
+    expect(abrirQuadroAoFecharOLote(F, F, false)).toBe(false);
+    expect(abrirQuadroAoFecharOLote(A, F, true)).toBe(false);
+    expect(abrirQuadroAoFecharOLote(A, A, false)).toBe(false);
   });
 });

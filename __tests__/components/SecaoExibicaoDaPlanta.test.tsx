@@ -129,11 +129,11 @@ describe('SecaoExibicaoDaPlanta', () => {
     ]);
   });
 
-  it('"Cor dos ambientes" tem as 7 opções do modo de cor', () => {
+  it('"Cor dos ambientes" tem as 8 opções do modo de cor (Torre desde 17/12/2026)', () => {
     montar();
     const cor = seletor('Cor dos ambientes');
     expect(cor.value).toBe('NENHUM');
-    expect(within(cor).getAllByRole('option')).toHaveLength(7);
+    expect(within(cor).getAllByRole('option')).toHaveLength(8);
   });
 
   it('Terreno 3D oferece Automático | Ligado | Desligado, e Automático é o padrão', async () => {

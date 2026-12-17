@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { situacoesDosPavimentos, situacaoDoPavimento, type TorreDosVinculos } from '../utils/blueprintAndaresNaPlanta';
-import { torreDaPeca, type ContextoDasTorres } from '../utils/blueprintTorreDaPeca';
+import { applyBatch, applyCommand, emptyModel, point, type Command } from '../utils/blueprintKernel';
+import { contextoDasTorres, torreDaPeca, torreDeCadaAmbiente, type ContextoDasTorres } from '../utils/blueprintTorreDaPeca';
 import type { TorresDoPavimento } from '../utils/blueprintTorresDosAmbientes';
 
 const torre = (torreId: string, vinculos: [number, string][]): TorreDosVinculos => ({
@@ -75,5 +76,68 @@ describe('torreDaPeca', () => {
     expect(torreDaPeca({ levelUid: 'junto', spaceId: 'ilhado', wallId: 'da-b' }, ctx).motivo).toBe('AMBIENTES');
     expect(torreDaPeca({ levelUid: 'junto', spaceId: 'ilhado' }, ctx)).toEqual({ partes: [], motivo: 'SEM_TORRE' });
     expect(torreDaPeca({ levelUid: 'solto', unidade: '999' }, ctx)).toEqual({ partes: [], motivo: 'SEM_TORRE' });
+  });
+});
+
+describe('torreDeCadaAmbiente (17/12/2026, F2 — Vista › Colorir ambientes por › Torre)', () => {
+  /** Térreo compartilhado (101 da A, 201 da B, corredor sem unidade); Pavimento 1 ligado só à Torre A. */
+  function modelo() {
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    m = applyCommand(m, { type: 'AddLevel', name: 'Pavimento 1', elevationMm: 2800, defaultHeightMm: 2800 }).model;
+    const [t0, t1] = m.levels.map((l) => l.id);
+    const caixa = (lv: string): Command[] =>
+      [
+        [0, 0, 9000, 0],
+        [9000, 0, 9000, 4000],
+        [9000, 4000, 0, 4000],
+        [0, 4000, 0, 0],
+        [3000, 0, 3000, 4000],
+        [6000, 0, 6000, 4000],
+      ].map(([ax, ay, bx, by]) => ({ type: 'AddWall', levelId: lv, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800 }));
+    m = applyBatch(m, [...caixa(t0), ...caixa(t1)]).model;
+    // O ambiente cujo centro (média do contorno) está em x.
+    const sp = (lv: string, x: number) => m.spaces.find((s) => s.levelId === lv && Math.abs(s.ring.reduce((t, p) => t + p.x, 0) / s.ring.length - x) < 100)!;
+    m = applyBatch(m, [
+      { type: 'NameSpace', spaceId: sp(t0, 1500).id, name: 'Sala A' },
+      { type: 'NameSpace', spaceId: sp(t0, 4500).id, name: 'Corredor' },
+      { type: 'NameSpace', spaceId: sp(t0, 7500).id, name: 'Sala B' },
+    ]).model;
+    const lbl = (nome: string) => m.labels.find((l) => l.uid === m.spaces.find((s) => s.name === nome)!.labelUid)!.id;
+    m = applyBatch(m, [
+      { type: 'AddUnidade', numero: '101', labelIds: [lbl('Sala A')] },
+      { type: 'AddUnidade', numero: '201', labelIds: [lbl('Sala B')] },
+    ]).model;
+    const chave = (n: string) => m.unidades!.find((u) => u.numero === n)!.uid;
+    const [u0, u1] = m.levels.map((l) => l.uid);
+    const corredor = m.spaces.find((s) => s.name === 'Corredor')!;
+    return { m, t0, t1, u0, u1, chave, corredor, sala: (n: string) => m.spaces.find((s) => s.name === n)!.id, sp };
+  }
+  const vinc = (torreId: string, andares: [number, string][], ambientes: string[] = []): TorreDosVinculos => ({
+    ...torre(torreId, andares),
+    ambientes: new Set(ambientes),
+  });
+
+  it('cada ambiente de cada pavimento: pela unidade, pelo pavimento de uma torre só ou pela escolha — senão sem torre', () => {
+    const { m, t1, u0, u1, chave, corredor, sala, sp } = modelo();
+    const unidades = new Map([[chave('101'), 'A'], [chave('201'), 'B']]);
+    const torres = [vinc('A', [[1, u0], [2, u1]]), vinc('B', [[1, u0]])];
+    const r = torreDeCadaAmbiente(m, contextoDasTorres(m, torres, unidades));
+    expect(r.get(sala('Sala A'))?.partes).toEqual([{ torreId: 'A', fracao: 1 }]);
+    expect(r.get(sala('Sala B'))?.partes).toEqual([{ torreId: 'B', fracao: 1 }]);
+    // O corredor do pavimento compartilhado, sem escolha: sem torre (nada de palpite).
+    expect(r.get(corredor.id)).toEqual({ partes: [], motivo: 'SEM_TORRE' });
+    // O Pavimento 1 é só da Torre A: todos os ambientes dele.
+    for (const x of [1500, 4500, 7500]) expect(r.get(sp(t1, x).id)?.partes).toEqual([{ torreId: 'A', fracao: 1 }]);
+    // Escolhido para a B na tela de Ambientes:
+    const comEscolha = [vinc('A', [[1, u0], [2, u1]]), vinc('B', [[1, u0]], [corredor.labelUid!])];
+    expect(torreDeCadaAmbiente(m, contextoDasTorres(m, comEscolha, unidades)).get(corredor.id)).toEqual({ partes: [{ torreId: 'B', fracao: 1 }], motivo: 'ESCOLHA' });
+  });
+
+  it('sem vínculos de andar: só a unidade ligada dá a torre', () => {
+    const { m, chave, corredor, sala } = modelo();
+    const r = torreDeCadaAmbiente(m, contextoDasTorres(m, [], new Map([[chave('101'), 'A']])));
+    expect(r.get(sala('Sala A'))?.partes).toEqual([{ torreId: 'A', fracao: 1 }]);
+    expect(r.get(sala('Sala B'))?.motivo).toBe('SEM_TORRE');
+    expect(r.get(corredor.id)?.motivo).toBe('SEM_TORRE');
   });
 });

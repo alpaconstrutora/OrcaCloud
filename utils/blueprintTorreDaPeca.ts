@@ -19,10 +19,19 @@
  *   4. PAREDE     a peça é (ou está numa) parede: a torre dos ambientes dos dois lados — entre torres, a DIVISA;
  *   5. SEM_TORRE  nada disso: o levantamento a mostra como "Sem torre".
  *
- * Puro: quem monta o contexto é o levantamento (F1).
+ * Puro. O contexto sai de `contextoDasTorres` — o mesmo para o levantamento e para Vista › Colorir ambientes por › Torre
+ * (`torreDeCadaAmbiente`, 17/12/2026).
  */
-import type { SituacaoDoPavimento } from './blueprintAndaresNaPlanta';
-import type { MotivoDaParede, MotivoDoAmbiente, ParteDaTorre, TorresDoPavimento } from './blueprintTorresDosAmbientes';
+import type { BlueprintModel, ObjectId } from './blueprintKernel';
+import { situacaoDoPavimento, situacoesDosPavimentos, type SituacaoDoPavimento, type TorreDosVinculos } from './blueprintAndaresNaPlanta';
+import {
+  torresDoPavimentoDoModelo,
+  unidadesDasEtiquetas,
+  type MotivoDaParede,
+  type MotivoDoAmbiente,
+  type ParteDaTorre,
+  type TorresDoPavimento,
+} from './blueprintTorresDosAmbientes';
 
 export interface ContextoDasTorres {
   /** De qual torre é o pavimento (uid). */
@@ -73,4 +82,47 @@ export function torreDaPeca(peca: PecaParaTorre, ctx: ContextoDasTorres): TorreD
 
   // 5.
   return SEM;
+}
+
+/**
+ * O contexto das torres de um modelo: os vínculos de andar (`andares_na_planta`) com a escolha de cada torre e a torre
+ * de cada unidade ligada ao Empreendimento (chave → torre). As torres de cada pavimento são lidas uma vez, na 1ª vez.
+ */
+export function contextoDasTorres(
+  model: BlueprintModel,
+  torres: readonly TorreDosVinculos[],
+  torreDaUnidade: ReadonlyMap<string, string>,
+): ContextoDasTorres {
+  const situacoes = situacoesDosPavimentos([...torres]);
+  const escolhida = new Map<string, string>();
+  for (const t of torres) for (const uid of t.ambientes) escolhida.set(uid, t.torreId);
+  const nivelPorUid = new Map(model.levels.map((l) => [l.uid, l]));
+  const porPavimento = new Map<string, TorresDoPavimento | null>();
+  const daUnidade = (chave: string) => torreDaUnidade.get(chave) ?? null;
+  return {
+    situacaoDoPavimento: (uid) => situacaoDoPavimento(situacoes, uid),
+    torreDaUnidade: daUnidade,
+    torresDoPavimento: (uid) => {
+      if (torres.length === 0) return null;
+      if (!porPavimento.has(uid)) {
+        const l = nivelPorUid.get(uid);
+        porPavimento.set(uid, l ? torresDoPavimentoDoModelo(model, l.id, daUnidade, (e) => escolhida.get(e) ?? null) : null);
+      }
+      return porPavimento.get(uid) ?? null;
+    },
+  };
+}
+
+/** A torre de cada ambiente do modelo, em todos os pavimentos (Vista › Colorir ambientes por › Torre). */
+export function torreDeCadaAmbiente(model: BlueprintModel, ctx: ContextoDasTorres): Map<ObjectId, TorreDaPeca> {
+  const out = new Map<ObjectId, TorreDaPeca>();
+  for (const l of model.levels) {
+    const unidades = unidadesDasEtiquetas(model, l.id);
+    for (const s of model.spaces) {
+      if (s.levelId !== l.id) continue;
+      const unidade = s.labelUid ? (unidades.get(s.labelUid) ?? null) : null;
+      out.set(s.id, torreDaPeca({ levelUid: l.uid, unidade, spaceId: s.id }, ctx));
+    }
+  }
+  return out;
 }

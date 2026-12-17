@@ -60,6 +60,8 @@ export const ITENS_DE_LANCAMENTO: readonly DefinicaoDePreferencia[] = [
   // só o trecho do vão (as pontas ficam). Seção "Desenho" das Preferências; lido em `planoDeExcluirVaos`.
   // 15/12/2026, o usuário inverteu o padrão: *"Manter as pontas, mas inserir em preferências as duas opções para o
   // usuário decidir"* (um trecho de parede de 40 cm da Torre B sumiu num Juntar). Padrão = manter as pontas.
+  // 16/12/2026: *"colunete somente se houver porta, se não tem porta não criar colunete"* — ligada, fica só a ponta
+  // entre o vão e uma porta que fica (o batente dela).
   {
     item: 'pontasAoJuntar',
     chaveAntiga: 'blueprint:lancamento:pontasAoJuntar',

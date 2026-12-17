@@ -30,7 +30,7 @@ vi.mock('../../services/preferenciasService', () => ({
 import SecaoDesenhoDaPlanta from '../../components/preferencias/SecaoDesenhoDaPlanta';
 import { useStore } from '../../store/useStore';
 
-const MANTER = 'Manter as pontas de parede: sai só o trecho do vão';
+const MANTER = 'Manter a ponta de parede junto de porta (batente); sem porta, não fica ponta';
 const INTEIRA = 'Tirar a parede inteira entre os dois ambientes';
 const opcao = (nome: string) => screen.getByRole('radio', { name: nome }) as HTMLInputElement;
 

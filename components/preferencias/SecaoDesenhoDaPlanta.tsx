@@ -6,7 +6,7 @@ import { CATALOGO_DE_LANCAMENTO } from '../../utils/preferencias/catalogoLancame
 
 /** As duas opções do "Juntar os ambientes" (valor gravado: manter as pontas = true). */
 const OPCOES: readonly { valor: boolean; rotulo: string }[] = [
-  { valor: true, rotulo: 'Manter as pontas de parede: sai só o trecho do vão' },
+  { valor: true, rotulo: 'Manter a ponta de parede junto de porta (batente); sem porta, não fica ponta' },
   { valor: false, rotulo: 'Tirar a parede inteira entre os dois ambientes' },
 ];
 

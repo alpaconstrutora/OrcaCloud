@@ -7,8 +7,8 @@
  * - **SEPARADOR** — tirar o trecho de parede do vão (`DeleteWallStretch`, o mesmo comando do Unir) e traçar um
  *   separador `DIVISA` no eixo dele: os cômodos seguem dois, sem material entre eles.
  * - **JUNTAR** — tirar a parede do lado comum dos dois cômodos (`trechoSemPontas`): eles viram um, com a regra de
- *   nomes do Unir (`planoComNomesJuntados`: fica a etiqueta do maior). Com a preferência `pontasAoJuntar` ligada, só o
- *   trecho do vão, e as pontas ficam (eram os "colunetes" do pedido de 07/12/2026).
+ *   nomes do Unir (`planoComNomesJuntados`: fica a etiqueta do maior). Com a preferência `pontasAoJuntar` ligada, fica
+ *   só a ponta junto de PORTA (o batente dela); sem porta, nenhum colunete (16/12/2026).
  *
  * Só o vão livre pergunta; porta, janela e correr saem sempre fechando com parede — e ANTES do trecho, porque o
  * `DeleteWallStretch` troca o id da parede. UM `DeleteWallStretch` por parede, com todos os trechos dela, pelo mesmo
@@ -61,20 +61,47 @@ function ambientesDosLados(model: BlueprintModel, w: Wall, o: Opening): [Space |
  * numa abertura que FICA na parede (a porta segura o pedaço dela) e no fim do lado comum (dali em diante a parede
  * separa outro vizinho).
  */
-function trechoSemPontas(model: BlueprintModel, w: Wall, o: Opening, saem: ReadonlySet<ObjectId>): { deMm: number; ateMm: number } {
+function trechoSemPontas(
+  model: BlueprintModel,
+  w: Wall,
+  o: Opening,
+  saem: ReadonlySet<ObjectId>,
+  pontaSoJuntoDePorta = false,
+): { deMm: number; ateMm: number } {
   const vao = { deMm: o.offsetMm, ateMm: o.offsetMm + o.widthMm };
   const [x, y] = ambientesDosLados(model, w, o);
   if (!x || !y || x.id === y.id) return vao;
   const lado = ladoComumNaParede(w, x, y).find(([de, ate]) => de <= vao.deMm + 1 && ate >= vao.ateMm - 1);
   if (!lado) return vao;
   let [de, ate] = lado;
+  // A abertura que FICA mais perto do vão, de cada lado.
+  let antes: Opening | null = null;
+  let depois: Opening | null = null;
   for (const f of model.openings) {
     if (f.wallId !== w.id || saem.has(f.id)) continue;
-    if (f.offsetMm + f.widthMm <= vao.deMm + 0.5) de = Math.max(de, f.offsetMm + f.widthMm);
-    else if (f.offsetMm >= vao.ateMm - 0.5) ate = Math.min(ate, f.offsetMm);
+    if (f.offsetMm + f.widthMm <= vao.deMm + 0.5) {
+      if (f.offsetMm + f.widthMm > de) {
+        de = f.offsetMm + f.widthMm;
+        antes = f;
+      }
+    } else if (f.offsetMm >= vao.ateMm - 0.5) {
+      if (f.offsetMm < ate) {
+        ate = f.offsetMm;
+        depois = f;
+      }
+    }
+  }
+  // MANTER AS PONTAS = só junto de PORTA (16/12/2026: "colunete somente se houver porta, se não tem porta não criar
+  // colunete"): o pedaço entre o vão e uma porta que fica é o batente dela e fica; o do lado sem porta sai.
+  if (pontaSoJuntoDePorta) {
+    if (antes && ehPorta(antes)) de = vao.deMm;
+    if (depois && ehPorta(depois)) ate = vao.ateMm;
   }
   return { deMm: Math.min(vao.deMm, mm(de)), ateMm: Math.max(vao.ateMm, mm(ate)) };
 }
+
+/** Porta de abrir ou de correr — a abertura que pede batente (colunete) ao lado. */
+const ehPorta = (f: Opening) => f.kind === 'door' || f.kind === 'sliding';
 
 /** Um `DeleteWallStretch` por parede (o comando troca o id dela), com os trechos em ordem e os que se tocam juntos. */
 function trechosPorParede(lista: { wallId: ObjectId; deMm: number; ateMm: number }[]): Command[] {
@@ -94,7 +121,8 @@ function trechosPorParede(lista: { wallId: ObjectId; deMm: number; ateMm: number
 export interface OpcoesDeExcluirVaos {
   /**
    * Preferência "Juntar ambientes: manter as pontas de parede" (`planta.lancamento.pontasAoJuntar`; no app o padrão é LIGADA desde 15/12/2026 — quem chama passa o valor):
-   * ligada, o Juntar tira só o trecho do vão, como até 07/12/2026.
+   * ligada, fica só a ponta entre o vão e uma porta que fica (16/12/2026: "colunete somente se houver porta"); o lado
+   * sem porta sai até o fim do lado comum, como com ela desligada.
    */
   manterPontas?: boolean;
 }
@@ -115,15 +143,13 @@ export function planoDeExcluirVaos(
   const paredeDe = (o: Opening) => model.walls.find((w) => w.id === o.wallId);
   const doVao = vaos.map((o) => ({ wallId: o.wallId, deMm: o.offsetMm, ateMm: o.offsetMm + o.widthMm }));
   const gesto = [...fecharOutras, ...trechosPorParede(doVao)];
-  const gestoDoJuntar = manterPontas
-    ? gesto
-    : [
-        ...fecharOutras,
-        ...trechosPorParede(vaos.flatMap((o) => {
-          const w = paredeDe(o);
-          return w ? [{ wallId: o.wallId, ...trechoSemPontas(model, w, o, ids) }] : [];
-        })),
-      ];
+  const gestoDoJuntar = [
+    ...fecharOutras,
+    ...trechosPorParede(vaos.flatMap((o) => {
+      const w = paredeDe(o);
+      return w ? [{ wallId: o.wallId, ...trechoSemPontas(model, w, o, ids, manterPontas) }] : [];
+    })),
+  ];
 
   const curva = vaos.some((o) => paredeDe(o)?.arco);
 

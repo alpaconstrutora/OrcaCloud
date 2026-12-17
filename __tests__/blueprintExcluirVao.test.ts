@@ -91,7 +91,8 @@ describe('excluir vão livre', () => {
     const m = applyBatch(m0, [vao(meio, 200), vao(meio, 1800)]).model;
     const ids = m.openings.map((o) => o.id);
     const plano = planoDeExcluirVaos(m, ids, { manterPontas: true });
-    expect(comandos(plano.JUNTAR)[0]).toEqual({ type: 'DeleteWallStretch', wallId: meio, trechos: [{ deMm: 200, ateMm: 1100 }, { deMm: 1800, ateMm: 2700 }] });
+    // Sem porta na parede, nenhuma ponta fica (16/12/2026: "se não tem porta não criar colunete").
+    expect(comandos(plano.JUNTAR)[0]).toEqual({ type: 'DeleteWallStretch', wallId: meio, trechos: [{ deMm: 0, ateMm: 3000 }] });
     expect(applyBatch(m, comandos(plano.SEPARADOR)).model.spaces).toHaveLength(2);
   });
 
@@ -100,9 +101,10 @@ describe('excluir vão livre', () => {
     const m = applyBatch(m0, [vao(meio, 200), vao(meio, 1800, 'door')]).model;
     const [vl, pt] = m.openings;
     const lote = comandos(planoDeExcluirVaos(m, [vl.id, pt.id], { manterPontas: true }).JUNTAR);
+    // A porta também sai: não segura colunete nenhum.
     expect(lote).toEqual([
       { type: 'DeleteOpening', openingId: pt.id },
-      { type: 'DeleteWallStretch', wallId: meio, trechos: [{ deMm: 200, ateMm: 1100 }] },
+      { type: 'DeleteWallStretch', wallId: meio, trechos: [{ deMm: 0, ateMm: 3000 }] },
     ]);
     expect(applyBatch(m, lote).model.openings).toHaveLength(0);
   });
@@ -122,12 +124,28 @@ describe('excluir vão livre', () => {
     expect(depois.spaces).toHaveLength(1);
   });
 
-  it('juntar com a preferência de manter as pontas: só o trecho do vão sai, as duas pontas ficam', () => {
+  it('juntar mantendo as pontas, SEM porta na parede: nenhum colunete — sai o lado comum inteiro (16/12/2026)', () => {
+    // Pedido: "colunete somente se houver porta, se não tem porta não criar colunete".
     const { m: m0, meio } = cena();
     const m = applyCommand(m0, vao(meio, 1000)).model;
     const depois = applyBatch(m, comandos(planoDeExcluirVaos(m, [m.openings[0].id], { manterPontas: true }).JUNTAR)).model;
-    expect(paredesNoMeio(depois).map((w) => [w.a.y, w.b.y])).toEqual([[0, 1000], [1900, 3000]]);
+    expect(paredesNoMeio(depois)).toHaveLength(0);
     expect(depois.spaces).toHaveLength(1);
+  });
+
+  it('juntar mantendo as pontas, COM porta que fica: o colunete fica só do lado da porta (o batente dela)', () => {
+    const { m: m0, meio } = cena();
+    const m = applyBatch(m0, [vao(meio, 300), vao(meio, 1800, 'door')]).model;
+    const [vl, pt] = m.openings;
+    const lote = comandos(planoDeExcluirVaos(m, [vl.id], { manterPontas: true }).JUNTAR);
+    // Lado de baixo (0..300) sem porta: sai. Lado de cima (1200..1800, até a porta): fica.
+    expect(lote).toEqual([{ type: 'DeleteWallStretch', wallId: meio, trechos: [{ deMm: 0, ateMm: 1200 }] }]);
+    const depois = applyBatch(m, lote).model;
+    expect(depois.openings.map((o) => o.id)).toEqual([pt.id]);
+    expect(paredesNoMeio(depois).map((w) => [w.a.y, w.b.y])).toEqual([[1200, 3000]]);
+    // Porta de correr também é porta.
+    const mc = applyBatch(m0, [vao(meio, 300), { ...vao(meio, 1800), kind: 'sliding' } as Command]).model;
+    expect(comandos(planoDeExcluirVaos(mc, [mc.openings[0].id], { manterPontas: true }).JUNTAR)).toEqual([{ type: 'DeleteWallStretch', wallId: meio, trechos: [{ deMm: 0, ateMm: 1200 }] }]);
   });
 
   it('juntar (padrão): uma porta que fica na mesma parede segura a parede dela — o corte para na porta', () => {
@@ -170,7 +188,7 @@ describe('excluir vão livre', () => {
 
   // Ponto 1 de 07/12/2026: *"ao excluir um vão livre e escolher juntar ambientes, a ferramenta em vez de concluir volta
   // a sugerir criação de porta, vão livre etc."* — a sugestão de vãos entre pontas soltas via as duas pontas que sobravam.
-  it('juntar (padrão) não deixa pontas soltas — a sugestão de "vão entre pontas" não aparece; mantendo as pontas, aparece', () => {
+  it('juntar não deixa pontas soltas sem porta — a sugestão de "vão entre pontas" não aparece em nenhum dos dois modos', () => {
     const { m: m0, meio } = cena();
     const m = applyCommand(m0, vao(meio, 1000)).model;
     const sugeridos = (pontas: boolean) => {
@@ -179,6 +197,6 @@ describe('excluir vão livre', () => {
       return vaosEntrePontas(soltas, depois.walls);
     };
     expect(sugeridos(false)).toHaveLength(0);
-    expect(sugeridos(true)).toHaveLength(1);
+    expect(sugeridos(true)).toHaveLength(0);
   });
 });

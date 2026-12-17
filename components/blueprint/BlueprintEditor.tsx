@@ -9420,7 +9420,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const doJuntar =
       'motivo' in juntar || juntar.juntados.length === 0
         ? pontasAoJuntar === true
-          ? 'O trecho de parede do vão sai e os ambientes dos dois lados viram um só; as pontas de parede ficam.'
+          ? 'A parede entre os dois ambientes sai e eles viram um só; fica só a ponta junto de porta (o batente dela).'
           : 'A parede entre os dois ambientes sai inteira e eles viram um só.'
         : juntar.juntados.map((j) => `${j.nomes.join(' + ')} viram um ambiente só; fica o nome ${j.mantido}.`).join(' ');
     const r = await escolher<SaidaDoVao>({

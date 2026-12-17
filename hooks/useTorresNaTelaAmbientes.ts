@@ -3,8 +3,9 @@ import type { BlueprintModel } from '../utils/blueprintKernel';
 import { situacaoDoPavimento, type SituacaoDoPavimento, type TorreDosVinculos } from '../utils/blueprintAndaresNaPlanta';
 import {
   textoDaTorreDoAmbiente,
-  torresDasUnidadesDoComercial,
+  torresDasUnidadesDoEmpreendimento,
   torresDoPavimentoDoModelo,
+  torresNoPavimentoDeUmaTorre,
   type TorreDoAmbiente,
 } from '../utils/blueprintTorresDosAmbientes';
 import { unidadeNoPavimento } from '../utils/blueprintUnidadesDoPredio';
@@ -14,8 +15,9 @@ import { unidadeNoPavimento } from '../utils/blueprintUnidadesDoPredio';
  * Pedido: *"Outra maneira de também criar as torres é na tela de ambientes … Ao importar do empreendimento já vem a
  * informação da torre. E podemos também ao informar a unidade de cada ambiente, também informar a torre"*.
  *
- * A torre da unidade vem do Comercial (a ligação do "Trazer unidades"); a do ambiente comum, das vizinhas ou da escolha
- * do usuário (Editar em lote › Torre). Só com 2+ torres: com uma, tudo é dela e a tela não muda.
+ * A torre da unidade vem do Empreendimento (a ligação do "Trazer unidades") — também no pavimento ligado a uma torre só
+ * (16/12/2026: o Garden tem a 101–104 da Torre A no pavimento ligado à Torre B); a do ambiente comum, do pavimento, das
+ * vizinhas ou da escolha do usuário (Editar em lote › Torre). Só com 2+ torres: com uma, tudo é dela e a tela não muda.
  */
 
 /** O que o editor passa à tela: os vínculos das torres (`useAndaresNaPlanta`) e como gravar a escolha. */
@@ -56,7 +58,7 @@ export function useTorresNaTelaAmbientes(
   da: TorresDaTelaAmbientes | null | undefined,
 ): TorresNaTela | null {
   const lista = useMemo(() => (torresDoEmpreendimento ?? []).map((t) => ({ id: t.id, nome: t.name })), [torresDoEmpreendimento]);
-  const porUnidade = useMemo(() => torresDasUnidadesDoComercial(torresDoEmpreendimento ?? []), [torresDoEmpreendimento]);
+  const porUnidade = useMemo(() => torresDasUnidadesDoEmpreendimento(torresDoEmpreendimento ?? []), [torresDoEmpreendimento]);
   const ativo = !!da && lista.length >= 2 && levelId != null;
   const nivel = levelId ? model.levels.find((l) => l.id === levelId) : undefined;
   const situacao: SituacaoDoPavimento = da?.torres && nivel ? situacaoDoPavimento(da.situacoes, nivel.uid) : PAVIMENTO_SEM_TORRE;
@@ -66,6 +68,11 @@ export function useTorresNaTelaAmbientes(
     return m;
   }, [da?.torres]);
   const situacoes = da?.situacoes;
+  const torreDoPavimentoId = situacao.tipo === 'TORRE' ? situacao.torreId : null;
+  const daTorreDoPavimento = useMemo(
+    () => (ativo && levelId && torreDoPavimentoId ? torresNoPavimentoDeUmaTorre(model, levelId, torreDoPavimentoId, (c) => porUnidade.get(c) ?? null) : null),
+    [ativo, model, levelId, torreDoPavimentoId, porUnidade],
+  );
   const doPavimento = useMemo(() => {
     if (!ativo || !levelId || situacao.tipo === 'TORRE') return null;
     // A prumada também lê os pavimentos de uma torre só (o vínculo com os andares diz a torre deles).
@@ -82,7 +89,9 @@ export function useTorresNaTelaAmbientes(
     if (!ativo || !da || !levelId) return null;
     const nomeDe = (id: string) => lista.find((t) => t.id === id)?.nome ?? 'Torre';
     const torreDe = (spaceId: string): TorreDoAmbiente =>
-      situacao.tipo === 'TORRE' ? { partes: [{ torreId: situacao.torreId, fracao: 1 }], motivo: 'UNIDADE' } : (doPavimento?.ambientes.get(spaceId) ?? SEM);
+      situacao.tipo === 'TORRE'
+        ? (daTorreDoPavimento?.get(spaceId) ?? { partes: [{ torreId: situacao.torreId, fracao: 1 }], motivo: 'UNIDADE' })
+        : (doPavimento?.ambientes.get(spaceId) ?? SEM);
     const opcoes = situacao.tipo === 'COMPARTILHADO' ? situacao.torres.map((t) => ({ id: t.torreId, nome: t.torre })) : lista;
     const etiquetaDe = (spaceId: string) => model.spaces.find((s) => s.id === spaceId)?.labelUid ?? null;
     return {
@@ -92,20 +101,21 @@ export function useTorresNaTelaAmbientes(
       torreDe,
       textoDe: (spaceId) => textoDaTorreDoAmbiente(torreDe(spaceId), nomeDe),
       torreDaUnidade: (unidadeId) => {
-        if (situacao.tipo === 'TORRE') return situacao.torre;
+        // A ligação da unidade no Empreendimento vale antes da torre do pavimento.
         const chave = unidadeNoPavimento(model, unidadeId, levelId)?.chave;
         const t = chave ? porUnidade.get(chave) : undefined;
-        return t ? nomeDe(t) : null;
+        if (t) return nomeDe(t);
+        return situacao.tipo === 'TORRE' ? situacao.torre : null;
       },
       etiquetaDe,
       motivoSemEscolher: (ambientes) => {
         if (da.bloqueio) return da.bloqueio;
         if (!da.torres) return da.erro ? `Não deu para ler as torres do Empreendimento: ${da.erro}` : 'Carregando as torres do Empreendimento…';
         if (situacao.tipo === 'TORRE') return `Este pavimento é só da ${situacao.torre}: os ambientes dele já são dessa torre`;
-        if (ambientes.some((a) => a.unidadeId)) return 'A torre de ambiente de unidade vem da unidade (a ligação com o Comercial, em "Trazer unidades do Empreendimento") — marque só ambientes sem unidade';
+        if (ambientes.some((a) => a.unidadeId)) return 'A torre de ambiente de unidade vem da unidade (a ligação com o Empreendimento, em "Trazer unidades do Empreendimento") — marque só ambientes sem unidade';
         if (ambientes.some((a) => !etiquetaDe(a.id))) return 'Dê um nome ou uso aos ambientes antes: é pela etiqueta deles que a torre fica guardada';
         return null;
       },
     };
-  }, [ativo, da, levelId, lista, situacao, doPavimento, model, porUnidade]);
+  }, [ativo, da, levelId, lista, situacao, doPavimento, daTorreDoPavimento, model, porUnidade]);
 }

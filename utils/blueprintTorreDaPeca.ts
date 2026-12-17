@@ -11,8 +11,10 @@
  * peças na torre errada; segue servindo só ao Espelho 3D.
  *
  * Ordem — a primeira que responde vale:
- *   1. PAVIMENTO  o pavimento é de uma torre só (`andares_na_planta`);
- *   2. UNIDADE    a peça está numa unidade ligada ao Comercial (`blueprint_unidade_chave` → torre);
+ *   1. UNIDADE    a peça está numa unidade ligada ao Empreendimento (`blueprint_unidade_chave` → torre) — antes do
+ *                 pavimento desde 16/12/2026 (Garden: pavimento ligado só à Torre B com a 101–104 da Torre A;
+ *                 pedido: "A fonte deve ser empreendimento");
+ *   2. PAVIMENTO  o pavimento é de uma torre só (`andares_na_planta`);
  *   3. AMBIENTE   a peça está num ambiente: a torre dele (escolhida, pelas vizinhas, ou dividida);
  *   4. PAREDE     a peça é (ou está numa) parede: a torre dos ambientes dos dois lados — entre torres, a DIVISA;
  *   5. SEM_TORRE  nada disso: o levantamento a mostra como "Sem torre".
@@ -25,7 +27,7 @@ import type { MotivoDaParede, MotivoDoAmbiente, ParteDaTorre, TorresDoPavimento 
 export interface ContextoDasTorres {
   /** De qual torre é o pavimento (uid). */
   situacaoDoPavimento: (levelUid: string) => SituacaoDoPavimento;
-  /** A torre da unidade do prédio (chave de `unidadesDoPredio`), pela ligação com o Comercial; null = não ligada. */
+  /** A torre da unidade do prédio (chave de `unidadesDoPredio`), pela ligação com o Empreendimento; null = não ligada. */
   torreDaUnidade: (chaveDaUnidade: string) => string | null;
   /** As torres dos ambientes e paredes do pavimento (uid); null = pavimento sem ambientes. */
   torresDoPavimento: (levelUid: string) => TorresDoPavimento | null;
@@ -52,13 +54,13 @@ export interface TorreDaPeca {
 const SEM: TorreDaPeca = { partes: [], motivo: 'SEM_TORRE' };
 
 export function torreDaPeca(peca: PecaParaTorre, ctx: ContextoDasTorres): TorreDaPeca {
-  const sit = ctx.situacaoDoPavimento(peca.levelUid);
-  // 1. Pavimento de uma torre só.
-  if (sit.tipo === 'TORRE') return { partes: [{ torreId: sit.torreId, fracao: 1 }], motivo: 'PAVIMENTO' };
-
-  // 2. A unidade ligada ao Comercial.
+  // 1. A unidade ligada ao Empreendimento.
   const daUnidade = peca.unidade ? ctx.torreDaUnidade(peca.unidade) : null;
   if (daUnidade) return { partes: [{ torreId: daUnidade, fracao: 1 }], motivo: 'UNIDADE' };
+
+  // 2. Pavimento de uma torre só.
+  const sit = ctx.situacaoDoPavimento(peca.levelUid);
+  if (sit.tipo === 'TORRE') return { partes: [{ torreId: sit.torreId, fracao: 1 }], motivo: 'PAVIMENTO' };
 
   const doPavimento = ctx.torresDoPavimento(peca.levelUid);
   // 3. O ambiente.

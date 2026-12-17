@@ -1673,7 +1673,7 @@ function EdicaoEmLote({
     setTorre(NAO_ALTERAR);
   }, [aberto]);
   // Pôr numa unidade agora: a torre passa a ser a dela.
-  const motivoDaTorre = unidade !== NAO_ALTERAR && unidade !== '' ? 'Com unidade, a torre vem da unidade (a ligação com o Comercial)' : (torreDoLote?.motivo ?? null);
+  const motivoDaTorre = unidade !== NAO_ALTERAR && unidade !== '' ? 'Com unidade, a torre vem da unidade (a ligação com o Empreendimento)' : (torreDoLote?.motivo ?? null);
   useEffect(() => {
     if (motivoDaTorre) setTorre(NAO_ALTERAR);
   }, [motivoDaTorre]);

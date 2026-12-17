@@ -296,6 +296,14 @@ interface Plano {
  * da laje e a laje a altura da parede. Repete até nada mais unir (a ordem em
  * que as faces chegam não pode mudar o resultado).
  */
+/**
+ * FOLGA NOS LIMITES (17/12/2026): medida que bate EXATAMENTE num limite — pilar de 200 × 400 contra "comprimento ≥ 2×
+ * espessura", plano a 50,000 mm de outro contra "painel fino < 50 mm", faces de dois andares que se TOCAM em z = 3,00 m
+ * — não pode entrar ou sair conforme um ruído de 0,001 mm na leitura (no BERNARDINO real, mudava paredes). Vale o
+ * valor nominal: o que está exatamente no limite fica do lado de antes.
+ */
+const FOLGA_MM = 0.5;
+
 function unirTrechos(itens: { t0: number; t1: number; z0: number; z1: number; origem: string | null }[], emendaMm = 20): Plano['trechos'] {
   let trechos: Plano['trechos'] = itens.map((it) => ({ t0: it.t0, t1: it.t1, z0: it.z0, z1: it.z1, origens: new Map(it.origem ? [[it.origem, it.t1 - it.t0]] : []) }));
   let mudou = true;
@@ -303,7 +311,7 @@ function unirTrechos(itens: { t0: number; t1: number; z0: number; z1: number; or
     mudou = false;
     const saida: Plano['trechos'] = [];
     for (const t of trechos.sort((x, y) => x.t0 - y.t0)) {
-      const alvo = saida.find((u) => t.t0 <= u.t1 + emendaMm && t.t1 >= u.t0 - emendaMm && Math.min(t.z1, u.z1) - Math.max(t.z0, u.z0) > 0);
+      const alvo = saida.find((u) => t.t0 <= u.t1 + emendaMm + FOLGA_MM && t.t1 >= u.t0 - emendaMm - FOLGA_MM && Math.min(t.z1, u.z1) - Math.max(t.z0, u.z0) > FOLGA_MM);
       if (alvo) {
         alvo.t0 = Math.min(alvo.t0, t.t0);
         alvo.t1 = Math.max(alvo.t1, t.t1);
@@ -318,41 +326,100 @@ function unirTrechos(itens: { t0: number; t1: number; z0: number; z1: number; or
   return trechos.sort((x, y) => x.t0 - y.t0);
 }
 
-/** Agrupa as faces verticais por plano (0,5° / 5 mm). */
+/**
+ * Agrupa as faces verticais por plano: mesma DIREÇÃO (a até 0,5°) e mesmo AFASTAMENTO (a até 5 mm).
+ *
+ * ⚠️ ESTÁVEL A RUÍDO (17/12/2026). Antes, cada triângulo ia para uma caixinha fixa de 0,5° × 5 mm, com o afastamento
+ * calculado pela normal DELE. Longe da origem o afastamento d = n·p amplifica o erro da normal (a 150 m, 0,00001 rad
+ * = 1,5 mm), e o mesmo plano físico se espalhava por caixinhas vizinhas: no BERNARDINO real, mudar os vértices em
+ * 0,001 mm levava as paredes de 79 a 16–33; a mesma geometria lida por dois caminhos (COLLADA × cena instanciada do
+ * OpenSKP, diferença < 1 mm) dava 79 × 83. Agora:
+ *   1. direção: as normais em ordem de ângulo; um grupo novo começa num salto > 0,1° ou quando o grupo passaria de
+ *      0,5°. As pontas (−90° e +90°) são a mesma direção: se encostam, viram um grupo só (normal virada).
+ *   2. a normal do grupo é a média das normais, pesada pela área;
+ *   3. afastamento: com a normal DO GRUPO, cada face em ordem de d; um plano novo começa num salto > 0,5 mm (o que
+ *      separa duas faces de um painel fino, ver `paredesDosPlanos`) ou quando o plano passaria de 5 mm.
+ * A ordem dos planos é a da primeira face de cada um no arquivo (como antes: decide empates no pareamento).
+ */
 export function planosVerticais(triangulos: readonly TrianguloNoMundo[]): { planos: Plano[]; verticais: number } {
-  const grupos = new Map<string, { nx: number; ny: number; d: number; itens: { t0: number; t1: number; z0: number; z1: number; origem: string | null }[] }>();
-  let verticais = 0;
-  for (const t of triangulos) {
+  type Face = { i: number; t: TrianguloNoMundo; nx: number; ny: number; ang: number; area: number };
+  const faces: Face[] = [];
+  triangulos.forEach((t, i) => {
     const [a, b, c] = t.p;
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz;
     const nz = ux * vy - uy * vx;
     const comp = Math.hypot(nx, ny, nz);
-    if (comp < 1e-6) continue;
-    if (Math.abs(nz) / comp > 0.05) continue; // não vertical
-    verticais++;
+    if (comp < 1e-6) return;
+    if (Math.abs(nz) / comp > 0.05) return; // não vertical
     const h = Math.hypot(nx, ny);
     nx /= h;
     ny /= h;
-    if (nx < 0 || (Math.abs(nx) < 1e-9 && ny < 0)) {
+    if (nx < 0 || (nx === 0 && ny < 0)) {
       nx = -nx;
       ny = -ny;
     }
-    if (Math.abs(nx) < 1e-9) nx = 0;
-    const d = (nx * (a[0] + b[0] + c[0]) + ny * (a[1] + b[1] + c[1])) / 3;
-    const ang = Math.round((Math.atan2(ny, nx) * 180) / Math.PI / 0.5);
-    const chave = `${ang}|${Math.round(d / 5)}`;
-    const ts = [a, b, c].map((p) => -ny * p[0] + nx * p[1]);
-    const zs = [a[2], b[2], c[2]];
-    const item = { t0: Math.min(...ts), t1: Math.max(...ts), z0: Math.min(...zs), z1: Math.max(...zs), origem: t.origem };
-    const g = grupos.get(chave);
-    if (g) g.itens.push(item);
-    else grupos.set(chave, { nx, ny, d, itens: [item] });
+    faces.push({ i, t, nx, ny, ang: (Math.atan2(ny, nx) * 180) / Math.PI, area: comp / 2 });
+  });
+
+  // 1. Direção.
+  const SALTO_ANG = 0.1, LARGURA_ANG = 0.5;
+  faces.sort((x, y) => x.ang - y.ang || x.i - y.i);
+  const direcoes: Face[][] = [];
+  for (const f of faces) {
+    const g = direcoes[direcoes.length - 1];
+    if (g && f.ang - g[g.length - 1].ang <= SALTO_ANG && f.ang - g[0].ang <= LARGURA_ANG) g.push(f);
+    else direcoes.push([f]);
   }
-  const planos: Plano[] = [];
-  for (const g of grupos.values()) planos.push({ nx: g.nx, ny: g.ny, d: g.d, trechos: unirTrechos(g.itens), faces: g.itens.map((it) => ({ t0: it.t0, t1: it.t1, z0: it.z0, z1: it.z1 })) });
-  return { planos, verticais };
+  if (direcoes.length > 1) {
+    const primeiro = direcoes[0], ultimo = direcoes[direcoes.length - 1];
+    if (primeiro[0].ang + 180 - ultimo[ultimo.length - 1].ang <= SALTO_ANG && primeiro[primeiro.length - 1].ang + 180 - ultimo[0].ang <= LARGURA_ANG) {
+      for (const f of primeiro) ultimo.push({ ...f, nx: -f.nx, ny: -f.ny, ang: f.ang + 180 });
+      direcoes.shift();
+    }
+  }
+
+  // 2 e 3. Normal do grupo e afastamento.
+  const SALTO_D = 0.5, LARGURA_D = 5;
+  const grupos: { primeira: number; nx: number; ny: number; d: number; itens: { t0: number; t1: number; z0: number; z1: number; origem: string | null }[] }[] = [];
+  for (const g of direcoes) {
+    let sx = 0, sy = 0;
+    for (const f of g) {
+      sx += f.nx * f.area;
+      sy += f.ny * f.area;
+    }
+    const n = Math.hypot(sx, sy);
+    const nx = sx / n, ny = sy / n;
+    const comD = g.map((f) => {
+      const [a, b, c] = f.t.p;
+      return { f, d: (nx * (a[0] + b[0] + c[0]) + ny * (a[1] + b[1] + c[1])) / 3 };
+    });
+    comD.sort((x, y) => x.d - y.d || x.f.i - y.f.i);
+    let atual: typeof comD = [];
+    const fechar = () => {
+      if (!atual.length) return;
+      let area = 0, sd = 0, primeira = Infinity;
+      const itens = atual.map(({ f, d }) => {
+        area += f.area;
+        sd += d * f.area;
+        primeira = Math.min(primeira, f.i);
+        const ts = f.t.p.map((p) => -ny * p[0] + nx * p[1]);
+        const zs = f.t.p.map((p) => p[2]);
+        return { t0: Math.min(...ts), t1: Math.max(...ts), z0: Math.min(...zs), z1: Math.max(...zs), origem: f.t.origem };
+      });
+      grupos.push({ primeira, nx, ny, d: sd / area, itens });
+      atual = [];
+    };
+    for (const x of comD) {
+      if (atual.length && (x.d - atual[atual.length - 1].d > SALTO_D || x.d - atual[0].d > LARGURA_D)) fechar();
+      atual.push(x);
+    }
+    fechar();
+  }
+  grupos.sort((x, y) => x.primeira - y.primeira);
+  const planos: Plano[] = grupos.map((g) => ({ nx: g.nx, ny: g.ny, d: g.d, trechos: unirTrechos(g.itens), faces: g.itens.map((it) => ({ t0: it.t0, t1: it.t1, z0: it.z0, z1: it.z1 })) }));
+  return { planos, verticais: faces.length };
 }
 
 /**
@@ -420,11 +487,11 @@ export function paredesDosPlanos(planos: readonly Plano[], o: OpcoesDeReconhecim
   const vizinhos = indiceDosPlanos(planos);
   const finos = new Set<Plano>();
   for (const A of planos) {
-    if (vizinhos(A, o.espessuraMinMm).some((B) => B !== A && paralelos(A, B) && Math.abs(B.d - A.d) > 0.5 && Math.abs(B.d - A.d) < o.espessuraMinMm && sobrepoe(A, B))) finos.add(A);
+    if (vizinhos(A, o.espessuraMinMm).some((B) => B !== A && paralelos(A, B) && Math.abs(B.d - A.d) > 0.5 && Math.abs(B.d - A.d) < o.espessuraMinMm - FOLGA_MM && sobrepoe(A, B))) finos.add(A);
   }
   for (const A of planos) {
     if (finos.has(A)) continue;
-    const candidatos = vizinhos(A, o.espessuraMaxMm).filter((B) => B !== A && !finos.has(B) && paralelos(A, B) && Math.abs(B.d - A.d) >= o.espessuraMinMm && Math.abs(B.d - A.d) <= o.espessuraMaxMm);
+    const candidatos = vizinhos(A, o.espessuraMaxMm + FOLGA_MM).filter((B) => B !== A && !finos.has(B) && paralelos(A, B) && Math.abs(B.d - A.d) >= o.espessuraMinMm - FOLGA_MM && Math.abs(B.d - A.d) <= o.espessuraMaxMm + FOLGA_MM);
     for (const lado of [1, -1] as const) {
       for (const tr of A.trechos) {
         let melhor: { B: Plano; tb: Plano['trechos'][number]; t0: number; t1: number; z0: number; z1: number; dist: number; cobertura: number } | null = null;
@@ -439,7 +506,7 @@ export function paredesDosPlanos(planos: readonly Plano[], o: OpcoesDeReconhecim
             // A faixa de Z COMUM às duas faces: a borda da laje (2,80–2,92 m) sobre a face da parede (0–2,80 m) não é parede.
             const z0 = Math.max(tr.z0, tb.z0);
             const z1 = Math.min(tr.z1, tb.z1);
-            if (z1 - z0 < o.alturaMinMm) {
+            if (z1 - z0 < o.alturaMinMm - FOLGA_MM) {
               viuBaixo = true;
               continue;
             }
@@ -457,7 +524,7 @@ export function paredesDosPlanos(planos: readonly Plano[], o: OpcoesDeReconhecim
         const espessura = Math.abs(melhor.dist);
         const comprimento = melhor.t1 - melhor.t0;
         const { z0, z1 } = melhor;
-        if (comprimento < o.comprimentoMinMm || comprimento < 2 * espessura) {
+        if (comprimento < o.comprimentoMinMm - FOLGA_MM || comprimento < 2 * espessura - FOLGA_MM) {
           curtos++;
           continue;
         }

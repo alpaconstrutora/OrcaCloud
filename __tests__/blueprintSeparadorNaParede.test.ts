@@ -1,8 +1,9 @@
 /**
- * "Dividir ambiente" que não dividia (08/12/2026, print da Circulação): o ímã prende o traço na FACE da parede, mas o
- * arranjo enxerga a parede pelo EIXO — o separador de face a face ficava solto no ar e o cômodo seguia inteiro.
- * `trechosDoSeparador` leva cada ponta que cai no corpo de uma parede até o eixo dela, com a regra do guarda-corpo
- * (`trechosDoGuardaCorpo` no arranjo): traço transversal à parede prolonga reto; ponta num canto ganha uma ligação.
+ * "Dividir ambiente" que não dividia (08/12/2026, print da Circulação): o ímã prende o traço na FACE da parede, e até
+ * o kernel 0.130.0 o arranjo enxergava a parede pelo EIXO — o separador de face a face ficava solto no ar. A correção
+ * de então levava cada ponta ao eixo. Desde a F2-1 (kernel 0.131.0) o ambiente é o vazio entre os corpos e a ponta na
+ * face já divide; desde a F2-4 (17/12/2026) `trechosDoSeparador` só acerta a ponta com a FACE: apara o que entrou na
+ * parede e prolonga a que parou até 50 mm antes dela. Nenhum trecho dentro da parede, nenhuma ligação ao eixo.
  */
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command, type Point } from '../utils/blueprintKernel';
@@ -38,46 +39,38 @@ describe('trechosDoSeparador', () => {
     expect(ambientes(gravar(m, t, [{ a: { x: 2100, y: 5000 }, b: { x: 5900, y: 5000 } }]), t)).toBe(2);
   });
 
-  it('traço transversal: cada ponta na face prolonga RETO até o eixo — um trecho só, e divide', () => {
+  it('F2-4: pontas na face ficam onde o ímã as pôs — um trecho só, de face a face, e divide', () => {
     const { m, t } = emL();
     const r = trechosDoSeparador(m.walls, { x: 2100, y: 5000 }, { x: 5900, y: 5000 });
-    expect(r).toEqual([{ a: { x: 2000, y: 5000 }, b: { x: 6000, y: 5000 } }]);
+    expect(r).toEqual([{ a: { x: 2100, y: 5000 }, b: { x: 5900, y: 5000 } }]);
     expect(ambientes(gravar(m, t, r), t)).toBe(2);
   });
 
-  it('⚠️ ponta no CANTO do L (o print): ligação até o encontro dos eixos; o traço visível não sai do lugar', () => {
+  it('F2-4: ponta que parou 30 mm antes da face prolonga RETO até a face (não mais até o eixo)', () => {
     const { m, t } = emL();
-    const r = trechosDoSeparador(m.walls, { x: 2100, y: 2925 }, { x: 5900, y: 2925 });
-    // O traço do usuário fica em y = 2925 (a face); só a ponta da direita prolonga até o eixo, e a da esquerda liga
-    // no encontro dos eixos (2000, 3000) por dentro da parede.
-    expect(r).toContainEqual({ a: { x: 2100, y: 2925 }, b: { x: 6000, y: 2925 } });
-    expect(r).toContainEqual({ a: { x: 2100, y: 2925 }, b: { x: 2000, y: 3000 } });
-    expect(r).toHaveLength(2);
+    const r = trechosDoSeparador(m.walls, { x: 2130, y: 5000 }, { x: 5870, y: 5000 });
+    expect(r).toEqual([{ a: { x: 2100, y: 5000 }, b: { x: 5900, y: 5000 } }]);
     expect(ambientes(gravar(m, t, r), t)).toBe(2);
   });
 
-  it('ponta já no eixo — ou num separador no meio do cômodo — não muda', () => {
+  it('F2-4: ponta DENTRO da parede (no eixo) volta até a face — nenhum trecho dentro da parede', () => {
     const { m } = emL();
-    expect(trechosDoSeparador(m.walls, { x: 2000, y: 5000 }, { x: 6000, y: 5000 })).toEqual([{ a: { x: 2000, y: 5000 }, b: { x: 6000, y: 5000 } }]);
-    expect(trechosDoSeparador(m.walls, { x: 4000, y: 1500 }, { x: 5900, y: 1500 })).toEqual([{ a: { x: 4000, y: 1500 }, b: { x: 6000, y: 1500 } }]);
+    // Paredes de 200 em x = 2000 e x = 6000: faces em 2100 e 5900.
+    expect(trechosDoSeparador(m.walls, { x: 2000, y: 5000 }, { x: 6000, y: 5000 })).toEqual([{ a: { x: 2100, y: 5000 }, b: { x: 5900, y: 5000 } }]);
+    // A da esquerda solta no meio do cômodo fica; a da direita, no eixo, volta à face.
+    expect(trechosDoSeparador(m.walls, { x: 4000, y: 1500 }, { x: 6000, y: 1500 })).toEqual([{ a: { x: 4000, y: 1500 }, b: { x: 5900, y: 1500 } }]);
   });
 
-  it('⚠️ traço em cima de um separador SOLTO antigo (o de face a face, de antes da correção) ainda liga ao eixo', () => {
-    // Print de 08/12/2026, depois do #994: "O traço não divide o cômodo". O separador da 1ª tentativa ficou no mesmo
-    // lugar; as pontas do traço novo caíam em cima dele, contavam como "presas" e não iam até a parede.
+  it('⚠️ ponta no CANTO do L (o print): fica no canto do cômodo — sem a ligação até o encontro dos eixos de antes', () => {
     const { m, t } = emL();
-    const velho = [{ a: { x: 2100, y: 2925 }, b: { x: 5900, y: 2925 } }];
-    const comVelho = gravar(m, t, velho);
-    // Desde o kernel 0.131.0 (vazios entre os corpos) o separador antigo, de face a face, já divide sozinho.
-    expect(ambientes(comVelho, t)).toBe(2);
     const r = trechosDoSeparador(m.walls, { x: 2100, y: 2925 }, { x: 5900, y: 2925 });
-    expect(r).toContainEqual({ a: { x: 2100, y: 2925 }, b: { x: 6000, y: 2925 } });
-    expect(r).toContainEqual({ a: { x: 2100, y: 2925 }, b: { x: 2000, y: 3000 } });
-    expect(ambientes(gravar(comVelho, t, r), t)).toBe(2);
+    expect(r).toEqual([{ a: { x: 2100, y: 2925 }, b: { x: 5900, y: 2925 } }]);
+    expect(ambientes(gravar(m, t, r), t)).toBe(2);
   });
 
-  it('ponta solta no meio do cômodo (longe de parede) fica onde está', () => {
+  it('traço paralelo correndo rente à face, e ponta solta no meio do cômodo: ficam onde estão', () => {
     const { m } = emL();
-    expect(trechosDoSeparador(m.walls, { x: 3000, y: 5000 }, { x: 5900, y: 5000 })).toEqual([{ a: { x: 3000, y: 5000 }, b: { x: 6000, y: 5000 } }]);
+    expect(trechosDoSeparador(m.walls, { x: 3000, y: 5000 }, { x: 5900, y: 5000 })).toEqual([{ a: { x: 3000, y: 5000 }, b: { x: 5900, y: 5000 } }]);
+    expect(trechosDoSeparador(m.walls, { x: 2100, y: 4000 }, { x: 2100, y: 6000 })).toEqual([{ a: { x: 2100, y: 4000 }, b: { x: 2100, y: 6000 } }]);
   });
 });

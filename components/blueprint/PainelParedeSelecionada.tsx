@@ -695,10 +695,10 @@ function ComprimentoEEspessura({
       </div>
 
       {/* ESTENDER ATÉ A FACE (P2.58) — pedido do usuário.
-          ⚠️ Duas paradas, e a diferença importa: a FACE é onde a alvenaria nova
-          encosta na existente (o que se vê e o que se constrói), e o EIXO é o
-          que o arranjo precisa para fechar o ambiente. O botão principal faz o
-          que foi pedido; o atalho ao lado oferece o eixo quando ele existe. */}
+          A FACE é onde a alvenaria nova encosta na existente (o que se vê e o
+          que se constrói) e, desde o kernel 0.131.0, já fecha o ambiente. O
+          atalho "até o eixo" fica para quem quer a ponta no encontro dos eixos
+          (F2-4, 17/12/2026) — a medida pelo corpo sai igual. */}
       {onEstender && (extensoes?.length ?? 0) > 0 && (
         <div className="mt-2 space-y-1" data-testid="estender-ate-face">
           {extensoes!.map((e) => (
@@ -713,7 +713,7 @@ function ComprimentoEEspessura({
                 <button
                   type="button"
                   onClick={() => onEstender(e.end, true)}
-                  title="Vai até o EIXO da outra parede, e não até a face: é o que fecha o ambiente no arranjo"
+                  title="Vai até o EIXO da outra parede, e não até a face. A face já fecha o ambiente e a medida sai igual; use o eixo se quiser a ponta no encontro dos eixos"
                   className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50"
                   data-testid={`estender-eixo-${e.end}`}
                 >

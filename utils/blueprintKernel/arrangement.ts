@@ -1376,9 +1376,49 @@ export interface EncostoSemJuncao {
   distanciaMm: number;
 }
 
+/** Abaixo disto (mm² em planta) o reparo não muda o corpo: é arredondamento da mitra. */
+const MUDANCA_MINIMA_DO_CORPO_MM2 = 50;
+
+/**
+ * F2-4 (17/12/2026): o reparo MUDA O CORPO das paredes? Desde o kernel 0.131.0 o ambiente é o vazio entre os corpos,
+ * e a medida é pelo corpo recortado nas junções — a ponta que já está na face (ou dentro do corpo) da vizinha fecha o
+ * ambiente e mede igual à que chega ao eixo. Levá-la ao eixo não muda nada que se construa: a revisão de pontas não
+ * a aponta mais. O que muda o corpo continua apontado — o canto em L com cada ponta na face de dentro da outra deixa
+ * o quadrado do canto de fora vazio, e a fresta de 3 mm antes da face deixa o cômodo aberto.
+ *
+ * A conta: a soma das áreas em planta das peças de corpo (`pecasDasParedes`, a mesma da silhueta e do quantitativo)
+ * das paredes a até 3 m das pontas, antes e depois de mover.
+ */
+function reparoMudaOCorpo(paredes: readonly Wall[], movimentos: readonly { wallId: string; end: 'a' | 'b'; to: Point }[]): boolean {
+  const ALCANCE = 3000;
+  const pts = movimentos.flatMap((m) => {
+    const w = paredes.find((x) => x.id === m.wallId);
+    return w ? [m.to, w[m.end]] : [m.to];
+  });
+  const x0 = Math.min(...pts.map((p) => p.x)) - ALCANCE;
+  const x1 = Math.max(...pts.map((p) => p.x)) + ALCANCE;
+  const y0 = Math.min(...pts.map((p) => p.y)) - ALCANCE;
+  const y1 = Math.max(...pts.map((p) => p.y)) + ALCANCE;
+  const perto = paredes.filter(
+    (w) => Math.max(w.a.x, w.b.x) >= x0 && Math.min(w.a.x, w.b.x) <= x1 && Math.max(w.a.y, w.b.y) >= y0 && Math.min(w.a.y, w.b.y) <= y1,
+  );
+  const depois = perto.map((w) => {
+    const meus = movimentos.filter((m) => m.wallId === w.id);
+    if (meus.length === 0) return w;
+    const c: Wall = { ...w, a: { ...w.a }, b: { ...w.b } };
+    for (const m of meus) c[m.end] = { x: m.to.x, y: m.to.y };
+    return c;
+  });
+  const area = (ws: Wall[]) => pecasDasParedes(ws).reduce((t, p) => t + Math.abs(polygonArea(p.poligono)), 0);
+  return Math.abs(area(perto) - area(depois)) > MUDANCA_MINIMA_DO_CORPO_MM2;
+}
+
 /**
  * Pontas que PARECEM ligadas e não estão: morrem na FACE de outra parede, sem
  * alcançar o EIXO dela.
+ *
+ * ⚠️ F2-4 (17/12/2026): só as que MUDAM O CORPO ao ir para o eixo (`reparoMudaOCorpo`). Desde o kernel 0.131.0 a
+ * ponta na face já fecha o ambiente e mede pelo corpo — o T de face, que era todo o motivo disto, não é mais apontado.
  *
  * ─── O DEFEITO QUE ISTO RESOLVE ─────────────────────────────────────────────
  *
@@ -1461,7 +1501,7 @@ export function encostosSemJuncao(
           melhor = { wallId: w.id, end, to: pe, hostId: o.id, distanciaMm: Math.round(d) };
         }
       }
-      if (melhor) achados.push(melhor);
+      if (melhor && reparoMudaOCorpo(paredes, [melhor])) achados.push(melhor);
     }
   }
 
@@ -1548,14 +1588,17 @@ export function cantosEncostados(
 
       const canto = cantoEntreEixos(a.oposta, a.p, b.oposta, b.p);
       if (!canto) continue;
+      // F2-4: o canto que o corpo já fecha (as pontas se sobrepõem e a mitra cobre a quina) não é apontado.
+      const movimentos = [
+        { wallId: a.wallId, end: a.end, to: canto },
+        { wallId: b.wallId, end: b.end, to: canto },
+      ];
+      if (!reparoMudaOCorpo(paredes, movimentos)) continue;
 
       usada.add(ka);
       usada.add(kb);
       achados.push({
-        movimentos: [
-          { wallId: a.wallId, end: a.end, to: canto },
-          { wallId: b.wallId, end: b.end, to: canto },
-        ],
+        movimentos,
         distanciaMm: Math.round(d),
       });
     }
@@ -1601,7 +1644,10 @@ export interface PontaSoltaDoNivel {
 export interface ExtensaoAteEncontrar {
   wallId: string;
   end: 'a' | 'b';
-  /** O cruzamento com o eixo da parede alvo — para onde a ponta vai. */
+  /**
+   * Para onde a ponta vai: o cruzamento com a LINHA DE LOCALIZAÇÃO da parede alvo (F2-4) — o eixo na parede `EIXO`
+   * (a de sempre), a face escolhida na `DIREITA`/`ESQUERDA`.
+   */
   to: Point;
   alvoId: string;
   /** Quanto a ponta anda, em mm. */
@@ -1635,6 +1681,9 @@ export const MAX_EXTENSAO_MM = 1200;
  *    parede que falta desenhar — e inventá-la fecharia um ambiente que não
  *    existe, mentindo na área e no quantitativo.
  * 4. Eixos quase paralelos não se cruzam de verdade: ficam de fora.
+ * 5. F2-4 (17/12/2026): a ponta vai até a LINHA DE LOCALIZAÇÃO do alvo — eixo ou a face do `alinhamento`, como o
+ *    Revit liga pela Linha de Localização —, e só é apontada quando a extensão MUDA O CORPO (`reparoMudaOCorpo`): a
+ *    ponta que já está na face ou dentro do corpo do alvo fecha o ambiente e mede igual.
  */
 export function extensoesAteEncontrar(
   model: BlueprintModel,
@@ -1669,12 +1718,18 @@ export function extensoesAteEncontrar(
         const den = ux * oy - uy * ox;
         // TRAVA 4: quase paralelas não têm cruzamento útil.
         if (Math.abs(den) < 0.05 * Lo) continue;
-        const t = ((o.a.x - p.x) * oy - (o.a.y - p.y) * ox) / den;
+        // A linha de localização do alvo: o eixo, ou a face do lado escolhido (normal de `deslocamentoParaManterFace`).
+        const lado = o.alinhamento ?? 'EIXO';
+        const meiaO = lado === 'EIXO' ? 0 : o.thicknessMm / 2;
+        const nx = lado === 'DIREITA' ? oy / Lo : -oy / Lo;
+        const ny = lado === 'DIREITA' ? -ox / Lo : ox / Lo;
+        const la = { x: o.a.x + nx * meiaO, y: o.a.y + ny * meiaO };
+        const t = ((la.x - p.x) * oy - (la.y - p.y) * ox) / den;
         // TRAVA 1 e 3: só para frente, e não mais que o teto.
         if (t <= 0 || t > maxMm) continue;
         const ponto = { x: p.x + ux * t, y: p.y + uy * t };
         // TRAVA 2: o encontro cai no corpo do alvo.
-        const u = ((ponto.x - o.a.x) * ox + (ponto.y - o.a.y) * oy) / (Lo * Lo);
+        const u = ((ponto.x - la.x) * ox + (ponto.y - la.y) * oy) / (Lo * Lo);
         const folga = o.thicknessMm / 2 / Lo;
         if (u < -folga || u > 1 + folga) continue;
         const distanciaMm = Math.round(t);
@@ -1682,7 +1737,7 @@ export function extensoesAteEncontrar(
           melhor = { wallId: w.id, end, to: { x: Math.round(ponto.x), y: Math.round(ponto.y) }, alvoId: o.id, distanciaMm };
         }
       }
-      if (melhor) achados.push(melhor);
+      if (melhor && reparoMudaOCorpo(paredes, [melhor])) achados.push(melhor);
     }
   }
   return achados;

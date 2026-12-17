@@ -7894,9 +7894,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     if (comandos.length === 0) return;
     editor.runBatch(comandos);
     setAvisoConexaoT(
-      `${comandos.length} ponta(s) encostavam noutra parede sem alcançar o eixo dela — o desenho parecia ` +
-        'ligado, o modelo não estava, e por isso os ambientes não fechavam. Foram encostadas. ' +
-        'Desfazer reverte tudo de uma vez.',
+      // F2-4 (17/12/2026): ponta na face já fecha o ambiente e não é mais apontada; sobra o encosto que muda o
+      // corpo — a quina que ficava sem parede.
+      `${comandos.length} ponta(s) encostavam noutra parede sem fechar o canto — a quina ficava sem parede. ` +
+        'Foram levadas ao encontro. Desfazer reverte tudo de uma vez.',
     );
     // `editor` muda a cada render; incluí-lo faria o efeito disparar de novo logo
     // depois de mexer no modelo. A trava real é `conexaoTFeitaEm`, e a identidade

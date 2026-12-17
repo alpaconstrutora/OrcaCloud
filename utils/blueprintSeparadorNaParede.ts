@@ -1,20 +1,16 @@
 /**
- * O SEPARADOR QUE ENCOSTA NA PAREDE PELA FACE (08/12/2026, "Dividir ambiente" que não dividia).
+ * O SEPARADOR QUE ENCOSTA NA PAREDE PELA FACE (08/12/2026, "Dividir ambiente" que não dividia; F2-4, 17/12/2026).
  *
- * O ímã prende o traço na FACE da parede — é a linha que se vê. Mas o arranjo, que monta os ambientes, enxerga a
- * parede pelo EIXO: o separador de face a face fica meia espessura antes dele, solto no ar, e o cômodo segue inteiro.
- * O usuário via a linha tracejada no meio da Circulação e "não sei o que a ferramenta dividir fez".
+ * Desde o kernel 0.131.0 o ambiente é o VAZIO entre os corpos das paredes, e o separador cuja ponta encosta na FACE
+ * já divide o cômodo — não precisa mais ir até o eixo (até a F2-4 a ponta era levada ao eixo, com uma ligação por
+ * dentro da parede no canto). Aqui só se acerta a ponta com a face, sem trecho dentro da parede:
+ * - ponta que já encosta no corpo de uma parede (na face, ±1 mm): fica onde o ímã a pôs;
+ * - ponta que entrou no corpo: volta, pela reta do traço, até a face por onde entrou;
+ * - ponta que parou até 50 mm antes da face, com o traço indo de encontro à parede: prolonga reto até a face;
+ * - traço paralelo à parede, ou ponta longe de qualquer parede (num separador no meio do cômodo): fica como está.
  *
- * Aqui cada ponta que cai no corpo de uma parede vai até o eixo dela, com a MESMA regra que o arranjo já aplica ao
- * guarda-corpo (`trechosDoGuardaCorpo` em `blueprintKernel/arrangement.ts`):
- * - traço TRANSVERSAL à parede: a ponta é o pé no eixo — prolonga RETO, um trecho só;
- * - traço PARALELO à parede (correndo rente à face dela): só liga numa PONTA da parede, o canto, nunca de lado —
- *   puxar ao eixo fecharia uma faixa entre o traço e a parede;
- * - pé fora da reta do traço (a ponta num CANTO, no encontro de duas paredes): uma LIGAÇÃO por dentro da parede até o
- *   eixo, e o traço visível fica onde o usuário o pôs.
- *
- * Por que aqui e não no arranjo: no arranjo valeria para todo separador já desenhado, e os de propósito pela face
- * (a escada do usuário, 08/12/2026: "se foi criado manualmente o usuário se sobrepõe") ganhariam faixas novas.
+ * O corpo é o retângulo do eixo ± meia espessura, esticado meia espessura além de cada ponta — cobre o canto de uma
+ * junção em L, onde o vazio do cômodo faz a quina.
  */
 import type { Point } from './blueprintKernel';
 
@@ -25,52 +21,63 @@ export interface ParedeDoSeparador {
   thicknessMm: number;
 }
 
-/** Folga além da face com que a ponta ainda "encosta" na parede — a mesma do guarda-corpo no arranjo. */
+/** Até onde, antes da face, a ponta ainda "encosta" na parede — a mesma folga do guarda-corpo no arranjo. */
 const FOLGA_NA_PAREDE_MM = 50;
 /** Abaixo disto o traço é paralelo à parede — os mesmos 15° do guarda-corpo. */
 const SENO_PARALELO = Math.sin((15 * Math.PI) / 180);
-/** Até aqui a ponta já está no eixo (ou num separador): nada a ligar. */
+/** Até aqui a ponta já está na face. */
 const JA_ENCOSTA_MM = 1;
 
-const dist = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
-
-function distAoSegmento(p: Point, a: Point, b: Point): number {
-  const L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
-  const t = L2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L2));
-  return dist(p, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+/** O corpo da parede no referencial dela: `t` ao longo do eixo (de `a`), `n` de lado; esticado meia espessura. */
+interface Corpo {
+  a: Point;
+  ux: number;
+  uy: number;
+  t0: number;
+  t1: number;
+  meia: number;
 }
-
-/** Onde a ponta `p` (do traço que vem de `de`) encosta no eixo de uma parede, ou nada. */
-function noEixo(p: Point, de: Point, paredes: readonly ParedeDoSeparador[]): Point | null {
-  const Lg = dist(p, de) || 1;
-  let melhor: { q: Point; d: number } | null = null;
-  for (const w of paredes) {
-    const L = dist(w.a, w.b);
-    if (L === 0) continue;
-    const ux = (w.b.x - w.a.x) / L;
-    const uy = (w.b.y - w.a.y) / L;
-    const alcance = w.thicknessMm / 2 + FOLGA_NA_PAREDE_MM;
-    const t = (p.x - w.a.x) * ux + (p.y - w.a.y) * uy;
-    const paralelo = Math.abs(((p.x - de.x) * -uy + (p.y - de.y) * ux) / Lg) < SENO_PARALELO;
-    let q: Point;
-    if (paralelo) {
-      q = t <= L / 2 ? w.a : w.b;
-    } else {
-      if (t < -alcance || t > L + alcance) continue;
-      const tc = Math.max(0, Math.min(L, t));
-      q = { x: Math.round(w.a.x + ux * tc), y: Math.round(w.a.y + uy * tc) };
+function corpoDe(w: ParedeDoSeparador): Corpo | null {
+  const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+  if (L === 0) return null;
+  const meia = w.thicknessMm / 2;
+  return { a: w.a, ux: (w.b.x - w.a.x) / L, uy: (w.b.y - w.a.y) / L, t0: -meia, t1: L + meia, meia };
+}
+const local = (c: Corpo, p: Point) => ({
+  t: (p.x - c.a.x) * c.ux + (p.y - c.a.y) * c.uy,
+  n: -(p.x - c.a.x) * c.uy + (p.y - c.a.y) * c.ux,
+});
+/** Distância de `p` ao corpo (0 dentro). */
+function distAoCorpo(c: Corpo, p: Point): number {
+  const { t, n } = local(c, p);
+  const dt = Math.max(c.t0 - t, 0, t - c.t1);
+  const dn = Math.max(Math.abs(n) - c.meia, 0);
+  return Math.hypot(dt, dn);
+}
+/** Onde a reta que sai de `de` passando por `p` ENTRA no corpo (distância a partir de `de`), ou nada. */
+function entrada(c: Corpo, de: Point, p: Point): number | null {
+  const L = Math.hypot(p.x - de.x, p.y - de.y);
+  if (L === 0) return null;
+  const o = local(c, de);
+  const d = { t: ((p.x - de.x) * c.ux + (p.y - de.y) * c.uy) / L, n: (-(p.x - de.x) * c.uy + (p.y - de.y) * c.ux) / L };
+  let s0 = -Infinity;
+  let s1 = Infinity;
+  for (const [o0, d0, lo, hi] of [[o.t, d.t, c.t0, c.t1], [o.n, d.n, -c.meia, c.meia]] as const) {
+    if (Math.abs(d0) < 1e-12) {
+      if (o0 < lo || o0 > hi) return null;
+      continue;
     }
-    const d = dist(p, q);
-    if (d > (paralelo ? alcance : Math.hypot(alcance, Math.max(0, -t, t - L)))) continue;
-    if (!melhor || d < melhor.d) melhor = { q, d };
+    const a = (lo - o0) / d0;
+    const b = (hi - o0) / d0;
+    s0 = Math.max(s0, Math.min(a, b));
+    s1 = Math.min(s1, Math.max(a, b));
   }
-  return melhor?.q ?? null;
+  return s0 <= s1 && s0 > 0 ? s0 : null;
 }
 
 /**
- * Os trechos a gravar para o separador traçado de `a` a `b`: o traço (com as pontas prolongadas até o eixo quando o
- * pé está na reta dele) e, para a ponta num canto, a ligação até o eixo. Pontas já no eixo ou longe de qualquer
- * parede (num separador no meio do cômodo, por exemplo) ficam como estão.
+ * Os trechos a gravar para o separador traçado de `a` a `b`: hoje sempre UM, com as pontas acertadas na face (ver o
+ * cabeçalho). Devolve lista porque a chamada já grava lote.
  *
  * @param paredes as do pavimento — paredes e guarda-corpos (`paredesDaArea`)
  */
@@ -79,23 +86,26 @@ export function trechosDoSeparador(
   a: Point,
   b: Point,
 ): { a: Point; b: Point }[] {
-  const noEixoJa = (p: Point) => paredes.some((w) => distAoSegmento(p, w.a, w.b) <= JA_ENCOSTA_MM);
-  const L = dist(a, b);
-  const ligacoes: { a: Point; b: Point }[] = [];
+  const corpos = paredes.map(corpoDe).filter((c): c is Corpo => !!c);
   const ponta = (p: Point, de: Point): Point => {
-    if (L === 0 || noEixoJa(p)) return p;
-    // ⚠️ A PAREDE ANTES do separador existente (print de 08/12/2026, depois do #994): o separador de face a face da
-    // tentativa anterior ficou no mesmo lugar, solto. Contar a ponta em cima dele como "presa" deixava o traço novo
-    // tão solto quanto o velho, e a tela recusava. Separador só segura a ponta quando não há parede ao alcance.
-    const q = noEixo(p, de, paredes);
-    if (!q) return p;
-    // O pé está NA RETA do traço: a ponta vai até ele (prolonga, ou apara o que passou do eixo).
-    const desvio = Math.abs((q.x - p.x) * (p.y - de.y) - (q.y - p.y) * (p.x - de.x)) / L;
-    if (desvio <= JA_ENCOSTA_MM) return q;
-    ligacoes.push({ a: p, b: q });
-    return p;
+    const L = Math.hypot(p.x - de.x, p.y - de.y);
+    if (L === 0) return p;
+    const ux = (p.x - de.x) / L;
+    const uy = (p.y - de.y) / L;
+    let melhor: number | null = null;
+    for (const c of corpos) {
+      const d = distAoCorpo(c, p);
+      if (d > FOLGA_NA_PAREDE_MM) continue;
+      // Paralelo à parede: o traço corre rente à face — nada a acertar com ela.
+      if (Math.abs(ux * c.uy - uy * c.ux) < SENO_PARALELO) continue;
+      // Já na face (por fora, até 1 mm): fica.
+      if (d > 0 && d <= JA_ENCOSTA_MM) return p;
+      const s = entrada(c, de, p);
+      if (s === null || s < L - FOLGA_NA_PAREDE_MM - 2 * c.meia - JA_ENCOSTA_MM || s > L + FOLGA_NA_PAREDE_MM) continue;
+      if (melhor === null || s < melhor) melhor = s;
+    }
+    if (melhor === null || Math.abs(melhor - L) <= JA_ENCOSTA_MM) return p;
+    return { x: Math.round(de.x + ux * melhor), y: Math.round(de.y + uy * melhor) };
   };
-  const novaA = ponta(a, b);
-  const novaB = ponta(b, a);
-  return [{ a: novaA, b: novaB }, ...ligacoes];
+  return [{ a: ponta(a, b), b: ponta(b, a) }];
 }

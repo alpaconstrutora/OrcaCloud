@@ -6286,6 +6286,17 @@ function comDivisoriaSoltaNaFace() {
   ]);
 }
 
+/**
+ * Canto em L de paredes de 150 com as DUAS pontas paradas na face de DENTRO da outra (3925 e 75): a quina de fora
+ * fica sem parede. É o encosto que ainda muda o corpo depois da F2-4 (17/12/2026).
+ */
+function comQuinaAberta() {
+  return modelo([
+    parede('wal_0001', { x: 0, y: 0 }, { x: 3925, y: 0 }),
+    parede('wal_0002', { x: 4000, y: 75 }, { x: 4000, y: 3000 }),
+  ]);
+}
+
 describe('BlueprintEditor · conexão em T automática', () => {
   // Pedido de 23/08/2026, com print: "a conexão de paredes em T aparentemente não
   // está acontecendo". Medido na planta real do usuário: 35 paredes, 22 vértices
@@ -6296,28 +6307,32 @@ describe('BlueprintEditor · conexão em T automática', () => {
   // seria o editor mexendo na planta dele em silêncio — por isso o que se afirma
   // aqui é o aviso, que é a parte observável.
 
+  //
+  // F2-4 (17/12/2026): desde os vazios entre corpos (kernel 0.131.0) a ponta na FACE já fecha o ambiente — a
+  // divisória daquele relato não precisa mais ir ao eixo e não é mexida. O passe segue valendo para o encosto que
+  // muda o corpo: a quina que fica sem parede.
+
   it('ao carregar, encosta as pontas e CONTA o que fez', async () => {
-    loadBranchModel.mockResolvedValue(comDivisoriaSoltaNaFace());
+    loadBranchModel.mockResolvedValue(comQuinaAberta());
     await montar();
 
-    const aviso = await screen.findByText(/encostavam noutra parede sem alcançar o eixo/i);
+    const aviso = await screen.findByText(/encostavam noutra parede sem fechar o canto/i);
     expect(aviso).toBeInTheDocument();
-    // As duas pontas da divisória.
+    // As duas pontas do canto.
     expect(aviso.textContent).toMatch(/^2 ponta/);
     // E diz como voltar atrás: mexer na planta de alguém sem oferecer a saída
     // seria pior que não mexer.
     expect(aviso.textContent).toMatch(/desfazer/i);
   });
 
-  it('o ambiente que não fechava passa a fechar', async () => {
-    // É o efeito que motivou tudo: sem a conexão o contorno não fecha, e sem
-    // contorno fechado não há área, não há piso e não há quantitativo.
+  it('F2-4: a divisória que para na face não é mexida — a face já fecha o ambiente', async () => {
+    // Até a F2-4 o passe levava as duas pontas ao eixo, e só então o contorno fechava. Que agora feche sem isso está
+    // no kernel ("a divisória que para nas faces JÁ divide"); aqui, que o editor não mexe na planta à toa.
     loadBranchModel.mockResolvedValue(comDivisoriaSoltaNaFace());
     await montar();
 
-    await waitFor(() =>
-      expect(screen.getByText(/2 ambiente\(s\) ·/)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(document.querySelector('[data-planta-estado="pronta"]')).not.toBeNull());
+    expect(screen.queryByText(/encostavam noutra parede/i)).not.toBeInTheDocument();
   });
 
   it('planta sem encosto em T não recebe aviso nenhum', async () => {
@@ -6363,15 +6378,17 @@ describe('BlueprintEditor · conectar sob demanda', () => {
   });
 
   it('com encosto de verdade, conecta e conta quantas', async () => {
-    // A divisória que morre na face das paredes de cima e de baixo. O passe
+    // A quina aberta (F2-4: a divisória na face deixou de ser encosto). O passe
     // automático já a pega no carregamento, então aqui o clique encontra o
     // trabalho feito — e é justamente isso que o texto tem de saber dizer.
-    loadBranchModel.mockResolvedValue(comDivisoriaSoltaNaFace());
+    loadBranchModel.mockResolvedValue(comQuinaAberta());
     await montar();
 
-    await waitFor(() =>
-      expect(screen.getByText(/2 ambiente\(s\) ·/)).toBeInTheDocument(),
-    );
+    expect(await screen.findByText(/^2 ponta\(s\) encostavam/)).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: /conectar automaticamente/i }));
+    expect(await screen.findByText(/nenhuma ponta se sobrepõe/i)).toBeInTheDocument();
   });
 });
 

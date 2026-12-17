@@ -306,6 +306,14 @@ Com a F2-1, a ponta na face já fecha o ambiente; levar ao eixo deixa de ser nec
   - DXF com T pela face → mesma quantidade de ambientes e comprimento pelo corpo igual ao de antes.
 - [ ] `npx vitest run __tests__/dxfPlantasReais.test.ts` (só nesta máquina): mesmos ambientes nas 3 plantas.
 
+**Como a F2-4a ficou (17/12/2026). A F2-4 saiu em dois PRs: F2-4a (separador, revisão de pontas, textos do estender) e F2-4b (importador DXF, que pede as 3 plantas reais):**
+- Separador (`trechosDoSeparador`): o traço sai sempre num trecho só. Cada ponta que cai a até 50 mm de um corpo de parede (eixo ± t/2, que passa t/2 da ponta) vai para a FACE: a ponta curta avança até ela, e a que entrou no corpo (no eixo, por exemplo) recua até ela. A ponta solta no meio do cômodo e a parede paralela ao traço não mexem. Some a ligação pelo eixo e o corte em L em dois trechos.
+- Revisão de pontas: só aparece o reparo que MUDA O CORPO. `reparoMudaOCorpo` compara a área das peças de corpo das paredes num raio de 3 m antes e depois do movimento, e aceita a partir de 50 mm². Medido num T (hospedeira de 200 mm, ramo de 150 mm), com a ponta do ramo em y = 0, 60 e 100: dois ambientes e o mesmo volume nos três casos, por isso nenhum é apontado. Com a ponta em 103 mm, sobra um vão de 3 mm e o ambiente não fecha, então a extensão é apontada. No L de 150 mm, com as pontas em 3960/40, o volume é igual ao do L no eixo e o canto não é apontado. Com as pontas em 3925/75, a quina de fora fica vazia (−0,063 m³) e o canto é apontado.
+- `extensoesAteEncontrar` leva a ponta até a linha de localização do alvo: o eixo, ou a face de `alinhamento` (DIREITA/ESQUERDA).
+- Estender até a face: o botão "até o eixo" continua, com o título dizendo que a medida sai igual.
+- Ímã da ferramenta de desenho: não precisou de código, porque `encaixeGeometrico` já prende nas faces.
+- Garden: a revisão aponta 0 encostos, 0 cantos e 10 extensões, antes e depois, com as mesmas 10 (vãos reais de 770 a 1086 mm). Todas as paredes estão no EIXO e nenhuma ponta para na face. A mudança só aparece em plantas desenhadas pela face e nos traços novos de separador; os separadores já gravados não mudam.
+
 ### Tarefa F2-5: mudar a espessura mantém a ligação na face
 
 Parede que encolhe abre vão na ponta da vizinha que morria na face dela; parede que engrossa só sobrepõe, e a união resolve isso.

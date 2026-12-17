@@ -195,7 +195,7 @@ export function levantamentoDaVersao(
         const l = nivelPorUid.get(uid);
         torresPorPavimento.set(
           uid,
-          l ? torresDoPavimentoDoModelo(model, l.id, (c) => vinculos.torreDaUnidade.get(c) ?? null, (e) => escolhida.get(e) ?? null, torreDoNivel) : null,
+          l ? torresDoPavimentoDoModelo(model, l.id, (c) => vinculos.torreDaUnidade.get(c) ?? null, (e) => escolhida.get(e) ?? null) : null,
         );
       }
       return torresPorPavimento.get(uid) ?? null;

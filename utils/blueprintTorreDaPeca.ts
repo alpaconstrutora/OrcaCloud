@@ -4,7 +4,7 @@
  * Plano: docs/planos/2026-12-14-levantamento-da-planta-5-niveis.md (F0.4/F0.5). Decisão do usuário ("os dois"): no
  * pavimento de UMA torre, a peça é dela; no pavimento COMPARTILHADO — torres coladas desenhadas juntas, caso real
  * Garden com 0 m entre as torres — a torre sai da unidade e, para área comum e parede, dos ambientes
- * (`utils/blueprintTorresDosAmbientes.ts`: as vizinhas, ou a escolha do usuário na tela de Ambientes).
+ * (`utils/blueprintTorresDosAmbientes.ts`: a escolha do usuário na tela de Ambientes; sem ela, sem torre).
  *
  * Revisão de 14/12 (pedido do usuário: *"Outra maneira de também criar as torres é na tela de ambientes"*): saiu o
  * CONTORNO da torre (`contorno_na_planta`). No Garden ele veio de uma massa antiga e não bate com o desenho — jogaria
@@ -15,7 +15,7 @@
  *                 pavimento desde 16/12/2026 (Garden: pavimento ligado só à Torre B com a 101–104 da Torre A;
  *                 pedido: "A fonte deve ser empreendimento");
  *   2. PAVIMENTO  o pavimento é de uma torre só (`andares_na_planta`);
- *   3. AMBIENTE   a peça está num ambiente: a torre dele (escolhida, pelas vizinhas, ou dividida);
+ *   3. AMBIENTE   a peça está num ambiente: a torre dele (da unidade ou escolhida — nada de palpite, 17/12/2026);
  *   4. PAREDE     a peça é (ou está numa) parede: a torre dos ambientes dos dois lados — entre torres, a DIVISA;
  *   5. SEM_TORRE  nada disso: o levantamento a mostra como "Sem torre".
  *

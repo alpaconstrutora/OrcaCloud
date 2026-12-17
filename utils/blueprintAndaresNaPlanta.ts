@@ -218,3 +218,42 @@ export function religarPavimento(torres: readonly TorreDosVinculos[], levelUid: 
   }
   return mudou;
 }
+
+/** Um andar que a cópia pode receber, no "Repetir como pavimento tipo" do painel. */
+export interface AndarParaCopia {
+  torreId: string;
+  andar: number;
+  /** "Torre B · Pavimento 3". */
+  rotulo: string;
+  /** O uid do pavimento ligado a ele hoje (ligar a cópia o tira de lá); null = livre. */
+  hoje: string | null;
+}
+
+/**
+ * Repetir o pavimento tipo e já ligar cada cópia a um andar do Empreendimento (16/12/2026). Pedido: "dê ao usuário a
+ * opção de ligar a cópia ao pavimento que ele quiser" — no Garden, as cópias de "Torre B · Pavimento 1" nasciam sem
+ * andar e caíam em "Não ligados aos andares".
+ *
+ * `doTipo`: o andar (o mais alto) do tipo, se ele é de UMA torre só. `sugeridos`: um por cópia — os próximos andares
+ * livres da torre do tipo, acima dele; faltando andar (ou tipo sem torre/compartilhado), null = a cópia nasce sem
+ * andar. `opcoes`: todos os andares de todas as torres, para o usuário escolher outro.
+ */
+export function andaresParaCopias(
+  torres: readonly TorreDosVinculos[],
+  tipoUid: string,
+  quantas: number,
+): { doTipo: { torreId: string; andar: number } | null; sugeridos: ({ torreId: string; andar: number } | null)[]; opcoes: AndarParaCopia[] } {
+  const opcoes = torres.flatMap((t) => t.andaresDoCadastro.map((a) => ({ torreId: t.torreId, andar: a.numero, rotulo: `${t.nome} · ${a.nome}`, hoje: t.vinculos.get(a.numero) ?? null })));
+  const doTipoPorTorre = torres.flatMap((t) => {
+    const andares = [...t.vinculos].filter(([, uid]) => uid === tipoUid).map(([n]) => n);
+    return andares.length > 0 ? [{ torre: t, andar: Math.max(...andares) }] : [];
+  });
+  const vazio = Array.from({ length: Math.max(0, quantas) }, () => null);
+  if (doTipoPorTorre.length !== 1) return { doTipo: null, sugeridos: vazio, opcoes };
+  const { torre, andar } = doTipoPorTorre[0];
+  const livres = torre.andaresDoCadastro
+    .map((a) => a.numero)
+    .filter((n) => n > andar && !torre.vinculos.has(n))
+    .sort((a, b) => a - b);
+  return { doTipo: { torreId: torre.torreId, andar }, sugeridos: vazio.map((_, i) => (i < livres.length ? { torreId: torre.torreId, andar: livres[i] } : null)), opcoes };
+}

@@ -716,7 +716,7 @@ import { loteDaFichaParaLancar, passosDaCasaPeloEmpreendimento, passosDoPredioPe
 import { useUnidadesDoEmpreendimento } from '../../hooks/useUnidadesDoEmpreendimento';
 import { useAndaresNaPlanta } from '../../hooks/useAndaresNaPlanta';
 import LigarPavimentoAosAndares from './LigarPavimentoAosAndares';
-import { situacaoDoPavimento } from '../../utils/blueprintAndaresNaPlanta';
+import { aplicarVinculos, situacaoDoPavimento } from '../../utils/blueprintAndaresNaPlanta';
 import { andaresPelasUnidades } from '../../utils/blueprintTorresDosAmbientes';
 import { blueprintEstudoDoEmpreendimento } from '../../services/blueprintEstudoDoEmpreendimento';
 import type { EmpreendimentoDaTela } from './TrazerUnidadesDoEmpreendimento';
@@ -19923,6 +19923,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                             ? `Não deu para ler as torres do Empreendimento: ${andaresNaPlanta.erro}`
                             : 'Carregando as torres do Empreendimento…'
                           : null,
+                      // Repetir o tipo já liga cada cópia a um andar (16/12/2026): gravado como o "Ligar aos andares".
+                      copias:
+                        andaresNaPlanta.torres && !somenteLeitura
+                          ? { vinculos: andaresNaPlanta.torres, onLigar: (ligacoes) => andaresNaPlanta.gravar(aplicarVinculos(andaresNaPlanta.torres!, ligacoes)) }
+                          : undefined,
                     }
                   : undefined
               }

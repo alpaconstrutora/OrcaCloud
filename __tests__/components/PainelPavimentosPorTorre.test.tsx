@@ -185,3 +185,76 @@ describe('Pavimentos · ambientes dentro do pavimento (o resumo, nunca a lista)'
     expect(screen.queryByTestId('avisos-A1')).toBeNull();
   });
 });
+
+describe('Pavimentos · repetir o tipo e ligar cada cópia a um andar (16/12/2026)', () => {
+  // Pedido: "dê ao usuário a opção de ligar a cópia ao pavimento que ele quiser". Antes, as cópias nasciam no topo,
+  // sem andar, e caíam em "Não ligados aos andares" — o usuário não via onde tinham sido criadas.
+  const CINCO = [0, 1, 2, 3, 4].map((n) => ({ numero: n, nome: n === 0 ? 'Térreo' : `Pavimento ${n}` }));
+  const VINCULOS: TorreDosVinculos[] = [
+    { torreId: 'A', nome: 'Torre A', andaresDoCadastro: CINCO, vinculos: new Map([[0, 'uid-G'], [1, 'uid-A1'], [2, 'uid-A2']]), ambientes: new Set() },
+    { torreId: 'B', nome: 'Torre B', andaresDoCadastro: CINCO, vinculos: new Map([[0, 'uid-G'], [1, 'uid-B1'], [2, 'uid-B2']]), ambientes: new Set() },
+  ];
+
+  function repetirB1(quantas: string) {
+    const run = vi.fn((_c: unknown) => ['novo']);
+    const onLigar = vi.fn(async () => {});
+    const situacoes = situacoesDosPavimentos(VINCULOS);
+    render(
+      <PainelPavimentos
+        model={modelo(NIVEIS)}
+        modoVista={false}
+        nivelAtivoId="B1"
+        onEscolherAtivo={() => {}}
+        niveisVisiveis={NIVEIS.map((l) => l.id)}
+        onNiveisVisiveis={() => {}}
+        run={run as never}
+        adicionando={false}
+        onAdicionando={() => {}}
+        torres={{ situacaoDe: (uid) => situacaoDoPavimento(situacoes, uid), onLigar: () => {}, motivoSemLigar: null, copias: { vinculos: VINCULOS, onLigar } }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de Torre B · Pavimento 1' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Repetir como pavimento tipo/ }));
+    fireEvent.change(screen.getByLabelText('Quantas cópias de Torre B · Pavimento 1'), { target: { value: quantas } });
+    return { run, onLigar };
+  }
+
+  it('sugere os próximos andares livres da torre; a cópia ligada nasce com o nome e a cota do andar, e a ligação é gravada', async () => {
+    const { run, onLigar } = repetirB1('3');
+    expect((screen.getByLabelText('Andar da cópia 1') as HTMLSelectElement).value).toBe('B:3');
+    expect((screen.getByLabelText('Andar da cópia 2') as HTMLSelectElement).value).toBe('B:4');
+    expect((screen.getByLabelText('Andar da cópia 3') as HTMLSelectElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Repetir' }));
+    const criados = run.mock.calls.map(([c]) => c as { name: string; elevationMm: number; tipoDeId: string; uid: string });
+    expect(criados.map((c) => [c.name, c.elevationMm, c.tipoDeId])).toEqual([
+      ['Torre B · Pavimento 3', 8700, 'B1'],
+      ['Torre B · Pavimento 4', 11700, 'B1'],
+      ['Torre B · Pavimento 1 1', 14700, 'B1'],
+    ]);
+    await vi.waitFor(() => expect(onLigar).toHaveBeenCalled());
+    expect(onLigar).toHaveBeenCalledWith([
+      { levelUid: criados[0].uid, torreId: 'B', andar: 3 },
+      { levelUid: criados[1].uid, torreId: 'B', andar: 4 },
+    ]);
+  });
+
+  it('o usuário escolhe outro andar, de qualquer torre; o ocupado diz quem está lá hoje', () => {
+    const { run, onLigar } = repetirB1('1');
+    const select = screen.getByLabelText('Andar da cópia 1') as HTMLSelectElement;
+    expect([...select.options].find((o) => o.value === 'A:2')?.textContent).toBe('Torre A · Pavimento 2 (hoje: Torre A · Pavimento 2)');
+    fireEvent.change(select, { target: { value: 'A:2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Repetir' }));
+    expect(run.mock.calls.map(([c]) => (c as { name: string; elevationMm: number }).name)).toEqual(['Torre A · Pavimento 2']);
+    expect(onLigar).toHaveBeenCalledWith([{ levelUid: (run.mock.calls[0][0] as { uid: string }).uid, torreId: 'A', andar: 2 }]);
+  });
+
+  it('duas cópias no mesmo andar: Repetir desligado dizendo por quê', () => {
+    const { run } = repetirB1('2');
+    fireEvent.change(screen.getByLabelText('Andar da cópia 2'), { target: { value: 'B:3' } });
+    const botao = screen.getByRole('button', { name: 'Repetir' });
+    expect(botao).toBeDisabled();
+    expect(botao.getAttribute('title')).toBe('Duas cópias no mesmo andar: Torre B · Pavimento 3');
+    fireEvent.click(botao);
+    expect(run).not.toHaveBeenCalled();
+  });
+});

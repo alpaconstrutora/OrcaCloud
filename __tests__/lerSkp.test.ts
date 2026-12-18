@@ -106,6 +106,16 @@ describe('lerSkp', () => {
     expect(reconhecer(skp.toBytes(), IGNORAR_NOS_PADRAO).paredes).toHaveLength(0);
   });
 
+  it('o ENTORNO (prédio vizinho) é ignorado pelo nome, como móvel', () => {
+    // FACHADA NOVA r107 (18/12/2026): 2.140 das 2.285 paredes eram do grupo "Vizinhanca do barulho pro entorno".
+    for (const nome of ['Vizinhanca do barulho pro entorno', 'Entorno', 'Prédios vizinhos']) {
+      const skp = create();
+      skp.addGroup((g) => { for (const f of caixa(0, 0, 4000, 150, 2800)) g.addFace(f); }, { name: nome });
+      expect(reconhecer(skp.toBytes()).paredes).toHaveLength(1);
+      expect(reconhecer(skp.toBytes(), IGNORAR_NOS_PADRAO).paredes, nome).toHaveLength(0);
+    }
+  });
+
   it('cópia ESPELHADA de um componente cai no lugar certo', () => {
     // Espelhada em x e levada 10 m: a parede de 0–4000 vai para 6000–10000. (O y do SketchUp é −y no kernel, como no .dae.)
     const skp = create();

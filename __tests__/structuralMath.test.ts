@@ -114,10 +114,10 @@ describe('dimensionarPilar', () => {
     expect(result.diagnosticos.some(d => d.criterio.includes('Esbeltez') && d.status === 'REPROVADO')).toBe(true)
   })
 
-  it('Pilar médio (35 <= lambda <= 90) que calcula efeitos de 2ª ordem locais (15x20, Nk=120kN, L=2.5m)', () => {
+  it('Pilar médio (35 <= lambda <= 90) que calcula efeitos de 2ª ordem locais (15x25, Nk=120kN, L=2.5m)', () => {
     const result = dimensionarPilar({
       bCm: 15,
-      hCm: 20,
+      hCm: 25,
       comprimentoLivreM: 2.5,
       fckMpa: 25,
       caa: 'II',
@@ -339,4 +339,109 @@ describe('dimensionarLajeTrelicada', () => {
   })
 })
 
+/**
+ * Auditoria de 18/12/2026 — um teste por defeito corrigido (a tabela está em
+ * `docs/planos/2026-12-17-pre-dimensionamento-estrutural.md`). Os gabaritos são das apostilas da UNESP-Bauru.
+ */
+describe('auditoria contra a NBR 6118', () => {
+  const pilar = (p: Partial<Parameters<typeof dimensionarPilar>[0]>) =>
+    dimensionarPilar({ bCm: 20, hCm: 50, comprimentoLivreM: 2.8, fckMpa: 30, caa: 'II', nkKn: 1000, bitolaLongitudinalMm: 10, ...p })
+  const laje = (p: Partial<Parameters<typeof dimensionarLaje>[0]>) =>
+    dimensionarLaje({ lxM: 4, lyM: 5.6, hCm: 12, fckMpa: 25, caa: 'II', cargaRevestimentoKnm2: 1, cargaVariavelKnm2: 1.5, ...p })
+  const item = (r: { diagnosticos: { criterio: string }[] }, criterio: string) =>
+    r.diagnosticos.find(d => d.criterio.includes(criterio)) as ReturnType<typeof dimensionarViga>['diagnosticos'][number]
 
+  it('pilar: exemplos 2 e 3 da apostila pedem cerca de 30 cm², não 22 e 18', () => {
+    expect(pilar({ comprimentoLivreM: 4.8 }).armaduraSugerida.longitudinal.areaCalculadaCm2).toBeGreaterThan(30)
+    expect(pilar({ nkKn: 1400 }).armaduraSugerida.longitudinal.areaCalculadaCm2).toBeGreaterThan(28)
+  })
+  it('pilar: girar a seção (lado maior em b) não muda nada', () => {
+    const a = pilar({})
+    const b = pilar({ bCm: 50, hCm: 20 })
+    expect(b.armaduraSugerida).toEqual(a.armaduraSugerida)
+    expect(b.detalhesTecnicos.esforcos).toEqual(a.detalhesTecnicos.esforcos)
+  })
+  it('pilar: área menor que 360 cm² reprova; lado de 14 cm passa majorado por 1,25', () => {
+    expect(pilar({ bCm: 15, hCm: 20, nkKn: 50 }).status).toBe('REPROVADO')
+    const fino = pilar({ bCm: 14, hCm: 30, nkKn: 100, fckMpa: 25 })
+    expect(fino.status).toBe('ATENCAO')
+    expect(item(fino, 'Dimensões').mensagem).toContain('1.25')
+  })
+  it('pilar: sem seção que resista, reprova com zero barras em vez de sugerir 8 % de aço', () => {
+    const r = pilar({ bCm: 20, hCm: 20, nkKn: 1500 })
+    expect(r.status).toBe('REPROVADO')
+    expect(r.armaduraSugerida.longitudinal.quantidade).toBe(0)
+  })
+  it('pilar comprido ganha barras no meio da face (espaçamento até 2b ou 40 cm)', () => {
+    expect(pilar({ bCm: 19, hCm: 80, nkKn: 300 }).armaduraSugerida.longitudinal.quantidade).toBeGreaterThanOrEqual(6)
+  })
+
+  it('viga: estribo com o 0,9·d (Cortante, exemplo 1: 5,73 cm²/m → Ø 5 c/6)', () => {
+    // b 14 e d 46: h = 46 + 2,5 (CAA I) + 0,5 + 0,5
+    const r = dimensionarViga({ bCm: 14, hCm: 49.5, comprimentoVaoM: 5, fckMpa: 25, caa: 'I', mkKnm: 60, vkKn: 109.3, bitolaLongitudinalMm: 10, bitolaEstriboMm: 5 })
+    expect(r.armaduraSugerida.transversal.espaçamentoCm).toBe(6)
+  })
+  it('viga sem carga e viga baixa demais devolvem números, não NaN', () => {
+    const base = { bCm: 15, comprimentoVaoM: 4, fckMpa: 25, caa: 'II' as const, bitolaLongitudinalMm: 10, bitolaEstriboMm: 5 }
+    const semCarga = dimensionarViga({ ...base, hCm: 40, mkKnm: 0, vkKn: 0 })
+    expect(semCarga.status).toBe('OK')
+    const baixa = dimensionarViga({ ...base, hCm: 4, mkKnm: 5, vkKn: 5 })
+    expect(baixa.status).toBe('REPROVADO')
+    expect(JSON.stringify([semCarga, baixa])).not.toMatch(/NaN|Infinity/)
+  })
+
+  it('viga contínua: o momento positivo nunca fica abaixo do engastamento perfeito (9qℓ²/128)', () => {
+    const r = dimensionarVigaContinua({ bCm: 15, hCm: 50, L1M: 3, L2M: 5, fckMpa: 25, caa: 'II', q1Knm: 15, q2Knm: 15, deltaRed: 1, bitolaLongitudinalMm: 10, bitolaEstriboMm: 5 })
+    expect(r.detalhesTecnicos.esforcos.MSd_pos1).toBeCloseTo((1.4 * 9 * 15 * 9) / 128, 6)
+  })
+  it('viga contínua: redistribuir exige linha neutra mais alta, e δ abaixo de 0,75 reprova', () => {
+    const p = { bCm: 14, hCm: 35, L1M: 5, L2M: 5, fckMpa: 25, caa: 'II' as const, q1Knm: 14, q2Knm: 14, bitolaLongitudinalMm: 10, bitolaEstriboMm: 5 }
+    // δ = 0,80 → x/d ≤ 0,288
+    expect(item(dimensionarVigaContinua({ ...p, deltaRed: 0.8 }), 'flexão').status).toBe('REPROVADO')
+    expect(item(dimensionarVigaContinua({ ...p, deltaRed: 0.7 }), 'Redistribuição').status).toBe('REPROVADO')
+  })
+
+  it('laje: a ordem dos vãos não importa', () => {
+    const a = laje({})
+    const b = laje({ lxM: 5.6, lyM: 4 })
+    expect(b.diagnosticos).toEqual(a.diagnosticos)
+    expect(b.detalhesTecnicos.pesoAcoKg).toBeCloseTo(a.detalhesTecnicos.pesoAcoKg, 9)
+  })
+  it('laje: o kg cobre a malha nas duas direções', () => {
+    const r = laje({})
+    expect(r.detalhesTecnicos.pesoAcoKg).toBeCloseTo(2 * r.armaduraSugerida.flexao.areaCalculadaCm2M * 0.785 * 4 * 5.6, 9)
+  })
+  it('laje: menos de 7 cm reprova, 7 só em cobertura, e a flecha é calculada', () => {
+    expect(laje({ lxM: 2, lyM: 2, hCm: 6 }).status).toBe('REPROVADO')
+    expect(item(laje({ lxM: 2, lyM: 2, hCm: 7 }), 'Espessura').status).toBe('ATENCAO')
+    expect(item(laje({ lxM: 6, lyM: 7, hCm: 8 }), 'Deformação').status).toBe('REPROVADO')
+  })
+  it('laje comprida (mais de 2:1) é armada como viga de 1 m: qℓ²/8', () => {
+    const r = laje({ lxM: 3, lyM: 7, hCm: 10 })
+    const md = (1.4 * (2.5 + 2.5) * 9) / 8
+    // As ≈ Md / (fyd · 0,95 d), d = 10 − 2,5 − 0,4
+    expect(r.armaduraSugerida.flexao.areaCalculadaCm2M).toBeCloseTo((md * 100) / (43.48 * 0.957 * 7.1), 1)
+  })
+
+  it('treliçada: cortante com k = 1,6 − d, não o do Eurocode', () => {
+    const r = dimensionarLajeTrelicada({ htrCm: 12, hcCm: 5, bwCm: 12, beCm: 30, tipoEnchimento: 'EPS', fckMpa: 25, caa: 'II', lxM: 3.5, cargaRevestimentoKnm2: 1, cargaVariavelKnm2: 1.5, trelicaAdotada: 'TR12645' })
+    const d = 17 - 2.5 - 0.4
+    const as = r.armaduraSugerida.flexao.reforçoCm2 + 2 * (Math.PI * 0.25) / 4
+    const esperado = 0.25 * 0.128 * (1.6 - d / 100) * (1.2 + 40 * (as / (12 * d))) * 12 * d
+    expect(parseFloat(item(r, 'cisalhamento').valorLimite)).toBeCloseTo(esperado, 1)
+  })
+
+  it('sapata: exemplo 1 da apostila — 265×205, h ≥ 61,7 e momentos na seção S1', () => {
+    const r = dimensionarSapata({ fckMpa: 25, caa: 'II', nkKn: 1250, sigmaSoloMpa: 0.26, aPilarCm: 80, bPilarCm: 20 })
+    expect([r.detalhesTecnicos.dimensaoACm, r.detalhesTecnicos.dimensaoBCm]).toEqual([265, 205])
+    expect(r.detalhesTecnicos.alturaCm).toBe(65)
+    expect(Math.abs(r.detalhesTecnicos.esforcos.mdAKnCm / 36053 - 1)).toBeLessThan(0.01)
+    expect(Math.abs(r.detalhesTecnicos.esforcos.mdBKnCm / 38924 - 1)).toBeLessThan(0.01)
+  })
+  it('sapata: 0,2 MPa é 2 kgf/cm², e pilar pequeno com carga alta esmaga o concreto', () => {
+    const r = dimensionarSapata({ fckMpa: 25, caa: 'II', nkKn: 450, sigmaSoloMpa: 0.2, aPilarCm: 20, bPilarCm: 20 })
+    expect(item(r, 'Tensão máxima').mensagem).toContain('2.04 kgf/cm²')
+    const esmaga = dimensionarSapata({ fckMpa: 20, caa: 'II', nkKn: 3000, sigmaSoloMpa: 1, aPilarCm: 20, bPilarCm: 20 })
+    expect(item(esmaga, 'Compressão diagonal').status).toBe('REPROVADO')
+  })
+})

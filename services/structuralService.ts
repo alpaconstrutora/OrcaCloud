@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase'
+import { NBR_6118 } from '../utils/concretoArmado'
 import type {
   SteelCatalogItem,
   StructuralAssembly,
@@ -230,7 +231,7 @@ export const structuralService = {
       responsavel_tecnico: input.responsavelTecnico,
       numero_art: input.numeroArt ?? null,
       caa: input.caa,
-      norma: input.norma ?? 'ABNT NBR 6118:2023',
+      norma: input.norma ?? `ABNT ${NBR_6118}`,
       status: input.status ?? 'EM_ANDAMENTO',
       revisao_atual: input.revisaoAtual ?? 0,
     }

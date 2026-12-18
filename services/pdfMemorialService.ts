@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf'
 import type { OpuraStructuralProject, OpuraStructuralDimensionElement } from '../types/structural'
 import type { DimensionResult } from '../utils/structuralMath'
+import { NBR_6118 } from '../utils/concretoArmado'
 
 /**
  * Gera o memorial de cálculo profissional em PDF usando a biblioteca jsPDF instalada no frontend.
@@ -41,7 +42,7 @@ export function generateMemorialPDF(
     doc.setFontSize(8)
     doc.setTextColor(150, 150, 150)
     doc.text(
-      'ÒPURA — Software de Dimensionamento Estrutural NBR 6118:2023 — Confidencial',
+      `ÒPURA — Software de Dimensionamento Estrutural ${NBR_6118} — Confidencial`,
       marginX,
       pageHeight - 10
     )
@@ -65,7 +66,7 @@ export function generateMemorialPDF(
   doc.setFont('Helvetica', 'normal')
   doc.setFontSize(10)
   doc.setTextColor(100, 100, 100)
-  doc.text('ÒPURA Estruturas de Concreto · NBR 6118:2023 · v1.0', marginX, currentY)
+  doc.text(`ÒPURA Estruturas de Concreto · ${NBR_6118} · v1.0`, marginX, currentY)
   currentY += 12
 
   // Ficha do Projeto
@@ -141,7 +142,7 @@ export function generateMemorialPDF(
   } else if (element.tipo === 'PILAR') {
     drawRow('Largura b_pilar:', `${geometria.bCm ?? 20} cm`, 'Largura h_pilar:', `${geometria.hCm ?? 20} cm`)
     drawRow('Comprimento livre L:', `${geometria.comprimentoLivreM ?? 2.8} m`, 'Classe Concreto fck:', `C${geometria.fckMpa ?? 25}`)
-    drawRow('Força Normal Nk:', `${cargas.nkKn ?? 0} kN`, 'Esbeltez cálculo (λ):', `${result.detalhesTecnicos.taxaArmadura ? 'Curto' : 'N/D'}`)
+    drawRow('Força Normal Nk:', `${cargas.nkKn ?? 0} kN`, 'Esbeltez cálculo (λ):', `${result.detalhesTecnicos.esforcos?.lambda ? result.detalhesTecnicos.esforcos.lambda.toFixed(1) : 'N/D'}`)
   } else if (element.tipo === 'LAJE') {
     drawRow('Vão Menor Lx:', `${geometria.lxM ?? 3.5} m`, 'Vão Maior Ly:', `${geometria.lyM ?? 4.0} m`)
     drawRow('Espessura h_laje:', `${geometria.hCm ?? 10} cm`, 'Classe Concreto fck:', `C${geometria.fckMpa ?? 25}`)
@@ -299,7 +300,7 @@ export function generateConsolidatedMemorialPDF(
     doc.setFontSize(8)
     doc.setTextColor(150, 150, 150)
     doc.text(
-      'ÒPURA — Caderno de Memoriais Técnicos Consolidados — NBR 6118:2023',
+      `ÒPURA — Caderno de Memoriais Técnicos Consolidados — ${NBR_6118}`,
       marginX,
       pageHeight - 10
     )
@@ -321,7 +322,7 @@ export function generateConsolidatedMemorialPDF(
   doc.setFont('Helvetica', 'normal')
   doc.setFontSize(11)
   doc.setTextColor(100, 100, 100)
-  doc.text('ÒPURA Estruturas de Concreto · NBR 6118:2023 · v1.0', marginX, 75)
+  doc.text(`ÒPURA Estruturas de Concreto · ${NBR_6118} · v1.0`, marginX, 75)
 
   // Ficha do Projeto na Capa
   doc.setFillColor(lightBg[0], lightBg[1], lightBg[2])

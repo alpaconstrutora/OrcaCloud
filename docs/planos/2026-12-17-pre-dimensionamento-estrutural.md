@@ -201,9 +201,9 @@ As tolerâncias são proposta minha. Se um gabarito não fechar, a diferença é
 
 **Restrições:** nenhum número da Planta nem de orçamento muda (`blueprintArmadura.ts` só importa o cobrimento, que não muda). Texto de tela em português. Nada de banco.
 
-- [ ] **1. `utils/concretoArmado.ts`** com testes em `__tests__/concretoArmado.test.ts`. Pronto quando, contra a apostila: pilar 10,84 / 31,03 / 29,56 cm²; cortante 5,73 cm²/m; inércia fissurada 383.483 cm⁴ e flecha final 3,64 cm; coeficientes de laje da tabela de Bares (4,23 / 7,72 / 9,91).
-- [ ] **2. `structuralMath.ts`** usando o arquivo novo, com os 13 defeitos corrigidos e um teste por defeito.
-- [ ] **3. Telas e PDF:** kgf/cm² certo, "Curto" do memorial pelo λ real, edição 2014 em todos os textos.
+- [x] **1. `utils/concretoArmado.ts`** com testes em `__tests__/concretoArmado.test.ts`. Pronto quando, contra a apostila: pilar 10,84 / 31,03 / 29,56 cm²; cortante 5,73 cm²/m; inércia fissurada 383.483 cm⁴ e flecha final 3,64 cm; coeficientes de laje da tabela de Bares (4,23 / 7,72 / 9,91).
+- [x] **2. `structuralMath.ts`** usando o arquivo novo, com os 13 defeitos corrigidos e um teste por defeito.
+- [x] **3. Telas e PDF:** kgf/cm² certo, "Curto" do memorial pelo λ real, edição 2014 em todos os textos.
 - [ ] **4. Antes × depois** medido e relatado ao usuário; travas (`vitest run Guard guard`), tipos, publicação.
 
 **Foco de revisão (entradas que os testes cobrem):** lado maior informado como `b`; laje com vão maior primeiro; pilar sem seção possível; momento zero na viga; C50.
@@ -211,6 +211,8 @@ As tolerâncias são proposta minha. Se um gabarito não fechar, a diferença é
 ## Estado
 
 - 18/12/2026: desenho aprovado pelo usuário. F0 em execução.
+- 18/12/2026: F0 escrita. Contra a apostila da UNESP (valores de antes → depois): pilar 2 22,4 → 31,1 cm² (gabarito 31,0); pilar 3 17,6 → 28,3 (gabarito 29,6, lido em ábaco; um modelo de fibras independente dá 28,3); sapata 1 h 55 → 65 cm (mínimo 61,7); laje 4 × 5,6 m h 12 1,82 → 2,34 cm²/m e 32 → 82 kg; treliçada TR16745 em 4,5 m 1 → 2 barras de reforço; viga 19×50 em 6 m: flecha 7,6 → 3,9 cm.
+- Não coberto pela F0 (dito aqui para ninguém supor que está): abertura de fissuras, cortante em laje maciça, pilar com momento aplicado e flexão oblíqua (entra na F2), efeitos localizados em pilar-parede, ancoragens.
 
 ## Para quem constrói
 

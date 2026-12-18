@@ -9934,6 +9934,11 @@ function emitirEstrutura(peca, ctx, localNivel) {
   );
 }
 
+// utils/concretoArmado.ts
+var EDICAO_NBR_6118 = "2014";
+var NBR_6118 = `NBR 6118:${EDICAO_NBR_6118}`;
+var FYD = 50 / 1.15;
+
 // utils/blueprintArmadura.ts
 var ROTULO_DA_ORIGEM = {
   ESQUEMA: "esquema m\xEDnimo",

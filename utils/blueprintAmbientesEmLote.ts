@@ -26,6 +26,8 @@ export interface LinhaDoAmbiente {
   tipoDeAmbiente: TipoDeAmbiente | null;
   areaM2: number;
   perimetroM: number;
+  /** Ambiente vazio — buraco, sem piso (kernel 0.132.0): a área dele fica à parte da útil. Ausente = com piso. */
+  semPiso?: boolean;
 }
 
 export type FiltroDosAmbientes = 'TODOS' | 'SEM_UNIDADE' | 'SEM_USO' | 'PEQUENOS';
@@ -89,6 +91,16 @@ export function comandosParaExcluirUso(model: BlueprintModel, usoDoCatalogo: str
   const copias = copiasDeInstancia(model);
   const origens = todas.filter((l) => !vinculados.has(l.levelId) && !copias.has(l.uid));
   return { comandos: origens.map((l): Command => ({ type: 'SetSpaceLabelProps', labelId: l.id, uso: null })), ambientes: todas.length };
+}
+
+/**
+ * VAZIO — SEM PISO (17/12/2026): os comandos que ligam (`true`) ou desligam a marca nos ambientes `ids` — só nos que
+ * mudam. Sem etiqueta, ligar dá ao ambiente o nome que a tela mostra (como o Uso faz); desligar nele não tem o que fazer.
+ */
+export function comandosDoPiso(linhas: readonly LinhaDoAmbiente[], ids: ReadonlySet<string>, semPiso: boolean): Command[] {
+  return linhas
+    .filter((l) => ids.has(l.id) && !!l.semPiso !== semPiso && (l.etiquetaId || semPiso))
+    .map((l): Command => (l.etiquetaId ? { type: 'SetSpaceLabelProps', labelId: l.etiquetaId, semPiso } : { type: 'NameSpace', spaceId: l.id, name: l.rotulo, semPiso: true }));
 }
 
 export function comandosDeUnidade(linhas: readonly LinhaDoAmbiente[], ids: ReadonlySet<string>, unidadeId: string | null): Command[] {

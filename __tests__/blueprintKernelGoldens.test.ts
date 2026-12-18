@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: '5314bb5df73ed077f77bac9f1207cc554834bb885966dd308a7743d4db472265',
+    hash: '9591014eb7da9be78a2ec18969a54724d1395888642aad6f0611839401b6649f',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: 'db90451f339835405d7476137027caa5c2a75f7770f191452b8893d26b650c07',
+    hash: '8599a20a7d1022d777fe2d2ff5bb3cebc1379a5da9baed5120175539659d391c',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: '73c3ab02ec17af814305fba988697e051f819889db49e08a766fd6f522864ea4',
+    hash: '68e995cdf857a90c5a8cbe191931e5b95ede725dec261fde0742933b6624f044',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: 'a9213dab8041acee6b367669da222c498d63b2b5acd867180555d03b80d1b4a0',
+    hash: 'e1d1378e663d5e5092be939fb48f8fda0af3053e2bf06cdd6163bb264926361d',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: '99f0e540b093d5272a1201d81ee9221a1b3ba24f0cea389bd5fde6b2e2e7814c',
+    hash: '1a5228f21ef17b21f08b0efe8b9999cc31e5b0c0142bd9b8c1f2786d3daa71bf',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: 'ce7d062fed8c11aaa0a9ed4e28b18468f8469132a4ce5ae3d5323c4cb8d8789c',
+    hash: '8c98fd6727f22be340c2def1b5c2dcefd41553564d7cec4ef320d770fb071232',
   },
 };
 
@@ -1061,6 +1061,10 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
  *   vai ao payload. Os seis casos fecham todos pelo eixo. Mesma prova, ANTES de tocar num hash: com a string em
  *   0.130.0, goldens e os marcos da casa e do prédio passaram byte a byte (6 arquivos, 19 testes) e o plantaApi só
  *   acusou o bundle (já em 0.131.0); depois, só hash. O mesmo vale para o Garden real: 784 de 784 ambientes idênticos.
+ *   0.131.0 → 0.132.0 (17/12/2026): ambiente VAZIO (`SpaceLabel.semPiso`, shaft/buraco) — sem piso, forro e rodapé,
+ *   área à parte e laje do piso furada; a chave só é emitida quando ligada. Nenhum dos seis casos tem etiqueta. Mesma
+ *   prova, ANTES de tocar num hash: com a string em 0.131.0 (e quant-1.34.0), goldens e os marcos da casa e do prédio
+ *   passaram byte a byte (6 arquivos, 19 testes); depois, só hash.
  */
 describe('kernel geométrico · golden files', () => {
   it.each(Object.entries(CASES))('%s mantém o payload canônico', (_name, expected) => {

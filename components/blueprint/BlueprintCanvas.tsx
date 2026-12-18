@@ -73,7 +73,7 @@ import { TIPOS_DE_INFRAESTRUTURA_ELETRICA } from '../../utils/blueprintKernel';
 import { idsDeTodasAsPecas, idsNoLaco as idsNoLacoDasPecas, type PecasDoLaco } from '../../utils/blueprintLacoDeSelecao';
 import { anotacoesNaOrdem, cantosDoRetangulo, contornoDaNuvem, cotaAngularDesenhada, cotaLinearDesenhada, distanciaAAnotacao, linhasDaHachura, linhasDaRegiao, pontaDaSeta, posicaoDaEtiquetaDaNuvem, tracejadoMm } from '../../utils/blueprintAnotacoes';
 import { ambienteNoPonto } from '../../utils/blueprintAmbienteNoPonto';
-import { linhasDoPadrao } from '../../utils/blueprintPadroes';
+import { linhasDoPadrao, linhasDoVazio } from '../../utils/blueprintPadroes';
 import { aparenciaDaCamada } from '../../utils/blueprintAparenciaDaParte';
 import { simboloDasFolhas } from '../../utils/blueprintFolhas';
 import { continuacaoEmLinha, rotuloDaSugestaoDeVao } from '../../utils/blueprintVaosEntrePontas';
@@ -4078,15 +4078,25 @@ export default function BlueprintCanvas({
    * TOPO do piso declarado (a de acabamento, a que se vê). Em mm, uma vez por modelo; a
    * humanizada continua com a trama colorida dela (`tramasDosPisos`).
    */
+  /** Os ambientes vazios do pavimento (kernel 0.132.0). */
+  const idsVazios = useMemo(() => {
+    const vazias = new Set((model.labels ?? []).filter((l) => l.semPiso).map((l) => l.uid));
+    return new Set(ambientesDoNivel.filter((s) => !!s.labelUid && vazias.has(s.labelUid)).map((s) => s.id));
+  }, [model.labels, ambientesDoNivel]);
   const tramasDeMaterial = useMemo(() => {
     const m = new Map<string, ReturnType<typeof linhasDoPadrao>>();
     for (const s of ambientesDoNivel) {
+      // VAZIO — SEM PISO (kernel 0.132.0): o X de canto a canto, a marca de vazio do desenho técnico.
+      if (idsVazios.has(s.id)) {
+        m.set(s.id, linhasDoVazio(s.ring, s.holes));
+        continue;
+      }
       const piso = acabamentosDoAmbiente(model, s)?.piso;
       const h = piso?.[piso.length - 1]?.hachura;
       if (h) m.set(s.id, linhasDoPadrao(h, s.ring, s.holes));
     }
     return m;
-  }, [model, ambientesDoNivel]);
+  }, [model, ambientesDoNivel, idsVazios]);
 
   // ── Desenho ───────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -4326,8 +4336,8 @@ export default function BlueprintCanvas({
         }
         ctx.stroke();
       }
-      // F6: a hachura de MATERIAL do piso (planta técnica) — a humanizada já tem a dela.
-      const material = humanizada ? undefined : tramasDeMaterial.get(s.id);
+      // F6: a hachura de MATERIAL do piso (planta técnica) — a humanizada já tem a dela. O vazio sai nas duas.
+      const material = humanizada && !idsVazios.has(s.id) ? undefined : tramasDeMaterial.get(s.id);
       if (material && material.length > 0) {
         ctx.strokeStyle = COR_HACHURA_DA_CAMADA;
         ctx.lineWidth = 0.6;
@@ -10705,6 +10715,7 @@ export default function BlueprintCanvas({
     pisosHumanizados,
     tramasDosPisos,
     tramasDeMaterial,
+    idsVazios,
     paraMundo,
     vegetacao,
     cotaAltoContraste,

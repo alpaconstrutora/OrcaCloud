@@ -121,6 +121,7 @@ import {
   MAX_NOME_DE_VISTA_DEPENDENTE,
   acabamentosOuAusente,
   departamentoNormalizado,
+  acabamentosSemOPiso,
   classificacaoDoAmbiente,
   MAX_CHARS_DO_USO_DO_CATALOGO,
   type UsoDoAmbiente,
@@ -1553,7 +1554,7 @@ export type Command =
   /** ESQUADRIA CONFIGURÁVEL (0.98.0): as folhas e a bandeira. Só porta e janela. `null` volta ao desenho de sempre. */
   | { type: 'SetOpeningConfiguracao'; openingId: ObjectId; configuracao: ConfiguracaoDaEsquadria | null }
   /** Nome vazio remove a etiqueta. */
-  | { type: 'NameSpace'; spaceId: ObjectId; name: string; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null }
+  | { type: 'NameSpace'; spaceId: ObjectId; name: string; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null; semPiso?: boolean }
   /**
    * NOME DE AMBIENTE POR PONTO (P2.35, Padrão ÒPURA): a etiqueta nasce em `at`,
    * no pavimento dado, no MESMO lote que cria as paredes — o ambiente ainda não
@@ -1568,7 +1569,7 @@ export type Command =
    * `acabamentos` (E7.2) SUBSTITUI o conjunto inteiro (piso, forro e rodapé);
    * `null` limpa. Ausente não mexe.
    */
-  | { type: 'SetSpaceLabelProps'; labelId: ObjectId; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null }
+  | { type: 'SetSpaceLabelProps'; labelId: ObjectId; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null; semPiso?: boolean }
   /**
    * Renomeia e reposiciona um pavimento. Campo omitido fica como está — o painel
    * edita uma propriedade de cada vez.
@@ -5831,6 +5832,7 @@ function aplicarSemHash(
           };
           // Ausente não mexe no tipo nem no uso: renomear não é reclassificar.
           aplicarClassificacao(atualizada, command);
+          aplicarSemPiso(atualizada, command.semPiso);
           return atualizada;
         });
         diff.updated.push(existente.id);
@@ -5847,6 +5849,7 @@ function aplicarSemHash(
           ...(departamentoNormalizado(command.departamento) ? { departamento: departamentoNormalizado(command.departamento) } : {}),
         };
         aplicarClassificacao(nova, command);
+        aplicarSemPiso(nova, command.semPiso);
         next.labels.push(nova);
         diff.created.push(id);
       }
@@ -5871,6 +5874,7 @@ function aplicarSemHash(
         if (a) label.acabamentos = a;
         else delete label.acabamentos;
       }
+      aplicarSemPiso(label, command.semPiso);
       diff.updated.push(label.id);
       break;
     }
@@ -7158,6 +7162,22 @@ function assertMotorDeLancamento(model: BlueprintModel, motor: MotorDeLancamento
 }
 
 /** Aplica um lote na ordem dada, abortando inteiro no primeiro erro. */
+/**
+ * VAZIO — SEM PISO (0.132.0): `true` liga (e apaga o piso, o forro e o rodapé declarados — o buraco não tem), `false`
+ * desliga, ausente não mexe.
+ */
+function aplicarSemPiso(label: SpaceLabel, semPiso: boolean | undefined): void {
+  if (semPiso === undefined) return;
+  if (!semPiso) {
+    delete label.semPiso;
+    return;
+  }
+  label.semPiso = true;
+  const a = acabamentosSemOPiso(label.acabamentos);
+  if (a) label.acabamentos = a;
+  else delete label.acabamentos;
+}
+
 export function applyBatch(model: BlueprintModel, commands: Command[]): CommandResult {
   const r = aplicarLote(model, commands);
   return { ...r, hash: snapshotHash(r.model) };
@@ -7620,7 +7640,7 @@ export function sincronizarGrupos(next: BlueprintModel, diff: Diff, copiasAntes:
       for (const l of etiquetasDaOrigem) {
         const uid = uidDaCopia(i.uid, l.uid);
         esperadas.add(uid);
-        const campos = { levelId: i.levelId, at: T(l.at), name: l.name, tipoDeAmbiente: l.tipoDeAmbiente ?? null, uso: l.uso ?? null, usoDoCatalogo: l.usoDoCatalogo, departamento: l.departamento ?? null, nbr12721: l.nbr12721 ? { ...l.nbr12721 } : undefined };
+        const campos = { levelId: i.levelId, at: T(l.at), name: l.name, tipoDeAmbiente: l.tipoDeAmbiente ?? null, uso: l.uso ?? null, usoDoCatalogo: l.usoDoCatalogo, departamento: l.departamento ?? null, nbr12721: l.nbr12721 ? { ...l.nbr12721 } : undefined, semPiso: l.semPiso };
         const existente = etiquetaPorUid.get(uid);
         if (existente) {
           Object.assign(existente, campos);

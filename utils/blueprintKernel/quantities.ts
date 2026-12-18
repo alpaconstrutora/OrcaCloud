@@ -27,6 +27,7 @@ import { medirAgua } from './telhado';
 import { assinaturaDaEsquadria, descricaoDaConfiguracao, nomeDaEsquadria } from './model';
 import { furosDaEscada, medirEscada } from './escada';
 import { furosDoNucleo } from './nucleo';
+import { furosDosAmbientesSemPiso } from './ambienteSemPiso';
 import { sobreposicoesDoModelo } from './sobreposicao';
 import { corposDoNivel, faceDaCamadaMm, type CorpoDaParede } from './corpoDaParede';
 import { conexoesDerivadas, type ConexaoDerivada, type TipoDeConexao } from './conexoes';
@@ -252,7 +253,10 @@ export const POLITICA_PADRAO: QuantityPolicy = {
   // material atrás (os do núcleo também); as portas do ambiente são as das paredes atrás dele, e só as que caem no
   // trecho que dá para ele (a parede comprida que passa por dois cômodos não leva a porta do vizinho). Sem vazio,
   // o caminho de sempre (recuo de meia espessura a partir do eixo).
-  version: 'quant-1.34.0',
+  // quant-1.35.0 (17/12/2026, kernel 0.132.0): AMBIENTE VAZIO — a etiqueta com `semPiso` (shaft, poço) sai da área de
+  // piso (do ambiente e do total) para `areaVazioM2`/`totais.areaVaziosM2`, sem piso, forro nem rodapé, e fura a laje
+  // do piso dele (`furosDosAmbientesSemPiso`).
+  version: 'quant-1.35.0',
   alturaRodapeMm: 100,
   perdaRevestimento: 0.1,
   casas: 2,
@@ -271,9 +275,15 @@ export interface QuantidadeAmbiente {
   nome?: string;
   /** Área do polígono de eixo. É a primitiva geométrica, não o piso. */
   areaEixoM2: number;
-  /** Área útil de piso: contorno recuado em meia espessura de cada parede. */
+  /** Área útil de piso: contorno recuado em meia espessura de cada parede. 0 no ambiente vazio (`semPiso`). */
   areaPisoM2: number;
   areaPisoComPerdaM2: number;
+  /**
+   * AMBIENTE VAZIO (quant-1.35.0, kernel 0.132.0): o buraco (shaft, poço) — sem piso, sem rodapé, a área à parte, em
+   * `areaVazioM2` (a área útil que ele teria). Ausentes no ambiente com piso.
+   */
+  semPiso?: true;
+  areaVazioM2?: number;
   perimetroEixoM: number;
   /** Perímetro descontando os vãos de porta que dão para o ambiente. */
   comprimentoRodapeM: number;
@@ -967,6 +977,8 @@ export interface Quantitativos {
     /** O que existe e fica: fora de construção e de demolição. */
     existente: ResumoDeFase;
     areaPisoM2: number;
+    /** AMBIENTE VAZIO (quant-1.35.0): a soma das áreas dos ambientes vazios (`semPiso`) — à parte da de piso. */
+    areaVaziosM2: number;
     /**
      * ÁREA CONSTRUÍDA — o contorno externo, pela FACE das paredes.
      *
@@ -2261,6 +2273,10 @@ export function computeQuantities(
   for (const f of furosDoNucleo(model)) {
     furoMm2PorLaje.set(f.structuralId, (furoMm2PorLaje.get(f.structuralId) ?? 0) + f.areaMm2);
   }
+  // AMBIENTE VAZIO (quant-1.35.0): o buraco não tem a laje do piso dele.
+  for (const f of furosDosAmbientesSemPiso(model)) {
+    furoMm2PorLaje.set(f.structuralId, (furoMm2PorLaje.get(f.structuralId) ?? 0) + f.areaMm2);
+  }
   const escadas: QuantidadeEscada[] = (model.stairs ?? []).map((e) => {
     const m = medirEscada(model, e);
     return {
@@ -2349,6 +2365,7 @@ export function computeQuantities(
     else paredesDaAreaPorNivel.set(w.levelId, [w]);
   }
   const ambientesComTrecho = new Set((model.revestimentos ?? []).map((r) => r.spaceUid).filter((u): u is string => !!u));
+  const etiquetasVazias = new Set((model.labels ?? []).filter((l) => l.semPiso).map((l) => l.uid));
   const ambientes: QuantidadeAmbiente[] = model.spaces.map((s) => {
     // Guarda-corpo como parede (quant-1.30.0): o piso da varanda vai até a face de dentro dele.
     // quant-1.34.0: com vazio, o piso É o vazio (anel e furos já pela face) — sem recuo calculado.
@@ -2446,8 +2463,9 @@ export function computeQuantities(
       uid: s.labelUid ?? null,
       nome: s.name,
       areaEixoM2: (s.areaMm2 / MM2_PARA_M2),
-      areaPisoM2: (pisoLiquidoMm2 / MM2_PARA_M2),
-      areaPisoComPerdaM2: ((pisoLiquidoMm2 * (1 + policy.perdaRevestimento)) / MM2_PARA_M2),
+      ...(s.labelUid && etiquetasVazias.has(s.labelUid)
+        ? { semPiso: true as const, areaVazioM2: pisoLiquidoMm2 / MM2_PARA_M2, areaPisoM2: 0, areaPisoComPerdaM2: 0 }
+        : { areaPisoM2: pisoLiquidoMm2 / MM2_PARA_M2, areaPisoComPerdaM2: (pisoLiquidoMm2 * (1 + policy.perdaRevestimento)) / MM2_PARA_M2 }),
       perimetroEixoM: (s.perimeterMm / 1000),
       comprimentoRodapeM: (rodapeMm / 1000),
       areaRodapeM2: ((rodapeMm * alturaRodapeMm) / MM2_PARA_M2),
@@ -2672,6 +2690,7 @@ export function computeQuantities(
       demolicao: resumoDaFase('DEMOLIR'),
       existente: resumoDaFase('EXISTENTE'),
       areaPisoM2: (somaPiso),
+      areaVaziosM2: ambientes.reduce((soma, a) => soma + (a.areaVazioM2 ?? 0), 0),
       areaConstruidaM2: (somaConstruida),
       areaPisoComPerdaM2: (somaPiso * (1 + policy.perdaRevestimento)),
       // Duas faces: é o que se reveste e se pinta dos dois lados. quant-1.33.0: a soma das DUAS faces medidas, não

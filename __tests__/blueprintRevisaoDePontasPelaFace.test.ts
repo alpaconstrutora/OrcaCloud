@@ -19,6 +19,7 @@ import {
   encostosSemJuncao,
   extensoesAteEncontrar,
   point,
+  pontasSoltasDoNivel,
   type AlinhamentoParede,
   type BlueprintModel,
   type Command,
@@ -84,5 +85,33 @@ describe('revisão de pontas: só o reparo que muda o corpo (F2-4)', () => {
     // 0,15 × 0,15 × 2,8 = 0,063 m³ a menos.
     expect(volume(emL(4000, 0)) - volume(m)).toBeCloseTo(0.063, 6);
     expect(revisao(m).cantos).toHaveLength(1);
+  });
+});
+
+describe('ponta solta pela face (F2-4b): a ponta que entra no corpo da vizinha está ligada', () => {
+  // `pontasSoltasDoNivel` alimenta a Revisão de pontas, os círculos âmbar e o detector de vãos do editor. Até aqui
+  // era grau 1 no grafo de EIXOS — e a ponta na face, que desde a F2-4a fica onde está, aparecia como solta.
+  const soltas = (m: BlueprintModel) => pontasSoltasDoNivel(m, m.levels[0]).map((x) => `${x.p.x},${x.p.y}`);
+
+  it.each([60, 100])('T com a ponta em y = %i (dentro do corpo / na face): nenhuma solta', (y) => {
+    expect(soltas(emT(y))).toEqual([]);
+  });
+
+  it('T com 3 mm de fresta antes da face: a ponta é solta (o cômodo não fecha)', () => {
+    expect(soltas(emT(103))).toEqual(['2000,103']);
+  });
+
+  it('T com a ponta no eixo: nenhuma (grau 3, como sempre)', () => {
+    expect(soltas(emT(0))).toEqual([]);
+  });
+
+  it('canto em L 3925 / 75: as duas pontas soltas — a quina de fora fica sem parede', () => {
+    expect(soltas(emL(3925, 75)).sort()).toEqual(['3925,0', '4000,75']);
+  });
+
+  it('parede solta no meio do cômodo: as duas pontas soltas', () => {
+    const { m, t } = nivel();
+    const r = applyBatch(m, [parede(t, 0, 0, 3000, 0, 150)]).model;
+    expect(soltas(r).sort()).toEqual(['0,0', '3000,0']);
   });
 });

@@ -1192,6 +1192,8 @@ interface Props {
    * o que os painéis mostram e o que Delete apagaria.
    */
   vaoEmDestaque?: number | null;
+  /** As paredes que "Aplicar a várias paredes" vai mudar. Destaque, não seleção: o Delete não as apaga. */
+  paredesDestacadas?: ReadonlySet<string> | null;
   /**
    * Pontas de parede sem encontro. São elas que impedem o ambiente de fechar.
    *
@@ -1877,6 +1879,7 @@ export default function BlueprintCanvas({
   onPassoEfetivo,
   vaos = [],
   vaoEmDestaque = null,
+  paredesDestacadas = null,
   pontasSoltas = [],
   pressoesDaAgua = SEM_PRESSOES,
   marcasDoCalculo = SEM_MARCAS,
@@ -10603,6 +10606,23 @@ export default function BlueprintCanvas({
       }
       ctx.restore();
     }
+    if (paredesDestacadas?.size) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(245,158,11,0.45)';
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 1.5;
+      for (const w of paredesDoNivel) {
+        if (!paredesDestacadas.has(w.id)) continue;
+        ctx.beginPath();
+        cantosDaParede(w.a, w.b, w.thicknessMm)
+          .map(paraTela)
+          .forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     // Como o traço antigo, que andava pelas paredes À VISTA: sem parede à vista (fase/etapa escondendo), não desenha;
     // com a arquitetura atenuada (isolar outra disciplina), sai em meio-tom.
     if (contornoAVista && paredesDoNivel.length > 0) {
@@ -10641,6 +10661,7 @@ export default function BlueprintCanvas({
     previaAbertura,
     vaos,
     vaoEmDestaque,
+    paredesDestacadas,
     pontasSoltas,
     destaqueDePonta,
     desencostesDoArraste,

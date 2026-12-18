@@ -329,6 +329,17 @@ describe('painel de camadas · modelo de parede', () => {
     expect(aoCriarModelo).toHaveBeenCalledTimes(1);
   });
 
+  it('"Aplicar a várias paredes" chama o editor; sem modelos, desligado com o motivo', async () => {
+    const aoAplicarAVarias = vi.fn();
+    const r = montar({ modelos: MODELOS, aoAplicarModelo: vi.fn(), aoAplicarAVarias });
+    await userEvent.click(screen.getByRole('button', { name: 'Aplicar a várias paredes' }));
+    expect(aoAplicarAVarias).toHaveBeenCalledTimes(1);
+    r.unmount();
+    montar({ modelos: [], aoAplicarModelo: vi.fn(), aoAplicarAVarias });
+    expect(screen.getByRole('button', { name: 'Aplicar a várias paredes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Aplicar a várias paredes' }).getAttribute('title')).toMatch(/nenhum modelo de parede/i);
+  });
+
   it('o painel não tem mais o "Salvar tipo" antigo', () => {
     montar({ modelos: MODELOS, aoAplicarModelo: vi.fn() });
     expect(screen.queryByRole('button', { name: /salvar tipo/i })).toBeNull();

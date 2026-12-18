@@ -18,7 +18,6 @@ import {
   assinaturaDasCamadas,
   copiasDeInstancia,
   deslocamentoParaManterFace,
-  pointInPolygon,
   somaDasCamadas,
   type AcabamentosDoAmbiente,
   type BlueprintModel,
@@ -27,6 +26,7 @@ import {
   type Rodape,
   type Wall,
 } from './blueprintKernel';
+import { ambienteAberto, noAmbiente } from './blueprintAmbienteAberto';
 import { custoDe, desempenhoTermico, massaKg, type Material } from './blueprintMateriais';
 import type { TipoDoCatalogo } from './blueprintCatalogoDeTipos';
 import type { DepsDaGravacaoDoCatalogo, ModeloDoCatalogo } from './blueprintGravarModeloDoCatalogo';
@@ -351,8 +351,8 @@ export type LadoDaParede = 'ESQUERDA' | 'DIREITA';
 
 /**
  * De que lado da parede fica o LADO DE FORA: o lado sem ambiente. A esquerda é a normal (−uy, ux) do sentido a → b —
- * a mesma em que as camadas são gravadas. Os dois lados com ambiente (parede interna), nenhum (parede solta) ou parede
- * curva = null.
+ * a mesma em que as camadas são gravadas. Os dois lados com ambiente: o ABERTO para o exterior (varanda, área técnica) é
+ * o de fora (18/12/2026); nenhum ou os dois abertos (parede interna), sem ambiente (solta) ou parede curva = null.
  */
 export function ladoExterno(model: BlueprintModel, wall: Wall): LadoDaParede | null {
   if (wall.arco) return null;
@@ -365,10 +365,14 @@ export function ladoExterno(model: BlueprintModel, wall: Wall): LadoDaParede | n
   const esquerda = { x: meio.x - uy * d, y: meio.y + ux * d };
   const direita = { x: meio.x + uy * d, y: meio.y - ux * d };
   const espacos = model.spaces.filter((s) => s.levelId === wall.levelId);
-  const temAmbiente = (p: { x: number; y: number }) => espacos.some((s) => pointInPolygon(s.ring, p as never) && !s.holes.some((h) => pointInPolygon(h, p as never)));
-  const e = temAmbiente(esquerda);
-  const r = temAmbiente(direita);
-  if (e === r) return null;
+  const e = espacos.find((s) => noAmbiente(s, esquerda));
+  const r = espacos.find((s) => noAmbiente(s, direita));
+  if (e && r) {
+    const eAberto = ambienteAberto(model, e);
+    if (e === r || eAberto === ambienteAberto(model, r)) return null;
+    return eAberto ? 'ESQUERDA' : 'DIREITA';
+  }
+  if (!e && !r) return null;
   return e ? 'DIREITA' : 'ESQUERDA';
 }
 
@@ -417,13 +421,23 @@ export function comandosParaAplicarModeloDeParede(
   nome: string,
   camadasDoModelo: readonly CamadaParede[],
 ): Command[] {
-  const out: Command[] = [];
-  for (const id of wallIds) {
-    const w = model.walls.find((x) => x.id === id);
-    if (!w || w.arco) continue;
-    out.push(...comandosDeCamadasMantendoFace(w, camadasOrientadas(model, w, camadasDoModelo), nome));
-  }
-  return out;
+  const porId = new Map(model.walls.map((w) => [w.id, w]));
+  return comandosDeCamadasEmVarias(
+    [...new Set(wallIds)].flatMap((id) => {
+      const w = porId.get(id);
+      return w && !w.arco ? [{ w, camadas: camadasOrientadas(model, w, camadasDoModelo), modelo: nome }] : [];
+    }),
+  );
+}
+
+/** O `comandosDeCamadasMantendoFace` de várias: as camadas num comando só (uma remontagem dos ambientes), depois as translações. */
+function comandosDeCamadasEmVarias(paredes: readonly { w: Wall; camadas: CamadaParede[]; modelo: string }[]): Command[] {
+  const umaAUma = paredes.flatMap((p) => comandosDeCamadasMantendoFace(p.w, p.camadas, p.modelo));
+  if (paredes.length <= 1) return umaAUma;
+  return [
+    { type: 'SetWallsLayers', paredes: paredes.map((p) => ({ wallId: p.w.id, camadas: p.camadas, modelo: p.modelo })) },
+    ...umaAUma.filter((c) => c.type !== 'SetWallLayers'),
+  ];
 }
 
 // ─── Quem usa o modelo e atualizar as peças ───────────────────────────────────
@@ -433,7 +447,7 @@ export function comandosParaAplicarModeloDeParede(
  * (`LEVEL_LINKED`) e elas seguem a origem pela sincronização — contá-las inflaria "N peças", e mandá-las no lote
  * derrubaria a atualização inteira (revisão final, 13/12/2026).
  */
-function pecaEditavel(model: BlueprintModel): (p: { levelId?: string; uid?: string }) => boolean {
+export function pecaEditavel(model: BlueprintModel): (p: { levelId?: string; uid?: string }) => boolean {
   const vinculados = new Set(model.levels.filter((l) => l.tipoDeId !== undefined).map((l) => l.id));
   const copias = (model.grupos ?? []).some((g) => g.instancias.length > 0) ? copiasDeInstancia(model) : null;
   return (p) => !(p.levelId && vinculados.has(p.levelId)) && !(p.uid && copias?.has(p.uid as never));
@@ -487,6 +501,7 @@ export function comandosParaAtualizarComposicoes(
   const parDe = (nome: string | undefined) => (nome ? pares.find((p) => p.antes.nome === nome) : undefined);
 
   if (familia === 'PAREDE') {
+    const paredes: { w: Wall; camadas: CamadaParede[]; modelo: string }[] = [];
     for (const w of model.walls) {
       if (!ok(w)) continue;
       const par = parDe(w.modelo);
@@ -507,9 +522,9 @@ export function comandosParaAtualizarComposicoes(
       }
       const simetrico = assinaturaDasCamadas([...antes]) === assinaturaDasCamadas([...antes].reverse());
       const camadas = simetrico ? camadasOrientadas(model, w, depois) : invertido ? clonar(depois).reverse() : clonar(depois);
-      comandos.push(...comandosDeCamadasMantendoFace(w, camadas, par.depois.nome));
+      paredes.push({ w, camadas, modelo: par.depois.nome });
     }
-    return { comandos, pecas, ajustadas };
+    return { comandos: comandosDeCamadasEmVarias(paredes), pecas, ajustadas };
   }
 
   if (familia === 'ESTRUTURA') {

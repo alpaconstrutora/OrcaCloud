@@ -407,21 +407,24 @@ describe('PainelVersoes · DXF, IFC e cotas', () => {
     getSnapshot.mockImplementation(async (id: string) => ({ ...snap(id, id === 'snap_1' ? 1 : 2), payload: doisPavimentos() }));
     await montar();
     const user = userEvent.setup();
-    const seletor = await screen.findByLabelText('Pavimentos no DXF/DWG');
+    const seletor = await screen.findByLabelText('Pavimentos');
     expect((seletor as HTMLSelectElement).value).toBe('TODOS');
     await user.click(screen.getByRole('button', { name: 'DXF' }));
-    expect(exportarDxf.mock.calls[0][1]).toMatchObject({ pavimentosNoDxf: { modo: 'TODOS' } });
+    expect(exportarDxf.mock.calls[0][1]).toMatchObject({ pavimentos: { modo: 'TODOS' } });
 
     await user.selectOptions(seletor, 'Só Superior');
     exportarDwg.mockResolvedValueOnce(undefined);
     await user.click(screen.getByRole('button', { name: /exportar dwg/i }));
-    expect(exportarDwg.mock.calls[0][1]).toMatchObject({ pavimentosNoDxf: { modo: 'UM', levelId: 'lvl_0002' } });
+    expect(exportarDwg.mock.calls[0][1]).toMatchObject({ pavimentos: { modo: 'UM', levelId: 'lvl_0002' } });
+    // O mesmo seletor vale para o PDF.
+    await user.click(screen.getByRole('button', { name: 'PDF' }));
+    expect(exportarPranchasPdf.mock.calls[0][1]).toMatchObject({ pavimentos: { modo: 'UM', levelId: 'lvl_0002' } });
   });
 
   it('com UM pavimento desenhado, sem seletor de pavimentos', async () => {
     await montar();
     await screen.findByRole('button', { name: 'DXF' });
-    expect(screen.queryByLabelText('Pavimentos no DXF/DWG')).toBeNull();
+    expect(screen.queryByLabelText('Pavimentos')).toBeNull();
   });
 
   it('a tela declara que DXF e IFC saem em 1:1', async () => {

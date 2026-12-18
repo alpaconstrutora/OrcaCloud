@@ -195,8 +195,9 @@ export function verificarViga(p: { larguraMm: number; alturaMm: number; carga: C
     const mm = balanco === 'INICIO' ? integrar(carga.diagrama, de, ate, (x) => de - x)
       : balanco === 'FIM' ? integrar(carga.diagrama, de, ate, (x) => x - ate)
         : integrar(carga.diagrama, de, meio, (x) => (x - de) / 2) + integrar(carga.diagrama, meio, ate, (x) => (ate - x) / 2);
-    const ma = carga.diagrama.reduce((t, m) => (m.x >= de - 1e-6 && m.x <= ate + 1e-6 ? Math.max(t, Math.abs(m.g + PSI_2 * m.q)) : t), 0) * 100;
-    const as = Math.max(flexaoSimples({ bCm: b, dCm: d, mdKnCm: GAMA_F * ma, fckMpa })?.asCm2 ?? 0, taxaMinimaDeFlexao(fckMpa) * b * h);
+    const maiorMomento = (psi: number) => carga.diagrama.reduce((t, m) => (m.x >= de - 1e-6 && m.x <= ate + 1e-6 ? Math.max(t, Math.abs(m.g + psi * m.q)) : t), 0) * 100;
+    const ma = maiorMomento(PSI_2);
+    const as = Math.max(flexaoSimples({ bCm: b, dCm: d, mdKnCm: GAMA_F * maiorMomento(p.phi), fckMpa })?.asCm2 ?? 0, taxaMinimaDeFlexao(fckMpa) * b * h);
     const ie = inerciaEquivalente({ icCm4: ic, iiiCm4: inerciaFissurada({ bCm: b, dCm: d, asCm2: as, ecsKnCm2: ecs }), mrKnCm: mr, maKnCm: ma });
     // kN·m³ → kN·cm³: 10⁶.
     const flecha = ((mm * 1e6) / (ecs * ie)) * (1 + fatorDeFlechaDiferida());
@@ -647,7 +648,7 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
       const [alturaMm, v] = menorQuePassa(travada(s) ? [base.alturaMm] : degraus(base.alturaMm, limites.vigaAlturaMaxMm), (altura) => {
         for (const carga of esforcos) {
           const r = verificarViga({ larguraMm: s.secaoT?.almaLarguraMm ?? larguraMm, alturaMm: altura, carga, phi, fckMpa: o.fckMpa, caa: o.caa });
-          if (!r.passa) return r;
+          if (!r.passa) return falha(`${r.motivo}: falta pilar no vão`);
         }
         return PASSA;
       });
@@ -680,7 +681,9 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
         const gKnM2 = g + (guardado.cargas.concretoKnM3 * (altura - base.alturaMm)) / 1000;
         for (const painel of lista!) {
           const r = verificarLaje({ alturaMm: altura, gKnM2, qKnM2: q, painel, garagem, fckMpa: o.fckMpa, caa: o.caa });
-          if (!r.passa) return r;
+          if (r.passa) continue;
+          const medida = painel.apoiadoX && painel.apoiadoY ? `vão de ${cm(painel.lx)} × ${cm(painel.ly)} m` : painel.apoiadoX || painel.apoiadoY ? `vão de ${cm(painel.apoiadoX ? painel.lx : painel.ly)} m` : `balanço de ${cm(Math.min(painel.lx, painel.ly))} m`;
+          return falha(`${medida}, ${r.motivo}: falta viga`);
         }
         return PASSA;
       });
@@ -795,18 +798,23 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     }
   };
 
-  for (let volta = 0; volta < MAX_VOLTAS; volta++) {
+  // Os pilares só entram com vigas e lajes assentadas: viga ainda baixa é pouco rígida, joga momento demais no pilar, e
+  // ele cresceria à toa, porque aqui nada encolhe de uma volta para a outra.
+  for (let volta = 0, comPilares = false; volta < MAX_VOLTAS; volta++) {
     mudou = false;
     dimensionarVigas();
     dimensionarLajes();
-    dimensionarPilares();
+    if (comPilares || !mudou || volta >= MAX_VOLTAS / 2) {
+      comPilares = true;
+      dimensionarPilares();
+    }
     if (!mudou) break;
     desenho = montar(secoes);
     descida = descerCargas(desenho, guardado.cargas);
   }
 
   // ─── A saída ──────────────────────────────────────────────────────────────
-  const comandos: Command[] = [];
+  const mudancas = new Map<ObjectId, Extract<Command, { type: 'SetStructuralSections' }>['pecas'][number]>();
   const aplicadas: PreDimensionamentoGuardado['aplicadas'] = {};
   const doDesenho = new Map<ObjectId, string>();
   for (const p of descida.pendencias) {
@@ -832,9 +840,8 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     const muda = !mesmaSecao(atual, proposta);
     if (!travada(s) && !mesmaSecao(partida.get(s.id)!, proposta)) aplicadas[s.uid] = { antes: partida.get(s.id)!, depois: proposta };
     if (muda) {
-      const campos = (['larguraMm', 'profundidadeMm', 'alturaMm', 'baseMm'] as const).filter((k) => proposta[k] !== atual[k]).map((k) => [k, proposta[k]]);
-      if (campos.length) comandos.push({ type: 'SetStructuralProps', structuralId: s.id, ...Object.fromEntries(campos) });
-      if (proposta.centro && (proposta.centro.x !== atual.centro!.x || proposta.centro.y !== atual.centro!.y)) comandos.push({ type: 'MoveStructuralVertex', structuralId: s.id, index: 0, to: proposta.centro });
+      const { centro, ...medidas } = proposta;
+      mudancas.set(s.id, { structuralId: s.id, ...medidas, ...(centro ? { pontos: [centro] } : {}) });
     }
     const v = vereditos.get(s.id) ?? PASSA;
     const avisos = [
@@ -853,7 +860,7 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
   for (const s of desenho.structures) {
     const antes = porId.get(s.id);
     if (!antes || !ehViga(s) || !membros.has(s.id)) continue;
-    for (const k of [0, 1]) if (s.pontos[k].x !== antes.pontos[k].x || s.pontos[k].y !== antes.pontos[k].y) comandos.push({ type: 'MoveStructuralVertex', structuralId: s.id, index: k, to: s.pontos[k] });
+    if (s.pontos.some((p, i) => p.x !== antes.pontos[i].x || p.y !== antes.pontos[i].y)) mudancas.set(s.id, { structuralId: s.id, ...mudancas.get(s.id), pontos: s.pontos });
   }
-  return { pecas, comandos, descida, aplicadas };
+  return { pecas, comandos: mudancas.size ? [{ type: 'SetStructuralSections', pecas: [...mudancas.values()] }] : [], descida, aplicadas };
 }

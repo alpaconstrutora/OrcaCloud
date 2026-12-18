@@ -290,7 +290,7 @@ export function descerCargas(model: BlueprintModel, hip: HipotesesDeCargas = HIP
   /** Há andar ou laje embaixo deste ponto? Se não há, o que está ali assenta no chão. */
   const temAndarAbaixo = (x: number, y: number, z: number) =>
     espacosPorCota.some((n) => n.z < z - ENTRE_ANDARES && n.espacos.some((e) => noEspaco(e, x, y))) ||
-    lajes.some((l) => l.topo < z - ENTRE_ANDARES && naCaixa(l.caixa, x, y) && pointInPolygon(l.anel, emMm(x, y)));
+    vizinhasDe(x, y).lajes.some((l) => l.topo < z - ENTRE_ANDARES && naCaixa(l.caixa, x, y) && pointInPolygon(l.anel, emMm(x, y)));
 
   // ─── A grelha: quem apoia e quem cruza cada viga ──────────────────────────
   //
@@ -504,6 +504,30 @@ export function descerCargas(model: BlueprintModel, hip: HipotesesDeCargas = HIP
     } else somar(total.solo, g, q);
   };
 
+  // As peças por quadrado de 2 m: sem isso, cada ponto de piso percorre o prédio inteiro.
+  const QUADRADO = 2;
+  type Vizinhas = { vigas: Viga[]; pilares: Pilar[]; lajes: Laje[] };
+  const quadrados = new Map<string, Vizinhas>();
+  const nenhuma: Vizinhas = { vigas: [], pilares: [], lajes: [] };
+  const indexar = (c: Caixa, por: (v: Vizinhas) => void) => {
+    for (let i = Math.floor(c.x0 / QUADRADO); i <= Math.floor(c.x1 / QUADRADO); i++) {
+      for (let j = Math.floor(c.y0 / QUADRADO); j <= Math.floor(c.y1 / QUADRADO); j++) {
+        const k = `${i}:${j}`;
+        let v = quadrados.get(k);
+        if (!v) quadrados.set(k, (v = { vigas: [], pilares: [], lajes: [] }));
+        por(v);
+      }
+    }
+  };
+  const MAIOR_FOLGA = 0.5;
+  for (const v of vigas) {
+    const ponta = (x: number) => ({ x: v.a.x + v.u.x * x, y: v.a.y + v.u.y * x });
+    indexar(caixaDe([ponta(v.x0), ponta(v.x1)], v.larg / 2 + MAIOR_FOLGA), (q) => q.vigas.push(v));
+  }
+  for (const p of pilares) indexar(p.caixa, (q) => q.pilares.push(p));
+  for (const l of lajes) indexar(l.caixa, (q) => q.lajes.push(l));
+  const vizinhasDe = (x: number, y: number) => quadrados.get(`${Math.floor(x / QUADRADO)}:${Math.floor(y / QUADRADO)}`) ?? nenhuma;
+
   /** A superfície que recebe um ponto na cota `z`: a mais alta; à mesma altura, viga antes de pilar antes de laje. */
   const acharDestino = (x: number, y: number, z: number, folga: number, abaixo = ABAIXO): Destino => {
     let melhor: { altura: number; d: number; em: NonNullable<Destino> } | null = null;
@@ -511,17 +535,18 @@ export function descerCargas(model: BlueprintModel, hip: HipotesesDeCargas = HIP
       if (!melhor || altura > melhor.altura + 0.01 || (altura > melhor.altura - 0.01 && d < melhor.d)) melhor = { altura, d, em };
     };
     const alcanca = (topo: number) => topo >= z - abaixo && topo <= z + ACIMA;
-    for (const v of vigas) {
+    const perto = vizinhasDe(x, y);
+    for (const v of perto.vigas) {
       if (!alcanca(v.topo)) continue;
       const { ao, lado } = coordenadas(v, x, y);
       if (lado > v.larg / 2 + folga || ao < v.x0 - folga || ao > v.x1 + folga) continue;
       propor(v.topo + 0.3, lado, { viga: v, x: entre(ao, v.x0, v.x1) });
     }
-    for (const p of pilares) {
+    for (const p of perto.pilares) {
       if (!alcanca(p.topo) || !naCaixa(p.caixa, x, y) || !(pointInPolygon(p.anel, emMm(x, y)) || distanciaAoAnel(p.anel, x, y) <= folga)) continue;
       propor(p.topo + 0.2, 0, { pilar: p });
     }
-    for (const l of lajes) {
+    for (const l of perto.lajes) {
       if (!alcanca(l.topo) || !naCaixa(l.caixa, x, y) || !pointInPolygon(l.anel, emMm(x, y))) continue;
       propor(l.topo, 0, { laje: l });
     }

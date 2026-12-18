@@ -86,4 +86,28 @@ describe('lote atômico', () => {
     expect(a2.spaces[0].ring).not.toBe(a1.spaces[0].ring);
     expect(ac.spaces.map((s) => [s.id.startsWith(`spc_${copias[0]}_`), s.levelId, s.areaMm2])).toEqual(a1.spaces.map((s) => [true, copias[0], s.areaMm2]));
   });
+
+  it('SetStructuralSections = SetStructuralProps + MoveStructuralVertex, leva às cópias e recusa cópia e vértice a mais', () => {
+    const { m: vazio, tipo, copias } = predio();
+    const m = applyBatch(vazio, [
+      { type: 'AddStructural', levelId: tipo, kind: 'PILAR', pontos: [point(0, 0)], larguraMm: 190, profundidadeMm: 190, alturaMm: 3000, baseMm: 0, rotulo: 'P1' },
+      { type: 'AddStructural', levelId: tipo, kind: 'VIGA', pontos: [point(95, 0), point(4000, 0)], larguraMm: 150, alturaMm: 300, baseMm: 2700, rotulo: 'V1' },
+    ]).model;
+    const id = (rotulo: string, nivel = tipo) => m.structures.find((s) => s.rotulo === rotulo && s.levelId === nivel)!.id;
+    const lote = applyBatch(m, [{ type: 'SetStructuralSections', pecas: [
+      { structuralId: id('P1'), larguraMm: 400, pontos: [point(105, 0)] },
+      { structuralId: id('V1'), alturaMm: 500, baseMm: 2500, pontos: [point(305, 0), point(4000, 0)] },
+    ] }]).model;
+    const unitarios = applyBatch(m, [
+      { type: 'SetStructuralProps', structuralId: id('P1'), larguraMm: 400 },
+      { type: 'MoveStructuralVertex', structuralId: id('P1'), index: 0, to: point(105, 0) },
+      { type: 'SetStructuralProps', structuralId: id('V1'), alturaMm: 500, baseMm: 2500 },
+      { type: 'MoveStructuralVertex', structuralId: id('V1'), index: 0, to: point(305, 0) },
+    ]).model;
+    expect(lote.structures).toEqual(unitarios.structures);
+    for (const c of copias) expect(lote.structures.filter((s) => s.levelId === c).map((s) => [s.rotulo, s.larguraMm, s.alturaMm]).sort()).toEqual([['P1', 400, 3000], ['V1', 150, 500]]);
+    expect(() => applyBatch(m, [{ type: 'SetStructuralSections', pecas: [{ structuralId: id('P1', copias[0]), larguraMm: 400 }] }])).toThrow();
+    expect(() => applyBatch(m, [{ type: 'SetStructuralSections', pecas: [{ structuralId: id('P1'), pontos: [point(0, 0), point(1, 1)] }] }])).toThrow(/vértices/);
+    expect(() => applyBatch(m, [{ type: 'SetStructuralSections', pecas: [{ structuralId: id('V1'), pontos: [point(0, 0), point(0, 0)] }] }])).toThrow(/colapsaria/);
+  });
 });

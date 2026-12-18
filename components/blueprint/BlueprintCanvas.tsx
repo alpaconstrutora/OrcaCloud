@@ -103,6 +103,7 @@ import {
   type FonteDoMapa,
 } from '../../utils/blueprintMapaDeFundo';
 import type { Georreferencia } from '../../utils/blueprintKernel';
+import type { CorteNaDivisa } from '../../utils/blueprintCorteNaDivisa';
 import {
   modeloParaPixel,
   pixelParaModelo,
@@ -203,6 +204,9 @@ import type { PressoesDaRede } from '../../utils/blueprintPressaoDaRede';
 /** Referência estável para o padrão (um `[]` literal no parâmetro refaria as marcas a cada render). */
 const SEM_PRESSOES: readonly PressoesDaRede[] = [];
 const SEM_MARCAS: readonly MarcaDeVerificacao[] = [];
+const SEM_CORTES: readonly CorteNaDivisa[] = [];
+/** Ponto da divisa que não dá para cortar (abertura no caminho): vermelho. */
+const COR_CORTE_RECUSADO = '#dc2626';
 import { useRodaNaoPassiva } from '../../hooks/useRodaNaoPassiva';
 import { useToqueNoDesenho } from '../../hooks/useToqueNoDesenho';
 import { SIGLA_DO_PONTO_HIDRAULICO } from '../../utils/blueprintHidraulica';
@@ -1203,6 +1207,11 @@ interface Props {
   /** Incêndio E2.4: as marcas que só o CÁLCULO dá (velocidade, pressão máxima, hidrante que não atende). */
   marcasDoCalculo?: readonly MarcaDeVerificacao[];
   /**
+   * Paredes que atravessam a DIVISA entre torres (17/12/2026, "botão, aviso e visualmente na parede"): tracejado âmbar
+   * no eixo e um traço atravessando a parede em cada ponto de corte (vermelho = não dá para cortar ali).
+   */
+  cortesNaDivisa?: readonly CorteNaDivisa[];
+  /**
    * A primeira ponta já escolhida na ferramenta Juntar. Sai preenchida e noutra
    * cor: é o "mudou de cor" que confirma o clique.
    */
@@ -1872,6 +1881,7 @@ export default function BlueprintCanvas({
   pontasSoltas = [],
   pressoesDaAgua = SEM_PRESSOES,
   marcasDoCalculo = SEM_MARCAS,
+  cortesNaDivisa = SEM_CORTES,
   pontaEmJuncao = null,
   onEscolherPontaJuncao,
   onJuntarPontas,
@@ -10053,6 +10063,42 @@ export default function BlueprintCanvas({
       ctx.fill();
     }
 
+    // PAREDES QUE ATRAVESSAM A DIVISA entre torres (17/12/2026): o eixo tracejado e o traço de cada corte, que atravessa
+    // a parede com folga de 8 px para cada lado — dá para achar sem procurar, mesmo com a parede em meio-tom.
+    if (cortesNaDivisa.length > 0) {
+      ctx.save();
+      for (const c of cortesNaDivisa) {
+        const w = paredesDoNivel.find((x) => x.id === c.wallId);
+        if (!w) continue;
+        const a = paraTela(w.a);
+        const b = paraTela(w.b);
+        const comp = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const nx = -(b.y - a.y) / comp;
+        const ny = (b.x - a.x) / comp;
+        ctx.strokeStyle = COR_ALERTA;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 5]);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const meia = (w.thicknessMm / 2) * vista.escala + 8;
+        const traco = (p: { x: number; y: number }, cor: string) => {
+          const t = paraTela(p);
+          ctx.strokeStyle = cor;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(t.x - nx * meia, t.y - ny * meia);
+          ctx.lineTo(t.x + nx * meia, t.y + ny * meia);
+          ctx.stroke();
+        };
+        for (const p of c.pontos) traco(p, COR_ALERTA);
+        for (const r of c.recusados) traco(r.ponto, COR_CORTE_RECUSADO);
+      }
+      ctx.restore();
+    }
+
     // Pontas soltas e vãos candidatos.
     //
     // Desenhados por último, por cima de tudo: são o que impede o ambiente de
@@ -10599,6 +10645,7 @@ export default function BlueprintCanvas({
     vaos,
     vaoEmDestaque,
     pontasSoltas,
+    cortesNaDivisa,
     destaqueDePonta,
     desencostesDoArraste,
     pontaEmJuncao,

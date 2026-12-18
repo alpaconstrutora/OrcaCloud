@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { useToastSink } from '../components/ui/toast';
+import { useToastSink, type TipoDeAviso } from '../components/ui/toast';
 
 /**
  * Avisa o usuário. Com `<ToastProvider>` montado na raiz, a mensagem aparece
@@ -31,15 +31,16 @@ export const useToast = () => {
   // (num teste, depois do fim do ambiente: "window is not defined" — CI do #852, 29/11/2026).
   useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
 
-  const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
+  const showToast = useCallback((message: string, type: TipoDeAviso = 'success') => {
     if (sink) { sink(message, type); return; }
 
     // Sem provider: comportamento antigo. Erro fica muito mais tempo que
     // confirmação — 3 segundos é tempo de piscar e perder, e erro é o que precisa
     // ser lido e às vezes copiado.
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setLocalToast({ message, type });
-    toastTimerRef.current = setTimeout(() => setLocalToast(null), type === 'error' ? 15000 : 3000);
+    // O `aviso` (17/12/2026) vai como confirmação: quem desenha o próprio aviso só conhece verde e vermelho.
+    setLocalToast({ message, type: type === 'aviso' ? 'success' : type });
+    toastTimerRef.current = setTimeout(() => setLocalToast(null), type === 'error' ? 15000 : type === 'aviso' ? 8000 : 3000);
   }, [sink]);
 
   return { localToast: sink ? null : localToast, showToast };

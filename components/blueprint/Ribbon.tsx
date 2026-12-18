@@ -226,6 +226,7 @@ export function BotaoDoRibbon({
   ajuda,
   disabled,
   perigo,
+  destaque,
   nome,
 }: {
   icone: React.ComponentType<{ className?: string }>;
@@ -244,6 +245,8 @@ export function BotaoDoRibbon({
   disabled?: boolean;
   /** Ação destrutiva (Excluir): vermelha, como o `ActionIconButton kind="delete"`. */
   perigo?: boolean;
+  /** Ação que o app SUGERE agora (17/12/2026, "Cortar paredes na divisa"): azul claro, sem ser estado ligado. */
+  destaque?: boolean;
 }) {
   return (
     <button
@@ -258,7 +261,9 @@ export function BotaoDoRibbon({
           ? 'bg-blue-600 text-white'
           : perigo
             ? 'text-red-600 hover:bg-red-50'
-            : 'text-slate-600 hover:bg-slate-100'
+            : destaque
+              ? 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+              : 'text-slate-600 hover:bg-slate-100'
       }`}
     >
       <Icone className="h-4 w-4 shrink-0" />
@@ -267,7 +272,7 @@ export function BotaoDoRibbon({
       {contagem !== undefined && (
         <span
           className={`rounded-[6px] px-1.5 py-0.5 text-[10px] ${
-            ativo ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+            ativo ? 'bg-white/20 text-white' : destaque ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'
           }`}
         >
           {contagem}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
+import { entrarNaPilha, noTopoDaPilha } from './pilhaDeCamadas';
 
 type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
@@ -40,14 +41,22 @@ export function Modal({
   zIndex = 70,
   labelledBy,
 }: ModalProps) {
+  // Por ref: depender do `onClose` (quase sempre inline) tiraria e reporia o modal no topo da pilha a cada render.
+  const aoEscRef = React.useRef<(() => void) | null>(null);
+  aoEscRef.current = dismissable ? onClose : null;
   React.useEffect(() => {
     if (!open) return;
+    const id = Symbol('modal');
+    const sairDaPilha = entrarNaPilha(id);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && dismissable) onClose();
+      if (e.key === 'Escape' && noTopoDaPilha(id)) aoEscRef.current?.();
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose, dismissable]);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      sairDaPilha();
+    };
+  }, [open]);
 
   // Foco: ao abrir vai para o painel (se nenhum campo de dentro já pegou com autoFocus) e, ao
   // fechar, volta para quem abriu. Sem isto o foco ficava no botão de trás — o leitor de tela não

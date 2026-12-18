@@ -1300,6 +1300,11 @@ export type Command =
       modelo?: string | null;
     }
   /**
+   * LOTE (18/12/2026): o `SetWallLayers` de várias paredes com UMA remontagem dos ambientes no fim. "Aplicar a várias
+   * paredes" num pavimento de 187 levava 7 s, quase tudo refazendo os ambientes a cada parede.
+   */
+  | { type: 'SetWallsLayers'; paredes: { wallId: ObjectId; camadas: CamadaParede[] | null; modelo?: string | null }[] }
+  /**
    * VIRAR FACES (13/12/2026): inverte a ordem das camadas — a face externa passa para o outro lado. A soma não muda,
    * então nada se move (eixo, face traçada, junções e vãos ficam). Parede homogênea recusa (`NO_LAYERS`).
    */
@@ -4845,36 +4850,12 @@ function aplicarSemHash(
       break;
     }
 
-    case 'SetWallLayers': {
-      const wall = findWall(next, command.wallId);
-
-      if (command.camadas === null) {
-        // Volta a homogênea PRESERVANDO a espessura: as camadas somavam
-        // `thicknessMm` (invariante), então largar a decomposição não muda nada
-        // de geometria — nenhum canto se mexe, nenhum ambiente muda de área.
-        delete wall.camadas;
-        // Homogênea não tem modelo (`BAD_WALL_MODEL`).
-        delete wall.modelo;
-      } else {
-        // Cópia profunda: o array vem de fora (da UI), e guardá-lo por
-        // referência deixaria quem o montou capaz de reescrever o modelo por
-        // baixo do histórico.
-        acompanharPontasNaFace(next, diff, wall, somaDasCamadas(command.camadas));
-        wall.camadas = clonarCamadas(command.camadas);
-        // A soma MANDA. `assertModelInvariants` confere logo em seguida e
-        // recusa camada de espessura zero ou negativa — aqui não se valida de
-        // novo, para não haver duas cópias da mesma regra.
-        wall.thicknessMm = somaDasCamadas(command.camadas);
-        if (command.modelo !== undefined) {
-          const nome = nomeDoModelo(command.modelo);
-          if (nome) wall.modelo = nome;
-          else delete wall.modelo;
-        }
-      }
-
-      diff.updated.push(wall.id);
+    case 'SetWallLayers':
+      trocarCamadas(next, diff, command);
       break;
-    }
+    case 'SetWallsLayers':
+      for (const p of command.paredes) trocarCamadas(next, diff, p);
+      break;
 
     case 'FlipWallLayers': {
       const wall = findWall(next, command.wallId);
@@ -6728,6 +6709,37 @@ function semConfiguracaoSeNaoCabe(o: Opening, kind: Opening['kind'], embutida: b
   return resto;
 }
 
+/** Troca a composição de uma parede — o corpo do `SetWallLayers` e de cada parede do `SetWallsLayers`. */
+function trocarCamadas(next: BlueprintModel, diff: Diff, command: { wallId: ObjectId; camadas: CamadaParede[] | null; modelo?: string | null }): void {
+  const wall = findWall(next, command.wallId);
+
+  if (command.camadas === null) {
+    // Volta a homogênea PRESERVANDO a espessura: as camadas somavam
+    // `thicknessMm` (invariante), então largar a decomposição não muda nada
+    // de geometria — nenhum canto se mexe, nenhum ambiente muda de área.
+    delete wall.camadas;
+    // Homogênea não tem modelo (`BAD_WALL_MODEL`).
+    delete wall.modelo;
+  } else {
+    // Cópia profunda: o array vem de fora (da UI), e guardá-lo por
+    // referência deixaria quem o montou capaz de reescrever o modelo por
+    // baixo do histórico.
+    acompanharPontasNaFace(next, diff, wall, somaDasCamadas(command.camadas));
+    wall.camadas = clonarCamadas(command.camadas);
+    // A soma MANDA. `assertModelInvariants` confere logo em seguida e
+    // recusa camada de espessura zero ou negativa — aqui não se valida de
+    // novo, para não haver duas cópias da mesma regra.
+    wall.thicknessMm = somaDasCamadas(command.camadas);
+    if (command.modelo !== undefined) {
+      const nome = nomeDoModelo(command.modelo);
+      if (nome) wall.modelo = nome;
+      else delete wall.modelo;
+    }
+  }
+
+  diff.updated.push(wall.id);
+}
+
 /**
  * F2-5: a espessura de `wall` vai mudar (eixo parado). As pontas de outras paredes e de separadores do pavimento que
  * morriam numa FACE dela (`faceOndeAPontaMorre`) vão para a face nova, pela própria reta — sem isso a parede que
@@ -7325,6 +7337,9 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
     case 'SetCedeSobreposicao':
     case 'CutWallAtStructural':
       a.wallIds = str(c.wallId);
+      break;
+    case 'SetWallsLayers':
+      a.wallIds = ((c.paredes as { wallId?: unknown }[]) ?? []).flatMap((p) => str(p.wallId));
       break;
     case 'MergeWalls':
       a.wallIds = [...str(c.firstId), ...str(c.secondId)];

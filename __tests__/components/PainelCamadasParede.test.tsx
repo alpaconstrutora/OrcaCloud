@@ -17,7 +17,7 @@
  * `useConfirm` estourar na exclusão — a mesma razão de `BlueprintEditor.test`.
  */
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import PainelCamadasParede from '../../components/blueprint/PainelCamadasParede';
@@ -327,6 +327,17 @@ describe('painel de camadas · modelo de parede', () => {
     await userEvent.click(screen.getByRole('button', { name: /criar modelo a partir desta parede/i }));
     expect(aoVirarFaces).toHaveBeenCalledTimes(1);
     expect(aoCriarModelo).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Aplicar a várias paredes" chama o editor; sem modelos, desligado com o motivo', async () => {
+    const aoAplicarAVarias = vi.fn();
+    montar({ modelos: MODELOS, aoAplicarModelo: vi.fn(), aoAplicarAVarias });
+    await userEvent.click(screen.getByRole('button', { name: 'Aplicar a várias paredes' }));
+    expect(aoAplicarAVarias).toHaveBeenCalledTimes(1);
+    cleanup();
+    montar({ modelos: [], aoAplicarModelo: vi.fn(), aoAplicarAVarias });
+    expect(screen.getByRole('button', { name: 'Aplicar a várias paredes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Aplicar a várias paredes' }).getAttribute('title')).toMatch(/nenhum modelo de parede/i);
   });
 
   it('o painel não tem mais o "Salvar tipo" antigo', () => {

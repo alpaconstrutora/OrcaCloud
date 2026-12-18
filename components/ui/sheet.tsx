@@ -1,5 +1,6 @@
 import React from 'react';
 import { useConfirm } from './confirm';
+import { entrarNaPilha, noTopoDaPilha } from './pilhaDeCamadas';
 
 interface SheetProps {
   open: boolean;
@@ -88,14 +89,6 @@ const sizeClasses: Record<NonNullable<SheetProps['size']>, string> = {
  * Painel lateral (desktop) / bottom sheet (mobile). Use para ver/editar/criar itens
  * de lista e gerenciar configurações, sem perder o contexto da tela. Ver UI_PATTERNS.md.
  */
-/**
- * Pilha dos `Sheet`s abertos, do mais antigo ao mais recente. `Escape` fecha
- * SÓ o do topo: um seletor em drawer (`ClientSelect`) aberto por cima de um
- * formulário em `Sheet` não pode derrubar os dois com uma tecla — antes,
- * cada Sheet ouvia `keydown` em `document` por conta própria e todos fechavam.
- */
-const pilhaAbertos: symbol[] = [];
-
 /** O `id` do `SheetTitle` da gaveta mais próxima — é o nome acessível do painel. */
 const SheetTitleIdContext = React.createContext<string | undefined>(undefined);
 
@@ -152,12 +145,12 @@ export function Sheet({ open, onClose, children, side = 'right', size = 'xl', di
 
   React.useEffect(() => {
     if (!open) return;
-    pilhaAbertos.push(id);
+    const sairDaPilha = entrarNaPilha(id);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && pilhaAbertos[pilhaAbertos.length - 1] === id) requestCloseRef.current();
+      if (e.key === 'Escape' && noTopoDaPilha(id)) requestCloseRef.current();
       // Tab não sai do painel modal. Só age com o foco DENTRO dele: um confirm
       // ou um menu em portal aberto por cima continua com o próprio Tab.
-      if (e.key === 'Tab' && modal && pilhaAbertos[pilhaAbertos.length - 1] === id) {
+      if (e.key === 'Tab' && modal && noTopoDaPilha(id)) {
         const painel = painelRef.current;
         if (!painel || !painel.contains(document.activeElement)) return;
         // Filtro por ATRIBUTO, não por layout: no jsdom `getClientRects()` é
@@ -177,8 +170,7 @@ export function Sheet({ open, onClose, children, side = 'right', size = 'xl', di
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      const i = pilhaAbertos.lastIndexOf(id);
-      if (i >= 0) pilhaAbertos.splice(i, 1);
+      sairDaPilha();
     };
   }, [open, id, modal]);
 

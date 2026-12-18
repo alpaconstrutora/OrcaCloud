@@ -128,7 +128,7 @@ describe('orientação e aplicação na parede', () => {
   it('aplicar a várias paredes = um lote só; cada uma com a externa para fora e o nome do modelo; "criar a partir" volta à ordem do modelo', () => {
     const { m, ids, solta } = sala();
     const cmds = comandosParaAplicarModeloDeParede(m, [...ids, solta], 'Alv 14 externa', EXT);
-    expect(cmds).toHaveLength(5);
+    expect(cmds.map((c) => c.type)).toEqual(['SetWallsLayers']);
     const r = applyBatch(m, cmds).model;
     for (const w of r.walls) {
       expect(w.modelo).toBe('Alv 14 externa');
@@ -229,7 +229,7 @@ describe('atualizar as peças que usam o modelo', () => {
     const p = (camadas: CamadaParede[]) => ({ familia: 'PAREDE' as const, funcaoDaParede: 'EXTERNA' as const, camadas, grupo: 'Alvenaria' });
     await gravarGrupoDeComposicao({ familia: 'PAREDE', criar: [{ nome: 'Alv 9', propriedades: p(EXT) }], atualizar: [{ id: 'a', nome: 'Alv', propriedades: p(NOVO), antes: { nome: 'Alv', propriedades: p(EXT) } }], excluir: ['z'] }, deps);
     expect(chamadas).toEqual(['excluir z', 'atualizar a Alv', 'criar Alv 9', 'perguntar 4 Alvenaria']);
-    expect(lote).toHaveLength(4);
+    expect(lote).toMatchObject([{ type: 'SetWallsLayers', paredes: [{}, {}, {}, {}] }]);
   });
 });
 

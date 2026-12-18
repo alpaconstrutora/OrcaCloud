@@ -613,6 +613,7 @@ import PainelMedicoes from './PainelMedicoes';
 import PainelUnifilar from './PainelUnifilar';
 import PainelParedeSelecionada from './PainelParedeSelecionada';
 import PainelCamadasParede from './PainelCamadasParede';
+import GavetaModeloEmVariasParedes from './GavetaModeloEmVariasParedes';
 import { AbrirModeloContexto, type FamiliaDoModelo } from './abrirModeloContexto';
 import PainelRevestimentoSelecionado from './PainelRevestimentoSelecionado';
 import PainelSelecaoMultipla from './PainelSelecaoMultipla';
@@ -4623,13 +4624,16 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * as camadas com a face externa (a 1ª do modelo) voltada para o lado sem ambiente, mantendo a face traçada; parede
    * curva fica de fora.
    */
-  function aplicarModeloDeParede(paredes: readonly Wall[], nome: string) {
+  function aplicarModeloDeParede(paredes: readonly Wall[], nome: string): boolean {
     const tipo = modelosDeParede.find((t) => t.nome === nome);
     const camadas = tipo ? camadasDoModelo(tipo.propriedades) : [];
-    if (!camadas.length) return;
+    if (!camadas.length) return false;
     const lote = comandosParaAplicarModeloDeParede(editor.model, paredes.map((p) => p.id), nome, camadas);
-    if (lote.length) editor.runBatch(lote);
+    return lote.length > 0 && editor.tentarLote(lote).ok;
   }
+  /** "Aplicar a várias paredes" (18/12/2026): a parede de onde se abriu a gaveta, e as que ela destaca na planta. */
+  const [variasParedesDe, setVariasParedesDe] = useState<Wall | null>(null);
+  const [paredesDestacadas, setParedesDestacadas] = useState<ReadonlySet<string> | null>(null);
 
   /**
    * "Editar modelo" (14/12/2026, o "Editar tipo" do Revit): Gerenciar › Modelos na família do modelo, com o editor dele
@@ -10299,6 +10303,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         : null,
     [torresDoVinculado, andaresNaPlanta.torres, editor.model],
   );
+  const torresParaVariasParedes = useMemo(
+    () => (torresDoVinculado && contextoDasTorresDaPlanta ? { lista: torresDoVinculado.map((t) => ({ id: t.id, nome: t.name })), contexto: contextoDasTorresDaPlanta } : null),
+    [torresDoVinculado, contextoDasTorresDaPlanta],
+  );
+  const paredesTravadasNoPavimento = useCallback(
+    (id: string) => (contextoDasTorresDaPlanta ? idsDaOutraTorre(editor.model, id, contextoDasTorresDaPlanta) : null),
+    [contextoDasTorresDaPlanta, editor.model],
+  );
   const torresParaCor = useMemo((): TorresParaCor | null => {
     if (modoDaCor !== 'TORRE' || !torresDoVinculado || !contextoDasTorresDaPlanta) return null;
     const porAmbiente = torreDeCadaAmbiente(editor.model, contextoDasTorresDaPlanta);
@@ -13676,6 +13688,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               aoAplicarModelo={(nome) => aplicarModeloDeParede([paredeSel], nome)}
               aoVirarFaces={() => editor.run({ type: 'FlipWallLayers', wallId: paredeSel.id })}
               aoCriarModelo={() => criarModeloDaParede(paredeSel)}
+              aoAplicarAVarias={() => setVariasParedesDe(paredeSel)}
             />
           ) : null
         }
@@ -19380,6 +19393,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   // duas paredes e o vão entre elas — que é justamente o assunto da
                   // linha — continuava apagado no desenho.
                   vaoEmDestaque={indiceEmDestaque >= 0 ? indiceEmDestaque : primeiroVaoDaSelecao}
+                  paredesDestacadas={paredesDestacadas}
                   pontasSoltas={vaosCandidatos.soltas}
                   pontaEmJuncao={pontaEmJuncao}
                   onEscolherPontaJuncao={(ponta) => {
@@ -24059,7 +24073,26 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           Era relatório no dock; virou drawer porque aqui se EDITA (circuito,
           ligação, DR, hipóteses, emissão). Largo (2xl) porque é tabela — a
           coluna Carga já sumiu uma vez por falta de largura. */}
-      {propriedadesEmSheet && !tarefaAberta && (!emVista || em3d) && paineisDaSelecao && (
+      {variasParedesDe && (
+        <GavetaModeloEmVariasParedes
+          model={editor.model}
+          parede={variasParedesDe}
+          levelId={levelId}
+          modelos={modelosDeParede}
+          torres={torresParaVariasParedes}
+          travadasNoPavimento={paredesTravadasNoPavimento}
+          onDestacar={setParedesDestacadas}
+          onAplicar={(paredes, nome) => {
+            const ok = aplicarModeloDeParede(paredes, nome);
+            if (ok) showToast(`Modelo aplicado a ${paredes.length} ${paredes.length === 1 ? 'parede' : 'paredes'}. Ctrl+Z desfaz.`, 'success');
+            else showToast('O desenho recusou a aplicação do modelo.', 'error');
+            return ok;
+          }}
+          onClose={() => setVariasParedesDe(null)}
+          topPx={topoDoDesenhoPx}
+        />
+      )}
+      {propriedadesEmSheet && !variasParedesDe && !tarefaAberta && (!emVista || em3d) && paineisDaSelecao && (
         // Fechar DESMARCA a peça (17/09/2026: *"continua abrindo no próprio
         // painel lateral e não fecha mais"*): com a seleção mantida, as
         // propriedades reapareciam embaixo da lista e só sumiam clicando no

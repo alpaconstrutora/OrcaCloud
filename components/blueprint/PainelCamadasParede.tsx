@@ -24,6 +24,7 @@ import { somaDasCamadas } from '../../utils/blueprintKernel';
 import ActionIconButton from '../ui/ActionIconButton';
 import { useConfirm } from '../ui/confirm';
 import DatabasePickerModal from '../DatabasePickerModal';
+import OpcoesDeModeloDeParede from './OpcoesDeModeloDeParede';
 import SeletorDeMaterial from './SeletorDeMaterial';
 import { desempenhoTermico, type Material } from '../../utils/blueprintMateriais';
 import { CampoMedida } from './PainelParedeSelecionada';
@@ -98,6 +99,8 @@ interface Props {
   aoAplicarModelo?: (nome: string) => void;
   /** Inverte a ordem das camadas (a face externa troca de lado). Só com camadas. */
   aoVirarFaces?: () => void;
+  /** "Aplicar a várias paredes" (18/12/2026): abre a gaveta de unidade, pavimento, torre ou projeto. */
+  aoAplicarAVarias?: () => void;
   /** Abre Modelos › Paredes com um modelo novo semeado com a composição desta parede. */
   aoCriarModelo?: () => void;
 }
@@ -111,6 +114,7 @@ export default function PainelCamadasParede({
   aoAplicarModelo,
   aoVirarFaces,
   aoCriarModelo,
+  aoAplicarAVarias,
 }: Props) {
   const confirm = useConfirm();
   const [escolhendoItemDe, setEscolhendoItemDe] = useState<number | null>(null);
@@ -128,6 +132,7 @@ export default function PainelCamadasParede({
       aoAplicar={aoAplicarModelo}
       aoVirarFaces={camadas ? aoVirarFaces : undefined}
       aoCriarModelo={camadas ? aoCriarModelo : undefined}
+      aoAplicarAVarias={aoAplicarAVarias}
     />
   ) : null;
 
@@ -362,12 +367,6 @@ export default function PainelCamadasParede({
   );
 }
 
-/** O nome do grupo de um modelo (variações), ou null. */
-function grupoDoModelo(t: TipoDeElemento): string | null {
-  const g = 'grupo' in t.propriedades ? t.propriedades.grupo : undefined;
-  return typeof g === 'string' && g.trim() ? g.trim() : null;
-}
-
 /**
  * MODELO DA PAREDE (13/12/2026): seletor (agrupado pelas variações), "ajustada na peça" quando as camadas
  * divergem do modelo (em qualquer orientação), voltar ao modelo, virar faces e criar um modelo a partir dela.
@@ -378,30 +377,20 @@ function BlocoDoModelo({
   aoAplicar,
   aoVirarFaces,
   aoCriarModelo,
+  aoAplicarAVarias,
 }: {
   parede: Wall;
   modelos: readonly TipoDeElemento[];
   aoAplicar: (nome: string) => void;
   aoVirarFaces?: () => void;
   aoCriarModelo?: () => void;
+  aoAplicarAVarias?: () => void;
 }) {
   const atual = parede.modelo ?? '';
   const doCatalogo = atual ? modelos.find((t) => t.nome === atual) ?? null : null;
   /** "Editar modelo" (14/12/2026): o modelo da parede em Gerenciar › Modelos — só o do catálogo, só dentro do editor. */
   const abrirModelo = useAbrirModelo();
   const ajustada = !!doCatalogo && !paredeIgualAoModelo(parede, camadasDoModelo(doCatalogo.propriedades));
-  const grupos = new Map<string, TipoDeElemento[]>();
-  const soltos: TipoDeElemento[] = [];
-  for (const t of modelos) {
-    const g = grupoDoModelo(t);
-    if (g) grupos.set(g, [...(grupos.get(g) ?? []), t]);
-    else soltos.push(t);
-  }
-  const opcao = (t: TipoDeElemento) => (
-    <option key={t.id} value={t.nome}>
-      {t.nome} ({somaDasCamadas(camadasDoModelo(t.propriedades))} mm)
-    </option>
-  );
   const vazio = modelos.length === 0;
   return (
     <div className="mt-2" data-testid="parede-modelo">
@@ -422,12 +411,7 @@ function BlocoDoModelo({
         >
           <option value="">{vazio ? 'Nenhum modelo de parede' : 'Sem modelo — escolher…'}</option>
           {atual && !doCatalogo && <option value={atual}>{atual} (fora do catálogo)</option>}
-          {soltos.map(opcao)}
-          {[...grupos].map(([g, lista]) => (
-            <optgroup key={g} label={g}>
-              {lista.map(opcao)}
-            </optgroup>
-          ))}
+          <OpcoesDeModeloDeParede modelos={modelos} />
         </select>
         {aoVirarFaces && (
           <button
@@ -463,6 +447,18 @@ function BlocoDoModelo({
             Voltar ao modelo
           </button>
         </div>
+      )}
+      {aoAplicarAVarias && (
+        <button
+          type="button"
+          onClick={aoAplicarAVarias}
+          disabled={vazio}
+          title={vazio ? 'Nenhum modelo de parede nesta organização — crie em Gerenciar › Modelos › Paredes' : 'Aplica um modelo às paredes da unidade, do pavimento, da torre ou do projeto de uma vez'}
+          className="mt-1.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all enabled:hover:border-blue-300 enabled:hover:text-blue-600 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Layers className="h-[15px] w-[15px]" />
+          Aplicar a várias paredes
+        </button>
       )}
       {aoCriarModelo && (
         <button

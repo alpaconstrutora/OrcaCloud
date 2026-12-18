@@ -1192,6 +1192,8 @@ interface Props {
    * o que os painéis mostram e o que Delete apagaria.
    */
   vaoEmDestaque?: number | null;
+  /** As paredes que "Aplicar a várias paredes" vai mudar. Destaque, não seleção: o Delete não as apaga. */
+  paredesDestacadas?: ReadonlySet<string> | null;
   /**
    * Pontas de parede sem encontro. São elas que impedem o ambiente de fechar.
    *
@@ -1877,6 +1879,7 @@ export default function BlueprintCanvas({
   onPassoEfetivo,
   vaos = [],
   vaoEmDestaque = null,
+  paredesDestacadas = null,
   pontasSoltas = [],
   pressoesDaAgua = SEM_PRESSOES,
   marcasDoCalculo = SEM_MARCAS,
@@ -10610,6 +10613,24 @@ export default function BlueprintCanvas({
       desenharContornoDasUnidades(ctx, contornoAVista, paraTela);
       meioTom(false);
     }
+    // Por último: o contorno das unidades corre na mesma linha da fachada e cobriria o destaque.
+    if (paredesDestacadas?.size) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(37,99,235,0.6)';
+      ctx.strokeStyle = '#1d4ed8';
+      ctx.lineWidth = 1.5;
+      for (const w of paredesDoNivel) {
+        if (!paredesDestacadas.has(w.id)) continue;
+        ctx.beginPath();
+        cantosDaParede(w.a, w.b, w.thicknessMm)
+          .map(paraTela)
+          .forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }, [
     atenuados,
     parteDaOutraTorre,
@@ -10641,6 +10662,7 @@ export default function BlueprintCanvas({
     previaAbertura,
     vaos,
     vaoEmDestaque,
+    paredesDestacadas,
     pontasSoltas,
     destaqueDePonta,
     desencostesDoArraste,

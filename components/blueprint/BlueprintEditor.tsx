@@ -1040,6 +1040,10 @@ import PainelConferenciaNbr from './PainelConferenciaNbr';
 import { conferirNbr5410 } from '../../utils/blueprintNbr5410';
 import { useBlueprintEletrica } from '../../hooks/useBlueprintEletrica';
 import { useBlueprintArmadura } from '../../hooks/useBlueprintArmadura';
+import { usePreDimensionamento } from '../../hooks/usePreDimensionamento';
+import { PRE_DIMENSIONAMENTO_PADRAO, assinaturaDoPreDimensionamento, type PreDimensionamentoGuardado } from '../../utils/preDimensionamento';
+import { previaDoPreDimensionamento } from '../../utils/preDimensionamentoDaTela';
+import PainelPreDimensionamentoEstrutural from './PainelPreDimensionamentoEstrutural';
 import { armaduraDoModelo, armaduraManualDe } from '../../utils/blueprintArmadura';
 import TelaArmadura from './TelaArmadura';
 import TelaQuantitativos from './TelaQuantitativos';
@@ -1323,6 +1327,8 @@ const ROTULO_DA_TAREFA = {
   lajes: 'Lajes automáticas',
   // Fundações (16/09/2026): bloco + estaca(s) sob cada pilar, uma gaveta.
   fundacoes: 'Fundações automáticas',
+  // Pré-dimensionamento (18/12/2026): as cargas descem pelo prédio e cada pilar, viga e laje recebe a seção que passa.
+  preDimensionar: 'Pré-dimensionar',
   // Pontos hidráulicos por ambiente (18/09/2026, F3 da hidráulica): o kit do
   // banheiro/cozinha/serviço em posições sugeridas — mover confirma.
   pontosHidraulicos: 'Pontos hidráulicos por ambiente',
@@ -1587,6 +1593,7 @@ const TAREFAS_COM_RESPIRO: ReadonlySet<string> = new Set([
   'vigas',
   'lajes',
   'fundacoes',
+  'preDimensionar',
   'pontosHidraulicos',
   'agua',
   'esgoto',
@@ -12333,6 +12340,42 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     });
   };
   /**
+   * PRÉ-DIMENSIONAMENTO (18/12/2026, docs/planos/2026-12-17-pre-dimensionamento-estrutural.md): vale para o prédio todo,
+   * calculado no worker com a gaveta aberta. As hipóteses são do estudo, junto do fck e da CAA da armadura.
+   */
+  const predimGuardado = armaduraDoEstudo.hipoteses.preDimensionamento ?? PRE_DIMENSIONAMENTO_PADRAO;
+  const gravarPredim = (g: PreDimensionamentoGuardado) => armaduraDoEstudo.setHipoteses({ ...armaduraDoEstudo.hipoteses, preDimensionamento: g });
+  const predimFck = armaduraDoEstudo.hipoteses.fckMpa;
+  const predimCaa = armaduraDoEstudo.hipoteses.caa;
+  const predimAberto = tarefaAberta === 'preDimensionar' && !armaduraDoEstudo.carregando;
+  const pedidoDePredim = useMemo(
+    () => (predimAberto ? { model: editor.model, fckMpa: predimFck, caa: predimCaa, guardado: predimGuardado } : null),
+    [predimAberto, editor.model, predimFck, predimCaa, predimGuardado],
+  );
+  // Recolhida, a gaveta mostra a prévia: só refaz a conta ao voltar.
+  const predim = usePreDimensionamento(pedidoDePredim, predimAberto && !drawerRecolhido);
+  const predimMudam = predim.resultado?.pecas.filter((p) => p.muda).length ?? 0;
+  const predimDesatualizado = useMemo(
+    () => predimAberto && predimGuardado.assinatura !== null && predimGuardado.assinatura !== assinaturaDoPreDimensionamento(editor.model, { fckMpa: predimFck, caa: predimCaa, guardado: predimGuardado }),
+    [predimAberto, editor.model, predimFck, predimCaa, predimGuardado],
+  );
+  const [avisoDePredim, setAvisoDePredim] = useState<{ ok: boolean; texto: string } | null>(null);
+  const faltaParaPredim =
+    editor.model.structures.some((s) => s.kind === 'PILAR') && editor.model.structures.some((s) => s.kind === 'VIGA') ? null : 'Lance os pilares e as vigas antes';
+  const motivoDeNaoAplicarPredim = !predim.emDia ? 'Aguarde o cálculo' : predim.erro ? 'O cálculo falhou' : predim.resultado?.comandos.length ? null : 'As seções do desenho já atendem';
+  const aplicarPredim = () => {
+    const r = predim.resultado;
+    if (!r || motivoDeNaoAplicarPredim) return;
+    const lote = editor.tentarLote(r.comandos);
+    if (!lote.ok) {
+      setAvisoDePredim({ ok: false, texto: `Nada mudou: ${lote.erro}` });
+      return;
+    }
+    selecionar([]);
+    gravarPredim({ ...predimGuardado, aplicadas: r.aplicadas, assinatura: r.assinaturaDepois });
+    setAvisoDePredim({ ok: true, texto: `${predimMudam} ${predimMudam === 1 ? 'peça mudou' : 'peças mudaram'} de seção. Ctrl+Z desfaz.` });
+  };
+  /**
    * As PEÇAS PREVISTAS que o canvas desenha tracejadas: as da tarefa aberta.
    * Memoizado para o canvas não redesenhar em loop (identidade estável).
    */
@@ -12409,10 +12452,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         })),
       ];
     }
+    if (tarefaAberta === 'preDimensionar' && predim.resultado && levelId) return previaDoPreDimensionamento(editor.model, predim.resultado.pecas, levelId);
     return undefined;
-  }, [tarefaAberta, planoDePilares, planoDeVigas, planoDeLajes, planoDeFundacoes, rastreio, levelId]);
+  }, [tarefaAberta, planoDePilares, planoDeVigas, planoDeLajes, planoDeFundacoes, rastreio, levelId, predim.resultado, editor.model]);
   /** A pílula sobre o desenho quando a gaveta está recolhida: o que está em prévia e como lançar. */
-  const previaRecolhida =
+  const previaRecolhida: { n: number; nome: string; lancar: () => void; Icone: typeof Layers; botao?: string; desligadoPor?: string | null } | null =
     drawerRecolhido && tarefaAberta === 'gerar-paredes' && rastreio && rastreio.levelId === levelId
       ? { n: rastreio.r.paredes.length, nome: 'parede(s) rastreada(s)', lancar: aplicarRastreio, Icone: ScanSearch }
       : drawerRecolhido && tarefaAberta === 'pilares' && planoDePilares
@@ -12430,7 +12474,16 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 lancar: lancarFundacoes,
                 Icone: SquareStack,
               }
-            : null;
+            : drawerRecolhido && tarefaAberta === 'preDimensionar' && predim.resultado
+              ? {
+                  n: pecasPrevistas?.length ?? 0,
+                  nome: 'peça(s) deste pavimento com a seção nova',
+                  lancar: aplicarPredim,
+                  Icone: Ruler,
+                  botao: `Aplicar ${predimMudam} no prédio`,
+                  desligadoPor: predim.emDia ? motivoDeNaoAplicarPredim : 'O desenho mudou: volte à gaveta para refazer a conta',
+                }
+              : null;
   /**
    * RELANÇAR (16/09/2026): mudou a seção ou o vão depois de lançar? O pilar não
    * tem marca de "automático", então relançar é apagar os pilares do pavimento
@@ -16198,6 +16251,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 onClick={() => alternarTarefa('fundacoes')}
                 ajuda="Um bloco de coroamento sob cada pilar do pavimento, com uma ou duas estacas — prévia antes de gravar, Ctrl+Z desfaz"
               />
+              <BotaoDoRibbon
+                icone={Ruler}
+                rotulo="Pré-dimensionar"
+                ativo={tarefaAberta === 'preDimensionar'}
+                disabled={faltaParaPredim !== null && tarefaAberta !== 'preDimensionar'}
+                onClick={() => {
+                  setAvisoDePredim(null);
+                  alternarTarefa('preDimensionar');
+                }}
+                ajuda={faltaParaPredim ?? 'As cargas descem pelo prédio inteiro e cada pilar, viga e laje recebe a seção que passa na NBR 6118 — prévia antes de gravar, Ctrl+Z desfaz'}
+              />
             </GrupoDoRibbon>
             <GrupoDoRibbon rotulo="Análise">
               <BotaoDoRibbon
@@ -19705,10 +19769,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   previaRecolhida.lancar();
                   setDrawerRecolhido(false);
                 }}
-                disabled={previaRecolhida.n === 0}
+                disabled={previaRecolhida.desligadoPor !== undefined ? previaRecolhida.desligadoPor !== null : previaRecolhida.n === 0}
+                title={previaRecolhida.desligadoPor ?? undefined}
                 className="rounded-[6px] bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
               >
-                Lançar {previaRecolhida.n} {previaRecolhida.nome}
+                {previaRecolhida.botao ?? `Lançar ${previaRecolhida.n} ${previaRecolhida.nome}`}
               </button>
             </div>
           )}
@@ -20443,7 +20508,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       <Sheet
         open={!drawerRecolhido}
         onClose={() => setTarefa(null)}
-        size={tarefaAberta === 'terreno' ? '2xl' : 'xl'}
+        size={tarefaAberta === 'terreno' ? '2xl' : tarefaAberta === 'preDimensionar' ? '4xl' : 'xl'}
       >
         <SheetHeader onClose={() => setTarefa(null)}>
           <SheetTitle>
@@ -20462,6 +20527,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               {tarefaAberta === 'lod' && <Gauge className="h-5 w-5 text-blue-700" />}
               {tarefaAberta === 'etapas' && <History className="h-5 w-5 text-blue-700" />}
               {tarefaAberta === 'fundacoes' && <SquareStack className="h-5 w-5 text-blue-700" />}
+              {tarefaAberta === 'preDimensionar' && <Ruler className="h-5 w-5 text-blue-700" />}
               {tarefaAberta === 'pontosHidraulicos' && <ShowerHead className="h-5 w-5 text-blue-700" />}
               {tarefaAberta === 'agua' && <Droplets className="h-5 w-5 text-blue-700" />}
               {tarefaAberta === 'esgoto' && <Waves className="h-5 w-5 text-blue-700" />}
@@ -20522,6 +20588,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               'Uma laje por ambiente fechado, apoiada no topo das paredes do pavimento ativo. Prévia tracejada no desenho; gravar é um passo só, e Ctrl+Z desfaz.'}
             {tarefaAberta === 'fundacoes' &&
               'Um bloco de coroamento sob cada pilar do pavimento ativo, com a(s) estaca(s) dele, e a viga baldrame sobre os blocos ao longo de cada parede. Prévia tracejada no desenho; gravar é um passo só, e Ctrl+Z desfaz.'}
+            {tarefaAberta === 'preDimensionar' && 'Pré-dimensionamento. Não substitui o projeto estrutural com responsável técnico.'}
             {tarefaAberta === 'tomadas' && (
               <>
                 Por ambiente: classifique o cômodo, veja o que a norma (9.5.2) pede e distribua.{' '}
@@ -22749,6 +22816,23 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             </div>
           )}
 
+          {tarefaAberta === 'preDimensionar' && (
+            <PainelPreDimensionamentoEstrutural
+              model={editor.model}
+              fckMpa={predimFck}
+              caa={predimCaa}
+              onConcreto={(c) => armaduraDoEstudo.setHipoteses({ ...armaduraDoEstudo.hipoteses, ...c })}
+              guardado={predimGuardado}
+              onGuardado={gravarPredim}
+              resultado={predim.resultado}
+              calculando={predim.calculando || armaduraDoEstudo.carregando}
+              erro={predim.erro}
+              desatualizado={predimDesatualizado}
+              aviso={avisoDePredim}
+              onVerPrevia={() => setDrawerRecolhido(true)}
+            />
+          )}
+
           {tarefaAberta === 'vigas' && planoDeVigas && (
             <div className="space-y-4">
               <div className="rounded-[10px] border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
@@ -23892,6 +23976,19 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               </button>
             </>
           )}
+          {tarefaAberta === 'preDimensionar' && (
+            <span className="ml-auto inline-flex" title={motivoDeNaoAplicarPredim ?? 'Muda a seção das peças no prédio todo, num passo só; Ctrl+Z desfaz'}>
+              <button
+                type="button"
+                onClick={aplicarPredim}
+                disabled={motivoDeNaoAplicarPredim !== null}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Ruler className="h-4 w-4" />
+                {predimMudam > 0 ? `Aplicar em ${predimMudam} ${predimMudam === 1 ? 'peça' : 'peças'}` : 'Aplicar'}
+              </button>
+            </span>
+          )}
           {tarefaAberta === 'vigas' && planoDeVigas && (
             <>
               <span className="mr-auto whitespace-nowrap text-xs text-slate-500">
@@ -24065,7 +24162,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               </span>
             </>
           )}
-          {tarefaAberta !== 'tomadas' && tarefaAberta !== 'eletrodutos' && tarefaAberta !== 'circuitos' && tarefaAberta !== 'pilares' && tarefaAberta !== 'eixos' && tarefaAberta !== 'vigas' && tarefaAberta !== 'lajes' && tarefaAberta !== 'fundacoes' && rotuloDaSelecao && (
+          {tarefaAberta !== 'tomadas' && tarefaAberta !== 'eletrodutos' && tarefaAberta !== 'circuitos' && tarefaAberta !== 'pilares' && tarefaAberta !== 'eixos' && tarefaAberta !== 'vigas' && tarefaAberta !== 'lajes' && tarefaAberta !== 'fundacoes' && tarefaAberta !== 'preDimensionar' && rotuloDaSelecao && (
             <span className="mr-auto truncate text-xs text-slate-500">
               Selecionado: {rotuloDaSelecao}
             </span>

@@ -36,6 +36,8 @@ export interface EsforcosDaViga {
   mMaxKnM: number;
   mMinKnM: number;
   vMaxKn: number;
+  /** Momento ao longo da viga (`x` a partir do primeiro nó), por caso; reto entre um ponto e o seguinte. */
+  diagrama: { x: number; g: number; q: number }[];
 }
 
 export interface ResultadoDaGrelha {
@@ -221,7 +223,7 @@ export function resolverGrelha(vigas: readonly VigaDaGrelha[], apoiados: Readonl
   // ─── Reações e esforços: a força nas pontas de cada elemento, e dali a estática.
   const reacoes = new Map<number, ForcaGQ>();
   for (const no of vigasDoNo.keys()) if (apoiados.has(no)) reacoes.set(no, { g: 0, q: 0 });
-  const saida: EsforcosDaViga[] = vigas.map(() => ({ mMaxKnM: 0, mMinKnM: 0, vMaxKn: 0 }));
+  const saida: EsforcosDaViga[] = vigas.map(() => ({ mMaxKnM: 0, mMinKnM: 0, vMaxKn: 0, diagrama: [] }));
   for (const el of elementos) {
     const s = [1, el.sinal, 1, el.sinal];
     const ponta = (caso: 'g' | 'q') =>
@@ -236,25 +238,26 @@ export function resolverGrelha(vigas: readonly VigaDaGrelha[], apoiados: Readonl
       }
     }
     const e = saida[el.viga];
-    const v1 = pg[0] + pq[0];
-    const m1 = -(pg[1] + pq[1]);
-    const anotar = (m: number) => {
-      e.mMaxKnM = Math.max(e.mMaxKnM, m);
-      e.mMinKnM = Math.min(e.mMinKnM, m);
+    const anotar = (x: number, g: number, q: number) => {
+      e.mMaxKnM = Math.max(e.mMaxKnM, g + q);
+      e.mMinKnM = Math.min(e.mMinKnM, g + q);
+      e.diagrama.push({ x: el.x0 + x, g, q });
     };
-    anotar(m1);
-    anotar(pg[3] + pq[3]);
-    e.vMaxKn = Math.max(e.vMaxKn, Math.abs(v1), Math.abs(pg[2] + pq[2]));
-    let cortante = v1;
-    let m = m1;
+    e.vMaxKn = Math.max(e.vMaxKn, Math.abs(pg[0] + pq[0]), Math.abs(pg[2] + pq[2]));
+    const cortante = { g: pg[0], q: pq[0] };
+    const m = { g: -pg[1], q: -pq[1] };
     let x = 0;
+    anotar(0, m.g, m.q);
     for (const p of [...el.cargas].sort((a, b) => a.x - b.x)) {
       const xp = Math.max(0, Math.min(el.l, p.x - el.x0));
-      m += cortante * (xp - x);
-      anotar(m);
-      cortante -= p.g + p.q;
+      m.g += cortante.g * (xp - x);
+      m.q += cortante.q * (xp - x);
+      anotar(xp, m.g, m.q);
+      cortante.g -= p.g;
+      cortante.q -= p.q;
       x = xp;
     }
+    anotar(el.l, pg[3], pq[3]);
   }
   return { reacoes, vigas: saida };
 }

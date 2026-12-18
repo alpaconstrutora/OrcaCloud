@@ -7,6 +7,7 @@
  * onde veio; fck e CAA mexem onde devem; totais por família e por aço;
  * a coluna do estudo completa com o padrão.
  */
+import { PRE_DIMENSIONAMENTO_PADRAO } from '../utils/preDimensionamento';
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, computeQuantities, emptyModel, POLITICA_PADRAO, type Command, type Structural } from '../utils/blueprintKernel';
 import {
@@ -267,5 +268,29 @@ describe('hipotesesDeArmaduraDaColuna', () => {
     });
     expect(h.porPeca).toEqual({ a: { nLongitudinal: 6, bitolaLongitudinalMm: 12.5, bitolaTransversalMm: 5, espacamentoTransversalCm: 12, nSuperior: 2 } });
     expect(hipotesesDeArmaduraDaColuna({ porPeca: { b: {} } }).porPeca).toBeUndefined();
+  });
+  it('preDimensionamento: ida e volta pelo JSON, sem perder o resto; valor fora da faixa cai no padrão', () => {
+    expect(hipotesesDeArmaduraDaColuna({ fckMpa: 30 }).preDimensionamento).toBeUndefined();
+    const secao = { larguraMm: 190, profundidadeMm: 190, alturaMm: 2800, baseMm: 0, centro: { x: 10, y: 20 } };
+    const guardado = {
+      cargas: { ...PRE_DIMENSIONAMENTO_PADRAO.cargas, revestimentoKnM2: 1.5, sobrecargaKnM2: { ...PRE_DIMENSIONAMENTO_PADRAO.cargas.sobrecargaKnM2, VARANDA: 2.5 }, reduzirSobrecargaNosPilares: false },
+      limites: { ...PRE_DIMENSIONAMENTO_PADRAO.limites, vigaAlturaMaxMm: 600, permitirReduzir: true },
+      travadas: ['p1'],
+      aplicadas: { p2: { antes: secao, depois: { ...secao, profundidadeMm: 400 } } },
+      assinatura: 'abc',
+    };
+    const volta = hipotesesDeArmaduraDaColuna(JSON.parse(JSON.stringify({ ...H, fckMpa: 30, preDimensionamento: guardado })));
+    expect(volta).toEqual({ ...H, fckMpa: 30, preDimensionamento: guardado });
+
+    const ruim = hipotesesDeArmaduraDaColuna({ preDimensionamento: {
+      cargas: { revestimentoKnM2: -1, paredeKnM3: 'x', sobrecargaKnM2: { SALA: 900, COZINHA: 2, INVENTADO: 3 } },
+      limites: { taxaMaximaDoPilarPct: 9, pilarLarguraMaxMm: 300 },
+      travadas: ['a', 3, 'a'], aplicadas: { z: { antes: secao }, w: null }, assinatura: 7,
+    } }).preDimensionamento!;
+    expect(ruim).toEqual({
+      cargas: { ...PRE_DIMENSIONAMENTO_PADRAO.cargas, sobrecargaKnM2: { ...PRE_DIMENSIONAMENTO_PADRAO.cargas.sobrecargaKnM2, COZINHA: 2 } },
+      limites: { ...PRE_DIMENSIONAMENTO_PADRAO.limites, pilarLarguraMaxMm: 300 },
+      travadas: ['a'], aplicadas: {}, assinatura: null,
+    });
   });
 });

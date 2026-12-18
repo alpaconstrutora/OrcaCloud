@@ -249,6 +249,24 @@ describe('cargas especiais e desenho incompleto', () => {
     expect(new Set(d.pendencias.map((p) => p.tipo))).toEqual(new Set(['VIGA_SEM_APOIO', 'LAJE_SEM_APOIO']));
   });
 
+  it('viga cortada nas faces de um pilar comprido continua sobre ele: igual à viga desenhada inteira', () => {
+    const { m: m0, ids } = pavimentos(1);
+    const meio: Command = { type: 'AddStructural', levelId: ids[0], kind: 'PILAR', pontos: [{ x: 6000, y: 0 }], larguraMm: 800, profundidadeMm: 200, alturaMm: H, baseMm: 0, rotulo: 'P2' };
+    const apoios = [pilar(ids[0], 0, 0, 'P1'), meio, pilar(ids[0], 12000, 0, 'P3')];
+    const cortada = applyBatch(m0, [...apoios, viga(ids[0], 100, 0, 5600, 0, 'V1'), viga(ids[0], 6400, 0, 11900, 0, 'V2')]).model;
+    const d = descerCargas(cortada);
+    // Viga de dois vãos iguais: 3/8 na ponta, e não 1/2. O peso próprio conta só o trecho desenhado.
+    const naPonta = carga(cortada, d, 'P1').g - 0.2 * 0.2 * 3 * 25;
+    expect(naPonta / carga(cortada, d, 'V1').g).toBeGreaterThan(0.35);
+    expect(naPonta / carga(cortada, d, 'V1').g).toBeLessThan(0.45);
+    // Balanço curto depois do pilar: equilibra-se no vão de trás e não é aviso.
+    const balanco = applyBatch(m0, [...apoios.slice(0, 2), viga(ids[0], 100, 0, 5600, 0, 'V1'), viga(ids[0], 6400, 0, 7900, 0, 'V2')]).model;
+    const b = descerCargas(balanco);
+    conferirSoma(b);
+    expect(b.pendencias).toEqual([]);
+    expect(b.vigas.find((v) => v.id === pecas(balanco, 'V1')[0].id)!.mMinKnM).toBeLessThan(-1.5);
+  });
+
   it('viga presa num pilar só avisa que está em balanço', () => {
     const { m: m0, ids } = pavimentos(1);
     const m = applyBatch(m0, [pilar(ids[0], 0, 0, 'P1'), viga(ids[0], 100, 0, 2000, 0, 'V1')]).model;

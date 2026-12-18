@@ -244,8 +244,10 @@ As tolerâncias são proposta minha. Se um gabarito não fechar, a diferença é
 | | Parede de 20 cm a 13 kN/m³ (padrão do app) | Parede de 15 cm (sem reboco) | Meta |
 |---|---|---|---|
 | Total na fundação | 342 tf contra 307 (+11,6 %) | 304 tf (−0,8 %) | ±10 % |
-| Pilares dentro de ±25 %, todos (49) | 29 | 30 | 80 % |
-| Pilares dentro de ±25 %, os de 5 tf ou mais (28, com 86 % da carga) | 25 (89 %) | 25 (89 %) | 80 % |
+| Pilares dentro de ±25 %, todos (49) | 27 | 27 | 80 % |
+| Pilares dentro de ±25 %, os de 5 tf ou mais (28, com 86 % da carga) | 23 (82 %) | 22 (79 %) | 80 % |
+
+Números refeitos na F2, depois da correção da continuidade (abaixo). Antes dela: 29 e 30 no total, 25 e 25 nos de 5 tf ou mais.
 
 De onde vem a diferença:
 
@@ -255,6 +257,61 @@ De onde vem a diferença:
 
 Completado à mão, por não vir no IFC: 3 vigas inclinadas, 7 lajes, blocos, paredes (673 m²), 24 vãos e telhado (0,75 kN/m² com metade da sobrecarga). Ficaram fora a escada e a água do reservatório. O roteiro e os arquivos não entram no repositório.
 
+## Plano da F2
+
+**Objetivo:** escolher a seção de cada pilar, viga e laje pelas cargas da F1, mostrar a proposta no desenho e aplicar num lote só.
+
+**Arquivos:** `utils/grelhaDeVigas.ts` e `utils/descidaDeCargas.ts` (passam a devolver o diagrama da viga, os apoios e a carga da laje); `utils/preDimensionamento.ts` (novo, puro); `utils/blueprintArmadura.ts` (aprende a chave `preDimensionamento` das hipóteses); `components/blueprint/PainelPreDimensionamento.tsx` (novo) e o encaixe dele em `BlueprintEditor.tsx`.
+
+**Interface:** `preDimensionar(model, { fckMpa, caa, guardado })` devolve `pecas` (atual, proposta, situação, motivo), `comandos`, `descida` e `pendencias`. `guardado` é o que fica no estudo: hipóteses de carga, limites, peças travadas e as seções já aplicadas.
+
+**Escolhas desta fase:**
+
+- **Pavimento tipo:** a peça do tipo leva o maior esforço entre ela e as cópias; só a do tipo recebe comando.
+- **De cima para baixo:** o pilar de baixo nunca sai menor que o de cima.
+- **Viga:** vão é a distância entre pilares, e a flecha é medida em relação à linha que os une. Flecha total com g + 0,3 q (11.8.3.1), estádio II e efeito do tempo, contra L/250 (13.3). Altura governada pelo maior momento em módulo; as correções a e b de 14.6.6.1 mudam o aço, não a altura, e ficam para a F5.
+- **Pilar:** momento mínimo, de 2ª ordem e de extremidade (14.6.6.1 c, só onde a viga termina no pilar). Cada direção é verificada separada.
+- **Pilar no lugar:** cresce até porta, janela ou fim da parede; no canto, só para dentro. A ponta da viga que encostava nele é recuada para a face nova.
+- **Laje:** painel entre vigas achado no desenho, apoiado nas bordas, pela solução de placa; borda sem viga é livre e o painel vira uma direção só.
+- **Garagem suspensa:** φ da 6120:1980, 2.2.1.6, na sobrecarga de laje e viga.
+- **Área de ambiente não muda:** quem a define é a parede. O aviso passa a ser "pilar mais largo que a parede".
+
+**Tarefas:**
+
+- [x] **1. Saídas da descida.** Diagrama (biapoiada com carga uniforme: pL²/8 no meio), apoios e carga por laje; somas da F1 sem mudança.
+- [x] **2. Viga.** 3 m residencial fica como está; 7 m carregada cresce de 5 em 5 com o topo parado; vão impossível sai reprovado a 70 cm; viga sobre porta avisa.
+- [x] **3. Pilar.** Térreo de 8 andares cresce ao longo da parede; canto cresce para dentro; porta ao lado limita; sem espaço, engrossa; não cabe, reprova.
+- [x] **4. Laje.** Mínimos de 13.2.4.1; painel 4 × 5 passa com 10 cm; 6 × 6 cresce.
+- [x] **5. Regras gerais.** Rodar duas vezes dá o mesmo; peça travada não muda; peça aplicada e não editada pode diminuir, e a desenhada à mão não; tipo com cópias recebe um comando só.
+- [x] **6. Projeto A** (roteiro fora do repositório): 80 % dos pilares a até 20 cm de comprimento do calculista.
+- [x] **7. Hipóteses gravadas** na linha do estudo, sem perder o que já existe nela.
+- [x] **8. Tela** (REGRA #1): botão, gaveta, tabela, prévia, aplicar, "desatualizado".
+- [x] **9. Conferência no app** com um prédio do gerador.
+
+### Conferência no app (18/12/2026)
+
+Prédio do gerador com 8 andares, térreo e subsolo (763 peças; 225 na tabela, sem contar as cópias do tipo): 143 mudam e 16 saem reprovadas. Travar, ver a prévia, aplicar, desfazer com um Ctrl+Z, "Desatualizado" e reabrir a planta com as mesmas hipóteses: tudo conferido também no rascunho gravado. O resultado sai em 3,5 s, calculado em segundo plano.
+
+Corrigido na conferência: a coluna Motivo saía cortada; a prévia sumia embaixo das instalações (agora é a última coisa pintada, e vale também para pilares, vigas, lajes e fundações automáticos); o nome do pilar caía sobre o da viga.
+
+Visto e não mexido: num prédio com todas as instalações, qualquer mudança no desenho trava a tela por uns 6 s no servidor de desenvolvimento (aplicar 6,7 s, Ctrl+Z 6,4 s), porque o editor refaz as verificações de elétrica, água e climatização. Já era assim antes da F2.
+
+**Para a F4:** o gerador lança vãos grandes sem viga ou pilar no meio. Por isso parte das reprovadas é legítima ("falta pilar no vão", "laje sem vigas"): mudar a seção não resolve.
+
+### Resultado no Projeto A (18/12/2026)
+
+**Defeito da F1 achado e corrigido.** Duas vigas alinhadas, desenhadas até as faces de um pilar com mais de 20 cm naquela direção, eram calculadas como duas vigas soltas. O P27 saía puxado para cima em 145 tf; passou a receber 248 (o projeto tem 313). Os avisos de arrancamento caíram de 10 para 4.
+
+**Cargas: o projeto não serve de gabarito.** A planta de cargas publica o N máximo da envoltória, com vento, e é de uma versão posterior à do IFC. Na conferência independente por área de influência (cada ponto de laje no pilar mais próximo, carga média de 1,09 tf/m²), 52 pilares somam 4.486 tf; a descida dá 4.261 (−5 %, correlação 0,90); a planta, 7.550.
+
+**Seção: meta atingida com a carga do projeto.** Dando ao verificador o N de cada pilar da planta, com o fck do projeto (35) e o padrão de 2 % de aço, 43 de 49 pilares (88 %, meta 80 %) saem a até 20 cm do comprimento do calculista. A soma dos comprimentos é 10 % menor. Com fck 30 seriam 40 de 49.
+
+**Da descida à seção, sem essa troca, a meta não é atingida:** 16 % dos trechos. Duas causas: a carga da planta é maior, e o calculista repete a seção do pé até a cobertura, enquanto a conta dá 19×19 nos andares altos. Só 12 dos 362 trechos saem maiores que os dele. Pesa pouco no uso: o pré-dimensionamento não diminui peça desenhada, salvo com a hipótese ligada.
+
+**Vigas e lajes do projeto no verificador (fck 35):** 89 % das 2.072 vigas e 89 % das 342 lajes passam. As reprovações maiores são da cinta da contenção, cujas estacas ficaram fora do modelo.
+
+**Foco de revisão:** pilar sem parede (garagem); pilar redondo; viga T importada; laje sem viga em um lado; estudo sem ambientes desenhados.
+
 ## Estado
 
 - 18/12/2026: desenho aprovado pelo usuário. F0 em execução.
@@ -262,6 +319,7 @@ Completado à mão, por não vir no IFC: 3 vigas inclinadas, 7 lajes, blocos, pa
 - 18/12/2026: F0 no `main` (#1217). F1 em execução.
 - Não coberto pela F0 (dito aqui para ninguém supor que está): abertura de fissuras, cortante em laje maciça, pilar com momento aplicado e flexão oblíqua (entra na F2), efeitos localizados em pilar-parede, ancoragens.
 - 18/12/2026: F1 escrita e testada. Gabarito do Projeto B comparado (acima); levado ao usuário antes da F2. A comparação mostrou que o importador de IFC punha as peças fora do lugar: corrigido à parte (#1220).
+- 18/12/2026: F1 no `main` (#1221). F2 escrita, conferida no app e enviada para publicação. Próxima: F3.
 
 ## Para quem constrói
 

@@ -438,6 +438,12 @@ export type Command =
       descricao?: string | null;
     }
   /**
+   * LOTE ATÔMICO das seções (18/12/2026): medidas e posição de N peças numa cauda só, pela razão de `AddWalls`. O
+   * pré-dimensionamento muda centenas de peças de uma vez: num prédio de 12 andares, 431 comandos unitários levavam 99 s.
+   * `pontos` troca os vértices sem mudar quantos são.
+   */
+  | { type: 'SetStructuralSections'; pecas: { structuralId: ObjectId; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; baseMm?: number; pontos?: Point[] }[] }
+  /**
    * Troca o tipo de uma peça já lançada — DENTRO da mesma forma geométrica.
    *
    * Existe pela lição de `SetOpeningKind`: sem ele, quem lançou um pilar e
@@ -2072,6 +2078,22 @@ function aplicarSemHash(
         else delete s[k];
       }
       diff.updated.push(s.id);
+      break;
+    }
+
+    case 'SetStructuralSections': {
+      const porId = new Map((next.structures ?? []).map((s) => [s.id, s]));
+      for (const p of command.pecas) {
+        const s = porId.get(p.structuralId) ?? findStructural(next, p.structuralId);
+        for (const k of ['larguraMm', 'profundidadeMm', 'alturaMm', 'baseMm'] as const) if (p[k] !== undefined) s[k] = p[k];
+        if (p.pontos) {
+          if (p.pontos.length !== s.pontos.length) throw new KernelError('BAD_STRUCTURAL_POINTS', `${s.id} tem ${s.pontos.length} vértices, vieram ${p.pontos.length}`);
+          const pontos = p.pontos.map((q) => ({ x: assertIntegerMm(roundToMm(q.x), 'pontos.x'), y: assertIntegerMm(roundToMm(q.y), 'pontos.y') }));
+          if (FORMA_ESTRUTURAL[s.kind] === 'LINHA' && pointsEqual(pontos[0], pontos[1])) throw new KernelError('DEGENERATE_STRUCTURAL', 'Mover o vértice colapsaria a peça');
+          s.pontos = pontos;
+        }
+        diff.updated.push(s.id);
+      }
       break;
     }
 
@@ -7391,6 +7413,9 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
     case 'MoveStructuralVertex':
     case 'DeleteStructural':
       a.structuralIds = str(c.structuralId);
+      break;
+    case 'SetStructuralSections':
+      a.structuralIds = ((c.pecas as { structuralId?: unknown }[]) ?? []).flatMap((p) => str(p.structuralId));
       break;
     case 'SetAguaProps':
     case 'MoveAguaVertex':

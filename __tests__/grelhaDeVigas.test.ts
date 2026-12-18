@@ -62,3 +62,17 @@ describe('grelha de vigas', () => {
     expect(r.reacoes.get(0)!.g).toBeCloseTo(20, 4);
   });
 });
+
+describe('diagrama', () => {
+  it('biapoiada com carga espalhada: pL²/8 no meio, zero nas pontas, por caso', () => {
+    const L = 6;
+    const n = 60;
+    const cargas = Array.from({ length: n + 1 }, (_, i) => ({ x: (i * L) / n, g: ((i === 0 || i === n ? 0.5 : 1) * 10 * L) / n, q: ((i === 0 || i === n ? 0.5 : 1) * 4 * L) / n }));
+    const r = resolverGrelha([{ L, EI: 1, nos: [{ x: 0, no: 1 }, { x: L, no: 2 }], cargas }], new Set([1, 2]), []);
+    const d = r.vigas[0].diagrama;
+    const meio = d.find((p) => Math.abs(p.x - 3) < 1e-6)!;
+    expect(meio.g).toBeCloseTo((10 * 36) / 8, 1);
+    expect(meio.q).toBeCloseTo((4 * 36) / 8, 1);
+    expect(Math.abs(d[0].g) + Math.abs(d[d.length - 1].g)).toBeLessThan(1e-3);
+  });
+});

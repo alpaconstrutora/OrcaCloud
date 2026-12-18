@@ -295,6 +295,23 @@ describe('PainelEsquadria · Editar modelo (14/12/2026)', () => {
     expect(botao.getAttribute('title')).toBeTruthy();
   });
 
+  it('"Aplicar a várias portas" entrega os modelos lidos; sem modelo do tipo, diz o motivo', async () => {
+    const onAplicarAVarias = vi.fn();
+    montar({ abertura: porta(), onAplicarAVarias });
+    const botao = await screen.findByRole('button', { name: 'Aplicar a várias portas' });
+    await waitFor(() => expect(botao).toBeEnabled());
+    await userEvent.click(botao);
+    expect(onAplicarAVarias.mock.lastCall![0].map((t: TipoDeEsquadria) => t.id)).toContain('t1');
+  });
+
+  it('"Aplicar a várias" desligado sem modelo salvo', async () => {
+    listOpeningTypes.mockResolvedValue([]);
+    montar({ abertura: porta(), onAplicarAVarias: vi.fn() });
+    const botao = screen.getByRole('button', { name: 'Aplicar a várias portas' });
+    expect(botao).toBeDisabled();
+    expect(botao.title).toMatch(/Salvar tipo/);
+  });
+
   it('fora do editor da planta (sem abridor) o botão não aparece', () => {
     montar({ abertura: porta({ esquadria: { nome: 'P1', itemCode: '', descricao: '' } }) });
     expect(screen.queryByRole('button', { name: /Editar modelo/ })).toBeNull();

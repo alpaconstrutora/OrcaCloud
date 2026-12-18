@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, point, pointInPolygon, snapshotHash, type BlueprintModel, type CamadaParede, type Command, type Wall } from '../utils/blueprintKernel';
 import { comandosParaAplicarModeloDeParede, ladoExterno } from '../utils/blueprintModelosDeComposicao';
-import { lerParedes, paredesDoLugar, separarPeloModelo } from '../utils/blueprintParedesDoModelo';
+import { lerParedes, separarPeloModelo } from '../utils/blueprintParedesDoModelo';
+import { pecasDoLugar } from '../utils/blueprintAplicarEmVarias';
 
 /**
  * Sala da 101 (0..4000) com varanda na frente (y −1500..0, fechada por separador), sala da 102 (4000..8000) e corredor
@@ -72,7 +73,7 @@ describe('lerParedes', () => {
 
   it('por unidade: as dela e as divididas com a vizinha, e nenhuma outra', () => {
     const { m, w, u } = predio();
-    const da = ids(paredesDoLugar(lerParedes(m), { tipo: 'UNIDADE', unidadeId: u[1] }));
+    const da = ids(pecasDoLugar(lerParedes(m), { tipo: 'UNIDADE', unidadeId: u[1] }));
     expect(da).toEqual([w.frente102, w.dir, w.divisa, w.fundo102].sort());
   });
 
@@ -81,8 +82,8 @@ describe('lerParedes', () => {
     const copia = applyCommand(m, { type: 'AddLevel', name: 'Pav 2', elevationMm: 3000, defaultHeightMm: 2800, tipoDeId: t } as Command).model;
     const lidas = lerParedes(copia);
     expect(lidas.every((l) => l.wall.levelId === t)).toBe(true);
-    expect(paredesDoLugar(lidas, { tipo: 'PROJETO' })).toHaveLength(14);
-    expect(ids(paredesDoLugar(lidas, { tipo: 'PAVIMENTO', levelId: t }, new Set([w.solta])))).not.toContain(w.solta);
+    expect(pecasDoLugar(lidas, { tipo: 'PROJETO' })).toHaveLength(14);
+    expect(ids(pecasDoLugar(lidas, { tipo: 'PAVIMENTO', levelId: t }, new Set([w.solta])))).not.toContain(w.solta);
   });
 
   it('parede curva não entra', () => {
@@ -98,7 +99,7 @@ describe('separarPeloModelo', () => {
     const { m, w } = predio();
     let n = applyBatch(m, comandosParaAplicarModeloDeParede(m, [w.esq, w.dir], 'Externa 19', CAMADAS)).model;
     n = applyBatch(n, comandosParaAplicarModeloDeParede(n, [w.divisa], 'Outro', [CAMADAS[1]])).model;
-    const r = separarPeloModelo(n.walls.filter((x) => [w.esq, w.dir, w.divisa, w.quarto].includes(x.id)), 'Externa 19', CAMADAS);
+    const r = separarPeloModelo(lerParedes(n).filter((x) => [w.esq, w.dir, w.divisa, w.quarto].includes(x.id)), 'Externa 19', CAMADAS);
     expect(r.prontas.map((x) => x.id)).toEqual([w.esq, w.dir]);
     expect(r.comOutra.map((x) => x.id)).toEqual([w.divisa]);
     expect(r.livres.map((x) => x.id)).toEqual([w.quarto]);
@@ -107,7 +108,7 @@ describe('separarPeloModelo', () => {
   it('aplicado a todas: um lote, a face externa do modelo do lado da varanda', () => {
     const { m, w } = predio();
     expect(ladoExterno(m, m.walls.find((x) => x.id === w.frente101)!)).toBe('DIREITA');
-    const alvo = paredesDoLugar(lerParedes(m), { tipo: 'PROJETO' }).map((l) => l.wall.id);
+    const alvo = pecasDoLugar(lerParedes(m), { tipo: 'PROJETO' }).map((l) => l.wall.id);
     const n = applyBatch(m, comandosParaAplicarModeloDeParede(m, alvo, 'Externa 19', CAMADAS)).model;
     expect(n.walls.every((x) => x.modelo === 'Externa 19' && x.thicknessMm === 190)).toBe(true);
     expect(n.spaces).toHaveLength(m.spaces.length);

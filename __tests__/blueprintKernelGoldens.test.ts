@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: 'dbd6fd3e748a454c7f3f9317039f71d7f60985f1a1d2de5d702691c1060052af',
+    hash: '9a444588c2670c254d642847c09e3e49176239fba85a5b80791d7120c6e1e43f',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: '88d753eddfc0fb9a1585defa9ec4b2ddd5d316bd45859f0b5ec8eac94477aa39',
+    hash: '7aad9d51854e469865b887d8f27c7d05ccbc4b5ccfd9a207ab1f7bf4eb10c192',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: 'b405909ae2d6aaab30df74515dc82df681107ff0d24da3e7cff52119ef18d92e',
+    hash: '3fdf1fead5d6bba141d90645d4595bb5df94556aed4708761670896fd262abf1',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: '6a8a0925853c38d1c0eb96014d7b960d095ae9edb0f219e5bc5f5fae60dd44e4',
+    hash: 'daa177e5260b44b0974c7d30dcd274e2dd1c7ecc030d2ec7ec8b7cd89f826139',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -885,7 +885,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 67,
-    hash: 'f07071ba1483b235fd3403782cd9e1309e092c5f56f1ce42f3f40603a0a8b860',
+    hash: '3dd08bfe8ab1d3d946772b6ae10554e38e025526a28cc4861be7082eb767c189',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -896,7 +896,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '895ea8560fff2b4f2bea4366b13d36c570acebfaa00feec8d8efe84b953f1730',
+    hash: 'd4a7a53d9cf27c227a136f1162605f7ad6b3051d279c97b70baf69bfb612b753',
   },
 };
 
@@ -1081,6 +1081,9 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
  *   livre na partida e na chegada — e a volta do U como patamar inteiro (só na escada com `comPatamares`). Nenhum dos
  *   seis casos tem escada. Mesma prova, ANTES de tocar num hash: com a string em 0.135.0 (já com a fresta do #1212),
  *   goldens, marcos, plantaApi e os testes de escada passaram (16 arquivos, 225 testes); depois, só hash.
+ *   0.136.0 → 0.137.0 (18/12/2026): separador inteiro sobre a parede sai da montagem dos ambientes. Nenhum dos seis
+ *   casos tem separador. Mesma prova, ANTES de tocar num hash: com a string em 0.136.0, goldens, marcos e o resto dos
+ *   testes afetados passaram (904 arquivos, 9.261 testes); depois, só hash.
  */
 describe('kernel geométrico · golden files', () => {
   it.each(Object.entries(CASES))('%s mantém o payload canônico', (_name, expected) => {

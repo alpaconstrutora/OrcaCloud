@@ -3,9 +3,9 @@
  * (`reconhecimentoDoCollada.ts`); quem fala com ela, um pedido por vez, é `reconhecimentoEmSegundoPlano.ts`.
  */
 import { criarMotorDoCollada, type PedidoAoMotor } from './reconhecimentoDoCollada';
-import { skpParaCollada } from './skpParaCollada';
+import { lerSkp } from './lerSkp';
 
-const motor = criarMotorDoCollada(skpParaCollada);
+const motor = criarMotorDoCollada(lerSkp);
 
 self.onmessage = async (ev: MessageEvent<PedidoAoMotor>) => {
   (self as unknown as Worker).postMessage(await motor(ev.data));

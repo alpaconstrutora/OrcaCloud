@@ -27,6 +27,10 @@
 >
 > (perguntado, com a planta do TERRAÇO: as 5 linhas vermelhas são mesmo a platibanda, que deveria virar parede?)
 > sao paredes
+>
+> (perguntado: publicar aceitando as 3–4 "paredes" suspeitas da fachada do predio4?) → aim (sim)
+>
+> (oferecido: trocar a leitura do .skp para a cena instanciada — nomes dos grupos de volta, abrir mais rápido) → faça
 
 Sessão: cc91c517-aaa3-41e5-80d6-c6a03373bd00 · 16/12/2026.
 
@@ -163,28 +167,36 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
   predio4 22 → 62 (a maioria do contorno; 3–4 na linha da fachada com janelas, 264–547 mm × 2,5 m, parecem
   armário/esquadria), predio9 28 → 50, BERNARDINO 83 → 85, SALA REUNIAO 1 → 1, SALA 305 0 → 1.
   Chromium (build, Worker): TERRAÇO 42 paredes / 190,8 m, reconhecer 1,9 s, maior pausa 22 ms.
-- [ ] F2 — fora (decisão de 16/12: caminho (a)); só se o usuário pedir os nomes de volta
+- [x] F2 / F8 — leitura pela cena instanciada (17/12, pedido "faça"). `utils/lerSkp.ts` (era `skpParaCollada.ts`)
+  lê `buildInstancedScene` direto em triângulos do kernel, sem passar por COLLADA: grupo oculto e tag oculta (também
+  herdada) ficam de fora pela árvore da cena; a origem de cada triângulo é o nome real mais próximo (grupo, ou a
+  definição quando a instância não tem nome) e "ignorar pelo nome" testa a cadeia inteira (estante dentro de
+  "Mobiliário" sai). `frontSideOnly` NÃO é usado: tirar a cópia do verso mudava paredes em 1–2 mm. Conferência nos 7
+  `.skp` reais (Node, regra de ignorar desligada): os mesmos triângulos e as mesmas paredes da leitura antiga, 0
+  diferenças. Abrir: TERRAÇO 58 → 24 s, predio4 46 → 5 s, predio9 57 → 13 s, SALA REUNIAO 11 → 4 s, Apto 32 4,5 → 2,2 s;
+  memória TERRAÇO 3,9 → 2,8 GB. Com a regra de ignorar ligada, o predio4 ganha 6 paredes (62 → 68): na leitura antiga
+  o nome do nó era o do MATERIAL, e "ALUMINIO" casava com `/lumin/` (luminária) — os caixilhos saíam por engano.
+  Chromium (build, Worker): TERRAÇO 42 paredes / 190,8 m, abrir 20,6 s, reconhecer 1,6 s; e abriram .skp que antes
+  derrubavam a aba: 187 MB (18,6 s), 238 MB (76 s), 256 MB (31 s), 302 MB (67 s), 391 MB (158 s), 480 MB (218 s);
+  maior pausa 33–35 ms, nenhum erro. Aviso de arquivo grande passou de 150 para 300 MB e fala da demora.
 
 ## Pendências
 
 - ~~F3~~ e ~~hipótese mudada lenta~~ feitos (17/12, F3 + F4): hipótese mudada 0,1–0,2 s no TERRAÇO.
-- Abrir o `.skp` leva 19–30 s no TERRAÇO (a conversão do OpenSKP), sem travar a tela. Caminho medido (F5): o
-  `buildInstancedScene` abre em metade do tempo e TRAZ a hierarquia com nomes — o mesmo passo poderia devolver os
-  nomes dos grupos (F2). Pede um leitor novo e conferência parede a parede contra o TERRAÇO; só com o usuário.
+- ~~Abrir o `.skp` leva 19–30 s no TERRAÇO~~ — com a leitura instanciada (F8), ~20 s no navegador e 24 s no Node
+  (era 58 s); o resto é o próprio OpenSKP.
 - **Face solta com tag oculta entra na importação** (2 de 77 `.skp` reais, ≤ 40 faces — F5): o OpenSKP 1.11 só
   expõe tag por instância na cena. Pedido aberto no projeto: openskp#951.
-- ~~Reconhecedor sensível a ruído sub-milimétrico~~ resolvido (F7). Com isso a leitura instanciada (nomes de volta =
-  F2, abrir 2× mais rápido) dá as mesmas paredes nos 7 `.skp` — trocar o caminho de leitura fica possível, com o
-  usuário.
+- ~~Reconhecedor sensível a ruído sub-milimétrico~~ resolvido (F7); a troca de leitura veio no F8.
 - **Caixa alta e funda vira parede** (F7, predio4): sem o "fino" valendo pelo plano inteiro, um armário de 2,5 m
   encostado (ou camadas da fachada com janela) pareia como parede de 264–547 mm. É geometria igual à de parede; o
-  filtro é o nome do grupo (`.dae`) ou apagar na Planta.
-- **Nomes de grupo perdidos com `.skp`** ("ignorar móvel/instalação pelo nome" e o lote pelo nome do grupo não
-  valem para `.skp`; valem para `.dae`) → F2, só se pedido.
+  filtro é o nome do grupo ou apagar na Planta.
+- ~~Nomes de grupo perdidos com `.skp`~~ — voltaram (F8). Nos modelos reais, a maioria dos grupos se chama
+  "Agrupar#N" (o nome que o SketchUp dá), e esses não ajudam a ignorar nada.
 - `emendarColineares` (a emenda de vãos livres, compartilhada com o importador DXF) compara cada parede com todas:
   12 mil paredes sintéticas = 1,3 s; no TERRAÇO real, ~30 ms. Só pesa com milhares de paredes; não mexido.
-- **`.skp` acima de ~160 MB derruba a aba** (F5: avisado antes de ler). Ler de fato exigiria o OpenSKP usar menos
-  memória, ou ler fora da aba — nenhum dos dois está ao alcance deste plano.
+- ~~`.skp` acima de ~160 MB derruba a aba~~ — com o F8 abriram até 480 MB (o maior medido). Acima de 300 MB o painel
+  avisa que demora minutos; acima de 480 MB não foi medido.
 - Fora deste plano: `__tests__/sindicoPortalDocumentosEdital.test.ts` falha só no Windows (procura `\n` e o
   checkout local é CRLF); no CI (LF) passa.
 

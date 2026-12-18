@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: '1bfe049d490c24bca33112f348a0873e841ca79ed3fa542512c2a73d50c53de8',
+    hash: 'dbd6fd3e748a454c7f3f9317039f71d7f60985f1a1d2de5d702691c1060052af',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: 'e7a679335de196a573aad84587ac38bce5c5af33a067d49133e9b4617129e721',
+    hash: '88d753eddfc0fb9a1585defa9ec4b2ddd5d316bd45859f0b5ec8eac94477aa39',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: '3e176e696d98c69cef23304a3f82d9e851579cfb24619f3c57af00c06df03bbe',
+    hash: 'b405909ae2d6aaab30df74515dc82df681107ff0d24da3e7cff52119ef18d92e',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: 'be8779dd0f249da61587580c1fed98dc1c34b2c39dbdea34236ba7bd87cf7330',
+    hash: '6a8a0925853c38d1c0eb96014d7b960d095ae9edb0f219e5bc5f5fae60dd44e4',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -885,7 +885,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 67,
-    hash: 'a0223b2957ab5b98daacd93c92266dc2238522486cc71696e94d72a9be68d7c3',
+    hash: 'f07071ba1483b235fd3403782cd9e1309e092c5f56f1ce42f3f40603a0a8b860',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -896,7 +896,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '0db9a1c5e2e87d9e77af064504f134fb87785de236a069be88c3884064a0cc92',
+    hash: '895ea8560fff2b4f2bea4366b13d36c570acebfaa00feec8d8efe84b953f1730',
   },
 };
 
@@ -1077,6 +1077,10 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
  *   0.134.0 → 0.135.0 (18/12/2026): FRESTA não é ambiente — vazio onde não cabe um círculo de 50 mm sai do arranjo.
  *   Com a string em 0.134.0, só `obliquos` falhou (22 de 23): 78 → 67, os 11 triângulos entre paredes que se cruzam
  *   (vazio de 0,4 a 40 cm²). Os outros cinco casos e os marcos, só hash.
+ *   0.135.0 → 0.136.0 (18/12/2026): `Escada.alvoBlondelMm` (só emitido quando há) — piso por Blondel, sobra do eixo
+ *   livre na partida e na chegada — e a volta do U como patamar inteiro (só na escada com `comPatamares`). Nenhum dos
+ *   seis casos tem escada. Mesma prova, ANTES de tocar num hash: com a string em 0.135.0 (já com a fresta do #1212),
+ *   goldens, marcos, plantaApi e os testes de escada passaram (16 arquivos, 225 testes); depois, só hash.
  */
 describe('kernel geométrico · golden files', () => {
   it.each(Object.entries(CASES))('%s mantém o payload canônico', (_name, expected) => {

@@ -284,9 +284,19 @@ Completado à mão, por não vir no IFC: 3 vigas inclinadas, 7 lajes, blocos, pa
 - [x] **4. Laje.** Mínimos de 13.2.4.1; painel 4 × 5 passa com 10 cm; 6 × 6 cresce.
 - [x] **5. Regras gerais.** Rodar duas vezes dá o mesmo; peça travada não muda; peça aplicada e não editada pode diminuir, e a desenhada à mão não; tipo com cópias recebe um comando só.
 - [x] **6. Projeto A** (roteiro fora do repositório): 80 % dos pilares a até 20 cm de comprimento do calculista.
-- [ ] **7. Hipóteses gravadas** na linha do estudo, sem perder o que já existe nela.
-- [ ] **8. Tela** (REGRA #1): botão, gaveta, tabela, prévia, aplicar, "desatualizado".
-- [ ] **9. Conferência no app** com um prédio do gerador.
+- [x] **7. Hipóteses gravadas** na linha do estudo, sem perder o que já existe nela.
+- [x] **8. Tela** (REGRA #1): botão, gaveta, tabela, prévia, aplicar, "desatualizado".
+- [x] **9. Conferência no app** com um prédio do gerador.
+
+### Conferência no app (18/12/2026)
+
+Prédio do gerador com 8 andares, térreo e subsolo (763 peças; 225 na tabela, sem contar as cópias do tipo): 143 mudam e 16 saem reprovadas. Travar, ver a prévia, aplicar, desfazer com um Ctrl+Z, "Desatualizado" e reabrir a planta com as mesmas hipóteses: tudo conferido também no rascunho gravado. O resultado sai em 3,5 s, calculado em segundo plano.
+
+Corrigido na conferência: a coluna Motivo saía cortada; a prévia sumia embaixo das instalações (agora é a última coisa pintada, e vale também para pilares, vigas, lajes e fundações automáticos); o nome do pilar caía sobre o da viga.
+
+Visto e não mexido: num prédio com todas as instalações, qualquer mudança no desenho trava a tela por uns 6 s no servidor de desenvolvimento (aplicar 6,7 s, Ctrl+Z 6,4 s), porque o editor refaz as verificações de elétrica, água e climatização. Já era assim antes da F2.
+
+**Para a F4:** o gerador lança vãos grandes sem viga ou pilar no meio. Por isso parte das reprovadas é legítima ("falta pilar no vão", "laje sem vigas"): mudar a seção não resolve.
 
 ### Resultado no Projeto A (18/12/2026)
 
@@ -309,6 +319,7 @@ Completado à mão, por não vir no IFC: 3 vigas inclinadas, 7 lajes, blocos, pa
 - 18/12/2026: F0 no `main` (#1217). F1 em execução.
 - Não coberto pela F0 (dito aqui para ninguém supor que está): abertura de fissuras, cortante em laje maciça, pilar com momento aplicado e flexão oblíqua (entra na F2), efeitos localizados em pilar-parede, ancoragens.
 - 18/12/2026: F1 escrita e testada. Gabarito do Projeto B comparado (acima); levado ao usuário antes da F2. A comparação mostrou que o importador de IFC punha as peças fora do lugar: corrigido à parte (#1220).
+- 18/12/2026: F1 no `main` (#1221). F2 escrita, conferida no app e enviada para publicação. Próxima: F3.
 
 ## Para quem constrói
 

@@ -6760,62 +6760,6 @@ export default function BlueprintCanvas({
       }
     }
 
-    // ── Peças PROPOSTAS (lançamentos automáticos: pilares, vigas, lajes) ─────
-    //
-    // Tracejado na cor de prévia, por cima do concreto de verdade: é a
-    // convenção de "ainda não é" em toda a planta (a prévia do traçado, a tomada
-    // sugerida). O contorno é o MESMO cálculo da peça de verdade
-    // (`pegadaDaPecaPrevista` → `contornoEmPlanta`) — o que se vê é o que se
-    // grava ao clicar em "Lançar". A laje, que cobre um cômodo inteiro, leva
-    // preenchimento mais leve para não apagar o que está embaixo.
-    if (pecasPrevistas.length > 0) {
-      ctx.save();
-      ctx.strokeStyle = COR_PREVIA;
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 4]);
-      for (const p of pecasPrevistas) {
-        ctx.fillStyle = p.kind === 'LAJE' ? 'rgba(37, 99, 235, 0.06)' : 'rgba(37, 99, 235, 0.10)';
-        if (p.circular) {
-          // Estaca: círculo de verdade, como o canvas desenha a peça circular.
-          const c = paraTela(p.pontos[0]);
-          ctx.beginPath();
-          ctx.arc(c.x, c.y, Math.max(2, emTela(p.larguraMm / 2)), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        } else {
-          const anel = pegadaDaPecaPrevista(p).map(paraTela);
-          if (anel.length < 3) continue;
-          ctx.beginPath();
-          ctx.moveTo(anel[0].x, anel[0].y);
-          for (const k of anel.slice(1)) ctx.lineTo(k.x, k.y);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-        }
-        const centroDoRotulo =
-          p.kind === 'LAJE'
-            ? interiorPoint(p.pontos)
-            : p.kind === 'VIGA'
-              ? { x: (p.pontos[0].x + p.pontos[1].x) / 2, y: (p.pontos[0].y + p.pontos[1].y) / 2 }
-              : p.pontos[0];
-        const cabe = p.kind === 'PILAR' ? p.larguraMm * vista.escala >= MIN_PX_COTA_PAREDE : true;
-        if (p.rotulo && cabe) {
-          const c = paraTela(centroDoRotulo);
-          ctx.setLineDash([]);
-          ctx.fillStyle = COR_PREVIA;
-          ctx.font = `bold ${Math.round(10 * fz)}px ui-sans-serif, system-ui, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(p.rotulo, c.x, c.y);
-          ctx.textAlign = 'start';
-          ctx.textBaseline = 'alphabetic';
-          ctx.fillStyle = 'rgba(37, 99, 235, 0.10)';
-          ctx.setLineDash([6, 4]);
-        }
-      }
-      ctx.restore();
-    }
-
     // ── Telhado ──────────────────────────────────────────────────────────────
     //
     // Depois do concreto: a cobertura é o que está mais ALTO, e desenhada por
@@ -10636,6 +10580,73 @@ export default function BlueprintCanvas({
         const L = wallLength(w) || 1;
         const em = (mm: number) => ({ x: w.a.x + ((w.b.x - w.a.x) * mm) / L, y: w.a.y + ((w.b.y - w.a.y) * mm) / L });
         faixa(em(o.offsetMm), em(o.offsetMm + o.widthMm), w.thicknessMm);
+      }
+      ctx.restore();
+    }
+    // ── Peças PROPOSTAS (lançamentos automáticos: pilares, vigas, lajes) ─────
+    //
+    // Tracejado na cor de prévia, por cima do concreto de verdade: é a
+    // convenção de "ainda não é" em toda a planta (a prévia do traçado, a tomada
+    // sugerida). O contorno é o MESMO cálculo da peça de verdade
+    // (`pegadaDaPecaPrevista` → `contornoEmPlanta`) — o que se vê é o que se
+    // grava ao clicar em "Lançar". A laje, que cobre um cômodo inteiro, leva
+    // preenchimento mais leve para não apagar o que está embaixo.
+    //
+    // É a ÚLTIMA coisa pintada (18/12/2026): junto do concreto, num prédio com instalações, ela sumia embaixo da
+    // elétrica e do contorno das unidades, que corre na mesma linha das vigas.
+    if (pecasPrevistas.length > 0) {
+      const temViga = pecasPrevistas.some((p) => p.kind === 'VIGA');
+      const rotulos: { texto: string; x: number; y: number }[] = [];
+      ctx.save();
+      ctx.strokeStyle = COR_PREVIA;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 4]);
+      for (const p of pecasPrevistas) {
+        ctx.fillStyle = p.kind === 'LAJE' ? 'rgba(37, 99, 235, 0.06)' : 'rgba(37, 99, 235, 0.10)';
+        let abaixoDaPeca = 0;
+        if (p.circular) {
+          // Estaca: círculo de verdade, como o canvas desenha a peça circular.
+          const c = paraTela(p.pontos[0]);
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, Math.max(2, emTela(p.larguraMm / 2)), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          const anel = pegadaDaPecaPrevista(p).map(paraTela);
+          if (anel.length < 3) continue;
+          abaixoDaPeca = Math.max(...anel.map((k) => k.y));
+          ctx.beginPath();
+          ctx.moveTo(anel[0].x, anel[0].y);
+          for (const k of anel.slice(1)) ctx.lineTo(k.x, k.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        const centroDoRotulo =
+          p.kind === 'LAJE'
+            ? interiorPoint(p.pontos)
+            : p.kind === 'VIGA'
+              ? { x: (p.pontos[0].x + p.pontos[1].x) / 2, y: (p.pontos[0].y + p.pontos[1].y) / 2 }
+              : p.pontos[0];
+        const cabe = p.kind === 'PILAR' ? p.larguraMm * vista.escala >= MIN_PX_COTA_PAREDE : true;
+        if (p.rotulo && cabe) {
+          const c = paraTela(centroDoRotulo);
+          // Com vigas na mesma prévia, o nome do pilar vai para baixo dele: no centro, cairia em cima do nome da viga.
+          const y = p.kind === 'PILAR' && temViga && abaixoDaPeca ? abaixoDaPeca + 8 * fz : c.y;
+          rotulos.push({ texto: p.rotulo, x: c.x, y });
+        }
+      }
+      // Os nomes depois de TODOS os contornos, com halo: a linha da peça seguinte riscava o nome da anterior.
+      ctx.setLineDash([]);
+      ctx.fillStyle = COR_PREVIA;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.lineWidth = 3;
+      ctx.font = `bold ${Math.round(10 * fz)}px ui-sans-serif, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const r of rotulos) {
+        ctx.strokeText(r.texto, r.x, r.y);
+        ctx.fillText(r.texto, r.x, r.y);
       }
       ctx.restore();
     }

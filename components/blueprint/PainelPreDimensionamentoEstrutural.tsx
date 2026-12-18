@@ -32,12 +32,12 @@ const SITUACAO: Record<SituacaoDaPeca, { rotulo: string; cor: string; ordem: num
 };
 
 const COLUNAS: StandardTableColumn[] = [
-  { key: 'peca', label: 'Peça', sortable: true, width: 110 },
-  { key: 'pavimento', label: 'Pavimento', sortable: true, width: 130 },
-  { key: 'carga', label: 'Carga', sortable: true, width: 110, align: 'right' },
-  { key: 'secao', label: 'Seção (cm)', sortable: true, width: 180 },
+  { key: 'peca', label: 'Peça', sortable: true, width: 80 },
+  { key: 'pavimento', label: 'Pavimento', sortable: true, width: 110 },
+  { key: 'carga', label: 'Carga', sortable: true, width: 100, align: 'right' },
+  { key: 'secao', label: 'Seção (cm)', sortable: true, width: 150 },
   { key: 'situacao', label: 'Situação', sortable: true, width: 100 },
-  { key: 'motivo', label: 'Motivo', sortable: true, width: 300 },
+  { key: 'motivo', label: 'Motivo', sortable: true, width: 250 },
 ];
 
 const CARGAS: { chave: Exclude<keyof HipotesesDeCargas, 'sobrecargaKnM2' | 'reduzirSobrecargaNosPilares'>; rotulo: string }[] = [

@@ -688,13 +688,66 @@ interface EntradaDoNivel {
   guardaCorpo: Ponte[];
 }
 
+/**
+ * SEPARADOR SOBRE A PAREDE (kernel 0.137.0, 18/12/2026): corre paralelo a paredes retas e está, de ponta a ponta, no
+ * corpo delas ou na face — no canto, até a face de fora da parede que cruza a ponta. A parede já separa ali; contado, ele fechava o ambiente pela FACE — a Área Técnica do Garden,
+ * três lados rentes às paredes, ficava 100 mm afastada dos cômodos da própria unidade e o tracejado a cercava. O que
+ * passa da ponta da parede, ou a cruza, conta inteiro.
+ */
+function separadorSobreParede(s: Segment, paredes: readonly Wall[], tolerance: number): boolean {
+  const L = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+  if (L === 0) return false;
+  const u = { x: (s.b.x - s.a.x) / L, y: (s.b.y - s.a.y) / L };
+  const cobertos: [number, number][] = [];
+  for (const w of paredes) {
+    if (w.arco) continue;
+    const Lw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    if (Lw === 0) continue;
+    const v = { x: (w.b.x - w.a.x) / Lw, y: (w.b.y - w.a.y) / Lw };
+    if (Math.abs(u.x * v.y - u.y * v.x) > SENO_DE_PARALELO_NO_ANEL) continue;
+    const afastamento = (p: Point) => Math.abs((p.x - w.a.x) * v.y - (p.y - w.a.y) * v.x);
+    if (Math.max(afastamento(s.a), afastamento(s.b)) > w.thicknessMm / 2 + tolerance) continue;
+    const alemDeA = sobraNoCanto(w, w.a, { x: -v.x, y: -v.y }, paredes, tolerance);
+    const alemDeB = sobraNoCanto(w, w.b, v, paredes, tolerance);
+    const ta = (w.a.x - v.x * alemDeA - s.a.x) * u.x + (w.a.y - v.y * alemDeA - s.a.y) * u.y;
+    const tb = (w.b.x + v.x * alemDeB - s.a.x) * u.x + (w.b.y + v.y * alemDeB - s.a.y) * u.y;
+    cobertos.push([Math.min(ta, tb), Math.max(ta, tb)]);
+  }
+  let ate = 0;
+  for (const [de, fim] of cobertos.sort((x, y) => x[0] - y[0])) {
+    if (de > ate + tolerance) return false;
+    ate = Math.max(ate, fim);
+  }
+  return ate >= L - tolerance;
+}
+
+/** Quanto o corpo segue além da ponta `p` de `w`, na direção `fora`: até a outra face da parede que cruza a ponta. */
+function sobraNoCanto(w: Wall, p: Point, fora: Point, paredes: readonly Wall[], tolerance: number): number {
+  let sobra = 0;
+  for (const o of paredes) {
+    if (o.id === w.id || o.arco) continue;
+    const Lo = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y);
+    if (Lo === 0) continue;
+    const q = { x: (o.b.x - o.a.x) / Lo, y: (o.b.y - o.a.y) / Lo };
+    const seno = fora.x * q.y - fora.y * q.x;
+    if (Math.abs(seno) < 0.5) continue;
+    const t = (p.x - o.a.x) * q.x + (p.y - o.a.y) * q.y;
+    const folga = w.thicknessMm / 2 + tolerance;
+    if (t < -folga || t > Lo + folga) continue;
+    const d = ((p.x - o.a.x) * q.y - (p.y - o.a.y) * q.x) * Math.sign(seno);
+    if (Math.abs(d) > o.thicknessMm / 2 + tolerance) continue;
+    sobra = Math.max(sobra, (o.thicknessMm / 2 - d) / Math.abs(seno));
+  }
+  return sobra;
+}
+
 function entradaDoNivel(model: BlueprintModel, level: Level, tolerance: number): EntradaDoNivel {
   const paredes = model.walls.filter((w) => w.levelId === level.id);
   return {
     paredes,
     emLinha: pontesEmLinha(paredes, tolerance),
     limites: model.boundaries
-      .filter((b) => b.levelId === level.id && b.kind !== 'TERRENO' && b.kind !== 'RESTRICAO')
+      .filter((b) => b.levelId === level.id && b.kind !== 'TERRENO' && b.kind !== 'RESTRICAO' && !separadorSobreParede(b, paredes, tolerance))
       .map((b) => ({ a: b.a, b: b.b })),
     estruturais: pontesEstruturais(model, level),
     guardaCorpo: trechosDoGuardaCorpo(model, level),

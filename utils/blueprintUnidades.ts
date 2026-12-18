@@ -120,6 +120,63 @@ export function dentroDoAmbiente(s: Space, p: { x: number; y: number }): boolean
   return pointInPolygon(s.ring, p) && !s.holes.some((h) => pointInPolygon(h, p));
 }
 
+/** Um pedaço de lado do ambiente com um vizinho só do outro lado (`null` = fora de qualquer ambiente). */
+interface PedacoDoLado {
+  a: { x: number; y: number };
+  b: { x: number; y: number };
+  esqDentro: boolean;
+  /** Os dois lados dentro do próprio ambiente: parede SOLTA que o anel percorre ida e volta. */
+  solta: boolean;
+  vizinho: Space | null;
+}
+
+/**
+ * O lado a→b de `s` partido onde o VIZINHO muda (18/12/2026). A prova era um ponto só, no meio do lado: a parede do
+ * banheiro que encosta na área técnica e segue para a fachada contava inteira como externa — no tracejado e na área
+ * privativa. Parte nos vértices dos outros ambientes que caem sobre o lado e junta de volta os pedaços de mesmo vizinho:
+ * lado de um vizinho só sai inteiro, como antes.
+ */
+function pedacosDoLado(s: Space, outros: readonly Space[], a: PedacoDoLado['a'], b: PedacoDoLado['b'], eps: number): PedacoDoLado[] {
+  const L = Math.hypot(b.x - a.x, b.y - a.y);
+  if (L < 1) return [];
+  const u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L };
+  const cortes: { t: number; p: PedacoDoLado['a'] }[] = [];
+  for (const o of outros) {
+    for (const anel of [o.ring, ...o.holes]) {
+      for (const p of anel) {
+        const dx = p.x - a.x;
+        const dy = p.y - a.y;
+        if (Math.abs(dx * u.y - dy * u.x) > 1) continue;
+        const t = dx * u.x + dy * u.y;
+        if (t >= 1 && t <= L - 1) cortes.push({ t, p: { x: p.x, y: p.y } });
+      }
+    }
+  }
+  cortes.sort((x, y) => x.t - y.t);
+  const pontos = [a];
+  let ultimo = 0;
+  for (const c of cortes) {
+    if (c.t - ultimo < 1) continue;
+    pontos.push(c.p);
+    ultimo = c.t;
+  }
+  pontos.push(b);
+  const saida: PedacoDoLado[] = [];
+  for (let i = 1; i < pontos.length; i++) {
+    const p = pontos[i - 1];
+    const q = pontos[i];
+    const esq = pontoAoLado(p, q, eps);
+    const dir = pontoAoLado(p, q, -eps);
+    const esqDentro = dentroDoAmbiente(s, esq);
+    const solta = esqDentro && dentroDoAmbiente(s, dir);
+    const fora = esqDentro ? dir : esq;
+    const vizinho = solta ? null : (outros.find((x) => dentroDoAmbiente(x, fora)) ?? null);
+    const ant = saida[saida.length - 1];
+    if (ant && ant.solta === solta && ant.vizinho === vizinho && ant.esqDentro === esqDentro) ant.b = q;
+    else saida.push({ a: p, b: q, esqDentro, solta, vizinho });
+  }
+  return saida;
+}
 
 /** Um trecho do contorno de unidade(s), no eixo das paredes. */
 export interface TrechoDoContorno {
@@ -227,18 +284,12 @@ export function contornoDasUnidades(model: BlueprintModel, levelId: ObjectId): T
     const grupo = grupoDe(s);
     if (!grupo) continue;
     const u = grupo.id;
+    const outros = espacos.filter((x) => x.id !== s.id);
     for (const anel of [s.ring, ...s.holes]) {
-      for (let i = 0; i < anel.length; i++) {
-        const a = anel[i];
-        const b = anel[(i + 1) % anel.length];
-        if (Math.hypot(b.x - a.x, b.y - a.y) < 1) continue;
-        const esq = pontoAoLado(a, b, EPS_MM);
-        const dir = pontoAoLado(a, b, -EPS_MM);
-        const esqDentro = dentroDoAmbiente(s, esq);
-        // Os dois lados dentro do próprio ambiente: parede SOLTA que o anel percorre ida e volta — é de dentro.
-        if (esqDentro && dentroDoAmbiente(s, dir)) continue;
-        const fora = esqDentro ? dir : esq;
-        const vizinho = espacos.find((x) => x.id !== s.id && dentroDoAmbiente(x, fora));
+      const pedacos = anel.flatMap((p, i) => pedacosDoLado(s, outros, p, anel[(i + 1) % anel.length], EPS_MM));
+      for (const { a, b, esqDentro, solta, vizinho } of pedacos) {
+        // Parede solta no meio do ambiente: é de dentro.
+        if (solta) continue;
         const doVizinho = vizinho ? grupoDe(vizinho) : null;
         if (doVizinho?.id === u) continue;
         // Força igual: no eixo. Diferente: na face do lado mais fraco (sinal: −1 = à direita de a→b). No separador
@@ -408,40 +459,36 @@ export function medirUnidade(model: BlueprintModel, u: Unidade): MedidaDaUnidade
         const b = anel[(i + 1) % n];
         const w = paredeDoLado(paredesDoNivel, a, b);
         if (!w) continue;
-        const comprimentoMm = Math.hypot(b.x - a.x, b.y - a.y);
-        if (comprimentoMm < 1) continue;
         // Um ponto de cada lado do lado; o que NÃO está neste ambiente é o "outro lado".
         const eps = Math.max(1, Math.min(w.thicknessMm / 2, 20));
-        const esq = pontoAoLado(a, b, eps);
-        const dir = pontoAoLado(a, b, -eps);
-        const esqDentro = dentroDoAmbiente(s, esq);
-        // Parede SOLTA dentro do ambiente (o anel a percorre ida e volta): os dois lados são deste ambiente — é de
-        // dentro. Antes caía como EXTERNA duas vezes e somava a espessura à privativa (revisão de 07/12/2026).
-        const solta = esqDentro && dentroDoAmbiente(s, dir);
-        const fora = esqDentro ? dir : esq;
-        const vizinho = solta ? null : (outros.find((x) => dentroDoAmbiente(x, fora)) ?? null);
-        let lado: LadoDaUnidade;
-        let vizinhaId: ObjectId | undefined;
-        let ambienteComumId: ObjectId | undefined;
-        if (solta) {
-          lado = 'INTERNA';
-        } else if (!vizinho) {
-          lado = 'EXTERNA';
-        } else {
-          const dona = vizinho.labelUid ? porEtiqueta.get(vizinho.labelUid) : undefined;
-          if (dona && dona.id === u.id) lado = 'INTERNA';
-          else if (dona) {
-            lado = 'GEMINADA';
-            vizinhaId = dona.id;
-            geminadaCom.add(dona.id);
+        for (const pedaco of pedacosDoLado(s, outros, a, b, eps)) {
+          const { solta, vizinho } = pedaco;
+          const comprimentoMm = Math.hypot(pedaco.b.x - pedaco.a.x, pedaco.b.y - pedaco.a.y);
+          // Parede SOLTA dentro do ambiente (o anel a percorre ida e volta): os dois lados são deste ambiente — é de
+          // dentro. Antes caía como EXTERNA duas vezes e somava a espessura à privativa (revisão de 07/12/2026).
+          let lado: LadoDaUnidade;
+          let vizinhaId: ObjectId | undefined;
+          let ambienteComumId: ObjectId | undefined;
+          if (solta) {
+            lado = 'INTERNA';
+          } else if (!vizinho) {
+            lado = 'EXTERNA';
           } else {
-            lado = 'COMUM';
-            ambienteComumId = vizinho.id;
+            const dona = vizinho.labelUid ? porEtiqueta.get(vizinho.labelUid) : undefined;
+            if (dona && dona.id === u.id) lado = 'INTERNA';
+            else if (dona) {
+              lado = 'GEMINADA';
+              vizinhaId = dona.id;
+              geminadaCom.add(dona.id);
+            } else {
+              lado = 'COMUM';
+              ambienteComumId = vizinho.id;
+            }
           }
+          // Corredor/hall entra inteiro como a fachada (05/12/2026): a metade de fora soma.
+          if (ladoEntraInteiro(lado)) externasMm2 += (comprimentoMm * w.thicknessMm) / 2;
+          paredes.push({ wallId: w.id, levelId: s.levelId, lado, comprimentoMm: Math.round(comprimentoMm), espessuraMm: w.thicknessMm, ...(vizinhaId ? { vizinhaId } : {}), ...(ambienteComumId ? { ambienteComumId } : {}) });
         }
-        // Corredor/hall entra inteiro como a fachada (05/12/2026): a metade de fora soma.
-        if (ladoEntraInteiro(lado)) externasMm2 += (comprimentoMm * w.thicknessMm) / 2;
-        paredes.push({ wallId: w.id, levelId: s.levelId, lado, comprimentoMm: Math.round(comprimentoMm), espessuraMm: w.thicknessMm, ...(vizinhaId ? { vizinhaId } : {}), ...(ambienteComumId ? { ambienteComumId } : {}) });
       }
     }
   }

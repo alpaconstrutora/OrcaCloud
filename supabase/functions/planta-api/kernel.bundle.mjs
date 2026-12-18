@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.136.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.137.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -2790,12 +2790,56 @@ function calcularPontesEmLinha(paredes, tolerance) {
   }
   return pontes;
 }
+function separadorSobreParede(s2, paredes, tolerance) {
+  const L = Math.hypot(s2.b.x - s2.a.x, s2.b.y - s2.a.y);
+  if (L === 0) return false;
+  const u = { x: (s2.b.x - s2.a.x) / L, y: (s2.b.y - s2.a.y) / L };
+  const cobertos = [];
+  for (const w of paredes) {
+    if (w.arco) continue;
+    const Lw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    if (Lw === 0) continue;
+    const v = { x: (w.b.x - w.a.x) / Lw, y: (w.b.y - w.a.y) / Lw };
+    if (Math.abs(u.x * v.y - u.y * v.x) > SENO_DE_PARALELO_NO_ANEL) continue;
+    const afastamento = (p) => Math.abs((p.x - w.a.x) * v.y - (p.y - w.a.y) * v.x);
+    if (Math.max(afastamento(s2.a), afastamento(s2.b)) > w.thicknessMm / 2 + tolerance) continue;
+    const alemDeA = sobraNoCanto(w, w.a, { x: -v.x, y: -v.y }, paredes, tolerance);
+    const alemDeB = sobraNoCanto(w, w.b, v, paredes, tolerance);
+    const ta = (w.a.x - v.x * alemDeA - s2.a.x) * u.x + (w.a.y - v.y * alemDeA - s2.a.y) * u.y;
+    const tb = (w.b.x + v.x * alemDeB - s2.a.x) * u.x + (w.b.y + v.y * alemDeB - s2.a.y) * u.y;
+    cobertos.push([Math.min(ta, tb), Math.max(ta, tb)]);
+  }
+  let ate = 0;
+  for (const [de, fim] of cobertos.sort((x, y) => x[0] - y[0])) {
+    if (de > ate + tolerance) return false;
+    ate = Math.max(ate, fim);
+  }
+  return ate >= L - tolerance;
+}
+function sobraNoCanto(w, p, fora, paredes, tolerance) {
+  let sobra = 0;
+  for (const o of paredes) {
+    if (o.id === w.id || o.arco) continue;
+    const Lo = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y);
+    if (Lo === 0) continue;
+    const q = { x: (o.b.x - o.a.x) / Lo, y: (o.b.y - o.a.y) / Lo };
+    const seno = fora.x * q.y - fora.y * q.x;
+    if (Math.abs(seno) < 0.5) continue;
+    const t = (p.x - o.a.x) * q.x + (p.y - o.a.y) * q.y;
+    const folga = w.thicknessMm / 2 + tolerance;
+    if (t < -folga || t > Lo + folga) continue;
+    const d = ((p.x - o.a.x) * q.y - (p.y - o.a.y) * q.x) * Math.sign(seno);
+    if (Math.abs(d) > o.thicknessMm / 2 + tolerance) continue;
+    sobra = Math.max(sobra, (o.thicknessMm / 2 - d) / Math.abs(seno));
+  }
+  return sobra;
+}
 function entradaDoNivel(model, level, tolerance) {
   const paredes = model.walls.filter((w) => w.levelId === level.id);
   return {
     paredes,
     emLinha: pontesEmLinha(paredes, tolerance),
-    limites: model.boundaries.filter((b) => b.levelId === level.id && b.kind !== "TERRENO" && b.kind !== "RESTRICAO").map((b) => ({ a: b.a, b: b.b })),
+    limites: model.boundaries.filter((b) => b.levelId === level.id && b.kind !== "TERRENO" && b.kind !== "RESTRICAO" && !separadorSobreParede(b, paredes, tolerance)).map((b) => ({ a: b.a, b: b.b })),
     estruturais: pontesEstruturais(model, level),
     guardaCorpo: trechosDoGuardaCorpo(model, level)
   };

@@ -152,7 +152,7 @@ export function levantamentoDaVersao(
     const levelUid = nivel?.uid ?? null;
     const spaceId = peca.spaceId ?? (peca.ponto && !peca.wallId ? ambienteDoPonto(peca.levelId, peca.ponto) : undefined);
     const unidade = peca.ehAmbiente && peca.spaceId ? unidadeDoAmbiente(peca.levelId, peca.spaceId) : null;
-    const torre = levelUid ? torreDaPeca({ levelUid, unidade, spaceId: spaceId ?? null, wallId: peca.wallId ?? null }, ctx) : { partes: [], motivo: 'SEM_TORRE' as const };
+    const torre = levelUid ? torreDaPeca({ levelUid, unidade, spaceId: spaceId ?? null, wallId: peca.wallId ?? null, openingId: peca.openingId ?? null }, ctx) : { partes: [], motivo: 'SEM_TORRE' as const };
     const sit = levelUid ? situacaoDoPavimento(situacoes, levelUid) : null;
     const fracao = sit ? fracaoDoPavimento(torre, sit) : 1;
     if (fracao <= 0) return null;

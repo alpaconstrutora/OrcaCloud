@@ -16,7 +16,8 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, Combine, DoorClosed, DoorOpen, Grid3x3, Home, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Redo2, Scissors, Settings2, Shapes, Spline, SquareDashed, SquarePlus, Tag, Trash2, Undo2 } from 'lucide-react';
+import { Building2, Combine, DoorClosed, DoorOpen, Grid3x3, Home, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Redo2, Scissors, Settings2, Shapes, Spline, SquareDashed, SquarePlus, SquareSplitHorizontal, Tag, Trash2, Undo2 } from 'lucide-react';
+import { comandosDoCorteNaDivisa, resumoDosCortes } from '../../utils/blueprintCorteNaDivisa';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
 import { areasComParedesDoPavimento, dentroDoAmbiente } from '../../utils/blueprintUnidades';
@@ -67,7 +68,7 @@ import SeletorDeUso, { ROTULO_A_CLASSIFICAR, ROTULO_USO_EXCLUIDO } from './Selet
  */
 export type CamadasDaPlanta = Pick<
   React.ComponentProps<typeof BlueprintCanvas>,
-  'fundo' | 'mapaDeFundo' | 'referenciasEmPlanta' | 'componentes' | 'mobiliario' | 'anotacoes' | 'vagas' | 'nucleos' | 'rodapes' | 'subRegioes' | 'contornoDasUnidades' | 'vegetacao' | 'fases' | 'ocultos' | 'atenuados' | 'terrenoEmMeioTom'
+  'fundo' | 'mapaDeFundo' | 'referenciasEmPlanta' | 'componentes' | 'mobiliario' | 'anotacoes' | 'vagas' | 'nucleos' | 'rodapes' | 'subRegioes' | 'contornoDasUnidades' | 'vegetacao' | 'fases' | 'ocultos' | 'atenuados' | 'terrenoEmMeioTom' | 'cortesNaDivisa'
 >;
 
 export interface PropsDaTelaAmbientes {
@@ -1006,6 +1007,37 @@ export default function TelaAmbientes({
     setDivisao(null);
     setSelecionados(new Set());
   };
+
+  /**
+   * CORTAR PAREDES NA DIVISA (17/12/2026, "botão, aviso e visualmente na parede"): a parede que atravessa de uma torre
+   * para a outra é cortada onde os ambientes encostados nela mudam de torre — a parte da outra torre fica cinza e
+   * travada. Os pontos vêm do editor (`camadas.cortesNaDivisa`, os mesmos do tracejado da planta). Um lote: um Ctrl+Z.
+   */
+  const cortesDaDivisa = camadas?.cortesNaDivisa;
+  const resumoDaDivisa = resumoDosCortes(cortesDaDivisa ?? []);
+  const motivoDoCorte = ferramenta
+    ? 'Saia da ferramenta (Esc) antes de cortar'
+    : !cortesDaDivisa
+      ? 'Só com o Empreendimento vinculado e o pavimento ligado a uma torre'
+      : resumoDaDivisa.pontos > 0
+        ? (historico?.bloqueio ?? null)
+        : resumoDaDivisa.recusados > 0
+          ? `${resumoDaDivisa.recusados === 1 ? '1 ponto da divisa tem' : `${resumoDaDivisa.recusados} pontos da divisa têm`} porta ou janela no caminho (marcado em vermelho na planta): mova a abertura ou corte à mão`
+          : 'Nenhuma parede atravessa a divisa entre torres neste pavimento (só conta no pavimento ligado a uma torre)';
+  const cortarNaDivisa = async () => {
+    if (!cortesDaDivisa || resumoDaDivisa.pontos === 0) return;
+    const r = resumoDaDivisa;
+    const ok = await confirmar({
+      title: 'Cortar paredes na divisa',
+      message:
+        `Vai cortar ${r.paredes === 1 ? '1 parede' : `${r.paredes} paredes`} em ${r.pontos === 1 ? '1 ponto' : `${r.pontos} pontos`}, onde os ambientes encostados mudam de torre (tracejado laranja na planta). ` +
+        'A parte da outra torre fica cinza e travada neste pavimento. Desfaz com Ctrl+Z.' +
+        (r.recusados > 0 ? ` ${r.recusados === 1 ? '1 ponto fica' : `${r.recusados} pontos ficam`} de fora: porta ou janela no caminho (em vermelho).` : ''),
+      confirmLabel: 'Cortar',
+    });
+    if (!ok) return;
+    aplicar(() => onRunBatch(comandosDoCorteNaDivisa(model, cortesDaDivisa)));
+  };
   const dividir = () => {
     if (!levelId || !divisao) return;
     const comuns = new Set(selecionados);
@@ -1316,6 +1348,16 @@ export default function TelaAmbientes({
           <GrupoDoRibbon rotulo="Unidades">
             <BotaoDoRibbon icone={Building2} rotulo="Trazer" nome="Trazer unidades do Empreendimento" disabled={motivoDoTrazer != null} ajuda={motivoDoTrazer ?? 'Escolha a torre e o andar do Empreendimento: as unidades entram no estudo já ligadas a ele'} onClick={() => setTrazendo(true)} />
             <BotaoDoRibbon icone={DoorOpen} rotulo="Dividir pelas portas" disabled={motivoDaDivisao != null} ajuda={motivoDaDivisao ?? 'Marque na planta a área comum: os outros cômodos se agrupam pelas portas e passagens, um grupo por unidade'} onClick={abrirDivisao} />
+            <BotaoDoRibbon
+              icone={SquareSplitHorizontal}
+              rotulo="Cortar na divisa"
+              nome="Cortar paredes na divisa"
+              contagem={resumoDaDivisa.paredes > 0 ? resumoDaDivisa.paredes : undefined}
+              destaque={motivoDoCorte == null}
+              disabled={motivoDoCorte != null}
+              ajuda={motivoDoCorte ?? 'Corta as paredes onde os ambientes encostados mudam de torre (tracejado laranja): a parte da outra torre fica cinza e travada'}
+              onClick={cortarNaDivisa}
+            />
           </GrupoDoRibbon>
           <GrupoDoRibbon rotulo="Usos">
             <BotaoDoRibbon icone={Settings2} rotulo="Gerenciar" nome="Gerenciar usos" ajuda="Os usos da organização: nome, cor e quais aparecem na fileira" onClick={() => setGerenciando(true)} />

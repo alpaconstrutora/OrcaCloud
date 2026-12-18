@@ -20,7 +20,8 @@ Nada aqui é gravado nem
  *
  * Puro: o grafo de vizinhança vem de `construirGrafoEspacial` (`entradaDoGrafo`).
  */
-import { uidDaCopia, type BlueprintModel } from './blueprintKernel';
+import { uidDaCopia, wallLength, type BlueprintModel } from './blueprintKernel';
+import { ambienteDoPontoNoPavimento } from './blueprintOndeEstaAPeca';
 import { construirGrafoEspacial, type GrafoEspacial } from './blueprintGrafoEspacial';
 import { unidadeNoPavimento } from './blueprintUnidadesDoPredio';
 
@@ -73,11 +74,23 @@ export interface EntradaDasTorres {
    * "continuam separados"): o ambiente sem unidade nem escolha é dela. null/ausente = pavimento sem torre ou de duas.
    */
   torreDoPavimento?: string | null;
+  /** Os ambientes dos dois lados de cada porta/janela (null = fora de ambiente) — a torre da abertura pela POSIÇÃO. */
+  aberturas?: readonly LadosDaAbertura[];
+}
+
+export interface LadosDaAbertura {
+  openingId: string;
+  lados: readonly (string | null)[];
 }
 
 export interface TorresDoPavimento {
   ambientes: Map<string, TorreDoAmbiente>;
   paredes: Map<string, TorreDaParede>;
+  /**
+   * A torre de cada porta e janela pelos ambientes dos LADOS dela (17/12/2026: "inclusive portas e janelas" — a
+   * abertura seguia a parede inteira, e a parede que atravessa a divisa é meio a meio). Ausente = não calculado.
+   */
+  aberturas?: Map<string, TorreDaParede>;
 }
 
 const SEM_TORRE_AMBIENTE: TorreDoAmbiente = { partes: [], motivo: 'SEM_TORRE' };
@@ -134,7 +147,25 @@ export function torresDoPavimento(e: EntradaDasTorres): TorresDoPavimento {
     const partes = [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([torreId, mm]) => ({ torreId, fracao: mm / total }));
     paredes.set(wallId, { partes, motivo: partes.length === 1 ? 'AMBIENTES' : 'DIVISA' });
   }
-  return { ambientes, paredes };
+
+  // Aberturas: a torre do ambiente de cada lado, por igual (a porta entre a Torre A e a Torre B fica meio a meio).
+  const aberturas = new Map<string, TorreDaParede>();
+  for (const ab of e.aberturas ?? []) {
+    const m = new Map<string, number>();
+    for (const spaceId of ab.lados) {
+      const t = spaceId ? ambientes.get(spaceId) : undefined;
+      if (!t || t.partes.length === 0) continue;
+      for (const p of t.partes) m.set(p.torreId, (m.get(p.torreId) ?? 0) + p.fracao);
+    }
+    const total = [...m.values()].reduce((s, v) => s + v, 0);
+    if (total <= 0) {
+      aberturas.set(ab.openingId, { partes: [], motivo: 'SEM_TORRE' });
+      continue;
+    }
+    const partes = [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([torreId, v]) => ({ torreId, fracao: v / total }));
+    aberturas.set(ab.openingId, { partes, motivo: partes.length === 1 ? 'AMBIENTES' : 'DIVISA' });
+  }
+  return { ambientes, paredes, aberturas };
 }
 
 /** "Torre A" · "Torre B (escolhida)" · "Sem torre" — para a tela. */
@@ -170,6 +201,30 @@ function ambientesDoPavimento(model: BlueprintModel, levelId: string): AmbienteP
     .map((s) => ({ spaceId: s.id, etiquetaUid: s.labelUid ?? null, unidade: s.labelUid ? (unidadeDe.get(s.labelUid) ?? null) : null }));
 }
 
+/** Os ambientes dos dois lados de cada abertura do pavimento: a meia espessura + 50 mm do centro do vão, para cada lado. */
+export function ladosDasAberturas(model: BlueprintModel, levelId: string): LadosDaAbertura[] {
+  const paredes = new Map(model.walls.filter((w) => w.levelId === levelId).map((w) => [w.id, w]));
+  const out: LadosDaAbertura[] = [];
+  for (const o of model.openings) {
+    const w = paredes.get(o.wallId);
+    if (!w) continue;
+    const comp = wallLength(w) || 1;
+    const ux = (w.b.x - w.a.x) / comp;
+    const uy = (w.b.y - w.a.y) / comp;
+    const meio = o.offsetMm + o.widthMm / 2;
+    const c = { x: w.a.x + ux * meio, y: w.a.y + uy * meio };
+    const off = w.thicknessMm / 2 + 50;
+    out.push({
+      openingId: o.id,
+      lados: [
+        ambienteDoPontoNoPavimento(model, levelId, { x: c.x - uy * off, y: c.y + ux * off }) ?? null,
+        ambienteDoPontoNoPavimento(model, levelId, { x: c.x + uy * off, y: c.y - ux * off }) ?? null,
+      ],
+    });
+  }
+  return out;
+}
+
 /** As torres dos ambientes e paredes de um pavimento do modelo (o grafo espacial dele). */
 export function torresDoPavimentoDoModelo(
   model: BlueprintModel,
@@ -185,6 +240,7 @@ export function torresDoPavimentoDoModelo(
     torreDaUnidade,
     torreEscolhida,
     torreDoPavimento,
+    aberturas: ladosDasAberturas(model, levelId),
   });
 }
 

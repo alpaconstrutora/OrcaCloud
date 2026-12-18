@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, X } from 'lucide-react';
 
 /**
  * Avisos da aplicação, desenhados num lugar só.
@@ -25,10 +25,13 @@ import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 export interface ToastMessage {
     id: number;
     message: string;
-    type: 'success' | 'error';
+    type: TipoDeAviso;
 }
 
-type PublicarFn = (message: string, type: 'success' | 'error') => void;
+/** `aviso` (17/12/2026): algo para o usuário saber e decidir — não é erro nem confirmação (ex.: paredes na divisa). */
+export type TipoDeAviso = 'success' | 'error' | 'aviso';
+
+type PublicarFn = (message: string, type: TipoDeAviso) => void;
 
 const ToastContext = React.createContext<PublicarFn | null>(null);
 
@@ -38,7 +41,7 @@ export function useToastSink(): PublicarFn | null {
 }
 
 /** Erro fica muito mais tempo que confirmação: é o que precisa ser lido e copiado. */
-const DURACAO = { success: 3000, error: 15000 } as const;
+const DURACAO = { success: 3000, error: 15000, aviso: 8000 } as const;
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [avisos, setAvisos] = React.useState<ToastMessage[]>([]);
@@ -76,12 +79,14 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                             role="status"
                             aria-live={a.type === 'error' ? 'assertive' : 'polite'}
                             className={`pointer-events-auto flex items-start gap-3 px-5 py-4 rounded-2xl shadow-xl text-sm font-medium max-w-lg ${
-                                a.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'
+                                a.type === 'success' ? 'bg-emerald-600 text-white' : a.type === 'aviso' ? 'bg-amber-600 text-white' : 'bg-red-600 text-white'
                             }`}
                         >
                             {a.type === 'success'
                                 ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                                : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
+                                : a.type === 'aviso'
+                                  ? <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                                  : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
                             <span className="whitespace-pre-wrap break-words">{a.message}</span>
                             <button
                                 onClick={() => remover(a.id)}

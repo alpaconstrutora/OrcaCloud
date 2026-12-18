@@ -12,6 +12,8 @@ export interface PecaNoDesenho {
   levelId: string;
   spaceId?: string;
   wallId?: string;
+  /** A porta/janela (a torre dela sai dos ambientes dos lados, não da parede inteira). */
+  openingId?: string;
   ponto?: Point;
   ehAmbiente?: true;
 }
@@ -47,7 +49,7 @@ export function indiceDasPecas(model: BlueprintModel): Map<string, PecaNoDesenho
   for (const w of model.walls) out.set(w.uid, { id: w.id, levelId: w.levelId, wallId: w.id, ponto: meio(w.a, w.b) });
   for (const o of model.openings) {
     const w = paredes.get(o.wallId);
-    if (w) out.set(o.uid, { id: o.id, levelId: w.levelId, wallId: w.id });
+    if (w) out.set(o.uid, { id: o.id, levelId: w.levelId, wallId: w.id, openingId: o.id });
   }
   for (const [chave, lista] of Object.entries(model)) {
     if (!Array.isArray(lista) || chave === 'levels' || chave === 'walls' || chave === 'openings' || chave === 'spaces') continue;

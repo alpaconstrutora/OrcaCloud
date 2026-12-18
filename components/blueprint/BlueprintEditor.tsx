@@ -716,6 +716,7 @@ import { useAndaresNaPlanta } from '../../hooks/useAndaresNaPlanta';
 import LigarPavimentoAosAndares from './LigarPavimentoAosAndares';
 import { aplicarVinculos, situacaoDoPavimento } from '../../utils/blueprintAndaresNaPlanta';
 import { andaresPelasUnidades, torresDasUnidadesDoEmpreendimento } from '../../utils/blueprintTorresDosAmbientes';
+import { cortesNaDivisa, resumoDosCortes, textoDoAvisoDaDivisa, type CorteNaDivisa } from '../../utils/blueprintCorteNaDivisa';
 import { blueprintEstudoDoEmpreendimento } from '../../services/blueprintEstudoDoEmpreendimento';
 import type { EmpreendimentoDaTela } from './TrazerUnidadesDoEmpreendimento';
 import type { EmpreendimentoUnit } from '../../types/empreendimento';
@@ -1626,6 +1627,9 @@ type PecaDeComponente = Extract<PecaComModelo, { familia: 'COMPONENTE' }>;
 const pecaDoComponente = (c: Pick<PecaDeComponente, 'id' | 'tipoId'>): PecaDeComponente => ({ familia: 'COMPONENTE', id: c.id, tipoId: c.tipoId });
 
 
+
+/** Referência estável: sem torres (ou pavimento de duas), nada a cortar na divisa. */
+const SEM_CORTES_NA_DIVISA: readonly CorteNaDivisa[] = [];
 
 export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo, onAbrirMapaRegulatorio, onAbrirOrcamento, telaInicial, origemDaTela = null }: Props) {
   // MULTIUSUÁRIO (E10.1): o editor pergunta aos ganchos ANTES de aplicar (trava de
@@ -10303,6 +10307,23 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     () => (idsDaOutraTorreNoPavimento?.size ? new Set([...idsDasCamadas.atenuados, ...idsDaOutraTorreNoPavimento]) : idsDasCamadas.atenuados),
     [idsDasCamadas.atenuados, idsDaOutraTorreNoPavimento],
   );
+  /**
+   * PAREDES QUE ATRAVESSAM A DIVISA (17/12/2026, "botão, aviso e visualmente na parede"): no pavimento de uma torre,
+   * onde cortar para a parte da outra torre ficar travada. A planta marca (tracejado), a tela Ambientes corta (botão) e
+   * o aviso sai uma vez por pavimento aberto.
+   */
+  const cortesDaDivisa = useMemo(
+    (): readonly CorteNaDivisa[] => (contextoDasTorresDaPlanta && levelId ? cortesNaDivisa(editor.model, levelId, contextoDasTorresDaPlanta) : SEM_CORTES_NA_DIVISA),
+    [contextoDasTorresDaPlanta, levelId, editor.model],
+  );
+  const avisadosDaDivisa = useRef(new Set<string>());
+  useEffect(() => {
+    if (!levelId || avisadosDaDivisa.current.has(levelId)) return;
+    const r = resumoDosCortes(cortesDaDivisa);
+    if (r.paredes === 0) return;
+    avisadosDaDivisa.current.add(levelId);
+    showToast(textoDoAvisoDaDivisa(r), 'aviso');
+  }, [levelId, cortesDaDivisa, showToast]);
   // O que ficou travado sai da seleção (ex.: a torre do ambiente mudou na tela Ambientes).
   useEffect(() => {
     if (!idsDaOutraTorreNoPavimento?.size || !editor.selectedIds.some((id) => idsDaOutraTorreNoPavimento.has(id))) return;
@@ -15469,6 +15490,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               ocultos: ocultosNoCanvas,
               atenuados: atenuadosDaPlanta,
               terrenoEmMeioTom: camadas.TERRENO === 'ATENUADA',
+              cortesNaDivisa: cortesDaDivisa,
             }}
           />
         </div>
@@ -19308,6 +19330,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   pressoesDaAgua={pressoesDaAgua}
                   referenciasEmPlanta={referenciasEmPlanta.length ? referenciasEmPlanta : undefined}
                   mapaDeFundo={mapaDeFundo}
+                  cortesNaDivisa={cortesDaDivisa}
                   marcasDoCalculo={[...(coberturaDeIncendio ? [...marcasDoCalculoIncendio, ...marcasDaCobertura(coberturaDeIncendio)] : marcasDoCalculoIncendio), ...marcasDaClima]}
                   encaixesAtivos={encaixesAtivos}
                   mostrarCircuitos={ajusteDaVista ? false : mostrarCircuitos && eletricaAVista}

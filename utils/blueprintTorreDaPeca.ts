@@ -16,6 +16,7 @@
  *                 pedido: "A fonte deve ser empreendimento");
  *   2. AMBIENTE   a peça está num ambiente: a torre dele (da unidade, escolhida ou — no pavimento de UMA torre — a do
  *                 pavimento; nada de palpite, 17/12/2026);
+ *   3. ABERTURA   a porta/janela: a torre dos ambientes dos LADOS dela (17/12/2026), e não a da parede inteira;
  *   3. PAREDE     a peça é (ou está numa) parede: a torre dos ambientes dos dois lados — entre torres, a DIVISA;
  *   4. PAVIMENTO  o pavimento é de uma torre só (`andares_na_planta`) e a peça não está em ambiente nem em parede;
  *   5. SEM_TORRE  nada disso: o levantamento a mostra como "Sem torre".
@@ -55,6 +56,8 @@ export interface PecaParaTorre {
   spaceId?: string | null;
   /** A parede da peça (a própria, ou a da abertura). Vale quando não há ambiente. */
   wallId?: string | null;
+  /** A abertura (porta/janela): a torre sai dos ambientes dos lados dela, antes da parede. */
+  openingId?: string | null;
 }
 
 export type MotivoDaTorre = 'PAVIMENTO' | 'UNIDADE' | Exclude<MotivoDoAmbiente, 'UNIDADE' | 'SEM_TORRE'> | Exclude<MotivoDaParede, 'SEM_TORRE'> | 'SEM_TORRE';
@@ -77,6 +80,10 @@ export function torreDaPeca(peca: PecaParaTorre, ctx: ContextoDasTorres): TorreD
   // 2. O ambiente (no pavimento de uma torre só, o sem unidade nem escolha já vem com a torre dele).
   const amb = peca.spaceId ? doPavimento?.ambientes.get(peca.spaceId) : undefined;
   if (amb && amb.motivo !== 'SEM_TORRE') return { partes: amb.partes, motivo: amb.motivo };
+
+  // 3. A abertura, pelos ambientes dos lados dela.
+  const ab = peca.openingId ? doPavimento?.aberturas?.get(peca.openingId) : undefined;
+  if (ab && ab.motivo !== 'SEM_TORRE') return { partes: ab.partes, motivo: ab.motivo };
 
   // 3. A parede.
   const par = peca.wallId ? doPavimento?.paredes.get(peca.wallId) : undefined;
@@ -163,7 +170,7 @@ export function idsDaOutraTorre(model: BlueprintModel, levelId: string, ctx: Con
     const spaceId = peca.spaceId ?? (peca.ponto && !peca.wallId ? ambienteDoPontoNoPavimento(model, levelId, peca.ponto) : undefined);
     const etiqueta = peca.ehAmbiente ? model.spaces.find((s) => s.id === peca.spaceId)?.labelUid : undefined;
     const unidade = etiqueta ? (unidades.get(etiqueta) ?? null) : null;
-    const t = torreDaPeca({ levelUid: nivel.uid, unidade, spaceId: spaceId ?? null, wallId: peca.wallId ?? null }, ctx);
+    const t = torreDaPeca({ levelUid: nivel.uid, unidade, spaceId: spaceId ?? null, wallId: peca.wallId ?? null, openingId: peca.openingId ?? null }, ctx);
     if (fracaoDoPavimento(t, sit) <= 0) out.add(peca.id);
   }
   return out;

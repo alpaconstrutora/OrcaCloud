@@ -1,7 +1,84 @@
 // ============================================================
-// Motor de Dimensionamento Estrutural — NBR 6118:2023
-// Lógica matemática pura em TypeScript
+// Dimensionamento das peças do módulo Ferragem Armada — NBR 6118.
+// As fórmulas moram em `concretoArmado.ts`; aqui ficam os dados de entrada, os diagnósticos e a armadura sugerida.
 // ============================================================
+
+import {
+  AREA_MINIMA_PILAR_CM2,
+  FYD,
+  LADO_MINIMO_ABSOLUTO_PILAR_CM,
+  TAXA_MAXIMA_DO_PILAR,
+  X_SOBRE_D_MAX,
+  armaduraPilarRetangular,
+  coeficientesDePlacaApoiada,
+  espacamentoDeEstribo,
+  fatorDeFlechaDiferida,
+  fcd,
+  flexaoSimples,
+  gamaNDoPilar,
+  inerciaEquivalente,
+  inerciaFissurada,
+  moduloSecanteKnCm2,
+  momentoDeFissuracao,
+  momentosDoPilar,
+  taxaMinimaDeFlexao,
+  vrd1,
+  vrd2,
+} from './concretoArmado'
+
+type Status = 'OK' | 'ATENCAO' | 'REPROVADO'
+
+const areaDaBarraCm2 = (bitolaMm: number) => (Math.PI * (bitolaMm / 10) ** 2) / 4
+
+function statusGeral(diagnosticos: DiagnosticItem[]): Status {
+  if (diagnosticos.some(d => d.status === 'REPROVADO')) return 'REPROVADO'
+  return diagnosticos.some(d => d.status === 'ATENCAO') ? 'ATENCAO' : 'OK'
+}
+
+/** Flexão de uma seção retangular com o juízo da linha neutra (14.6.4.3). `xSobreDMax` desce quando há redistribuição. */
+function verificarFlexao(p: { bCm: number; dCm: number; mdKnCm: number; fckMpa: number; xSobreDMax?: number }): { asCm2: number; xCm: number; status: Status; msg: string } {
+  const limite = p.xSobreDMax ?? X_SOBRE_D_MAX
+  const f = flexaoSimples(p)
+  if (!f) return { asCm2: 0, xCm: 0, status: 'REPROVADO', msg: 'Seção subdimensionada. Aumente a largura (b) ou a altura (h).' }
+  if (f.xSobreD > limite) {
+    return { asCm2: 0, xCm: f.xCm, status: 'REPROVADO', msg: `A linha neutra (x/d = ${f.xSobreD.toFixed(2)}) excedeu o limite de ductilidade (${limite.toFixed(2)}). Aumente a seção de concreto.` }
+  }
+  if (f.xSobreD > 0.35) return { asCm2: f.asCm2, xCm: f.xCm, status: 'ATENCAO', msg: `Linha neutra (x/d = ${f.xSobreD.toFixed(2)}) próxima do limite de ductilidade.` }
+  return { asCm2: f.asCm2, xCm: f.xCm, status: 'OK', msg: 'Seção de concreto adequada à flexão.' }
+}
+
+/** Compressão diagonal e estribo vertical (17.4.2.2). */
+function verificarCortante(p: { bCm: number; dCm: number; fckMpa: number; vdKn: number; bitolaMm: number }): { diagnostico: DiagnosticItem; espacamentoCm: number } {
+  const passa = p.vdKn <= vrd2(p)
+  const e = espacamentoDeEstribo(p)
+  return {
+    espacamentoCm: e.adotadoCm,
+    diagnostico: {
+      criterio: 'Resistência ao cisalhamento (ELU)',
+      status: passa ? 'OK' : 'REPROVADO',
+      valorCalculado: passa ? `Estribos de c/${e.adotadoCm} cm` : 'Esmagamento',
+      valorLimite: `Máx: c/${e.maximoCm} cm`,
+      referenciaNormativa: 'Art. 17.4.2.2',
+      mensagem: passa
+        ? 'Seção de concreto resistente à compressão diagonal.'
+        : 'Esmagamento da biela de compressão. Aumente a largura da viga ou a classe do concreto.',
+    },
+  }
+}
+
+/**
+ * Inércia equivalente da seção fissurada em serviço (17.3.2.1.1). O momento é o TOTAL em serviço, não só o quase
+ * permanente — as entradas do módulo não separam a carga variável —, então a flecha sai a favor da segurança.
+ */
+function inerciaEmServico(p: { bCm: number; hCm: number; dCm: number; asCm2: number; fckMpa: number; maKnCm: number }): number {
+  const icCm4 = (p.bCm * p.hCm ** 3) / 12
+  return inerciaEquivalente({
+    icCm4,
+    iiiCm4: inerciaFissurada({ bCm: p.bCm, dCm: p.dCm, asCm2: p.asCm2, ecsKnCm2: moduloSecanteKnCm2(p.fckMpa) }),
+    mrKnCm: momentoDeFissuracao({ alfa: 1.5, fckMpa: p.fckMpa, icCm4, ytCm: p.hCm / 2 }),
+    maKnCm: p.maKnCm,
+  })
+}
 
 export interface DiagnosticItem {
   criterio: string
@@ -21,12 +98,9 @@ export interface DimensionResult {
 
 /**
  * Retorna o cobrimento nominal c_nom em cm com base na CAA (Classe de Agressividade Ambiental)
- * Conforme NBR 6118:2023 Tabela 7.2
+ * Conforme a Tabela 7.2 da NBR 6118 (Δc = 10 mm). Em contato com o solo, 5 mm a mais que a tabela.
  */
 export function getCobrimentoNominalCm(caa: 'I' | 'II' | 'III' | 'IV', tipoElemento: 'viga' | 'pilar' | 'laje' | 'sapata'): number {
-  const tolerância = 1.0 // 10 mm em cm
-  let cmin = 1.5 // lajes CAA I
-
   if (tipoElemento === 'viga' || tipoElemento === 'pilar') {
     switch (caa) {
       case 'I': return 2.5
@@ -53,7 +127,7 @@ export function getCobrimentoNominalCm(caa: 'I' | 'II' | 'III' | 'IV', tipoEleme
 }
 
 /**
- * Dimensionamento de Viga Retangular Biapoiada (ELU Flexão, ELU Cisalhamento, ELS Flecha e wk)
+ * Dimensionamento de Viga Retangular Biapoiada (ELU flexão, ELU cisalhamento e ELS flecha). Não verifica abertura de fissura.
  */
 export function dimensionarViga(params: {
   bCm: number
@@ -71,10 +145,6 @@ export function dimensionarViga(params: {
 
   // 1. Durabilidade e Coeficientes
   const cNomCm = getCobrimentoNominalCm(caa, 'viga')
-  const fcd = fckMpa / 1.4 // MPa
-  const fyd = 500 / 1.15 // CA-50 = 434.78 MPa
-  const fydKnc2 = fyd / 10 // kN/cm²
-  const fcdKnc2 = fcd / 10 // kN/cm²
 
   // Altura útil d (estimativa)
   const dCm = hCm - cNomCm - (bitolaEstriboMm / 10) - (bitolaLongitudinalMm / 20)
@@ -89,127 +159,36 @@ export function dimensionarViga(params: {
   })
 
   // 2. ELU - Flexão Simples (Equação de 2º Grau para x)
-  const md = 1.4 * mkKnm // kN.m
-  const mdKncm = md * 100 // kN.cm
-
-  const A = 0.272 * bCm * fcdMpaToKnc2(fckMpa)
-  const B = -0.68 * bCm * fcdMpaToKnc2(fckMpa) * dCm
-  const C = mdKncm
-
-  const delta = B * B - 4 * A * C
-  let xCm = 0
-  let asNec = 0
-  let flexaoStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  let flexaoMsg = 'Seção de concreto adequada à flexão.'
-
-  if (delta < 0 || dCm <= 0) {
-    flexaoStatus = 'REPROVADO'
-    flexaoMsg = 'Seção subdimensionada. Aumente a largura (b) ou a altura (h) da viga.'
-  } else {
-    xCm = (-B - Math.sqrt(delta)) / (2 * A)
-    const betaX = xCm / dCm
-
-    if (betaX > 0.45) {
-      flexaoStatus = 'REPROVADO'
-      flexaoMsg = `A linha neutra (x/d = ${betaX.toFixed(2)}) excedeu o limite de ductilidade (0.45). Aumente a seção de concreto.`
-    } else if (betaX > 0.35) {
-      flexaoStatus = 'ATENCAO'
-      flexaoMsg = `Linha neutra (x/d = ${betaX.toFixed(2)}) próxima ao limite de ruptura frágil.`
-    }
-
-    asNec = mdKncm / (fydKnc2 * (dCm - 0.4 * xCm))
-  }
-
-  // Taxa de armadura mínima (Tabela 17.1)
-  let rhoMin = 0.0015 // fck <= 30 MPa -> 0.15%
-  if (fckMpa > 30) {
-    // Interpolação simplificada para rho_min
-    rhoMin = 0.0015 + (fckMpa - 30) * 0.00008
-  }
-  const asMin = rhoMin * bCm * hCm
-  const asFinal = Math.max(asNec, asMin)
+  const flexao = verificarFlexao({ bCm, dCm, mdKnCm: 1.4 * mkKnm * 100, fckMpa })
+  const asMin = taxaMinimaDeFlexao(fckMpa) * bCm * hCm
+  const asFinal = Math.max(flexao.asCm2, asMin)
 
   diagnosticos.push({
     criterio: 'Resistência à flexão (ELU)',
-    status: flexaoStatus,
-    valorCalculado: flexaoStatus === 'REPROVADO' ? 'Ruptura' : `${asFinal.toFixed(2)} cm²`,
+    status: flexao.status,
+    valorCalculado: flexao.status === 'REPROVADO' ? 'Ruptura' : `${asFinal.toFixed(2)} cm²`,
     valorLimite: `Mín: ${asMin.toFixed(2)} cm²`,
-    referenciaNormativa: 'Art. 17.2',
-    mensagem: flexaoMsg
+    referenciaNormativa: 'Art. 17.2 / 14.6.4.3',
+    mensagem: flexao.msg
   })
 
   // Barras longitudinal sugerida
-  const areaBarra = (Math.PI * Math.pow(bitolaLongitudinalMm / 10, 2)) / 4
-  const numBarras = flexaoStatus === 'REPROVADO' ? 0 : Math.ceil(asFinal / areaBarra)
+  const numBarras = flexao.status === 'REPROVADO' ? 0 : Math.max(2, Math.ceil(asFinal / areaDaBarraCm2(bitolaLongitudinalMm)))
 
   // 3. ELU - Cisalhamento
-  const vd = 1.4 * vkKn // kN
-  const vrd2 = 0.27 * (1 - fckMpa / 250) * fcdMpaToKnc2(fckMpa) * bCm * dCm
-  let cisStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  let cisMsg = 'Seção de concreto resistente à compressão diagonal.'
+  const cortante = verificarCortante({ bCm, dCm, fckMpa, vdKn: 1.4 * vkKn, bitolaMm: bitolaEstriboMm })
+  diagnosticos.push(cortante.diagnostico)
 
-  if (vd > vrd2) {
-    cisStatus = 'REPROVADO'
-    cisMsg = 'Esmagamento da biela de compressão. Aumente a largura da viga ou a classe do concreto.'
-  }
-
-  // Parcela resistida pelo concreto
-  const fctkInf = 0.21 * Math.pow(fckMpa, 2 / 3) // MPa
-  const fctd = fctkInf / 1.4 // MPa
-  const vc0 = 0.6 * (fctd / 10) * bCm * dCm // kN
-
-  const vsw = Math.max(0, vd - vc0)
-  const aswOverS = vsw / (fydKnc2 * dCm) // cm²/cm
-
-  // Taxa de estribos mínima
-  const fctm = 0.3 * Math.pow(fckMpa, 2 / 3) // MPa
-  const rhoSwMin = 0.2 * (fctm / 500)
-  const aswOverSMin = rhoSwMin * bCm // cm²/cm
-
-  const aswOverSFinal = Math.max(aswOverS, aswOverSMin)
-
-  // Bitola de estribo
-  const areaEstribo = 2 * (Math.PI * Math.pow(bitolaEstriboMm / 10, 2)) / 4 // 2 ramos em cm²
-  const espaçamentoEstribo = Math.min(30, Math.floor(areaEstribo / aswOverSFinal))
-  
-  // Limites normativos de espaçamento
-  const sMax = vd <= 0.67 * vrd2 ? Math.min(30, 0.6 * dCm) : Math.min(20, 0.3 * dCm)
-  const espaçamentoFinal = Math.min(espaçamentoEstribo, sMax)
-
-  diagnosticos.push({
-    criterio: 'Resistência ao cisalhamento (ELU)',
-    status: cisStatus,
-    valorCalculado: cisStatus === 'REPROVADO' ? 'Esmagamento' : `Estribos de c/${espaçamentoFinal} cm`,
-    valorLimite: `Máx: c/${Math.floor(sMax)} cm`,
-    referenciaNormativa: 'Art. 17.4',
-    mensagem: cisMsg
-  })
-
-  // 4. ELS - Flecha (Método simplificado de Branson)
-  const Ec = 4760 * Math.sqrt(fckMpa) // MPa
-  const EcKnc2 = Ec / 10 // kN/cm²
-  const Ic = (bCm * Math.pow(hCm, 3)) / 12 // cm⁴
-  
+  // 4. ELS - Flecha
   // Carga fictícia em kN/cm de serviço (Mk correspondente à viga biapoiada)
   // Mk = q * L² / 8 -> q = 8 * Mk / L²
   const qServicoKnm = (8 * mkKnm) / Math.pow(comprimentoVaoM, 2)
   const qServicoKncm = qServicoKnm / 100 // kN/cm
   const vaoCm = comprimentoVaoM * 100
 
-  // Momento de fissuração
-  const yt = hCm / 2
-  const mcr = (1.2 * fctm / 10 * Ic) / yt // kN.cm
-  const ma = mkKnm * 100 // kN.cm
-
-  let Ieq = Ic
-  if (ma > mcr) {
-    const maRatio = Math.pow(mcr / ma, 3)
-    const Ifiss = 0.3 * Ic // Aproximação do estádio II simplificada
-    Ieq = maRatio * Ic + (1 - maRatio) * Ifiss
-  }
-
-  const flechaImediata = (5 * qServicoKncm * Math.pow(vaoCm, 4)) / (384 * EcKnc2 * Ieq)
-  const flechaLongaDuracao = flechaImediata * 3 // Fluência com multiplicador 2.0 (total = imediata * 3)
+  const ieq = inerciaEmServico({ bCm, hCm, dCm, asCm2: asFinal, fckMpa, maKnCm: mkKnm * 100 })
+  const flechaImediata = (5 * qServicoKncm * Math.pow(vaoCm, 4)) / (384 * moduloSecanteKnCm2(fckMpa) * ieq)
+  const flechaLongaDuracao = flechaImediata * (1 + fatorDeFlechaDiferida())
 
   const flechaLimite = vaoCm / 250 // NBR limite de conforto
   const flechaStatus = flechaLongaDuracao <= flechaLimite ? 'OK' : 'REPROVADO'
@@ -223,20 +202,12 @@ export function dimensionarViga(params: {
     mensagem: flechaStatus === 'OK' ? 'Flecha dentro dos limites normativos.' : 'Flecha excessiva! Aumente a altura (h) da viga.'
   })
 
-  // Status Geral do Semáforo
-  let overallStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  if (diagnosticos.some(d => d.status === 'REPROVADO')) {
-    overallStatus = 'REPROVADO'
-  } else if (diagnosticos.some(d => d.status === 'ATENCAO')) {
-    overallStatus = 'ATENCAO'
-  }
-
   // Volume de concreto
   const volumeConcretoM3 = (bCm / 100) * (hCm / 100) * comprimentoVaoM
   const pesoAcoKg = asFinal * 100 * 0.00785 * comprimentoVaoM // Estimativa simplificada
 
   return {
-    status: overallStatus,
+    status: statusGeral(diagnosticos),
     diagnosticos,
     armaduraSugerida: {
       longitudinal: {
@@ -246,7 +217,7 @@ export function dimensionarViga(params: {
       },
       transversal: {
         bitolaMm: bitolaEstriboMm,
-        espaçamentoCm: espaçamentoFinal
+        espaçamentoCm: cortante.espacamentoCm
       }
     },
     detalhesTecnicos: {
@@ -262,7 +233,7 @@ export function dimensionarViga(params: {
 }
 
 /**
- * Dimensionamento de Pilar Curto Retangular (Compressão Centrada / Excentricidade Mínima)
+ * Pilar retangular biapoiado com carga centrada: momento mínimo e 2ª ordem nas duas direções, por interação normal × momento
  */
 export function dimensionarPilar(params: {
   bCm: number
@@ -277,15 +248,35 @@ export function dimensionarPilar(params: {
   const diagnosticos: DiagnosticItem[] = []
 
   const cNomCm = getCobrimentoNominalCm(caa, 'pilar')
-  const fcd = fckMpa / 1.4
-  const fyd = 500 / 1.15
-  const fydKnc2 = fyd / 10
-  const fcdKnc2 = fcd / 10
-
   const ac = bCm * hCm // área da seção em cm²
   const menorLado = Math.min(bCm, hCm)
-  const le = comprimentoLivreM * 100 // cm
-  const lambda = (le * Math.sqrt(12)) / menorLado // esbeltez para pilar retangular
+  const maiorLado = Math.max(bCm, hCm)
+  const gamaN = gamaNDoPilar(menorLado)
+  const nd = gamaN * 1.4 * nkKn // normal de cálculo (kN)
+  const naLargura = momentosDoPilar({ ladoCm: menorLado, outroLadoCm: maiorLado, leCm: comprimentoLivreM * 100, fckMpa, ndKn: nd })
+  const noComprimento = momentosDoPilar({ ladoCm: maiorLado, outroLadoCm: menorLado, leCm: comprimentoLivreM * 100, fckMpa, ndKn: nd })
+  const lambda = naLargura.lambda
+
+  let secaoStatus: Status = 'OK'
+  let secaoMsg = 'Seção dentro das dimensões mínimas.'
+  if (menorLado < LADO_MINIMO_ABSOLUTO_PILAR_CM || ac < AREA_MINIMA_PILAR_CM2) {
+    secaoStatus = 'REPROVADO'
+    secaoMsg = `Pilar com lado menor que ${LADO_MINIMO_ABSOLUTO_PILAR_CM} cm ou área menor que ${AREA_MINIMA_PILAR_CM2} cm² não é permitido.`
+  } else if (gamaN > 1) {
+    secaoStatus = 'ATENCAO'
+    secaoMsg = `Lado menor que 19 cm: os esforços foram majorados por γn = ${gamaN.toFixed(2)}.`
+  } else if (maiorLado > 5 * menorLado) {
+    secaoStatus = 'ATENCAO'
+    secaoMsg = 'Lado maior acima de 5 vezes o menor: é pilar-parede, e os efeitos localizados de 2ª ordem (15.9) não estão verificados aqui.'
+  }
+  diagnosticos.push({
+    criterio: 'Dimensões mínimas da seção',
+    status: secaoStatus,
+    valorCalculado: `${menorLado} × ${maiorLado} cm (${ac.toFixed(0)} cm²)`,
+    valorLimite: `≥ 19 cm e ≥ ${AREA_MINIMA_PILAR_CM2} cm²`,
+    referenciaNormativa: 'Art. 13.2.3',
+    mensagem: secaoMsg
+  })
 
   // 1. Esbeltez e Classificação
   let esbeltezStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
@@ -293,7 +284,7 @@ export function dimensionarPilar(params: {
 
   if (lambda > 90) {
     esbeltezStatus = 'REPROVADO'
-    esbeltezMsg = `Esbeltez crítica (λ = ${lambda.toFixed(1)} > 90). O sistema não dimensiona acima de 90 (NBR 6118). Aumente as dimensões.`
+    esbeltezMsg = `Esbeltez crítica (λ = ${lambda.toFixed(1)} > 90). Acima de 90 o método usado não vale (15.8.3.3.2). Aumente as dimensões.`
   } else if (lambda >= 35) {
     esbeltezStatus = 'ATENCAO'
     esbeltezMsg = `Pilar esbelto (35 ≤ λ ≤ 90). Efeitos de 2ª ordem calculados pelo método do pilar-padrão.`
@@ -304,95 +295,56 @@ export function dimensionarPilar(params: {
     status: esbeltezStatus,
     valorCalculado: `λ = ${lambda.toFixed(1)}`,
     valorLimite: 'λ ≤ 90',
-    referenciaNormativa: 'Art. 15.8 / 18.3',
+    referenciaNormativa: 'Art. 15.8.2',
     mensagem: esbeltezMsg
   })
 
-  // 2. Determinação das Excentricidades e 2ª Ordem
-  const nd = 1.4 * nkKn // normal de cálculo (kN)
-  
-  // Excentricidade acidental (imperfeição geométrica local)
-  const ea = le / 400
-  // Excentricidade mínima (Art. 18.3.3)
-  const e1Min = Math.max(2.0, 1.5 + 0.03 * menorLado)
-  // Excentricidade de 1ª ordem de cálculo
-  const e1 = Math.max(ea, e1Min)
-
-  // Altura útil d (direção crítica de flambagem)
-  const bitolaEstriboMm = Math.max(5.0, Math.ceil(bitolaLongitudinalMm / 4))
+  // 2. Armadura — a pior das duas direções
+  const bitolaEstriboMm = bitolaLongitudinalMm > 20 ? 6.3 : 5.0 // ≥ 5 mm e ≥ Ø/4 (18.4.3)
   const dPrime = cNomCm + (bitolaEstriboMm / 10) + (bitolaLongitudinalMm / 20)
-  const dCm = menorLado - dPrime
+  // Barras nas duas faces maiores, a no máximo 2b ou 40 cm uma da outra (18.4.2.2)
+  const barrasPorFace = Math.max(2, Math.ceil((maiorLado - 2 * dPrime) / Math.min(40, 2 * menorLado)) + 1)
+  const asMin = Math.max((0.15 * nd) / FYD, 0.004 * ac)
+  const asDaDirecao = (lado: number, outro: number, camadas: number, mdKnCm: number) =>
+    armaduraPilarRetangular({ ladoCm: lado, outroLadoCm: outro, dLinhaCm: dPrime, fckMpa, camadas, ndKn: nd, mdKnCm })
+  const asLargura = asDaDirecao(menorLado, maiorLado, 2, naLargura.mdTotKnCm)
+  const asComprimento = asDaDirecao(maiorLado, menorLado, barrasPorFace, noComprimento.mdTotKnCm)
+  const cabe = asLargura !== null && asComprimento !== null && asMin <= TAXA_MAXIMA_DO_PILAR * ac
 
-  // Excentricidade de 2ª ordem pelo método da curvatura aproximada (Art. 15.8.2)
-  let e2 = 0
-  if (lambda >= 35 && lambda <= 90) {
-    const nu = nd / (ac * fcdKnc2) // normal adimensional
-    const curvatura = 0.005 / (dCm * (nu + 0.5))
-    const curvaturaLim = 0.005 / dCm
-    const curvaturaFinal = Math.min(curvatura, curvaturaLim)
-    e2 = (le * le / 10) * curvaturaFinal
-  }
-
-  const eTot = e1 + e2
-  const mSdTotKnm = (nd * eTot) / 100 // momento fletor total em kNm
-
-  // 3. Dimensionamento à Flexo-Compressão Composta (Equilíbrio de Pequena Excentricidade)
-  // Capacidade resistente do concreto
-  const nRc = 0.85 * fcdKnc2 * ac // kN
-
-  // Parcela da armadura para compressão centrada
-  const asComp = Math.max(0, (nd - nRc) / fydKnc2)
-  // Parcela da armadura para momento fletor total (binário de forças simétrico)
-  const asFlex = (nd * eTot) / (fydKnc2 * (menorLado - 2 * dPrime))
-  const asNec = asComp + asFlex
-
-  // Taxa de armadura mínima (Art. 18.4)
-  const asMin = Math.max(0.15 * nd / fydKnc2, 0.004 * ac)
-  const asFinal = Math.max(asNec, asMin)
-
-  // Verificação de taxa máxima (8% em traspasse)
-  const asMax = 0.08 * ac
-  let resistenciaStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  let resistenciaMsg = esbeltezStatus === 'REPROVADO'
-    ? 'Cálculo inviabilizado pela esbeltez excessiva.'
-    : 'Seção de concreto e armadura adequadas para flexo-compressão.'
-
-  if (esbeltezStatus === 'REPROVADO') {
+  let resistenciaStatus: Status = 'OK'
+  let resistenciaMsg = 'Seção de concreto e armadura adequadas para flexo-compressão.'
+  if (secaoStatus === 'REPROVADO') {
     resistenciaStatus = 'REPROVADO'
-  } else if (asFinal > asMax) {
+    resistenciaMsg = 'Seção abaixo do mínimo da norma. Aumente a seção do pilar.'
+  } else if (esbeltezStatus === 'REPROVADO') {
     resistenciaStatus = 'REPROVADO'
-    resistenciaMsg = 'Armadura necessária excede o limite máximo normativo de 8%. Aumente a seção do pilar.'
+    resistenciaMsg = 'Cálculo inviabilizado pela esbeltez excessiva.'
+  } else if (!cabe) {
+    resistenciaStatus = 'REPROVADO'
+    resistenciaMsg = 'Não passa nem com 4 % de aço (8 % na emenda por traspasse). Aumente a seção do pilar.'
   }
+  const asFinal = resistenciaStatus === 'REPROVADO' ? 0 : Math.max(asLargura ?? 0, asComprimento ?? 0, asMin)
 
   diagnosticos.push({
     criterio: 'Resistência à flexo-compressão (ELU)',
     status: resistenciaStatus,
-    valorCalculado: resistenciaStatus === 'REPROVADO' && esbeltezStatus === 'REPROVADO' ? 'Inviável' : `${asFinal.toFixed(2)} cm²`,
-    valorLimite: `Mín: ${asMin.toFixed(2)} cm²`,
-    referenciaNormativa: 'Art. 18.4',
+    valorCalculado: resistenciaStatus === 'REPROVADO' ? 'Inviável' : `${asFinal.toFixed(2)} cm²`,
+    valorLimite: `Mín: ${asMin.toFixed(2)} cm² · Máx: ${(TAXA_MAXIMA_DO_PILAR * ac).toFixed(2)} cm²`,
+    referenciaNormativa: 'Art. 17.2 / 17.3.5.3',
     mensagem: resistenciaMsg
   })
 
-  // Sugestão de bitolas longitudinais (mínimo de 4 barras em pilares retangulares)
-  const areaBarra = (Math.PI * Math.pow(bitolaLongitudinalMm / 10, 2)) / 4
-  const numBarras = resistenciaStatus === 'REPROVADO' ? 0 : Math.max(4, Math.ceil(asFinal / areaBarra))
+  const areaBarra = areaDaBarraCm2(bitolaLongitudinalMm)
+  const numBarras = resistenciaStatus === 'REPROVADO' ? 0 : Math.max(2 * barrasPorFace, 2 * Math.ceil(asFinal / areaBarra / 2))
 
   // Estribos do pilar (conforme Art. 18.4.3)
   const espaçamentoEstribo = Math.min(20, menorLado, Math.floor(12 * (bitolaLongitudinalMm / 10)))
-
-  // Status Geral do Semáforo
-  let overallStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  if (diagnosticos.some(d => d.status === 'REPROVADO')) {
-    overallStatus = 'REPROVADO'
-  } else if (diagnosticos.some(d => d.status === 'ATENCAO')) {
-    overallStatus = 'ATENCAO'
-  }
 
   const volumeConcretoM3 = (ac / 10000) * comprimentoLivreM
   const pesoAcoKg = numBarras * areaBarra * 100 * 0.00785 * comprimentoLivreM
 
   return {
-    status: overallStatus,
+    status: statusGeral(diagnosticos),
     diagnosticos,
     armaduraSugerida: {
       longitudinal: {
@@ -413,17 +365,17 @@ export function dimensionarPilar(params: {
       areaFormaM2: (2 * bCm + 2 * hCm) / 100 * comprimentoLivreM,
       esforcos: {
         lambda,
-        e1Cm: e1,
-        e2Cm: e2,
-        eTotCm: eTot,
-        mSdTotKnm
+        e1Cm: naLargura.e1Cm,
+        e2Cm: naLargura.e2Cm,
+        eTotCm: naLargura.e1Cm + naLargura.e2Cm,
+        mSdTotKnm: naLargura.mdTotKnCm / 100
       }
     }
   }
 }
 
 /**
- * Dimensionamento de Laje Maciça Retangular (M Método Marcus e flexão simplificada)
+ * Laje maciça retangular apoiada nos quatro lados: momentos pela teoria das placas (acima de 2:1, armada em uma direção)
  */
 export function dimensionarLaje(params: {
   lxM: number
@@ -438,98 +390,74 @@ export function dimensionarLaje(params: {
   const diagnosticos: DiagnosticItem[] = []
 
   const cNomCm = getCobrimentoNominalCm(caa, 'laje')
-  const fcd = fckMpa / 1.4
-  const fyd = 500 / 1.15
-  const fydKnc2 = fyd / 10
 
-  // 1. Verificação de altura mínima (Conforto visual/vão útil - NBR 6118)
-  const lMenor = Math.min(lxM, lyM)
-  const hMin = (lMenor * 100) / 30 // L/30
-  let alturaStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  if (hCm < hMin) {
-    alturaStatus = 'ATENCAO'
-  }
-
+  // 1. Espessura mínima
   diagnosticos.push({
     criterio: 'Espessura mínima',
-    status: alturaStatus,
+    status: hCm < 7 ? 'REPROVADO' : hCm < 8 ? 'ATENCAO' : 'OK',
     valorCalculado: `${hCm} cm`,
-    valorLimite: `Mín: ${Math.ceil(hMin)} cm`,
-    referenciaNormativa: 'Art. 13.2.4',
-    mensagem: hCm >= hMin ? 'Espessura adequada da laje.' : 'Espessura abaixo da recomendação de flecha simplificada. Risco de deformação visível.'
+    valorLimite: 'Mín: 8 cm em piso, 7 cm em cobertura',
+    referenciaNormativa: 'Art. 13.2.4.1',
+    mensagem: hCm < 7
+      ? 'Espessura abaixo do mínimo da norma.'
+      : hCm < 8 ? 'Espessura permitida só em laje de cobertura.' : 'Espessura dentro do mínimo. Com veículos o mínimo é 10 cm (até 30 kN) ou 12 cm.'
   })
 
   // 2. Cargas
   const pesoProprio = (hCm / 100) * 25 // kN/m²
   const cargaTotalServico = pesoProprio + cargaRevestimentoKnm2 + cargaVariavelKnm2
-  const cargaTotalCalculo = 1.4 * cargaTotalServico // kN/m²
 
-  // 3. Método Marcus (Momentos Fletores)
-  const lambda = lyM / lxM // ly >= lx
-  let betaX = 0.048 // coeficiente médio para Marcus
-  let betaY = 0.024
-  
-  if (lambda >= 2.0) {
-    // Laje armada em 1 direção (comportamento de viga de 1m de largura)
-    betaX = 0.125 // q * L^2 / 8
-    betaY = 0
-  } else {
-    // Ajuste linear simplificado dos coeficientes de Marcus baseados na relação de vãos
-    betaX = 0.04 + (lambda - 1) * 0.04
-    betaY = 0.04 - (lambda - 1) * 0.02
-  }
+  // 3. Momentos por metro de laje, no vão menor e no maior
+  const vaoMenorM = Math.min(lxM, lyM)
+  const lambda = Math.max(lxM, lyM) / vaoMenorM
+  const umaDirecao = !(lambda <= 2) // vão zerado na digitação também cai aqui
+  const placa = umaDirecao ? { mx: 1 / 8, my: 0, flecha: 5 / 384 } : coeficientesDePlacaApoiada(lambda)
+  const mServicoXKnCm = placa.mx * cargaTotalServico * vaoMenorM ** 2 * 100
+  const mServicoYKnCm = placa.my * cargaTotalServico * vaoMenorM ** 2 * 100
 
-  const mxKnm = betaX * cargaTotalCalculo * Math.pow(lxM, 2)
-  const myKnm = betaY * cargaTotalCalculo * Math.pow(lxM, 2)
+  const bitolaLajeMm = 8.0
+  const dX = hCm - cNomCm - bitolaLajeMm / 20
+  const dY = dX - bitolaLajeMm / 10
+  const flexaoX = verificarFlexao({ bCm: 100, dCm: dX, mdKnCm: 1.4 * mServicoXKnCm, fckMpa })
+  const flexaoY = verificarFlexao({ bCm: 100, dCm: dY, mdKnCm: 1.4 * mServicoYKnCm, fckMpa })
+  const pior = flexaoX.status === 'REPROVADO' || flexaoY.status !== 'REPROVADO' ? flexaoX : flexaoY
 
-  // Dimensionamento à flexão de 1m de largura de laje (b = 100 cm)
-  const dCm = hCm - cNomCm - 0.5 // d útil estimado para barras de 10mm
-  const md = mxKnm * 100 // kN.cm / m
-
-  const A = 0.272 * 100 * fcdMpaToKnc2(fckMpa)
-  const B = -0.68 * 100 * fcdMpaToKnc2(fckMpa) * dCm
-  const C = md
-
-  const delta = B * B - 4 * A * C
-  let asNec = 0
-  let flexaoStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  
-  if (delta < 0 || dCm <= 0) {
-    flexaoStatus = 'REPROVADO'
-  } else {
-    const x = (-B - Math.sqrt(delta)) / (2 * A)
-    asNec = md / (fydKnc2 * (dCm - 0.4 * x))
-  }
-
-  const asMin = 0.0015 * 100 * hCm // 0.15% da seção transversal
-  const asFinal = Math.max(asNec, asMin)
+  const asMin = taxaMinimaDeFlexao(fckMpa) * 100 * hCm
+  // A malha sugerida é a mesma nas duas direções: vale a maior.
+  const asFinal = Math.max(flexaoX.asCm2, flexaoY.asCm2, asMin)
 
   diagnosticos.push({
     criterio: 'Resistência à flexão (ELU)',
-    status: flexaoStatus,
-    valorCalculado: flexaoStatus === 'REPROVADO' ? 'Inviável' : `${asFinal.toFixed(2)} cm²/m`,
+    status: pior.status,
+    valorCalculado: pior.status === 'REPROVADO' ? 'Inviável' : `${asFinal.toFixed(2)} cm²/m`,
     valorLimite: `Mín: ${asMin.toFixed(2)} cm²/m`,
-    referenciaNormativa: 'Art. 19.3',
-    mensagem: flexaoStatus === 'OK' ? 'Armadura calculada atende às cargas de projeto.' : 'Espessura de laje insuficiente para resistir ao momento.'
+    referenciaNormativa: 'Art. 14.7 / 19.3.3.2',
+    mensagem: pior.status === 'OK' ? 'Armadura calculada atende às cargas de projeto.' : pior.msg
   })
 
-  // Sugestão de bitola e espaçamento para malha de aço da laje
-  const bitolaLajeMm = 8.0
-  const areaLajeBar = (Math.PI * Math.pow(bitolaLajeMm / 10, 2)) / 4
-  const espaçamentoLaje = Math.min(20, Math.floor((areaLajeBar * 100) / asFinal))
+  // 4. Flecha no meio do vão, com a rigidez da faixa de 1 m (a placa rende 1 − ν² menos que a viga)
+  const ieq = inerciaEmServico({ bCm: 100, hCm, dCm: dX, asCm2: asFinal, fckMpa, maKnCm: mServicoXKnCm })
+  const vaoCm = vaoMenorM * 100
+  const cargaKnCm = cargaTotalServico / 100 // kN/cm na faixa de 1 m
+  const flecha =
+    ((placa.flecha * cargaKnCm * vaoCm ** 4 * (umaDirecao ? 1 : 0.96)) / (moduloSecanteKnCm2(fckMpa) * ieq)) * (1 + fatorDeFlechaDiferida())
+  const flechaLimite = vaoCm / 250
+  diagnosticos.push({
+    criterio: 'Deformação excessiva (ELS)',
+    status: flecha <= flechaLimite ? 'OK' : 'REPROVADO',
+    valorCalculado: `${flecha.toFixed(2)} cm`,
+    valorLimite: `${flechaLimite.toFixed(2)} cm (L/250)`,
+    referenciaNormativa: 'Tabela 13.3',
+    mensagem: flecha <= flechaLimite ? 'Flecha dentro dos limites normativos.' : 'Flecha excessiva! Aumente a espessura da laje.'
+  })
 
-  let overallStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  if (diagnosticos.some(d => d.status === 'REPROVADO')) {
-    overallStatus = 'REPROVADO'
-  } else if (diagnosticos.some(d => d.status === 'ATENCAO')) {
-    overallStatus = 'ATENCAO'
-  }
+  const espaçamentoLaje = Math.floor(Math.min(20, 2 * hCm, (areaDaBarraCm2(bitolaLajeMm) * 100) / asFinal))
 
   const volumeConcretoM3 = lxM * lyM * (hCm / 100)
-  const pesoAcoKg = asFinal * 100 * 0.00785 * lxM * lyM // Estimativa de peso total de aço
+  const pesoAcoKg = 2 * asFinal * 100 * 0.00785 * lxM * lyM // a malha corre nas duas direções
 
   return {
-    status: overallStatus,
+    status: statusGeral(diagnosticos),
     diagnosticos,
     armaduraSugerida: {
       flexao: {
@@ -565,9 +493,6 @@ export function dimensionarSapata(params: {
   const diagnosticos: DiagnosticItem[] = []
 
   const cNomCm = getCobrimentoNominalCm(caa, 'sapata')
-  const fyd = 500 / 1.15
-  const fydKnc2 = fyd / 10
-
   // Converter tensão do solo de MPa para kN/cm² (1 MPa = 1000 kN/m² = 0.1 kN/cm²)
   const sigmaSoloKnc2 = sigmaSoloMpa * 0.1
 
@@ -617,8 +542,8 @@ export function dimensionarSapata(params: {
 
   const statusTensao = sigmaMax <= sigmaSoloKnc2 ? 'OK' : 'REPROVADO'
   const msgTensao = statusTensao === 'OK'
-    ? `Tensão máxima no solo (${(sigmaMax * 10).toFixed(2)} kgf/cm²) atende a tensão admissível (${(sigmaSoloKnc2 * 10).toFixed(2)} kgf/cm²).`
-    : `Tensão máxima no solo (${(sigmaMax * 10).toFixed(2)} kgf/cm²) excede a admissível (${(sigmaSoloKnc2 * 10).toFixed(2)} kgf/cm²).`
+    ? `Tensão máxima no solo (${kgfCm2(sigmaMax).toFixed(2)} kgf/cm²) atende a tensão admissível (${kgfCm2(sigmaSoloKnc2).toFixed(2)} kgf/cm²).`
+    : `Tensão máxima no solo (${kgfCm2(sigmaMax).toFixed(2)} kgf/cm²) excede a admissível (${kgfCm2(sigmaSoloKnc2).toFixed(2)} kgf/cm²).`
 
   diagnosticos.push({
     criterio: 'Tensão máxima no solo',
@@ -642,7 +567,7 @@ export function dimensionarSapata(params: {
       msgDescolamento = `Descolamento de base detectado fora do núcleo central.`
     } else {
       statusDescolamento = 'OK'
-      msgDescolamento = `Descolamento leve detectado (${(sigmaMin * 10).toFixed(2)} kgf/cm²), aceitável dentro do núcleo central.`
+      msgDescolamento = `Descolamento leve detectado (${kgfCm2(sigmaMin).toFixed(2)} kgf/cm²), aceitável dentro do núcleo central.`
     }
   }
 
@@ -655,33 +580,46 @@ export function dimensionarSapata(params: {
     mensagem: msgDescolamento
   })
 
-  // 2. Altura da Sapata Rígida (Bielas a 45 graus)
-  const dCm = Math.max((aSap - aPilarCm) / 4, (bSap - bPilarCm) / 4)
-  const hSap = Math.ceil((dCm + cNomCm + 1.0) / 5) * 5
+  // 2. Altura da sapata rígida: h ≥ (a − ap)/3 nas duas direções
+  const hMinimo = Math.max(aSap - aPilarCm, bSap - bPilarCm) / 3
+  const hSap = Math.max(20, Math.ceil(hMinimo / 5) * 5)
+  const dCm = hSap - cNomCm - 1.0
 
   diagnosticos.push({
     criterio: 'Condição de sapata rígida',
     status: 'OK',
     valorCalculado: `${hSap} cm`,
-    valorLimite: `Mín: ${Math.ceil(dCm + cNomCm + 1.0)} cm`,
-    referenciaNormativa: 'Art. 22.5.1',
-    mensagem: 'Altura de sapata suficiente para garantir comportamento rígido.'
+    valorLimite: `Mín: ${hMinimo.toFixed(1)} cm`,
+    referenciaNormativa: 'Art. 22.6.1',
+    mensagem: 'Altura de sapata suficiente para garantir comportamento rígido. Confira também a ancoragem da armadura do pilar.'
   })
 
-  // 3. Armaduras de Flexão nas duas direções
-  const balançoA = (aSap - aPilarCm) / 2
-  const balançoB = (bSap - bPilarCm) / 2
+  // Compressão diagonal no contorno do pilar
+  const tauSd = (1.4 * nkKn) / (2 * (aPilarCm + bPilarCm) * dCm)
+  const tauRd2 = 0.27 * (1 - fckMpa / 250) * fcd(fckMpa)
+  diagnosticos.push({
+    criterio: 'Compressão diagonal no contorno do pilar',
+    status: tauSd <= tauRd2 ? 'OK' : 'REPROVADO',
+    valorCalculado: `${(tauSd * 10).toFixed(2)} MPa`,
+    valorLimite: `${(tauRd2 * 10).toFixed(2)} MPa`,
+    referenciaNormativa: 'Art. 19.5.3.1',
+    mensagem: tauSd <= tauRd2 ? 'O concreto resiste à compressão diagonal junto ao pilar.' : 'Concreto esmagado junto ao pilar. Aumente a altura da sapata, o pilar ou o fck.'
+  })
 
-  const pressaoCalculoMax = 1.4 * sigmaMax // kN/cm²
-  
-  const momentoA = (pressaoCalculoMax * bSap * Math.pow(balançoA, 2)) / 2
-  const momentoB = (pressaoCalculoMax * aSap * Math.pow(balançoB, 2)) / 2
+  // 3. Armaduras de flexão nas duas direções, na seção 0,15 do lado para dentro do pilar (processo do CEB-70).
+  // O peso próprio da sapata vai direto ao solo e não a flete.
+  const braçoA = (aSap - aPilarCm) / 2 + 0.15 * aPilarCm
+  const braçoB = (bSap - bPilarCm) / 2 + 0.15 * bPilarCm
+  const pressaoCalculoMax = 1.4 * (nkKn / (aSap * bSap) + (6 * mkAKnm * 100) / (bSap * aSap ** 2) + (6 * mkBKnm * 100) / (aSap * bSap ** 2)) // kN/cm²
+
+  const momentoA = (pressaoCalculoMax * bSap * Math.pow(braçoA, 2)) / 2
+  const momentoB = (pressaoCalculoMax * aSap * Math.pow(braçoB, 2)) / 2
 
   const asMinA = 0.0015 * bSap * dCm
   const asMinB = 0.0015 * aSap * dCm
 
-  const asA = Math.max(asMinA, momentoA / (fydKnc2 * 0.9 * dCm))
-  const asB = Math.max(asMinB, momentoB / (fydKnc2 * 0.9 * dCm))
+  const asA = Math.max(asMinA, momentoA / (FYD * 0.85 * dCm))
+  const asB = Math.max(asMinB, momentoB / (FYD * 0.85 * dCm))
 
   const bitolaSapMm = 10.0
   const areaSapBar = (Math.PI * Math.pow(bitolaSapMm / 10, 2)) / 4
@@ -691,12 +629,8 @@ export function dimensionarSapata(params: {
   const volumeConcretoM3 = (aSap / 100) * (bSap / 100) * (hSap / 100)
   const pesoAcoKg = (numBarrasA * (aSap / 100) + numBarrasB * (bSap / 100)) * areaSapBar * 100 * 0.00785
 
-  let sapStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  if (diagnosticos.some(d => d.status === 'REPROVADO')) sapStatus = 'REPROVADO'
-  else if (diagnosticos.some(d => d.status === 'ATENCAO')) sapStatus = 'ATENCAO'
-
   return {
-    status: sapStatus,
+    status: statusGeral(diagnosticos),
     diagnosticos,
     armaduraSugerida: {
       direcaoA: {
@@ -714,12 +648,15 @@ export function dimensionarSapata(params: {
       cobrimentoNominalCm: cNomCm,
       dimensaoACm: aSap,
       dimensaoBCm: bSap,
+      alturaCm: hSap,
       esforcos: {
         nkKn,
         mkAKnm,
         mkBKnm,
         sigmaMaxKnc2: sigmaMax,
-        sigmaMinKnc2: sigmaMin
+        sigmaMinKnc2: sigmaMin,
+        mdAKnCm: momentoA,
+        mdBKnCm: momentoB
       },
       volumeConcretoM3,
       pesoAcoKg,
@@ -749,10 +686,6 @@ export function dimensionarVigaContinua(params: {
 
   // 1. Durabilidade e Coeficientes
   const cNomCm = getCobrimentoNominalCm(caa, 'viga')
-  const fcd = fckMpa / 1.4
-  const fyd = 500 / 1.15
-  const fydKnc2 = fyd / 10
-  const fcdKnc2 = fcd / 10
   const dCm = hCm - cNomCm - (bitolaEstriboMm / 10) - (bitolaLongitudinalMm / 20)
 
   diagnosticos.push({
@@ -768,7 +701,7 @@ export function dimensionarVigaContinua(params: {
   // M_B = - (q1 * L1^3 + q2 * L2^3) / (8 * (L1 + L2))
   const MB = - (q1Knm * Math.pow(L1M, 3) + q2Knm * Math.pow(L2M, 3)) / (8 * (L1M + L2M))
   
-  // Coeficiente de redistribuição deltaRed (Cap. 14 da NBR 6118)
+  // Coeficiente de redistribuição deltaRed (14.6.4.3)
   const MB_red = deltaRed * MB
 
   // 3. Reações de Apoio e Equilíbrio (Esforços de Serviço)
@@ -786,64 +719,38 @@ export function dimensionarVigaContinua(params: {
   // Momentos de Cálculo nas Seções Críticas (ELU)
   const MSd_negB = 1.4 * Math.abs(MB_red)
 
-  // Vão 1 (Momento Positivo Máximo)
-  const x_max1 = RA / q1Knm
-  const MSd_pos1 = (x_max1 > 0 && x_max1 < L1M) ? (1.4 * Math.pow(RA, 2)) / (2 * q1Knm) : 0
+  // Momento positivo: o do equilíbrio, nunca menor que o do engastamento perfeito no apoio interno (14.6.6.1 a)
+  const positivoKnm = (reacao: number, q: number, vaoM: number) => (q > 0 && reacao > 0 && reacao / q < vaoM ? reacao ** 2 / (2 * q) : 0)
+  const mPos1 = positivoKnm(RA, q1Knm, L1M)
+  const mPos2 = positivoKnm(RC, q2Knm, L2M)
+  const MSd_pos1 = 1.4 * Math.max(mPos1, (9 * q1Knm * L1M ** 2) / 128)
+  const MSd_pos2 = 1.4 * Math.max(mPos2, (9 * q2Knm * L2M ** 2) / 128)
 
-  // Vão 2 (Momento Positivo Máximo)
-  const x_max2 = RC / q2Knm
-  const MSd_pos2 = (x_max2 > 0 && x_max2 < L2M) ? (1.4 * Math.pow(RC, 2)) / (2 * q2Knm) : 0
+  // 4. Flexão Simples. No apoio, o momento redistribuído pede linha neutra mais alta: x/d ≤ (δ − 0,44)/1,25
+  const asMin = taxaMinimaDeFlexao(fckMpa) * bCm * hCm
+  const secao = (mdKnm: number, xSobreDMax?: number) => verificarFlexao({ bCm, dCm, mdKnCm: mdKnm * 100, fckMpa, xSobreDMax })
+  const resVao1 = secao(MSd_pos1)
+  const resApoio = secao(MSd_negB, deltaRed < 1 ? Math.min(X_SOBRE_D_MAX, (deltaRed - 0.44) / 1.25) : undefined)
+  const resVao2 = secao(MSd_pos2)
+  const asVao1 = Math.max(resVao1.asCm2, asMin)
+  const asApoio = Math.max(resApoio.asCm2, asMin)
+  const asVao2 = Math.max(resVao2.asCm2, asMin)
 
-  // 4. Flexão Simples (Equação de 2º Grau para Linha Neutra)
-  const dimensionarSecao = (mdKnm: number) => {
-    if (mdKnm <= 0) {
-      return { asNec: 0, status: 'OK' as const, msg: 'Sem momento fletor relevante.' }
-    }
-    const mdKncm = mdKnm * 100
-    const A_coef = 0.272 * bCm * fcdKnc2
-    const B_coef = -0.68 * bCm * fcdKnc2 * dCm
-    const C_coef = mdKncm
+  diagnosticos.push({
+    criterio: 'Redistribuição de momentos',
+    status: deltaRed < 0.75 ? 'REPROVADO' : deltaRed < 0.9 ? 'ATENCAO' : 'OK',
+    valorCalculado: `δ = ${deltaRed.toFixed(2)}`,
+    valorLimite: '≥ 0,90 (nós móveis) ou ≥ 0,75',
+    referenciaNormativa: 'Art. 14.6.4.3',
+    mensagem: deltaRed < 0.75
+      ? 'Redistribuição acima do permitido.'
+      : deltaRed < 0.9 ? 'Só é permitida em estrutura de nós fixos.' : 'Redistribuição dentro do limite.'
+  })
 
-    const delta = B_coef * B_coef - 4 * A_coef * C_coef
-    if (delta < 0 || dCm <= 0) {
-      return { asNec: 0, status: 'REPROVADO' as const, msg: 'Seção subdimensionada. Aumente a viga.' }
-    }
-
-    const x = (-B_coef - Math.sqrt(delta)) / (2 * A_coef)
-    const betaX = x / dCm
-
-    if (betaX > 0.45) {
-      return { asNec: 0, status: 'REPROVADO' as const, msg: `Linha neutra (x/d = ${betaX.toFixed(2)}) > 0.45.` }
-    } else if (betaX > 0.35) {
-      return { asNec: mdKncm / (fydKnc2 * (dCm - 0.4 * x)), status: 'ATENCAO' as const, msg: `Linha neutra (x/d = ${betaX.toFixed(2)}) elevada.` }
-    }
-
-    return { asNec: mdKncm / (fydKnc2 * (dCm - 0.4 * x)), status: 'OK' as const, msg: 'Seção adequada.' }
-  }
-
-  // Taxa mínima de armadura longitudinal
-  let rhoMin = 0.0015
-  if (fckMpa > 30) {
-    rhoMin = 0.0015 + (fckMpa - 30) * 0.00008
-  }
-  const asMin = rhoMin * bCm * hCm
-
-  // Seção 1: Vão 1 (Inferior)
-  const resVao1 = dimensionarSecao(MSd_pos1)
-  const asVao1 = MSd_pos1 > 0 ? Math.max(resVao1.asNec, asMin) : asMin
-
-  // Seção 2: Apoio B (Superior)
-  const resApoio = dimensionarSecao(MSd_negB)
-  const asApoio = Math.max(resApoio.asNec, asMin)
-
-  // Seção 3: Vão 2 (Inferior)
-  const resVao2 = dimensionarSecao(MSd_pos2)
-  const asVao2 = MSd_pos2 > 0 ? Math.max(resVao2.asNec, asMin) : asMin
-
-  const areaBarra = (Math.PI * Math.pow(bitolaLongitudinalMm / 10, 2)) / 4
-  const barrasVao1 = Math.ceil(asVao1 / areaBarra)
-  const barrasApoio = Math.ceil(asApoio / areaBarra)
-  const barrasVao2 = Math.ceil(asVao2 / areaBarra)
+  const areaBarra = areaDaBarraCm2(bitolaLongitudinalMm)
+  const barrasVao1 = Math.max(2, Math.ceil(asVao1 / areaBarra))
+  const barrasApoio = Math.max(2, Math.ceil(asApoio / areaBarra))
+  const barrasVao2 = Math.max(2, Math.ceil(asVao2 / areaBarra))
 
   let flexaoStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
   if (resVao1.status === 'REPROVADO' || resApoio.status === 'REPROVADO' || resVao2.status === 'REPROVADO') {
@@ -857,79 +764,29 @@ export function dimensionarVigaContinua(params: {
     status: flexaoStatus,
     valorCalculado: `Vão1: ${asVao1.toFixed(2)} cm² | Apoio: ${asApoio.toFixed(2)} cm² | Vão2: ${asVao2.toFixed(2)} cm²`,
     valorLimite: `Mín: ${asMin.toFixed(2)} cm²`,
-    referenciaNormativa: 'Art. 17.2',
+    referenciaNormativa: 'Art. 17.2 / 14.6.4.3',
     mensagem: flexaoStatus === 'REPROVADO' ? 'Seção com armadura excessiva ou ruptura. Aumente as dimensões da viga.' : 'Dimensionamento à flexão concluído com sucesso.'
   })
 
   // 5. Cisalhamento (ELU)
-  const vrd2 = 0.27 * (1 - fckMpa / 250) * fcdKnc2 * bCm * dCm
-  let cisStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  let cisMsg = 'Seção de concreto resistente à compressão diagonal.'
+  const cortante = verificarCortante({ bCm, dCm, fckMpa, vdKn: VSd_max, bitolaMm: bitolaEstriboMm })
+  diagnosticos.push(cortante.diagnostico)
 
-  if (VSd_max > vrd2) {
-    cisStatus = 'REPROVADO'
-    cisMsg = 'Esmagamento da biela de compressão. Aumente a largura da viga.'
-  }
-
-  const fctkInf = 0.21 * Math.pow(fckMpa, 2 / 3)
-  const fctd = fctkInf / 1.4
-  const vc0 = 0.6 * (fctd / 10) * bCm * dCm
-
-  const vsw = Math.max(0, VSd_max - vc0)
-  const aswOverS = vsw / (fydKnc2 * dCm)
-
-  const fctm = 0.3 * Math.pow(fckMpa, 2 / 3)
-  const rhoSwMin = 0.2 * (fctm / 500)
-  const aswOverSMin = rhoSwMin * bCm
-  const aswOverSFinal = Math.max(aswOverS, aswOverSMin)
-
-  const areaEstribo = 2 * (Math.PI * Math.pow(bitolaEstriboMm / 10, 2)) / 4
-  const espaçamentoEstribo = Math.min(30, Math.floor(areaEstribo / aswOverSFinal))
-  const sMax = VSd_max <= 0.67 * vrd2 ? Math.min(30, 0.6 * dCm) : Math.min(20, 0.3 * dCm)
-  const espaçamentoFinal = Math.min(espaçamentoEstribo, sMax)
-
-  diagnosticos.push({
-    criterio: 'Resistência ao cisalhamento (ELU)',
-    status: cisStatus,
-    valorCalculado: cisStatus === 'REPROVADO' ? 'Esmagamento' : `Estribos de c/${espaçamentoFinal} cm`,
-    valorLimite: `Máx: c/${Math.floor(sMax)} cm`,
-    referenciaNormativa: 'Art. 17.4',
-    mensagem: cisMsg
-  })
-
-  // 6. ELS - Flechas por Vão (Método simplificado de Branson adaptado)
-  const Ec = 4760 * Math.sqrt(fckMpa)
-  const EcKnc2 = Ec / 10
-  const Ic = (bCm * Math.pow(hCm, 3)) / 12
-  const yt = hCm / 2
-  const mcr = (1.2 * fctm / 10 * Ic) / yt
-
-  const ma1 = (MSd_pos1 / 1.4) * 100
-  let Ieq1 = Ic
-  if (ma1 > mcr) {
-    const maRatio = Math.pow(mcr / ma1, 3)
-    const Ifiss = 0.3 * Ic
-    Ieq1 = maRatio * Ic + (1 - maRatio) * Ifiss
-  }
-
-  const ma2 = (MSd_pos2 / 1.4) * 100
-  let Ieq2 = Ic
-  if (ma2 > mcr) {
-    const maRatio = Math.pow(mcr / ma2, 3)
-    const Ifiss = 0.3 * Ic
-    Ieq2 = maRatio * Ic + (1 - maRatio) * Ifiss
-  }
+  // 6. ELS - Flechas por Vão
+  const EcKnc2 = moduloSecanteKnCm2(fckMpa)
+  const Ieq1 = inerciaEmServico({ bCm, hCm, dCm, asCm2: asVao1, fckMpa, maKnCm: mPos1 * 100 })
+  const Ieq2 = inerciaEmServico({ bCm, hCm, dCm, asCm2: asVao2, fckMpa, maKnCm: mPos2 * 100 })
 
   const q1_cm = q1Knm / 100
   const L1_cm = L1M * 100
   const MB_red_cm = Math.abs(MB_red) * 100
   const flechaImediata1 = Math.max(0, (5 * q1_cm * Math.pow(L1_cm, 4)) / (384 * EcKnc2 * Ieq1) - (MB_red_cm * Math.pow(L1_cm, 2)) / (16 * EcKnc2 * Ieq1))
-  const flechaLonga1 = flechaImediata1 * 3
+  const flechaLonga1 = flechaImediata1 * (1 + fatorDeFlechaDiferida())
 
   const q2_cm = q2Knm / 100
   const L2_cm = L2M * 100
   const flechaImediata2 = Math.max(0, (5 * q2_cm * Math.pow(L2_cm, 4)) / (384 * EcKnc2 * Ieq2) - (MB_red_cm * Math.pow(L2_cm, 2)) / (16 * EcKnc2 * Ieq2))
-  const flechaLonga2 = flechaImediata2 * 3
+  const flechaLonga2 = flechaImediata2 * (1 + fatorDeFlechaDiferida())
 
   const limite1 = L1_cm / 250
   const limite2 = L2_cm / 250
@@ -945,19 +802,11 @@ export function dimensionarVigaContinua(params: {
     mensagem: flechaStatus === 'OK' ? 'Flechas dentro dos limites normativos.' : 'Flecha excessiva em pelo menos um dos vãos. Aumente a altura (h).'
   })
 
-  // Status Geral
-  let overallStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  if (diagnosticos.some(d => d.status === 'REPROVADO')) {
-    overallStatus = 'REPROVADO'
-  } else if (diagnosticos.some(d => d.status === 'ATENCAO')) {
-    overallStatus = 'ATENCAO'
-  }
-
   const volumeConcretoM3 = (bCm / 100) * (hCm / 100) * (L1M + L2M)
   const pesoAcoKg = (asVao1 * L1M + asVao2 * L2M + asApoio * ((L1M + L2M) / 4)) * 100 * 0.00785
 
   return {
-    status: overallStatus,
+    status: statusGeral(diagnosticos),
     diagnosticos,
     armaduraSugerida: {
       longitudinalVao1: {
@@ -977,7 +826,7 @@ export function dimensionarVigaContinua(params: {
       },
       transversal: {
         bitolaMm: bitolaEstriboMm,
-        espaçamentoCm: espaçamentoFinal
+        espaçamentoCm: cortante.espacamentoCm
       }
     },
     detalhesTecnicos: {
@@ -1024,15 +873,10 @@ export function dimensionarVigaBaldrame(params: {
   } = params
   const diagnosticos: DiagnosticItem[] = []
 
-  // 1. Durabilidade e Cobrimento Nominal Específico (NBR 6118 Art. 7.2.6)
+  // 1. Durabilidade e Cobrimento Nominal Específico (Tabela 7.2; sem lastro, 5 cm por prática)
   const cNomCm = presencaConcretoMagro
     ? Math.max(3.0, getCobrimentoNominalCm(caa, 'viga'))
     : 5.0 // vala direta sem lastro exige cobrimento rígido de 5.0 cm (50 mm)
-
-  const fcd = fckMpa / 1.4
-  const fyd = 500 / 1.15
-  const fydKnc2 = fyd / 10
-  const fcdKnc2 = fcd / 10
 
   const dCm = hCm - cNomCm - (bitolaEstriboMm / 10) - (bitolaLongitudinalMm / 20)
 
@@ -1041,7 +885,7 @@ export function dimensionarVigaBaldrame(params: {
     status: 'OK',
     valorCalculado: `${cNomCm * 10} mm`,
     valorLimite: presencaConcretoMagro ? '≥ 30 mm (com lastro)' : '≥ 50 mm (sem lastro)',
-    referenciaNormativa: 'Art. 7.2.6',
+    referenciaNormativa: 'Tabela 7.2',
     mensagem: presencaConcretoMagro
       ? `Cobrimento adequado para viga baldrame com lastro de regularização.`
       : `Cobrimento forçado para 50 mm devido à ausência de lastro de concreto magro.`
@@ -1059,43 +903,10 @@ export function dimensionarVigaBaldrame(params: {
   const vdKn = 1.4 * vkMaxKn
 
   // 3. Dimensionamento à Flexão Longitudinal (ELU)
-  let rhoMin = 0.0015
-  if (fckMpa > 30) {
-    rhoMin = 0.0015 + (fckMpa - 30) * 0.00008
-  }
-  const asMin = rhoMin * bCm * hCm
-
-  // Flexão Positiva (Inferior)
-  const mdKncm = mdKnm * 100
-  const A_eq = 0.272 * bCm * fcdKnc2
-  const B_eq = -0.68 * bCm * fcdKnc2 * dCm
-  const C_eq = mdKncm
-
-  let asPosFinal = asMin
-  let flexStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  let flexMsg = 'Seção de concreto e armadura inferior adequadas para flexão.'
-
-  const delta = B_eq * B_eq - 4 * A_eq * C_eq
-  if (delta < 0 || dCm <= 0) {
-    flexStatus = 'REPROVADO'
-    flexMsg = 'Seção subdimensionada. Ruptura por esmagamento do concreto. Aumente a seção.'
-    asPosFinal = 0
-  } else {
-    const xCm = (-B_eq - Math.sqrt(delta)) / (2 * A_eq)
-    const betaX = xCm / dCm
-    if (betaX > 0.45) {
-      flexStatus = 'REPROVADO'
-      flexMsg = `Linha neutra (x/d = ${betaX.toFixed(2)}) excede o limite de ductilidade (0.45).`
-      asPosFinal = 0
-    } else {
-      if (betaX > 0.35) {
-        flexStatus = 'ATENCAO'
-        flexMsg = `Linha neutra (x/d = ${betaX.toFixed(2)}) elevada.`
-      }
-      const asPosNec = mdKncm / (fydKnc2 * (dCm - 0.4 * xCm))
-      asPosFinal = Math.max(asPosNec, asMin)
-    }
-  }
+  const asMin = taxaMinimaDeFlexao(fckMpa) * bCm * hCm
+  const flexao = verificarFlexao({ bCm, dCm, mdKnCm: mdKnm * 100, fckMpa })
+  const flexStatus = flexao.status
+  const asPosFinal = flexStatus === 'REPROVADO' ? 0 : Math.max(flexao.asCm2, asMin)
 
   // Armadura superior (negativa) de combate a recalques diferenciais (mínimo 50% da inferior)
   const asNegFinal = flexStatus === 'REPROVADO' ? 0 : Math.max(0.5 * asPosFinal, asMin)
@@ -1106,7 +917,7 @@ export function dimensionarVigaBaldrame(params: {
     valorCalculado: flexStatus === 'REPROVADO' ? 'Inviável' : `${asPosFinal.toFixed(2)} cm²`,
     valorLimite: `Mín: ${asMin.toFixed(2)} cm²`,
     referenciaNormativa: 'Art. 17.2',
-    mensagem: flexMsg
+    mensagem: flexao.msg
   })
 
   diagnosticos.push({
@@ -1119,64 +930,20 @@ export function dimensionarVigaBaldrame(params: {
   })
 
   // Barras sugeridas
-  const areaBarra = (Math.PI * Math.pow(bitolaLongitudinalMm / 10, 2)) / 4
+  const areaBarra = areaDaBarraCm2(bitolaLongitudinalMm)
   const numBarrasInferior = flexStatus === 'REPROVADO' ? 0 : Math.max(2, Math.ceil(asPosFinal / areaBarra))
   const numBarrasSuperior = flexStatus === 'REPROVADO' ? 0 : Math.max(2, Math.ceil(asNegFinal / areaBarra))
 
   // 4. Dimensionamento ao Cisalhamento (Estribos)
-  const vrd2 = 0.27 * (1 - fckMpa / 250) * fcdKnc2 * bCm * dCm
-  let cisStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  let cisMsg = 'Seção de concreto resistente à compressão diagonal.'
+  const cortante = verificarCortante({ bCm, dCm, fckMpa, vdKn, bitolaMm: bitolaEstriboMm })
+  diagnosticos.push(cortante.diagnostico)
 
-  if (vdKn > vrd2) {
-    cisStatus = 'REPROVADO'
-    cisMsg = 'Esmagamento da biela de compressão. Aumente a largura da viga ou a classe do concreto.'
-  }
-
-  const fctkInf = 0.21 * Math.pow(fckMpa, 2 / 3)
-  const fctd = fctkInf / 1.4
-  const vc0 = 0.6 * (fctd / 10) * bCm * dCm
-
-  const vsw = Math.max(0, vdKn - vc0)
-  const aswOverS = vsw / (fydKnc2 * dCm)
-
-  const fctm = 0.3 * Math.pow(fckMpa, 2 / 3)
-  const rhoSwMin = 0.2 * (fctm / 500)
-  const aswOverSMin = rhoSwMin * bCm
-  const aswOverSFinal = Math.max(aswOverS, aswOverSMin)
-
-  const areaEstribo = 2 * (Math.PI * Math.pow(bitolaEstriboMm / 10, 2)) / 4
-  const espaçamentoEstribo = Math.min(30, Math.floor(areaEstribo / aswOverSFinal))
-  const sMax = vdKn <= 0.67 * vrd2 ? Math.min(30, 0.6 * dCm) : Math.min(20, 0.3 * dCm)
-  const espaçamentoFinal = Math.min(espaçamentoEstribo, sMax)
-
-  diagnosticos.push({
-    criterio: 'Resistência ao cisalhamento (ELU)',
-    status: cisStatus,
-    valorCalculado: cisStatus === 'REPROVADO' ? 'Esmagamento' : `Estribos de c/${espaçamentoFinal} cm`,
-    valorLimite: `Máx: c/${Math.floor(sMax)} cm`,
-    referenciaNormativa: 'Art. 17.4',
-    mensagem: cisMsg
-  })
-
-  // 5. Flechas ELS (Branson)
-  const Ec = 4760 * Math.sqrt(fckMpa)
-  const EcKnc2 = Ec / 10
-  const Ic = (bCm * Math.pow(hCm, 3)) / 12
-  const yt = hCm / 2
-  const mcr = (1.2 * (fctm / 10) * Ic) / yt
-  const ma = mkPosKnm * 100 // kN.cm
-
-  let Ieq = Ic
-  if (ma > mcr) {
-    const maRatio = Math.pow(mcr / ma, 3)
-    Ieq = maRatio * Ic + (1 - maRatio) * (0.3 * Ic)
-  }
-
+  // 5. Flechas ELS
+  const ieq = inerciaEmServico({ bCm, hCm, dCm, asCm2: Math.max(asPosFinal, asMin), fckMpa, maKnCm: mkPosKnm * 100 })
   const q_cm = qKnm / 100
   const L_cm = comprimentoVaoM * 100
-  const flechaImediata = (5 * q_cm * Math.pow(L_cm, 4)) / (384 * EcKnc2 * Ieq)
-  const flechaLonga = flechaImediata * 3.0 // Fluência e longa duração
+  const flechaImediata = (5 * q_cm * Math.pow(L_cm, 4)) / (384 * moduloSecanteKnCm2(fckMpa) * ieq)
+  const flechaLonga = flechaImediata * (1 + fatorDeFlechaDiferida())
   const flechaLim = L_cm / 250
 
   const statusFlecha = flechaLonga <= flechaLim ? 'OK' : 'REPROVADO'
@@ -1192,19 +959,11 @@ export function dimensionarVigaBaldrame(params: {
       : 'Flecha excessiva! Aumente a altura da viga baldrame.'
   })
 
-  // Status Geral do Semáforo
-  let overallStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  if (diagnosticos.some(d => d.status === 'REPROVADO')) {
-    overallStatus = 'REPROVADO'
-  } else if (diagnosticos.some(d => d.status === 'ATENCAO')) {
-    overallStatus = 'ATENCAO'
-  }
-
   const volumeConcretoM3 = (bCm / 100) * (hCm / 100) * comprimentoVaoM
   const pesoAcoKg = (asPosFinal + asNegFinal) * 100 * 0.00785 * comprimentoVaoM * 1.15
 
   return {
-    status: overallStatus,
+    status: statusGeral(diagnosticos),
     diagnosticos,
     armaduraSugerida: {
       longitudinal: {
@@ -1219,7 +978,7 @@ export function dimensionarVigaBaldrame(params: {
       },
       transversal: {
         bitolaMm: bitolaEstriboMm,
-        espaçamentoCm: espaçamentoFinal
+        espaçamentoCm: cortante.espacamentoCm
       }
     },
     detalhesTecnicos: {
@@ -1262,27 +1021,12 @@ export function dimensionarLajeTrelicada(params: {
   const diagnosticos: DiagnosticItem[] = []
 
   const cNomCm = getCobrimentoNominalCm(caa, 'laje')
-  const fcd = fckMpa / 1.4
-  const fyd = 500 / 1.15
-  const fydKnc2 = fyd / 10
-  const fcdKnc2 = fcd / 10
-
   const H = htrCm + hcCm
   const btCm = bwCm + beCm // Intereixo
 
-  // 1. Definição do banzo inferior padrão da treliça adotada
-  let areaAcoTrelicaCm2 = 0.39 // Padrão TR08644 (2 fios Ø 5.0 mm)
-  let bitolaTrelicaMm = 5.0
-  if (trelicaAdotada === 'TR12645') {
-    areaAcoTrelicaCm2 = 0.39 // 2 Ø 5.0 mm
-    bitolaTrelicaMm = 5.0
-  } else if (trelicaAdotada === 'TR16745') {
-    areaAcoTrelicaCm2 = 0.56 // 2 Ø 6.0 mm (ou similar dependendo do catálogo)
-    bitolaTrelicaMm = 6.0
-  } else if (trelicaAdotada === 'TR08644') {
-    areaAcoTrelicaCm2 = 0.25 // 2 Ø 4.0 mm
-    bitolaTrelicaMm = 4.0
-  }
+  // 1. Banzo inferior da treliça: dois fios, na bitola que a designação traz por último (NBR 14862, 4.5.1)
+  const bitolaTrelicaMm = trelicaAdotada === 'TR08644' ? 4.2 : 5.0
+  const areaAcoTrelicaCm2 = 2 * areaDaBarraCm2(bitolaTrelicaMm)
 
   // 2. Peso próprio e análise de cargas
   const volCapam3 = (1.0 * 1.0 * hcCm) / 100
@@ -1312,37 +1056,14 @@ export function dimensionarLajeTrelicada(params: {
   const bitolaAdotadaMm = 8.0
   const dCm = H - cNomCm - (bitolaAdotadaMm / 20)
 
-  const mdKncm = mdKnm * 100
-  const A_eq = 0.272 * btCm * fcdKnc2
-  const B_eq = -0.68 * btCm * fcdKnc2 * dCm
-  const C_eq = mdKncm
-
-  let asPosFinal = 0.0015 * bwCm * H
-  let flexStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  let flexMsg = 'Seção T de concreto e treliça adequadas para flexão.'
-  let xCm = 0
-
-  const delta = B_eq * B_eq - 4 * A_eq * C_eq
-  if (delta < 0 || dCm <= 0) {
-    flexStatus = 'REPROVADO'
-    flexMsg = 'Esmagamento do concreto. Aumente a espessura da capa (hc) ou a altura da treliça.'
-  } else {
-    xCm = (-B_eq - Math.sqrt(delta)) / (2 * A_eq)
-    const betaX = xCm / dCm
-
-    if (betaX > 0.45) {
-      flexStatus = 'REPROVADO'
-      flexMsg = `Linha neutra (x/d = ${betaX.toFixed(2)}) excede o limite de ductilidade (0.45).`
-    } else {
-      const asNec = mdKncm / (fydKnc2 * (dCm - 0.4 * xCm))
-      asPosFinal = Math.max(asNec, 0.0015 * bwCm * H)
-
-      if (xCm > hcCm) {
-        flexStatus = 'ATENCAO'
-        flexMsg = `Linha neutra entra na alma da nervura (x = ${xCm.toFixed(2)} cm > hc = ${hcCm} cm).`
-      }
-    }
-  }
+  const asMin = taxaMinimaDeFlexao(fckMpa) * bwCm * H
+  const flexao = verificarFlexao({ bCm: btCm, dCm, mdKnCm: mdKnm * 100, fckMpa })
+  const asPosFinal = Math.max(flexao.asCm2, asMin)
+  const neutraNaAlma = flexao.status !== 'REPROVADO' && flexao.xCm > hcCm
+  const flexStatus: Status = neutraNaAlma ? 'ATENCAO' : flexao.status
+  const flexMsg = neutraNaAlma
+    ? `Linha neutra entra na alma da nervura (x = ${flexao.xCm.toFixed(2)} cm > hc = ${hcCm} cm).`
+    : flexao.status === 'OK' ? 'Seção T de concreto e treliça adequadas para flexão.' : flexao.msg
 
   const asReforcoNecessaria = Math.max(0, asPosFinal - areaAcoTrelicaCm2)
   let numBarrasReforço = 0
@@ -1350,7 +1071,7 @@ export function dimensionarLajeTrelicada(params: {
   let areaReforçoAdotada = 0
 
   if (asReforcoNecessaria > 0) {
-    const areaBarraRef = (Math.PI * Math.pow(bitolaReforçoMm / 10, 2)) / 4
+    const areaBarraRef = areaDaBarraCm2(bitolaReforçoMm)
     numBarrasReforço = Math.ceil(asReforcoNecessaria / areaBarraRef)
     areaReforçoAdotada = numBarrasReforço * areaBarraRef
   }
@@ -1367,51 +1088,42 @@ export function dimensionarLajeTrelicada(params: {
   })
 
   // 4. Cisalhamento da Nervura (Sem estribo adicional)
-  const fctkInf = 0.21 * Math.pow(fckMpa, 2 / 3)
-  const fctd = fctkInf / 1.4
-  const k = Math.min(2.0, 1 + Math.sqrt(20 / dCm))
-  const rhoL = Math.min(0.02, asPosFinal / (bwCm * dCm))
-  const trd = 0.25 * (fctd / 10)
-  const vrd1 = (trd * k * (1.2 + 40 * rhoL)) * bwCm * dCm
+  const vrd1Kn = vrd1({ bwCm, dCm, asCm2: asPosFinal, fckMpa })
 
   let cisStatus: 'OK' | 'REPROVADO' = 'OK'
   let cisMsg = 'A alma da vigota de concreto resiste ao esforço cortante de serviço.'
-  if (vdKn > vrd1) {
+  if (vdKn > vrd1Kn) {
     cisStatus = 'REPROVADO'
-    cisMsg = `Esforço cortante de projeto (Vd = ${vdKn.toFixed(1)} kN) excede a capacidade sem estribos adicionais (Vrd1 = ${vrd1.toFixed(1)} kN).`
+    cisMsg = `Esforço cortante de projeto (Vd = ${vdKn.toFixed(1)} kN) excede a capacidade sem estribos adicionais (Vrd1 = ${vrd1Kn.toFixed(1)} kN).`
   }
 
   diagnosticos.push({
     criterio: 'Resistência ao cisalhamento na vigota',
     status: cisStatus,
     valorCalculado: `${vdKn.toFixed(2)} kN`,
-    valorLimite: `${vrd1.toFixed(2)} kN (Vrd1)`,
-    referenciaNormativa: 'Art. 19.4',
+    valorLimite: `${vrd1Kn.toFixed(2)} kN (Vrd1)`,
+    referenciaNormativa: 'Art. 19.4.1',
     mensagem: cisMsg
   })
 
   // 5. Verificação de Flecha ELS (Branson)
-  const Ec = 4760 * Math.sqrt(fckMpa)
-  const EcKnc2 = Ec / 10
+  const EcKnc2 = moduloSecanteKnCm2(fckMpa)
   const areaT = (btCm * hcCm) + bwCm * htrCm
   const ycg = ((btCm * hcCm * (hcCm / 2)) + (bwCm * htrCm * (hcCm + htrCm / 2))) / areaT
   const Ic = ((btCm * Math.pow(hcCm, 3)) / 12) + (btCm * hcCm * Math.pow(ycg - hcCm / 2, 2)) +
              ((bwCm * Math.pow(htrCm, 3)) / 12) + (bwCm * htrCm * Math.pow(ycg - (hcCm + htrCm / 2), 2))
 
-  const fctm = 0.3 * Math.pow(fckMpa, 2 / 3)
-  const mcr = (1.2 * (fctm / 10) * Ic) / (H - ycg)
-  const ma = (fkNervuraKnm * Math.pow(lxM, 2) / 8) * 100
-
-  let Ieq = Ic
-  if (ma > mcr) {
-    const maRatio = Math.pow(mcr / ma, 3)
-    Ieq = maRatio * Ic + (1 - maRatio) * (0.3 * Ic)
-  }
+  const Ieq = inerciaEquivalente({
+    icCm4: Ic,
+    iiiCm4: inerciaFissurada({ bCm: btCm, bwCm, hfCm: hcCm, dCm, asCm2: asPosFinal, ecsKnCm2: EcKnc2 }),
+    mrKnCm: momentoDeFissuracao({ alfa: 1.2, fckMpa, icCm4: Ic, ytCm: H - ycg }),
+    maKnCm: ((fkNervuraKnm * Math.pow(lxM, 2)) / 8) * 100
+  })
 
   const q_cm = fkNervuraKnm / 100
   const L_cm = lxM * 100
   const flechaImediata = (5 * q_cm * Math.pow(L_cm, 4)) / (384 * EcKnc2 * Ieq)
-  const flechaLonga = flechaImediata * 3.0
+  const flechaLonga = flechaImediata * (1 + fatorDeFlechaDiferida())
   const flechaLim = L_cm / 250
 
   const statusFlecha = flechaLonga <= flechaLim ? 'OK' : 'REPROVADO'
@@ -1427,21 +1139,13 @@ export function dimensionarLajeTrelicada(params: {
       : 'Flecha excessiva! Aumente a espessura da capa ou da treliça.'
   })
 
-  // Status Geral do Semáforo
-  let overallStatus: 'OK' | 'ATENCAO' | 'REPROVADO' = 'OK'
-  if (diagnosticos.some(d => d.status === 'REPROVADO')) {
-    overallStatus = 'REPROVADO'
-  } else if (diagnosticos.some(d => d.status === 'ATENCAO')) {
-    overallStatus = 'ATENCAO'
-  }
-
   const volumeConcretoM3 = volConcretoM3m2
   const pesoAcoTrelicaKg = 0.8 * lxM * (1.0 / (btCm / 100))
-  const pesoAcoReforcoKg = numBarrasReforço * lxM * areaReforçoAdotada * 100 * 0.00785 * (1.0 / (btCm / 100))
+  const pesoAcoReforcoKg = lxM * areaReforçoAdotada * 100 * 0.00785 * (1.0 / (btCm / 100))
   const pesoAcoKg = pesoAcoTrelicaKg + pesoAcoReforcoKg
 
   return {
-    status: overallStatus,
+    status: statusGeral(diagnosticos),
     diagnosticos,
     armaduraSugerida: {
       flexao: {
@@ -1468,8 +1172,5 @@ export function dimensionarLajeTrelicada(params: {
   }
 }
 
-// ── Funções de ajuda internas ───────────────────────────────────
-
-function fcdMpaToKnc2(fckMpa: number): number {
-  return (fckMpa / 1.4) / 10 // converte MPa para kN/cm²
-}
+/** kN/cm² → kgf/cm² (1 kN = 101,97 kgf). */
+export const kgfCm2 = (knCm2: number) => knCm2 * 101.97

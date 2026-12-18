@@ -15,8 +15,10 @@ import {
   dimensionarVigaContinua,
   dimensionarVigaBaldrame,
   dimensionarLajeTrelicada,
+  kgfCm2,
   DimensionResult
 } from '../../utils/structuralMath'
+import { NBR_6118 } from '../../utils/concretoArmado'
 import type {
   OpuraStructuralProject,
   OpuraStructuralDimensionElement
@@ -214,6 +216,7 @@ const ElementDimensionPanel: React.FC<Props> = ({ element, project, onBack }) =>
         const capas = [4, 5]
         for (const htr of alturasTr) {
           for (const hc of capas) {
+            const trelicaAdotada = htr === 8 ? 'TR08644' : htr === 12 ? 'TR12645' : 'TR16745'
             const res = dimensionarLajeTrelicada({
               htrCm: htr,
               hcCm: hc,
@@ -225,10 +228,10 @@ const ElementDimensionPanel: React.FC<Props> = ({ element, project, onBack }) =>
               lxM: Number(geometria.lxM ?? 3.5),
               cargaRevestimentoKnm2: Number(cargas.cargaRevestimentoKnm2 ?? 1.0),
               cargaVariavelKnm2: Number(cargas.cargaVariavelKnm2 ?? 1.5),
-              trelicaAdotada: htr === 8 ? 'TR08644' : htr === 12 ? 'TR12645' : 'TR16745'
+              trelicaAdotada
             })
             if (res.status === 'OK') {
-              setGeometria(prev => ({ ...prev, htrCm: htr, hcCm: hc }))
+              setGeometria(prev => ({ ...prev, htrCm: htr, hcCm: hc, trelicaAdotada }))
               return
             }
           }
@@ -936,7 +939,7 @@ const ElementDimensionPanel: React.FC<Props> = ({ element, project, onBack }) =>
         <div className="md:col-span-2 bg-white rounded-3xl border border-slate-100 p-5 shadow-sm space-y-5">
           <div className="flex items-center justify-between border-b border-slate-50 pb-2">
             <h3 className="font-black text-slate-800 text-sm flex items-center gap-2">
-              <Calculator className="w-4.5 h-4.5 text-blue-500" /> Verificações NBR 6118:2023
+              <Calculator className="w-4.5 h-4.5 text-blue-500" /> Verificações {NBR_6118}
             </h3>
             <div className="flex items-center gap-2">
               <button
@@ -1079,8 +1082,8 @@ const ElementDimensionPanel: React.FC<Props> = ({ element, project, onBack }) =>
                 <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 mt-3 space-y-2">
                   <div className="text-xs font-black text-slate-400 uppercase tracking-wider">Tensões de Contato e Excentricidade (NBR 6122)</div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs font-semibold text-slate-700">
-                    <div>Tensão Máxima (σ_max): <span className="font-bold text-slate-900">{(result.detalhesTecnicos.esforcos.sigmaMaxKnc2 * 10).toFixed(2)} kgf/cm²</span></div>
-                    <div>Tensão Mínima (σ_min): <span className="font-bold text-slate-900">{(result.detalhesTecnicos.esforcos.sigmaMinKnc2 * 10).toFixed(2)} kgf/cm²</span></div>
+                    <div>Tensão Máxima (σ_max): <span className="font-bold text-slate-900">{kgfCm2(result.detalhesTecnicos.esforcos.sigmaMaxKnc2).toFixed(2)} kgf/cm²</span></div>
+                    <div>Tensão Mínima (σ_min): <span className="font-bold text-slate-900">{kgfCm2(result.detalhesTecnicos.esforcos.sigmaMinKnc2).toFixed(2)} kgf/cm²</span></div>
                     <div>Momento Mk,A: <span className="font-bold text-slate-900">{result.detalhesTecnicos.esforcos.mkAKnm.toFixed(1)} kN.m</span></div>
                     <div>Momento Mk,B: <span className="font-bold text-slate-900">{result.detalhesTecnicos.esforcos.mkBKnm.toFixed(1)} kN.m</span></div>
                   </div>

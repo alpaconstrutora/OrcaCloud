@@ -45,13 +45,15 @@
  *
  * Puro: modelo → string XML. O download e a cobertura ficam no serviço.
  */
+import { rotuloDaRevisao, type RevisaoExportada } from './blueprintRevisao';
 import type { Agua, BlueprintModel, Opening, Point, Structural, Wall } from './blueprintKernel';
 import { cantosDaParede, contornoDaAguaEm3d, contornoEmPlanta, ehConjunto, FORMA_ESTRUTURAL, nomeDaAbertura, nomeDoTipoEstrutural, normalDaAgua, signedArea } from './blueprintKernel';
 import { giroDaPeca, medidasDoQuadro, medidasDoTerminal, segmentosDoEletroduto } from './blueprintRede';
 
 export interface OpcoesCollada {
   titulo: string;
-  revisao: number;
+  /** `null` = o desenho atual, não publicado (`blueprintRevisao`). */
+  revisao: RevisaoExportada;
   hash: string;
   kernelVersion?: string;
   /** P2.31: o que vai além da arquitetura/estrutura/telhado. Padrão: tudo. */
@@ -477,7 +479,7 @@ export function gerarCollada(model: BlueprintModel, o: OpcoesCollada): string {
   linhas.push('<?xml version="1.0" encoding="UTF-8"?>');
   linhas.push('<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">');
   linhas.push('  <asset>');
-  linhas.push(`    <contributor><authoring_tool>OrçaCloud Planta Inteligente${o.kernelVersion ? ` (${xml(o.kernelVersion)})` : ''}</authoring_tool><comments>${xml(`${o.titulo} — rev. ${o.revisao} — hash ${o.hash}\n${COBERTURA_COLLADA.join('\n')}`)}</comments></contributor>`);
+  linhas.push(`    <contributor><authoring_tool>OrçaCloud Planta Inteligente${o.kernelVersion ? ` (${xml(o.kernelVersion)})` : ''}</authoring_tool><comments>${xml(`${o.titulo} — ${o.revisao === null ? rotuloDaRevisao(null) : `rev. ${o.revisao}`} — hash ${o.hash}\n${COBERTURA_COLLADA.join('\n')}`)}</comments></contributor>`);
   linhas.push('    <unit name="meter" meter="1"/>');
   linhas.push('    <up_axis>Z_UP</up_axis>');
   linhas.push('  </asset>');

@@ -47,6 +47,7 @@
  * coordenadas saem cruas: nada de espelhar.
  */
 
+import { rotuloDaRevisao, sufixoDaRevisao, type RevisaoExportada } from './blueprintRevisao';
 import { numeracaoDeIncendio } from './blueprintNumeracaoIncendio';
 import { numeracaoDeClimatizacao } from './blueprintNumeracaoClimatizacao';
 import {
@@ -536,7 +537,8 @@ export interface OpcoesIfc {
    */
   aprovacao?: { status: string; aprovadoPor: string | null; aprovadoEm: string | null };
   titulo: string;
-  revisao: number;
+  /** `null` = o desenho atual, não publicado (`blueprintRevisao`). */
+  revisao: RevisaoExportada;
   hash: string;
   autor?: string;
   data?: Date;
@@ -766,7 +768,7 @@ export function gerarIfc(model: BlueprintModel, o: OpcoesIfc): string {
   // A COBERTURA VAI NA DESCRIÇÃO DO PROJETO. É o campo que todo visualizador
   // mostra nas propriedades — é onde quem recebe o arquivo vai olhar.
   const projeto = emitir(
-    `IFCPROJECT(${guidDoEstudo('projeto')},${historico},${s(`${o.titulo} — versão ${o.revisao}`)},` +
+    `IFCPROJECT(${guidDoEstudo('projeto')},${historico},${s(`${o.titulo} — ${rotuloDaRevisao(o.revisao)}`)},` +
       `${s(COBERTURA_IFC.join(' '))},$,$,$,(${contexto}),${unidades})`,
   );
 
@@ -850,7 +852,8 @@ export function gerarIfc(model: BlueprintModel, o: OpcoesIfc): string {
     if (rotulo) props.push(['ElementLabel', { tipo: 'IFCLABEL', v: rotulo }]);
     if (o.studyId) props.push(['StudyId', { tipo: 'IFCIDENTIFIER', v: o.studyId }]);
     props.push(['SnapshotHash', { tipo: 'IFCIDENTIFIER', v: o.hash }]);
-    props.push(['SnapshotRevision', { tipo: 'IFCINTEGER', v: o.revisao }]);
+    // O desenho atual (não publicado) não tem revisão: sem a propriedade, em vez de um número que não existe.
+    if (o.revisao !== null) props.push(['SnapshotRevision', { tipo: 'IFCINTEGER', v: o.revisao }]);
     props.push(['KernelVersion', { tipo: 'IFCLABEL', v: kernelVersion }]);
     props.push(['QuantitiesVersion', { tipo: 'IFCLABEL', v: POLITICA_PADRAO.version }]);
     // O CARIMBO. Vai em todo elemento junto do `SnapshotHash`, de propósito: é o
@@ -1355,7 +1358,7 @@ export function gerarIfc(model: BlueprintModel, o: OpcoesIfc): string {
     `ISO-10303-21;\nHEADER;\n` +
     `FILE_DESCRIPTION((${s('ViewDefinition [CoordinationView]')},` +
     `${s(`COBERTURA PARCIAL: ${COBERTURA_IFC.join(' | ')}`)}),${s('2;1')});\n` +
-    `FILE_NAME(${s(`${o.titulo} v${o.revisao}`)},${s(carimbo)},(${s(o.autor ?? 'ORCACLOUD')}),` +
+    `FILE_NAME(${s(`${o.titulo} ${sufixoDaRevisao(o.revisao)}`)},${s(carimbo)},(${s(o.autor ?? 'ORCACLOUD')}),` +
     `(${s('ORCACLOUD')}),${s('OPURA Planta Inteligente')},${s('OPURA')},${s(o.hash)});\n` +
     `FILE_SCHEMA((${s(o.esquema ?? 'IFC4')}));\nENDSEC;\nDATA;\n`;
 

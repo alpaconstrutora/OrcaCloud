@@ -7189,6 +7189,14 @@ function segmentosDoEletroduto(t, peDireitoMm) {
   ];
 }
 
+// utils/blueprintRevisao.ts
+function rotuloDaRevisao(revisao) {
+  return revisao === null ? "desenho atual (n\xE3o publicado)" : `vers\xE3o ${revisao}`;
+}
+function sufixoDaRevisao(revisao) {
+  return revisao === null ? "desenho-atual" : `v${revisao}`;
+}
+
 // utils/blueprintNumeracaoDerivada.ts
 function numeracaoDerivada(model, prefixoDe) {
   const elevacao = new Map(model.levels.map((l) => [l.id, l.elevationMm]));
@@ -8298,7 +8306,7 @@ function gerarIfc(model, o) {
     esquema: o.esquema ?? "IFC4"
   };
   const projeto = emitir(
-    `IFCPROJECT(${guidDoEstudo("projeto")},${historico},${s(`${o.titulo} \u2014 vers\xE3o ${o.revisao}`)},${s(COBERTURA_IFC.join(" "))},$,$,$,(${contexto}),${unidades})`
+    `IFCPROJECT(${guidDoEstudo("projeto")},${historico},${s(`${o.titulo} \u2014 ${rotuloDaRevisao(o.revisao)}`)},${s(COBERTURA_IFC.join(" "))},$,$,$,(${contexto}),${unidades})`
   );
   const local = emitir(`IFCLOCALPLACEMENT($,${eixos})`);
   const refLat = geo ? `(${grausCompostos(geo.latitude).join(",")})` : "$";
@@ -8348,7 +8356,7 @@ function gerarIfc(model, o) {
     if (rotulo) props.push(["ElementLabel", { tipo: "IFCLABEL", v: rotulo }]);
     if (o.studyId) props.push(["StudyId", { tipo: "IFCIDENTIFIER", v: o.studyId }]);
     props.push(["SnapshotHash", { tipo: "IFCIDENTIFIER", v: o.hash }]);
-    props.push(["SnapshotRevision", { tipo: "IFCINTEGER", v: o.revisao }]);
+    if (o.revisao !== null) props.push(["SnapshotRevision", { tipo: "IFCINTEGER", v: o.revisao }]);
     props.push(["KernelVersion", { tipo: "IFCLABEL", v: kernelVersion }]);
     props.push(["QuantitiesVersion", { tipo: "IFCLABEL", v: POLITICA_PADRAO.version }]);
     if (o.aprovacao) {
@@ -8726,7 +8734,7 @@ function gerarIfc(model, o) {
   const cabecalho = `ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION((${s("ViewDefinition [CoordinationView]")},${s(`COBERTURA PARCIAL: ${COBERTURA_IFC.join(" | ")}`)}),${s("2;1")});
-FILE_NAME(${s(`${o.titulo} v${o.revisao}`)},${s(carimbo)},(${s(o.autor ?? "ORCACLOUD")}),(${s("ORCACLOUD")}),${s("OPURA Planta Inteligente")},${s("OPURA")},${s(o.hash)});
+FILE_NAME(${s(`${o.titulo} ${sufixoDaRevisao(o.revisao)}`)},${s(carimbo)},(${s(o.autor ?? "ORCACLOUD")}),(${s("ORCACLOUD")}),${s("OPURA Planta Inteligente")},${s("OPURA")},${s(o.hash)});
 FILE_SCHEMA((${s(o.esquema ?? "IFC4")}));
 ENDSEC;
 DATA;
@@ -9926,6 +9934,11 @@ function emitirEstrutura(peca, ctx, localNivel) {
   );
 }
 
+// utils/concretoArmado.ts
+var EDICAO_NBR_6118 = "2014";
+var NBR_6118 = `NBR 6118:${EDICAO_NBR_6118}`;
+var FYD = 50 / 1.15;
+
 // utils/blueprintArmadura.ts
 var ROTULO_DA_ORIGEM = {
   ESQUEMA: "esquema m\xEDnimo",
@@ -10797,7 +10810,7 @@ function abasDoQuantitativo(quant, ctx, armadura, parametros, componentes) {
     linhas: [
       ["QUANTITATIVO DA PLANTA"],
       ["Estudo", ctx.titulo],
-      ["Vers\xE3o", ctx.revisao],
+      ["Vers\xE3o", ctx.revisao ?? "desenho atual (n\xE3o publicado)"],
       ["Hash do snapshot", ctx.hash],
       ["Kernel", ctx.kernelVersion],
       ["Pol\xEDtica de c\xE1lculo", quant.policy.version],

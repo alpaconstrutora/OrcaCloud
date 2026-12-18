@@ -34,6 +34,7 @@
  * O eixo vai junto, em camada própria: é dele que se reeditam as paredes.
  */
 
+import type { RevisaoExportada } from './blueprintRevisao';
 import { desenharIncendio } from './blueprintPranchaIncendio';
 import { desenharClimatizacao } from './blueprintPranchaClimatizacao';
 import { COR_DA_DISCIPLINA } from './blueprintRede';
@@ -697,7 +698,8 @@ export interface OpcoesDxf {
   /** O que escrever na massa das vistas (09/11/2026) — os liga/desliga de Vista › Exibir. Ausente = tudo. */
   exibirNaMassa?: ExibirNaMassa;
   titulo: string;
-  revisao: number;
+  /** `null` = o desenho atual, não publicado (`blueprintRevisao`). */
+  revisao: RevisaoExportada;
   hash: string;
   cotas?: boolean;
   /** EIXOS DA MALHA (07/10/2026) em `PLANTA-MALHA-EIXOS`; ausente = sim (o padrão da tela). */

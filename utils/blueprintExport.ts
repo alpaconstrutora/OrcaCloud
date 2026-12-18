@@ -24,6 +24,7 @@
  * os dois a carregar condicional do outro.
  */
 
+import { rotuloDaRevisao, sufixoDaRevisao, type RevisaoExportada } from './blueprintRevisao';
 import { desenharListaDeMateriaisIncendio } from './blueprintListaDeMateriaisIncendio';
 import { desenharDetalhesDeIncendio, detalhesDoModelo, isometricoDeIncendio } from './blueprintDetalhesIncendio';
 import { calculoDoEstudo, desenharFolhaDePressoes } from './blueprintPlanilhaDePressoes';
@@ -407,7 +408,8 @@ export interface OpcoesExportacao {
   papel: Papel;
   /** Nome da planta, para o carimbo. */
   titulo: string;
-  revisao: number;
+  /** `null` = o desenho atual, não publicado (`blueprintRevisao`). */
+  revisao: RevisaoExportada;
   hash: string;
   /**
    * Id do estudo. O IFC o usa para dar GUID estável a projeto/terreno/edifício
@@ -1020,7 +1022,7 @@ export function desenharIndice(
   let y = MARGEM_MM + 10;
   d.texto(x0, y, `${opcoes.titulo} — índice de pranchas`, 5);
   y += 8;
-  d.texto(x0, y, `${pranchas.length} prancha(s) · versão ${opcoes.revisao} · hash ${opcoes.hash.slice(0, 12)}`, 2.6, '#555555');
+  d.texto(x0, y, `${pranchas.length} prancha(s) · ${rotuloDaRevisao(opcoes.revisao)} · hash ${opcoes.hash.slice(0, 12)}`, 2.6, '#555555');
   y += 8;
   const linhaMm = 6;
   const porColuna = Math.max(10, Math.floor((enq.utilAlturaMm - 30) / linhaMm));
@@ -2422,7 +2424,7 @@ function desenharCarimbo(d: Desenhista, o: OpcoesExportacao, enq: Enquadramento,
   d.texto(
     MARGEM_MM + 3 + deslocamento,
     topo + 11,
-    `${o.denominador > 0 ? `Escala 1:${o.denominador}` : 'Sem escala'}  ·  ${o.papel.id}  ·  Versão ${o.revisao}  ·  ${data}`,
+    `${o.denominador > 0 ? `Escala 1:${o.denominador}` : 'Sem escala'}  ·  ${o.papel.id}  ·  ${rotuloDaRevisao(o.revisao).replace(/^./, (c) => c.toUpperCase())}  ·  ${data}`,
     2.4,
   );
   // O hash é o que liga o papel à versão publicada. Sem ele, duas impressões
@@ -2470,7 +2472,8 @@ function desenharEscalaGrafica(
 
 export interface ManifestoExportacao {
   planta: string;
-  revisao: number;
+  /** `null` = o desenho atual, não publicado (`blueprintRevisao`). */
+  revisao: RevisaoExportada;
   hash: string;
   kernel: string;
   escala: string;
@@ -2519,7 +2522,7 @@ export function nomeArquivo(o: OpcoesExportacao, extensao: string): string {
     .replace(/\s+/g, '-')
     .toLowerCase();
 
-  return `${limpo || 'planta'}-v${o.revisao}-1_${o.denominador}.${extensao}`;
+  return `${limpo || 'planta'}-${sufixoDaRevisao(o.revisao)}-1_${o.denominador}.${extensao}`;
 }
 
 /** Metros lineares de parede — usado na conferência rápida do carimbo. */

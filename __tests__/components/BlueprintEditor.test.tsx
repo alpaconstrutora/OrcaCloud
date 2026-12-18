@@ -3876,7 +3876,7 @@ describe('BlueprintEditor · quantitativos', () => {
     await user.click(screen.getByRole('button', { name: /^versões$/i }));
     const gaveta = await screen.findByRole('dialog');
     expect(within(gaveta).getAllByText(/^versões$/i)).toHaveLength(1);
-    expect(within(gaveta).getByText(/Exportar sempre parte dela, nunca do/)).toBeInTheDocument();
+    expect(within(gaveta).getByText(/Exporte o desenho atual da tela ou uma versão publicada/)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /^relatório:/i })).not.toBeInTheDocument();
     await user.click(within(gaveta).getAllByRole('button', { name: /fechar/i })[0]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -6720,10 +6720,10 @@ describe('BlueprintEditor · ocultar componentes na planta baixa', () => {
     expect(screen.getByRole('region', { name: /opções da ferramenta/i })).toHaveTextContent(/^Medir linha/);
     expect(screen.getByRole('tab', { name: 'Arquitetura' })).toHaveAttribute('aria-selected', 'true');
 
-    // EXPORTAR: abre Versões (a exportação continua saindo da versão publicada)
+    // EXPORTAR: abre Versões (desde 18/12/2026, sai o desenho atual ou uma versão publicada)
     await user.click(barra().getByRole('button', { name: /^exportar a vista atual/i }));
     // A gaveta do Versões, com a regra da versão publicada.
-    expect(await screen.findByText(/Exportar sempre parte dela, nunca do/)).toBeInTheDocument();
+    expect(await screen.findByText(/Exporte o desenho atual da tela ou uma versão publicada/)).toBeInTheDocument();
   });
 
   /**

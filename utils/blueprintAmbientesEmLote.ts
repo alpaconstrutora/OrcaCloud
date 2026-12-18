@@ -28,6 +28,8 @@ export interface LinhaDoAmbiente {
   perimetroM: number;
   /** Ambiente vazio — buraco, sem piso (kernel 0.132.0): a área dele fica à parte da útil. Ausente = com piso. */
   semPiso?: boolean;
+  /** Paredes inteiras (kernel 0.134.0): a área comum fica com a parede toda contra outra área comum. Ausente = eixo. */
+  paredesInteiras?: boolean;
 }
 
 export type FiltroDosAmbientes = 'TODOS' | 'SEM_UNIDADE' | 'SEM_USO' | 'PEQUENOS';
@@ -101,6 +103,21 @@ export function comandosDoPiso(linhas: readonly LinhaDoAmbiente[], ids: Readonly
   return linhas
     .filter((l) => ids.has(l.id) && !!l.semPiso !== semPiso && (l.etiquetaId || semPiso))
     .map((l): Command => (l.etiquetaId ? { type: 'SetSpaceLabelProps', labelId: l.etiquetaId, semPiso } : { type: 'NameSpace', spaceId: l.id, name: l.rotulo, semPiso: true }));
+}
+
+/**
+ * PAREDES INTEIRAS (18/12/2026): só a área comum — com etiqueta (nome) e sem unidade — leva a marca; o resto dos
+ * marcados fica de fora (contra unidade quem fica com a parede é a unidade). Só o que muda.
+ */
+export function comandosDasParedesInteiras(linhas: readonly LinhaDoAmbiente[], ids: ReadonlySet<string>, ligar: boolean): Command[] {
+  return linhas
+    .filter((l) => ids.has(l.id) && eAreaComum(l) && !!l.paredesInteiras !== ligar)
+    .map((l): Command => ({ type: 'SetSpaceLabelProps', labelId: l.etiquetaId!, paredesInteiras: ligar }));
+}
+
+/** Área comum na tela Ambientes: com nome (etiqueta) e sem unidade. */
+export function eAreaComum(l: LinhaDoAmbiente): boolean {
+  return l.etiquetaId != null && l.nome !== '' && l.unidadeId == null;
 }
 
 export function comandosDeUnidade(linhas: readonly LinhaDoAmbiente[], ids: ReadonlySet<string>, unidadeId: string | null): Command[] {

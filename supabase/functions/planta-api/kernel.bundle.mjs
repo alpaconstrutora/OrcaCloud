@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.133.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.134.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -167,7 +167,7 @@ function cantosDaParede(a, b, espessuraMm, avancoAMm = 0, avancoBMm = 0) {
     point(roundToMm(pa.x - nx * meia), roundToMm(pa.y - ny * meia))
   ];
 }
-function interiorPoint(ring, holes = []) {
+function interiorPoint(ring, holes = [], porFolga = false) {
   const dentro = (p) => pointInPolygon(ring, p) && !holes.some((h) => pointInPolygon(h, p));
   let duasVezes = 0;
   let cx = 0;
@@ -187,6 +187,20 @@ function interiorPoint(ring, holes = []) {
   const ys = [...new Set([...ring, ...holes.flat()].map((p) => p.y))].sort((a, b) => a - b);
   let melhor = null;
   let maiorVao = -1;
+  let maiorFolga = -1;
+  const folgaAteABorda = (p) => {
+    let d = Infinity;
+    for (const anel of [ring, ...holes]) {
+      for (let j = 0; j < anel.length; j++) {
+        const a = anel[j];
+        const b = anel[(j + 1) % anel.length];
+        const L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+        const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L2)) : 0;
+        d = Math.min(d, Math.hypot(p.x - (a.x + t * (b.x - a.x)), p.y - (a.y + t * (b.y - a.y))));
+      }
+    }
+    return d;
+  };
   for (let i = 0; i + 1 < ys.length; i++) {
     const y = Math.round((ys[i] + ys[i + 1]) / 2);
     const xs = [];
@@ -201,9 +215,11 @@ function interiorPoint(ring, holes = []) {
     xs.sort((p, q) => p - q);
     for (let k = 0; k + 1 < xs.length; k += 2) {
       const vao = xs[k + 1] - xs[k];
-      if (vao <= maiorVao) continue;
       const candidato = point(Math.round((xs[k] + xs[k + 1]) / 2), y);
       if (!dentro(candidato)) continue;
+      const f = porFolga ? folgaAteABorda(candidato) : 0;
+      if (f < maiorFolga || f === maiorFolga && vao <= maiorVao) continue;
+      maiorFolga = f;
       maiorVao = vao;
       melhor = candidato;
     }
@@ -2835,14 +2851,28 @@ function ambientesPeloVazio(eixo, e, level, tolerance) {
   semVazio.forEach((s2, i) => {
     const meus = porAmbiente.get(i) ?? [];
     if (meus.length === 1) saida.push({ ...s2, vazio: vazios[meus[0]] });
-    else if (meus.length === 0) saida.push(s2);
-    else soltos.push(...meus);
+    else if (meus.length === 0) {
+      if (!(ladoSobreSeparador(s2.ring, e.limites, tolerance) && dentroDeCorpo(interiorPoint(s2.ring, s2.holes)))) saida.push(s2);
+    } else soltos.push(...meus);
   });
   for (const k of soltos) {
     const derivado = ambienteDerivadoDoVazio(vazios[k], corpos);
     if (derivado) saida.push(derivado);
   }
   return saida.sort((a, b) => a.ring[0].x !== b.ring[0].x ? a.ring[0].x - b.ring[0].x : a.ring[0].y - b.ring[0].y);
+}
+function ladoSobreSeparador(anel, limites, tolerance) {
+  if (limites.length === 0) return false;
+  for (let i = 0; i < anel.length; i++) {
+    const p = anel[i];
+    const q = anel[(i + 1) % anel.length];
+    const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    for (const l of limites) {
+      const r = projecaoNoTrecho(m, l.a, l.b);
+      if (Math.hypot(m.x - r.x, m.y - r.y) <= tolerance) return true;
+    }
+  }
+  return false;
 }
 function vaziosEntreOsCorpos(corpos, limites, level, tolerance) {
   const silhueta = silhuetaDosPoligonos(corpos.map((c) => c.poligono));
@@ -3990,6 +4020,8 @@ function projetar(model) {
       nbr12721: nbr12721Canonica(l.nbr12721),
       // VAZIO — SEM PISO (0.132.0): só quando ligado.
       semPiso: l.semPiso ? true : void 0,
+      // PAREDES INTEIRAS (0.134.0): só quando ligada.
+      paredesInteiras: l.paredesInteiras ? true : void 0,
       // ACABAMENTOS (0.43.0): só quando declarados, campo a campo na ordem
       // fixa — o `stableStringify` ordena chaves, mas a forma tem de ser a
       // mesma na ida e na volta.
@@ -4930,6 +4962,7 @@ function modelFromCanonicalPayload(payload) {
       ...l.departamento ? { departamento: l.departamento } : {},
       ...l.nbr12721 ? { nbr12721: nbr12721DoCanonico(l.nbr12721) } : {},
       ...l.semPiso === true ? { semPiso: true } : {},
+      ...l.paredesInteiras === true ? { paredesInteiras: true } : {},
       ...l.acabamentos ? {
         acabamentos: {
           ...l.acabamentos.piso ? { piso: l.acabamentos.piso.map(camadaDoCanonico) } : {},

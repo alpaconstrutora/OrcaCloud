@@ -1556,7 +1556,7 @@ export type Command =
   /** ESQUADRIA CONFIGURÁVEL (0.98.0): as folhas e a bandeira. Só porta e janela. `null` volta ao desenho de sempre. */
   | { type: 'SetOpeningConfiguracao'; openingId: ObjectId; configuracao: ConfiguracaoDaEsquadria | null }
   /** Nome vazio remove a etiqueta. */
-  | { type: 'NameSpace'; spaceId: ObjectId; name: string; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null; semPiso?: boolean }
+  | { type: 'NameSpace'; spaceId: ObjectId; name: string; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null; semPiso?: boolean; paredesInteiras?: boolean }
   /**
    * NOME DE AMBIENTE POR PONTO (P2.35, Padrão ÒPURA): a etiqueta nasce em `at`,
    * no pavimento dado, no MESMO lote que cria as paredes — o ambiente ainda não
@@ -1571,7 +1571,7 @@ export type Command =
    * `acabamentos` (E7.2) SUBSTITUI o conjunto inteiro (piso, forro e rodapé);
    * `null` limpa. Ausente não mexe.
    */
-  | { type: 'SetSpaceLabelProps'; labelId: ObjectId; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null; semPiso?: boolean }
+  | { type: 'SetSpaceLabelProps'; labelId: ObjectId; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null; semPiso?: boolean; paredesInteiras?: boolean }
   /**
    * Renomeia e reposiciona um pavimento. Campo omitido fica como está — o painel
    * edita uma propriedade de cada vez.
@@ -5837,6 +5837,7 @@ function aplicarSemHash(
           // Ausente não mexe no tipo nem no uso: renomear não é reclassificar.
           aplicarClassificacao(atualizada, command);
           aplicarSemPiso(atualizada, command.semPiso);
+          aplicarParedesInteiras(atualizada, command.paredesInteiras);
           return atualizada;
         });
         diff.updated.push(existente.id);
@@ -5854,6 +5855,7 @@ function aplicarSemHash(
         };
         aplicarClassificacao(nova, command);
         aplicarSemPiso(nova, command.semPiso);
+        aplicarParedesInteiras(nova, command.paredesInteiras);
         next.labels.push(nova);
         diff.created.push(id);
       }
@@ -5879,6 +5881,7 @@ function aplicarSemHash(
         else delete label.acabamentos;
       }
       aplicarSemPiso(label, command.semPiso);
+      aplicarParedesInteiras(label, command.paredesInteiras);
       diff.updated.push(label.id);
       break;
     }
@@ -7211,6 +7214,13 @@ function assertMotorDeLancamento(model: BlueprintModel, motor: MotorDeLancamento
  * VAZIO — SEM PISO (0.132.0): `true` liga (e apaga o piso, o forro e o rodapé declarados — o buraco não tem), `false`
  * desliga, ausente não mexe.
  */
+/** PAREDES INTEIRAS (0.134.0): `true` liga, `false` desliga, ausente não mexe. */
+function aplicarParedesInteiras(label: SpaceLabel, paredesInteiras: boolean | undefined): void {
+  if (paredesInteiras === undefined) return;
+  if (paredesInteiras) label.paredesInteiras = true;
+  else delete label.paredesInteiras;
+}
+
 function aplicarSemPiso(label: SpaceLabel, semPiso: boolean | undefined): void {
   if (semPiso === undefined) return;
   if (!semPiso) {
@@ -7685,7 +7695,7 @@ export function sincronizarGrupos(next: BlueprintModel, diff: Diff, copiasAntes:
       for (const l of etiquetasDaOrigem) {
         const uid = uidDaCopia(i.uid, l.uid);
         esperadas.add(uid);
-        const campos = { levelId: i.levelId, at: T(l.at), name: l.name, tipoDeAmbiente: l.tipoDeAmbiente ?? null, uso: l.uso ?? null, usoDoCatalogo: l.usoDoCatalogo, departamento: l.departamento ?? null, nbr12721: l.nbr12721 ? { ...l.nbr12721 } : undefined, semPiso: l.semPiso };
+        const campos = { levelId: i.levelId, at: T(l.at), name: l.name, tipoDeAmbiente: l.tipoDeAmbiente ?? null, uso: l.uso ?? null, usoDoCatalogo: l.usoDoCatalogo, departamento: l.departamento ?? null, nbr12721: l.nbr12721 ? { ...l.nbr12721 } : undefined, semPiso: l.semPiso, paredesInteiras: l.paredesInteiras };
         const existente = etiquetaPorUid.get(uid);
         if (existente) {
           Object.assign(existente, campos);

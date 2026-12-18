@@ -1510,6 +1510,13 @@ export interface SpaceLabel {
    * Omitido no canônico quando ausente.
    */
   semPiso?: true;
+  /**
+   * PAREDES INTEIRAS (0.134.0, 18/12/2026): entre duas ÁREAS COMUNS a parede divide pelo eixo; o ambiente marcado fica
+   * com ela inteira (o tracejado vai para a face do lado da outra) — a parede que "cria" o elevador, a escada, o shaft.
+   * Decisão do usuário: quem marca é o usuário, o app não adivinha. Só entre áreas comuns: contra unidade quem fica com
+   * a parede continua sendo a unidade; as duas marcadas = eixo. Só `true`; omitido no canônico quando ausente.
+   */
+  paredesInteiras?: true;
 }
 
 /**
@@ -6778,6 +6785,8 @@ export function assertModelInvariants(model: BlueprintModel): void {
     }
     // VAZIO (0.132.0): só `true` (ausente = com piso).
     if (l.semPiso !== undefined && l.semPiso !== true) throw new KernelError('BAD_SPACE_KIND', `Etiqueta ${l.id}: semPiso só pode ser true`);
+    // PAREDES INTEIRAS (0.134.0): só `true` (ausente = divide pelo eixo).
+    if (l.paredesInteiras !== undefined && l.paredesInteiras !== true) throw new KernelError('BAD_SPACE_KIND', `Etiqueta ${l.id}: paredesInteiras só pode ser true`);
     // DEPARTAMENTO (P2.22): quando declarado, texto aparado, não vazio, até o limite.
     if (l.departamento != null) {
       if (typeof l.departamento !== 'string' || l.departamento.trim() !== l.departamento || l.departamento.length === 0 || l.departamento.length > MAX_CHARS_DO_DEPARTAMENTO) {

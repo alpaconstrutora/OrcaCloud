@@ -4074,6 +4074,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           ),
           // VAZIO — SEM PISO (kernel 0.132.0): a área dele sai da útil na tela Ambientes.
           ...(etiquetaDoAmbiente(s, editor.model.labels)?.semPiso ? { semPiso: true } : {}),
+          // PAREDES INTEIRAS (kernel 0.134.0): o selo na lista e o estado do botão.
+          ...(etiquetaDoAmbiente(s, editor.model.labels)?.paredesInteiras ? { paredesInteiras: true } : {}),
         }));
     },
     [editor.model.spaces, editor.model.walls, editor.model.guardaCorpos, editor.model.labels, editor.model.terminais, levelId],

@@ -796,6 +796,8 @@ function assinaturaDosCorpos(e: EntradaDoNivel): string {
  * `tolerance` da face vai à face: desenhado a 0,5–1,5 mm dela (o canto da Torre B do Garden), ficaria solto.
  * Face cujo ponto interior cai num corpo é o próprio corpo, não ambiente.
  *
+ * Ambiente de eixo sem vazio cujo interior cai em corpo (a faixa entre um separador na face e o eixo) sai (0.134.0).
+ *
  * O ANEL DE EIXO FICA. ~110 arquivos leem `Space.ring` como eixo (área de eixo, privativa da NBR 12721, IFC, hash,
  * id posicional), e 450 dos 784 anéis do Garden têm vértices colineares (onde outra parede encosta pelo lado de
  * fora) que nenhum anel derivado do vazio reproduziria. Por isso, vazio que cai em UM ambiente de eixo leva o anel
@@ -848,7 +850,13 @@ function ambientesPeloVazio(eixo: Space[], e: EntradaDoNivel, level: Level, tole
   semVazio.forEach((s, i) => {
     const meus = porAmbiente.get(i) ?? [];
     if (meus.length === 1) saida.push({ ...s, vazio: vazios[meus[0]] });
-    else if (meus.length === 0) saida.push(s);
+    // FAIXA DENTRO DA PAREDE (kernel 0.134.0, 18/12/2026): no Garden, separadores nas FACES das paredes da escada (o
+    // contorno de fora e o de dentro) fechavam, com o eixo, faixas em U dentro do corpo — ambientes "a classificar" de
+    // 0,5 m² que ninguém desenhou. Ambiente de eixo sem vazio, com lado sobre um separador e interior no corpo de parede,
+    // não é ambiente: sai. Sem separador (o triângulo das paredes oblíquas que se cruzam) fica como era.
+    else if (meus.length === 0) {
+      if (!(ladoSobreSeparador(s.ring, e.limites, tolerance) && dentroDeCorpo(interiorPoint(s.ring, s.holes)))) saida.push(s);
+    }
     else soltos.push(...meus);
   });
   for (const k of soltos) {
@@ -857,6 +865,21 @@ function ambientesPeloVazio(eixo: Space[], e: EntradaDoNivel, level: Level, tole
   }
   // A mesma ordem canônica do arranjo (pelo vértice inicial); estável, então só de eixo = a ordem de sempre.
   return saida.sort((a, b) => (a.ring[0].x !== b.ring[0].x ? a.ring[0].x - b.ring[0].x : a.ring[0].y - b.ring[0].y));
+}
+
+/** Algum lado do anel corre sobre um separador (o meio do lado a até `tolerance` dele). */
+function ladoSobreSeparador(anel: readonly Point[], limites: readonly Segment[], tolerance: number): boolean {
+  if (limites.length === 0) return false;
+  for (let i = 0; i < anel.length; i++) {
+    const p = anel[i];
+    const q = anel[(i + 1) % anel.length];
+    const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    for (const l of limites) {
+      const r = projecaoNoTrecho(m, l.a, l.b);
+      if (Math.hypot(m.x - r.x, m.y - r.y) <= tolerance) return true;
+    }
+  }
+  return false;
 }
 
 /** Os vazios (anel e furos, giro anti-horário) entre os corpos, cortados pelos separadores. */

@@ -109,3 +109,56 @@ describe('DXF: paredes pelo contorno unido', () => {
     expect(linha).toMatch(/desligada/i);
   });
 });
+
+describe('DXF: a parede ABRE no vão (18/12/2026)', () => {
+  // Pedido (DWG aberto no AutoCAD): "nos locais aonde foram excluidos vãos foram criados paredes" — as faces passavam
+  // contínuas por dentro da porta e o vão só aparecia pelas duas bordas azuis. Decidido: a parede abre em todo vão
+  // (porta, passagem e janela); a janela leva o caixilho no eixo, como na tela; o contorno do ambiente fica fechado.
+  function comVaos(): BlueprintModel {
+    let m = planta([[0, 0, 6000, 0, 150]]);
+    const wallId = m.walls[0].id;
+    m = applyBatch(m, [
+      { type: 'AddOpening', wallId, kind: 'door', offsetMm: 500, widthMm: 900, heightMm: 2100, sillMm: 0 },
+      { type: 'AddOpening', wallId, kind: 'passage', offsetMm: 2000, widthMm: 1000, heightMm: 2100, sillMm: 0 },
+      { type: 'AddOpening', wallId, kind: 'window', offsetMm: 4000, widthMm: 1200, heightMm: 1200, sillMm: 1000 },
+    ]).model;
+    return m;
+  }
+
+  it('as duas faces param nas bordas de cada vão: nada de PLANTA-PAREDES dentro de porta, passagem ou janela', () => {
+    const paredes = linhasDaCamada(gerarDxf(comVaos(), OPC), CAMADAS.PAREDES);
+    // 2 faces × (6000 − 900 − 1000 − 1200) + as duas pontas soltas de 150.
+    expect(comprimento(paredes)).toBeCloseTo(2 * 2900 + 2 * 150, 6);
+    for (const [de, ate] of [[500, 1400], [2000, 3000], [4000, 5200]]) {
+      for (const x of paredes) {
+        const x0 = Math.min(x.a.x, x.b.x), x1 = Math.max(x.a.x, x.b.x);
+        expect(Math.min(x1, ate) - Math.max(x0, de)).toBeLessThanOrEqual(1e-6);
+      }
+    }
+  });
+
+  it('a janela leva o caixilho no eixo; porta e passagem, só as bordas', () => {
+    const aberturas = linhasDaCamada(gerarDxf(comVaos(), OPC), CAMADAS.ABERTURAS);
+    const noEixo = aberturas.filter((x) => Math.abs(x.a.y) < 1e-6 && Math.abs(x.b.y) < 1e-6);
+    expect(noEixo).toHaveLength(1);
+    expect([Math.min(noEixo[0].a.x, noEixo[0].b.x), Math.max(noEixo[0].a.x, noEixo[0].b.x)]).toEqual([4000, 5200]);
+    // As bordas: 2 por vão, atravessando a parede.
+    expect(aberturas.filter((x) => Math.abs(x.a.x - x.b.x) < 1e-6)).toHaveLength(6);
+  });
+
+  it('as juntas das camadas também abrem no vão', () => {
+    let m = comVaos();
+    m = applyBatch(m, [{ type: 'SetWallLayers', wallId: m.walls[0].id, camadas: [
+      { espessuraMm: 25, itemCode: '', descricao: 'reboco', funcao: 'REVESTIMENTO' },
+      { espessuraMm: 100, itemCode: '', descricao: 'bloco', funcao: 'VEDACAO' },
+      { espessuraMm: 25, itemCode: '', descricao: 'reboco', funcao: 'REVESTIMENTO' },
+    ] }]).model;
+    const juntas = linhasDaCamada(gerarDxf(m, OPC), CAMADAS.PAREDES_CAMADAS);
+    expect(juntas.length).toBeGreaterThan(0);
+    expect(comprimento(juntas)).toBeCloseTo(2 * 2900, 6);
+  });
+
+  it('a cobertura diz que a parede abre no vão', () => {
+    expect(COBERTURA_DXF.join(' ')).toMatch(/parede abre no vão/);
+  });
+});

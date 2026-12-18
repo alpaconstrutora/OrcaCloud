@@ -21,7 +21,11 @@ import {
   applyCommand,
   canonicalPayload,
   emptyModel,
+  modelFromCanonicalPayload,
+  parseCanonicalPayload,
   point,
+  snapshotHash,
+  type BlueprintModel,
   type Command,
 } from '../../utils/blueprintKernel';
 
@@ -171,14 +175,14 @@ beforeEach(() => {
   );
 });
 
-async function montar() {
+async function montar(modeloAtual?: BlueprintModel) {
   const { default: PainelVersoes } = await import('../../components/blueprint/PainelVersoes');
   // O `ClientSelect` (compartilhar com o cliente) abre um `Sheet`, que usa `useConfirm`.
   const { ConfirmProvider } = await import('../../components/ui/confirm');
   // O painel lê o cliente do PROVEDOR (`useQueryClient`); o teste usa o singleton do app para espiá-lo.
   render(
     <QueryClientProvider client={queryClient}>
-      <ConfirmProvider><PainelVersoes study={study} /></ConfirmProvider>
+      <ConfirmProvider><PainelVersoes study={study} modeloAtual={modeloAtual} /></ConfirmProvider>
     </QueryClientProvider>,
   );
   // ⚠️ Esperar a LISTA CHEGAR, não só a chamada sair. `toHaveBeenCalled()`
@@ -892,5 +896,63 @@ describe('PainelVersoes · padrão da prancha elétrica por planta', () => {
       terminar();
       await waitFor(() => expect(screen.getByRole('button', { name: 'PDF' })).toBeEnabled());
     });
+  });
+});
+
+describe('PainelVersoes · exportar o DESENHO ATUAL (18/12/2026)', () => {
+  // O usuário exportou a versão 2 (de 15/12) achando que era o que via na tela: "tem parede onde nunca existiu".
+  // "A exportação continua saindo só de versão publicada? Não."
+  const desenho = (l: number, a: number) => modelFromCanonicalPayload(parseCanonicalPayload(JSON.stringify(payloadSala(l, a))));
+  const item = (nome: RegExp) => screen.findByRole('button', { name: nome });
+
+  it('abre no desenho atual quando ele difere da última versão, e exporta ELE — sem número de versão', async () => {
+    const atual = desenho(6, 3);
+    await montar(atual);
+    expect(await item(/^desenho atual/i)).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('heading', { name: 'Exportar desenho atual' })).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'DXF' }));
+    const [modelo, opcoes] = exportarDxf.mock.calls[0];
+    expect(modelo).toBe(atual);
+    expect(opcoes).toMatchObject({ revisao: null, hash: snapshotHash(atual) });
+  });
+
+  it('abre na última versão quando ela É o desenho atual (mesmo hash)', async () => {
+    const atual = desenho(4, 3);
+    listSnapshots.mockResolvedValue([{ ...snap('snap_2', 2), hash: snapshotHash(atual) }]);
+    await montar(atual);
+    expect(await item(/^versão 2/i)).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('trocar para a versão exporta a versão; o GED só aceita versão e diz por quê', async () => {
+    await montar(desenho(6, 3));
+    const user = userEvent.setup();
+    expect(screen.getByRole('button', { name: 'Publicar PDF no GED' })).toBeDisabled();
+    expect(screen.getByText(/vai para o GED/)).toBeInTheDocument();
+    await user.click(await item(/^versão 1/i));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'DXF' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'DXF' }));
+    expect(exportarDxf.mock.calls[0][1]).toMatchObject({ revisao: 1 });
+  });
+
+  it('resposta atrasada de uma versão não troca o desenho atual escolhido depois', async () => {
+    const atual = desenho(6, 3);
+    let soltar: (v: unknown) => void = () => {};
+    getSnapshot.mockImplementation(() => new Promise((ok) => { soltar = ok; }));
+    await montar(atual);
+    const user = userEvent.setup();
+    await user.click(await item(/^versão 1/i));
+    await user.click(await item(/^desenho atual/i));
+    soltar(snap('snap_1', 1));
+    await new Promise((ok) => setTimeout(ok, 20));
+    await user.click(screen.getByRole('button', { name: 'DXF' }));
+    expect(exportarDxf.mock.calls[0][0]).toBe(atual);
+  });
+
+  it('estudo sem nenhuma versão publicada: o desenho atual exporta', async () => {
+    listSnapshots.mockResolvedValue([]);
+    const atual = desenho(4, 3);
+    await montar(atual);
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'DXF' }));
+    expect(exportarDxf.mock.calls[0][0]).toBe(atual);
   });
 });

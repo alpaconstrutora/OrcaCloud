@@ -79,7 +79,8 @@ function n3(v: number): number {
 
 export interface ContextoPlanilha {
   titulo: string;
-  revisao: number;
+  /** `null` = o desenho atual, não publicado. */
+  revisao: number | null;
   hash: string;
   kernelVersion: string;
 }
@@ -111,7 +112,7 @@ export function abasDoQuantitativo(
     linhas: [
       ['QUANTITATIVO DA PLANTA'],
       ['Estudo', ctx.titulo],
-      ['Versão', ctx.revisao],
+      ['Versão', ctx.revisao ?? 'desenho atual (não publicado)'],
       ['Hash do snapshot', ctx.hash],
       ['Kernel', ctx.kernelVersion],
       ['Política de cálculo', quant.policy.version],

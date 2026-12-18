@@ -146,7 +146,7 @@ export function montarPdfDoLoteamento(model: BlueprintModel, o: OpcoesDosDocumen
       titulo: folha.titulo,
       carimboDaOrg: o.carimboDaOrg,
       hash: o.hash ?? hashDoDesenho,
-      revisao: o.revisao ?? 0,
+      revisao: o.revisao ?? null,
       prancha: { numero: `L-${String(i + 1).padStart(2, '0')}`, total: folhas.length, titulo: folha.titulo },
     } as OpcoesExportacao, enq);
   });

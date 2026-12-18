@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listParameterDefinitions } from '../../services/blueprintParameterDefinitionService';
 import { usePreferenciasEletricas } from '../../hooks/usePreferenciasEletricas';
 import { useToast } from '../../hooks/useToast';
@@ -56,6 +56,7 @@ import { clientService } from '../../services/clientService';
 import {
   modelFromCanonicalPayload,
   parseCanonicalPayload,
+  snapshotHash,
   type BlueprintModel,
 } from '../../utils/blueprintKernel';
 
@@ -73,8 +74,12 @@ import type { HipotesesDeArmadura } from '../../utils/blueprintArmadura';
 const PREFIXO_DA_PRANCHA_ELETRICA = 'planta.eletrica.prancha.';
 const MOTIVO_TROCANDO_PADRAO = 'Voltando ao padrão da empresa… aguarde terminar.';
 
+/** O item "Desenho atual" na lista de versões (nunca é id de snapshot, que é uuid). */
+const DESENHO_ATUAL = 'DESENHO_ATUAL';
+
 export default function PainelVersoes({
   study,
+  modeloAtual,
   custoPorUid,
   topografia,
   hipotesesEletricas,
@@ -117,10 +122,16 @@ export default function PainelVersoes({
   hipotesesDeClimatizacao?: import('../../utils/blueprintClimatizacao').HipotesesClimatizacao;
   study: BlueprintStudy;
   /**
+   * O DESENHO ATUAL da tela (18/12/2026 — "a exportação continua saindo só de versão publicada? Não"): o primeiro item
+   * da lista, e o escolhido ao abrir quando difere da última versão. O usuário exportou a versão 2 (de 15/12) achando
+   * que era o que via na tela. O arquivo diz "desenho atual (não publicado)"; GED e aprovação continuam só de versão.
+   * Ausente = só as versões, como antes.
+   */
+  modeloAtual?: BlueprintModel | null;
+  /**
    * Pranchas já marcadas ao abrir (17/09/2026): o botão "Exportar a vista
    * atual" do acesso rápido abre este painel com a vista em que a pessoa
-   * estava. É só o ponto de partida — a exportação continua saindo da VERSÃO
-   * PUBLICADA, nunca do rascunho.
+   * estava. É só o ponto de partida.
    */
   pranchasIniciais?: PranchaExport[];
   /** F8: as hipóteses do pré-dimensionamento, para o quadro de cargas da prancha elétrica. */
@@ -182,12 +193,18 @@ export default function PainelVersoes({
   const [compararCom, setCompararCom] = useState<string>('');
   const [diff, setDiff] = useState<DiffSnapshots | null>(null);
 
+  // Lido só ao escolher o item inicial: o desenho muda a cada gesto, e a lista não recarrega por isso.
+  const modeloAtualRef = useRef(modeloAtual);
+  modeloAtualRef.current = modeloAtual;
   const carregar = useCallback(async () => {
     setCarregando(true);
     try {
       const lista = await listSnapshots(study.id);
       setSnapshots(lista);
-      if (lista.length > 0) setSelecionada((atual) => atual || lista[0].id);
+      // O que está na tela é o que se espera exportar; a última versão só quando é o mesmo desenho (mesmo hash).
+      const atual0 = modeloAtualRef.current;
+      const inicial = atual0 && snapshotHash(atual0) !== lista[0]?.hash ? DESENHO_ATUAL : lista[0]?.id ?? '';
+      setSelecionada((atual) => atual || inicial);
       setErro(null);
       // O vínculo com a topografia é informativo: sem a tabela (migration por
       // aplicar) a lista de versões continua inteira.
@@ -212,14 +229,24 @@ export default function PainelVersoes({
   useEffect(() => {
     if (!selecionada) return;
     setDiff(null);
+    if (selecionada === DESENHO_ATUAL) {
+      setModelo(modeloAtual ?? null);
+      return;
+    }
+    // A resposta de uma versão que já não é a escolhida não entra: sairia o desenho de uma com o nome de outra.
+    let vale = true;
+    setModelo(null);
     getSnapshot(selecionada)
-      .then((s) =>
-        setModelo(
-          s ? modelFromCanonicalPayload(parseCanonicalPayload(JSON.stringify(s.payload))) : null,
-        ),
-      )
-      .catch((e) => setErro(e instanceof Error ? e.message : 'falha ao abrir a versão'));
-  }, [selecionada]);
+      .then((s) => {
+        if (vale) setModelo(s ? modelFromCanonicalPayload(parseCanonicalPayload(JSON.stringify(s.payload))) : null);
+      })
+      .catch((e) => {
+        if (vale) setErro(e instanceof Error ? e.message : 'falha ao abrir a versão');
+      });
+    return () => {
+      vale = false;
+    };
+  }, [selecionada, selecionada === DESENHO_ATUAL ? modeloAtual : null]);
 
   const pavimentosDoDxf = useMemo(() => (modelo ? pavimentosComDesenho(modelo) : []), [modelo]);
   const papel = orientar(PAPEIS.find((p) => p.id === papelId) ?? PAPEIS[0], paisagem);
@@ -486,8 +513,8 @@ export default function PainelVersoes({
       denominador,
       papel,
       titulo: study.name,
-      revisao: snapshot?.revision ?? 0,
-      hash: snapshot?.hash ?? '',
+      revisao: snapshot?.revision ?? null,
+      hash: snapshot?.hash ?? (modelo ? snapshotHash(modelo) : ''),
       // O IFC usa o estudo para GUID estável de projeto/edifício e para a
       // procedência em `Pset_OpuraPlanta`; as outras saídas ignoram.
       studyId: study.id,
@@ -636,7 +663,7 @@ export default function PainelVersoes({
       );
       // A ordem importa na leitura: a versão MAIS ANTIGA é o "antes".
       const revOutro = snapshots.find((s) => s.id === compararCom)?.revision ?? 0;
-      const revAtual = snapshot?.revision ?? 0;
+      const revAtual = snapshot?.revision ?? Infinity; // o desenho atual vem depois de toda versão
       setDiff(
         revOutro < revAtual ? diffSnapshots(antigo, modelo) : diffSnapshots(modelo, antigo),
       );
@@ -653,7 +680,7 @@ export default function PainelVersoes({
     <div className="overflow-y-auto">
       {carregando ? (
         <p className="px-4 py-3 text-xs text-slate-500">Carregando…</p>
-      ) : snapshots.length === 0 ? (
+      ) : snapshots.length === 0 && !modeloAtual ? (
         <p className="px-4 py-3 text-xs text-slate-500">
           Nenhuma versão publicada ainda. Publique para poder exportar e comparar.
         </p>
@@ -661,6 +688,21 @@ export default function PainelVersoes({
         <>
           {/* ── Histórico ──────────────────────────────────────────────────── */}
           <ul className="divide-y divide-slate-100 border-b border-slate-200">
+            {modeloAtual && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setSelecionada(DESENHO_ATUAL)}
+                  aria-current={selecionada === DESENHO_ATUAL}
+                  className={`w-full px-4 py-2 text-left text-xs hover:bg-slate-50 ${
+                    selecionada === DESENHO_ATUAL ? 'bg-blue-50' : ''
+                  }`}
+                >
+                  <span className="font-medium text-slate-700">Desenho atual</span>
+                  <span className="ml-2 text-slate-500">o que está na tela, não publicado</span>
+                </button>
+              </li>
+            )}
             {snapshots.map((s) => (
               <li key={s.id}>
                 <button
@@ -744,7 +786,7 @@ export default function PainelVersoes({
           {/* ── Exportação ─────────────────────────────────────────────────── */}
           <div className="border-b border-slate-200 px-4 py-3">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Exportar versão {snapshot?.revision}
+              {snapshot ? `Exportar versão ${snapshot.revision}` : 'Exportar desenho atual'}
             </h3>
 
             <div className="mt-2 flex gap-1.5">
@@ -1250,9 +1292,9 @@ export default function PainelVersoes({
               Comparar
             </h3>
 
-            {snapshots.length < 2 ? (
+            {snapshots.filter((s) => s.id !== selecionada).length === 0 ? (
               <p className="mt-2 text-[11px] text-slate-500">
-                Só há uma versão publicada — não há com o que comparar.
+                {snapshots.length === 0 ? 'Nenhuma versão publicada ainda — não há com o que comparar.' : 'Só há uma versão publicada — não há com o que comparar.'}
               </p>
             ) : (
               <div className="mt-2 flex gap-1.5">

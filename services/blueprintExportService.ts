@@ -7,6 +7,7 @@
 // uma vez contra a interface. Aqui só se traduz "milímetro de papel" para o que
 // cada destino entende — pixel no canvas, ponto no PDF.
 
+import { rotuloDaRevisao } from '../utils/blueprintRevisao';
 import { envelopesParaExportacao } from '../utils/blueprintZonaUrbanistica';
 import type { HipotesesIncendio } from '../utils/blueprintIncendioClassificacao';
 import { abaDaListaDeMateriaisIncendio, materiaisDeIncendio, temMateriaisDeIncendio } from '../utils/blueprintListaDeMateriaisIncendio';
@@ -1181,7 +1182,7 @@ function coberturaComoArtefato(
 ): ArtefatoExportado {
   const texto = [
     `COBERTURA DA EXPORTAÇÃO ${tipo.toUpperCase()}`,
-    `${o.titulo} — versão ${o.revisao}`,
+    `${o.titulo} — ${rotuloDaRevisao(o.revisao)}`,
     `hash ${o.hash}`,
     '',
     ...itens.map((i) => `- ${i}`),

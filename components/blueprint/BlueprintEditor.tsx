@@ -24166,7 +24166,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             {relatorioNoDrawer === 'orcamento' &&
               'A ponte com Engenharia › Orçamentos: o destino (Empreendimento › Obra › Orçamento), o de-para dos itens e a prévia do que a versão publicada gera. As linhas vão ao orçamento pela tela do levantamento, dentro dele ("Abrir no orçamento").'}
             {relatorioNoDrawer === 'versoes' &&
-              'Cada versão publicada é imutável. Exportar sempre parte dela, nunca do rascunho na tela.'}
+              'Exporte o desenho atual da tela ou uma versão publicada: escolha na lista, e o arquivo diz de qual saiu. Cada versão publicada é imutável; só ela vai para o GED e para aprovação.'}
             {relatorioNoDrawer === 'loteamento' &&
               'Área e testada mínimas, lote encravado, número repetido na quadra e o percentual de áreas públicas. Os mínimos vêm da zona do estudo quando informados; senão, do piso da Lei 6.766/79. Só acusa — nada trava o desenho.'}
             {relatorioNoDrawer === 'sigef' &&
@@ -24516,6 +24516,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               // clicado noutra vista: o estado inicial é lido uma vez só.
               key={pranchaParaExportar?.join('|') ?? 'versoes'}
               pranchasIniciais={pranchaParaExportar}
+              modeloAtual={editor.model}
               mostrarEixos={mostrarEixos}
               zona={zonaParaExportacao}
               // O corte da prancha com o MESMO terreno da tela (a camada "Curvas de nível")

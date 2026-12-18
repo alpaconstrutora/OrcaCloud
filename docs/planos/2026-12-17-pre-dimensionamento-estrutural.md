@@ -15,6 +15,7 @@
 | 17/12/2026 | O pré-dimensionamento muda as peças no desenho ou só informa? | "Mudar o desenho" |
 | 18/12/2026 | Qual caminho para as cargas e a seção por andar? | "caminho 3": descida completa laje → viga → pilar, com seção por trecho de andares |
 | 18/12/2026 | Aprova o desenho e o início pela correção do cálculo? Tem a NBR 6118:2023 e a 6120:2019? | *"inicie sem essas duas normas atualizada. Vou procurar e depois atualizamos o app. anote como pendencia"* |
+| 18/12/2026 | Publicar a F1 com o gabarito parcial (total +11,6 %, 59 % dos pilares), parede contada com reboco, e seguir para a F2? | "Sim" |
 
 ## Para quê
 
@@ -204,15 +205,63 @@ As tolerâncias são proposta minha. Se um gabarito não fechar, a diferença é
 - [x] **1. `utils/concretoArmado.ts`** com testes em `__tests__/concretoArmado.test.ts`. Pronto quando, contra a apostila: pilar 10,84 / 31,03 / 29,56 cm²; cortante 5,73 cm²/m; inércia fissurada 383.483 cm⁴ e flecha final 3,64 cm; coeficientes de laje da tabela de Bares (4,23 / 7,72 / 9,91).
 - [x] **2. `structuralMath.ts`** usando o arquivo novo, com os 13 defeitos corrigidos e um teste por defeito.
 - [x] **3. Telas e PDF:** kgf/cm² certo, "Curto" do memorial pelo λ real, edição 2014 em todos os textos.
-- [ ] **4. Antes × depois** medido e relatado ao usuário; travas (`vitest run Guard guard`), tipos, publicação.
+- [x] **4. Antes × depois** medido e relatado ao usuário; travas (`vitest run Guard guard`), tipos, publicação.
 
 **Foco de revisão (entradas que os testes cobrem):** lado maior informado como `b`; laje com vão maior primeiro; pilar sem seção possível; momento zero na viga; C50.
+
+## Plano da F1
+
+**Objetivo:** dado o desenho, saber quantos kN chegam em cada viga, pilar e bloco, com a soma fechando. Sem tela.
+
+**Arquivos:** `utils/grelhaDeVigas.ts` (só números: vigas contínuas que se cruzam, em kN e m) e `utils/descidaDeCargas.ts` (lê o desenho, monta e encadeia). Testes em `__tests__/grelhaDeVigas.test.ts` e `__tests__/descidaDeCargas.test.ts`, só com modelos sintéticos.
+
+**Interface:** `descerCargas(model, hipoteses = HIPOTESES_DE_CARGAS_PADRAO)` devolve `aplicada`, `fundacao`, `solo`, `semApoio` (cada um com permanente `g` e sobrecarga `q`), `pilares`, `fundacoes`, `vigas` e `pendencias`.
+
+**Escolhas desta fase:**
+
+- Tudo por cota absoluta e posição em planta, nunca por "o pavimento de cima". Torre, meio-nível e IFC importado caem na mesma regra.
+- Balde `semApoio`: carga que fica no ar (piso sem laje, viga sem pilar, pilar sem nada embaixo). A regra passa a ser fundação + solo + sem apoio = soma aplicada, e todo valor em `semApoio` tem uma pendência que diz onde.
+- Parede no chão sem baldrame: o solo recebe, com pendência.
+- A viga é prolongada até o centro do pilar (o desenho para na face). Vigas alinhadas que se encontram num apoio são contínuas.
+- Redução da sobrecarga nos pilares (Tabela 4) piso a piso, do alto para baixo: os três primeiros inteiros, o 4º com 20 % a menos, o 5º com 40 %, do 6º em diante 60 %. A tabela admite também a leitura "reduz tudo de uma vez"; fica a mais segura.
+- Escada: 6,0 kN/m² de peso (placa de 12 cm e degraus) + revestimento, e 3,0 de sobrecarga, metade em cada ponta. Telhado: 0,5 kN/m² de peso e 0,5 de sobrecarga, sobre a laje ou a viga embaixo.
+- Vão para a F2, porque só mudam o dimensionamento da peça e não a carga do pilar: o φ da garagem, as correções a, b e c dos momentos (14.6.6.1) e a gravação das hipóteses (ainda não há tela).
+- Não entram, e a tela dirá: peso dos blocos e estacas, máquinas do elevador, guarda-corpo.
+
+**Tarefas:**
+
+- [x] **1. Grelha.** Biapoiada (R = qL/2, M = qL²/8), dois vãos (1,25 qL no meio; −qL²/8), viga em viga, balanço com contrapeso, duas vigas iguais cruzadas (metade para cada).
+- [x] **2. Descida.** Laje sobre quatro vigas (trapézio e triângulo); laje em L; parede com porta; parede no meio da laje; pilar sobre pilar; transição; reservatório; escada; tipo com cópias.
+- [x] **3. Soma** fecha em 0,1 % em todos os casos e no prédio do gerador.
+- [x] **4. Projeto B** (roteiro fora do repositório), com a lista do que foi completado à mão.
+
+**Foco de revisão:** laje sem viga em um lado; ambiente sem uso declarado; pilar de cima deslocado em relação ao de baixo; viga presa num ponto só; desenho sem nenhuma peça estrutural.
+
+### Resultado no Projeto B (18/12/2026)
+
+**A meta não foi atingida por inteiro.** O cálculo foi comparado com a média entre a carga máxima e a mínima publicadas em cada pilar, que cancela o vento e equivale a permanente mais meia sobrecarga.
+
+| | Parede de 20 cm a 13 kN/m³ (padrão do app) | Parede de 15 cm (sem reboco) | Meta |
+|---|---|---|---|
+| Total na fundação | 342 tf contra 307 (+11,6 %) | 304 tf (−0,8 %) | ±10 % |
+| Pilares dentro de ±25 %, todos (49) | 29 | 30 | 80 % |
+| Pilares dentro de ±25 %, os de 5 tf ou mais (28, com 86 % da carga) | 25 (89 %) | 25 (89 %) | 80 % |
+
+De onde vem a diferença:
+
+- **Peso da parede.** O projeto publica a carga das lajes, mas não a das paredes; o total do cálculo passa de +11,6 % para −0,8 % só com isso. O padrão fica em 13 kN/m³ sobre a espessura desenhada: bloco de 14 cm mais 5 cm de reboco dá 2,8 kN/m², contra 2,6 do app. O lado é o seguro.
+- **Pilaretes de muro e estacas isoladas (21 peças de até 5 tf).** Pesam pouco, e a parede do muro que cada um leva não está no projeto.
+- **Um pilar fora sem explicação fechada.** Ele segura no meio uma viga inclinada com rampa em balanço: 16,9 tf contra 5,3. Os cinco pilares daquela linha, somados com a parede de 15 cm, dão 51 contra 45 tf, então a carga existe e o que difere é a divisão entre o pilar do meio e os das pontas. O motor não tem viga inclinada: ela foi posta na horizontal.
+
+Completado à mão, por não vir no IFC: 3 vigas inclinadas, 7 lajes, blocos, paredes (673 m²), 24 vãos e telhado (0,75 kN/m² com metade da sobrecarga). Ficaram fora a escada e a água do reservatório. O roteiro e os arquivos não entram no repositório.
 
 ## Estado
 
 - 18/12/2026: desenho aprovado pelo usuário. F0 em execução.
 - 18/12/2026: F0 escrita. Contra a apostila da UNESP (valores de antes → depois): pilar 2 22,4 → 31,1 cm² (gabarito 31,0); pilar 3 17,6 → 28,3 (gabarito 29,6, lido em ábaco; um modelo de fibras independente dá 28,3); sapata 1 h 55 → 65 cm (mínimo 61,7); laje 4 × 5,6 m h 12 1,82 → 2,34 cm²/m e 32 → 82 kg; treliçada TR16745 em 4,5 m 1 → 2 barras de reforço; viga 19×50 em 6 m: flecha 7,6 → 3,9 cm.
+- 18/12/2026: F0 no `main` (#1217). F1 em execução.
 - Não coberto pela F0 (dito aqui para ninguém supor que está): abertura de fissuras, cortante em laje maciça, pilar com momento aplicado e flexão oblíqua (entra na F2), efeitos localizados em pilar-parede, ancoragens.
+- 18/12/2026: F1 escrita e testada. Gabarito do Projeto B comparado (acima); levado ao usuário antes da F2. A comparação mostrou que o importador de IFC punha as peças fora do lugar: corrigido à parte (#1220).
 
 ## Para quem constrói
 

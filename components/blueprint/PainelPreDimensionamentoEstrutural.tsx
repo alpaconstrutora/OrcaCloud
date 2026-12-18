@@ -17,7 +17,7 @@ import {
   CARGA_MAXIMA, FAIXA_DOS_LIMITES, PRE_DIMENSIONAMENTO_PADRAO,
   type LimitesDeSecao, type PecaPreDimensionada, type PreDimensionamentoGuardado, type SituacaoDaPeca,
 } from '../../utils/preDimensionamento';
-import { textoDaSecao, type PreDimensionamentoDaTela } from '../../utils/preDimensionamentoDaTela';
+import { textoDaSecao, textoDosAndares, type PreDimensionamentoDaTela } from '../../utils/preDimensionamentoDaTela';
 
 const ROTULO = 'block text-xs font-semibold text-slate-500';
 const CAMPO =
@@ -57,11 +57,13 @@ const LIMITES: { chave: keyof typeof FAIXA_DOS_LIMITES; rotulo: string; porCm: b
   { chave: 'pilarLarguraMaxMm', rotulo: 'Pilar, lado menor até (cm)', porCm: true },
   { chave: 'taxaMaximaDoPilarPct', rotulo: 'Pilar, aço até (%)', porCm: false },
   { chave: 'vigaAlturaMaxMm', rotulo: 'Viga, altura até (cm)', porCm: true },
+  { chave: 'andaresPorTrecho', rotulo: 'Pilar, andares por seção', porCm: false },
 ];
 
 const AJUDA = [
   'A carga desce da laje para a viga, da viga para o pilar e do pilar para o de baixo, até a fundação. Com ela, cada peça recebe a menor seção que passa na NBR 6118:2014. As cargas vêm da NBR 6120:1980.',
-  'A peça só cresce. O pilar cresce ao longo da parede até a porta, a janela ou o fim dela, e só depois engrossa. O pilar de baixo nunca sai menor que o de cima. No pavimento tipo, a mesma seção serve a todos os andares que o repetem.',
+  'A peça só cresce. O pilar cresce ao longo da parede até a porta, a janela ou o fim dela, e só depois engrossa. O pilar de baixo nunca sai menor que o de cima.',
+  'No pavimento tipo, a viga e a laje são iguais em todos os andares. O pilar diminui subindo: a cada tantos andares, o de "Pilar, andares por seção", ele pode mudar de medida. Para uma seção só, use um número maior que o de andares.',
   'Desmarque a caixa de uma peça para manter a seção do desenho. Aplicar muda o prédio inteiro num passo, e Ctrl+Z desfaz.',
   'A conta é só de carga vertical: não inclui vento, estabilidade do prédio, laje sem viga nem a capacidade das estacas.',
 ];
@@ -147,17 +149,26 @@ export default function PainelPreDimensionamentoEstrutural({
     [pecas, recorte],
   );
   const existente = (p: PecaPreDimensionada) => daPeca.get(p.id)?.fase === 'EXISTENTE';
-  const soltas = useMemo(() => new Set(pecas.filter((p) => !guardado.travadas.includes(p.uid)).map((p) => p.uid)), [pecas, guardado.travadas]);
+  // Trava em qualquer andar do trecho vale para o trecho.
+  const soltas = useMemo(() => {
+    const travadas = new Set(guardado.travadas);
+    return new Set(pecas.filter((p) => !p.ids.some((id) => travadas.has(daPeca.get(id)?.uid ?? ''))).map((p) => p.uid));
+  }, [pecas, guardado.travadas, daPeca]);
 
   const secao = (p: PecaPreDimensionada) => {
     const circular = daPeca.get(p.id)?.circular;
     const [de, para] = [textoDaSecao(p.kind, p.atual, circular), textoDaSecao(p.kind, p.proposta, circular)];
     return { de, para: !p.muda ? null : de === para ? `${para} deslocado` : para };
   };
+  const andaresDe = (p: PecaPreDimensionada) =>
+    p.ids.map((id) => pavimentos.get(daPeca.get(id)?.levelId ?? '')).flatMap((l) => l ?? []).sort((a, b) => a.elevationMm - b.elevationMm);
   const pavimento = (p: PecaPreDimensionada) => {
-    const nome = pavimentos.get(p.levelId)?.name ?? '';
-    return p.andares > 1 ? `${nome} (${p.andares} andares)` : nome;
+    return textoDosAndares(andaresDe(p).map((l) => l.name));
   };
+  /** Peças dos mesmos andares, juntas: a viga do tipo inteiro é um grupo, cada trecho de pilar é outro. */
+  const chaveDosAndares = (p: PecaPreDimensionada) => `${p.levelId}:${p.ids.length}`;
+
+  const cotaDe = (p: PecaPreDimensionada) => andaresDe(p)[0]?.elevationMm ?? 0;
 
   const ambientes = resultado?.ambientes ?? [];
   const avisos = [
@@ -260,7 +271,7 @@ export default function PainelPreDimensionamentoEstrutural({
             {LIMITES.map(({ chave, rotulo, porCm }) => {
               const k = porCm ? 10 : 1;
               const [min, max] = FAIXA_DOS_LIMITES[chave];
-              return <CampoNumero key={chave} rotulo={rotulo} valor={limites[chave] / k} faixa={[min / k, max / k]} onValor={(v) => setLimites({ [chave]: porCm ? Math.round(v * k) : v })} />;
+              return <CampoNumero key={chave} rotulo={rotulo} valor={limites[chave] / k} faixa={[min / k, max / k]} onValor={(v) => setLimites({ [chave]: porCm || chave === 'andaresPorTrecho' ? Math.round(v * k) : v })} />;
             })}
           </Grupo>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -316,7 +327,7 @@ export default function PainelPreDimensionamentoEstrutural({
         selection={{
           selected: soltas,
           canSelect: (p) => !existente(p),
-          label: (p) => `${nomeDaPeca(p)}, ${pavimentos.get(p.levelId)?.name ?? ''}: pode mudar de seção`,
+          label: (p) => `${nomeDaPeca(p)}, ${pavimento(p)}: pode mudar de seção`,
           onChange: (soltasAgora) => onGuardado({ ...guardado, travadas: pecas.filter((p) => !existente(p) && !soltasAgora.has(p.uid)).map((p) => p.uid) }),
         }}
         agrupamento={{
@@ -328,19 +339,19 @@ export default function PainelPreDimensionamentoEstrutural({
             { value: 'situacao', label: 'Situação' },
           ],
           chave: (campo, p) =>
-            campo === 'pavimento' ? { key: p.levelId, label: pavimento(p) }
+            campo === 'pavimento' ? { key: chaveDosAndares(p), label: pavimento(p) }
               : campo === 'tipo' ? { key: p.kind, label: nomeDoTipoEstrutural(p.kind) }
                 : { key: p.situacao, label: SITUACAO[p.situacao].rotulo },
           semRotulo: () => 'Sem valor',
           ordem: (campo) =>
-            campo === 'pavimento' ? [...model.levels].sort((a, b) => a.elevationMm - b.elevationMm).map((l) => l.id)
+            campo === 'pavimento' ? [...new Map([...pecas].sort((a, b) => cotaDe(a) - cotaDe(b) || b.ids.length - a.ids.length).map((p) => [chaveDosAndares(p), p])).keys()]
               : campo === 'situacao' ? ['REPROVADA', 'ATENCAO', 'PASSA'] : 'rotulo',
           rotuloDaContagem: (n) => (n === 1 ? '1 peça' : `${n} peças`),
         }}
         sortValue={(key, p) => {
           switch (key) {
             case 'peca': return nomeDaPeca(p);
-            case 'pavimento': return pavimentos.get(p.levelId)?.elevationMm ?? 0;
+            case 'pavimento': return cotaDe(p);
             case 'carga': return p.carga;
             case 'secao': return p.kind === 'LAJE' ? p.proposta.alturaMm : p.proposta.larguraMm * (p.kind === 'PILAR' ? p.proposta.profundidadeMm : p.proposta.alturaMm);
             case 'situacao': return SITUACAO[p.situacao].ordem;

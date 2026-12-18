@@ -85,6 +85,22 @@ describe('PainelPreDimensionamentoEstrutural', () => {
     expect(p.onConcreto).toHaveBeenCalledWith({ fckMpa: 35 });
   });
 
+  it('no pavimento tipo, o pilar tem uma linha por trecho de andares e a viga uma só', async () => {
+    const um = predio(1);
+    const model = applyBatch(um, Array.from({ length: 11 }, (_, i): Command => ({ type: 'AddLevel', name: `Andar ${i + 1}`, elevationMm: (i + 1) * H, defaultHeightMm: H, tipoDeId: um.levels[0].id }))).model;
+    const guardado = PRE_DIMENSIONAMENTO_PADRAO;
+    const p = montar({ model, guardado, resultado: calcularPreDimensionamento({ model, fckMpa: 25, caa: 'II', guardado }) });
+    expect(screen.getAllByRole('checkbox', { name: /^V1, / })).toHaveLength(1);
+    expect(screen.getAllByRole('checkbox', { name: /^P1, / }).map((c) => c.getAttribute('aria-label'))).toEqual(expect.arrayContaining([
+      'P1, Andar 0 a Andar 3: pode mudar de seção', 'P1, Andar 4 a Andar 7: pode mudar de seção', 'P1, Andar 8 a Andar 11: pode mudar de seção',
+    ]));
+    await userEvent.click(screen.getByRole('button', { name: 'Hipóteses' }));
+    const campo = screen.getByLabelText('Pilar, andares por seção');
+    await userEvent.clear(campo);
+    await userEvent.type(campo, '3{Enter}');
+    expect(ultimo(p).limites.andaresPorTrecho).toBe(3);
+  });
+
   it('avisa do vento com 5 pavimentos e do desenho mudado depois de aplicar', () => {
     montar({ desatualizado: true }, 5);
     expect(screen.getByTestId('predim-avisos')).toHaveTextContent(/Com 5 pavimentos, o vento/);

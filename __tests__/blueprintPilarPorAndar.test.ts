@@ -56,6 +56,8 @@ describe('seção do pilar por andar', () => {
     const aMao = applyCommand(m, { type: 'SetStructuralProps', structuralId: p1, larguraMm: 700 }).model;
     expect([0, 1, 2, 3].map((i) => peca(aMao, 'P1', i).larguraMm)).toEqual([700, 700, 700, 700]);
     expect(peca(aMao, 'P1', 0).porAndar).toBeUndefined();
+    const bloco = applyCommand(m, { type: 'SetStructuralKind', structuralId: p1, kind: 'BLOCO_COROAMENTO' }).model;
+    expect(peca(bloco, 'P1', 3).larguraMm).toBe(600);
   });
 
   it('excluir o andar tira o trecho dele; desvincular mantém a seção que ele mostrava', () => {

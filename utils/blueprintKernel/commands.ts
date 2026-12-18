@@ -2330,6 +2330,7 @@ function aplicarSemHash(
         );
       }
       s.kind = command.kind;
+      if (s.kind !== 'PILAR') delete s.porAndar;
       diff.updated.push(s.id);
       break;
     }

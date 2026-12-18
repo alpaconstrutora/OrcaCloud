@@ -10,11 +10,15 @@
  *    que ninguém editou depois (`aplicadas`), ou todas, com a hipótese ligada.
  * 2. O pilar fica embutido: cresce ao longo da parede, até porta, janela ou fim dela, e só depois engrossa.
  * 3. O pilar de baixo nunca sai menor que o de cima.
- * 4. Pavimento tipo: a peça do tipo responde pelas cópias, com o maior esforço entre elas.
+ * 4. Pavimento tipo: viga e laje do tipo respondem pelas cópias, com o maior esforço entre elas. O pilar é dividido em
+ *    TRECHOS de andares (F3), e cada trecho leva a seção do andar mais carregado dele.
  *
  * Só carga vertical, sem vento nem estabilidade global. Não substitui o projeto estrutural com responsável técnico.
  */
-import { contornoEmPlanta, pointInPolygon, uidDaCopia, type BlueprintModel, type Command, type ElementUid, type ObjectId, type Point, type Structural } from './blueprintKernel';
+import {
+  contornoEmPlanta, pointInPolygon, pontaNaFaceDoPilar, pontaRecuada, recuoAteAFace, uidDaCopia,
+  type BlueprintModel, type Command, type ElementUid, type ObjectId, type Point, type PontaNaFace, type SecaoNoAndar, type Structural,
+} from './blueprintKernel';
 import type { ClasseDeAgressividade } from './blueprintArmadura';
 import { usoDoAmbiente } from './blueprintPrograma';
 import {
@@ -30,6 +34,8 @@ export interface LimitesDeSecao {
   /** Aço máximo aceito ao escolher a seção do pilar, % da área. A norma admite 4 %; 2 % deixa folga para o projeto. */
   taxaMaximaDoPilarPct: number;
   vigaAlturaMaxMm: number;
+  /** De quantos em quantos andares repetidos o pilar pode mudar de seção. */
+  andaresPorTrecho: number;
   /** Libera diminuir peça desenhada ou importada. */
   permitirReduzir: boolean;
 }
@@ -39,6 +45,7 @@ export const LIMITES_DE_SECAO_PADRAO: LimitesDeSecao = {
   pilarLarguraMaxMm: 400,
   taxaMaximaDoPilarPct: 2,
   vigaAlturaMaxMm: 700,
+  andaresPorTrecho: 4,
   permitirReduzir: false,
 };
 
@@ -51,13 +58,20 @@ export interface SecaoDaPeca {
   centro?: Point;
 }
 
+/** O que o último Aplicar fez na peça do desenho (ou na do tipo). `porAndar`: pelo uid da cópia, onde saiu diferente. */
+export interface SecaoAplicada {
+  antes: SecaoDaPeca;
+  depois: SecaoDaPeca;
+  porAndar?: Record<ElementUid, SecaoDaPeca>;
+}
+
 /** O que fica gravado no estudo. */
 export interface PreDimensionamentoGuardado {
   cargas: HipotesesDeCargas;
   limites: LimitesDeSecao;
   /** Peças que mantêm a seção do desenho. */
   travadas: ElementUid[];
-  aplicadas: Record<ElementUid, { antes: SecaoDaPeca; depois: SecaoDaPeca }>;
+  aplicadas: Record<ElementUid, SecaoAplicada>;
   /** Assinatura do desenho e das hipóteses quando foi aplicado; diferente da atual = desatualizado. */
   assinatura: string | null;
 }
@@ -78,6 +92,7 @@ export const FAIXA_DOS_LIMITES: Record<Exclude<keyof LimitesDeSecao, 'permitirRe
   pilarLarguraMaxMm: [140, 1000],
   taxaMaximaDoPilarPct: [0.4, 4],
   vigaAlturaMaxMm: [250, 2000],
+  andaresPorTrecho: [1, 100],
 };
 /** Carga declarada em kN/m² ou kN/m³. */
 export const CARGA_MAXIMA = 100;
@@ -105,7 +120,12 @@ export function preDimensionamentoDaColuna(raw: unknown): PreDimensionamentoGuar
   for (const [uid, par] of Object.entries(ehObjeto(raw.aplicadas) ? raw.aplicadas : {})) {
     const antes = ehObjeto(par) ? secao(par.antes) : null;
     const depois = ehObjeto(par) ? secao(par.depois) : null;
-    if (antes && depois) aplicadas[uid] = { antes, depois };
+    if (!antes || !depois) continue;
+    const andares = Object.entries(ehObjeto(par) && ehObjeto(par.porAndar) ? par.porAndar : {}).flatMap(([nivel, v]) => {
+      const sec = secao(v);
+      return sec ? [[nivel, sec] as const] : [];
+    });
+    aplicadas[uid] = { antes, depois, ...(andares.length ? { porAndar: Object.fromEntries(andares) } : {}) };
   }
   return {
     cargas: {
@@ -125,6 +145,7 @@ export function preDimensionamentoDaColuna(raw: unknown): PreDimensionamentoGuar
       pilarLarguraMaxMm: num(l.pilarLarguraMaxMm, L.pilarLarguraMaxMm, FAIXA_DOS_LIMITES.pilarLarguraMaxMm),
       taxaMaximaDoPilarPct: num(l.taxaMaximaDoPilarPct, L.taxaMaximaDoPilarPct, FAIXA_DOS_LIMITES.taxaMaximaDoPilarPct),
       vigaAlturaMaxMm: num(l.vigaAlturaMaxMm, L.vigaAlturaMaxMm, FAIXA_DOS_LIMITES.vigaAlturaMaxMm),
+      andaresPorTrecho: Math.round(num(l.andaresPorTrecho, L.andaresPorTrecho, FAIXA_DOS_LIMITES.andaresPorTrecho)),
       permitirReduzir: sim(l.permitirReduzir, L.permitirReduzir),
     },
     travadas: Array.isArray(raw.travadas) ? [...new Set(raw.travadas.filter((u): u is string => typeof u === 'string'))] : [],
@@ -141,8 +162,8 @@ export interface PecaPreDimensionada {
   levelId: ObjectId;
   kind: Structural['kind'];
   rotulo: string | null;
-  /** Andares que a peça representa (o tipo mais as cópias). */
-  andares: number;
+  /** As peças do desenho que esta representa, de baixo para cima: o tipo e as cópias, ou as de um trecho do pilar. */
+  ids: ObjectId[];
   /** Pilar: kN no pé. Viga: kN/m. Laje: kN/m². */
   carga: number;
   atual: SecaoDaPeca;
@@ -187,6 +208,16 @@ const mesmaSecao = (a: SecaoDaPeca, b: SecaoDaPeca) =>
   a.larguraMm === b.larguraMm && a.profundidadeMm === b.profundidadeMm && a.alturaMm === b.alturaMm && a.baseMm === b.baseMm && a.centro?.x === b.centro?.x && a.centro?.y === b.centro?.y;
 const comSecao = (s: Structural, { centro, ...medidas }: SecaoDaPeca): Structural => ({ ...s, ...medidas, pontos: centro ? [{ ...centro }] : s.pontos });
 const ehViga = (s: Structural) => s.kind === 'VIGA' || s.kind === 'VIGA_FUNDACAO';
+
+/**
+ * Os trechos do pilar num tipo com cópias, de baixo para cima: de `n` em `n` andares. A sobra menor que meio trecho fica
+ * com o último, para não haver seção nova por causa de um andar só.
+ */
+function trechosDoPilar(andares: Structural[], cotaDe: (s: Structural) => number, n: number): Structural[][] {
+  const ordem = [...andares].sort((a, b) => cotaDe(a) - cotaDe(b));
+  const quantos = Math.max(1, Math.round(ordem.length / n));
+  return Array.from({ length: quantos }, (_, i) => ordem.slice(i * n, i === quantos - 1 ? undefined : (i + 1) * n));
+}
 
 /** Medidas a tentar: a atual e, acima dela, os múltiplos de 5 cm. O primeiro degrau tem pelo menos 4 cm. */
 function degraus(atual: number, maximo: number): number[] {
@@ -546,21 +577,31 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
   const porUid = new Map(todas.map((s) => [s.uid, s]));
   const membros = new Map<ObjectId, Structural[]>();
   const chefeDe = new Map<ObjectId, ObjectId>();
+  /** A peça do tipo e o uid da cópia em que cada peça copiada está. */
+  const origem = new Map<ObjectId, { tipo: Structural; andar: ElementUid; levelId: ObjectId }>();
   for (const n of model.levels) {
     if (n.tipoDeId !== undefined) continue;
     const copias = model.levels.filter((l) => l.tipoDeId === n.id);
     for (const s of todas) {
       if (s.levelId !== n.id || !(s.kind === 'PILAR' || s.kind === 'LAJE' || ehViga(s))) continue;
-      const grupo = [s, ...copias.flatMap((l) => porUid.get(uidDaCopia(l.uid, s.uid)) ?? [])];
-      membros.set(s.id, grupo);
-      for (const m of grupo) chefeDe.set(m.id, s.id);
+      const grupo = [s];
+      for (const l of copias) {
+        const copia = porUid.get(uidDaCopia(l.uid, s.uid));
+        if (!copia) continue;
+        grupo.push(copia);
+        origem.set(copia.id, { tipo: s, andar: l.uid, levelId: l.id });
+      }
+      for (const trecho of s.kind === 'PILAR' ? trechosDoPilar(grupo, baseDe, limites.andaresPorTrecho) : [grupo]) {
+        membros.set(trecho[0].id, trecho);
+        for (const m of trecho) chefeDe.set(m.id, trecho[0].id);
+      }
     }
   }
   const chefes = todas.filter((s) => membros.has(s.id));
 
   // ─── De onde cada peça parte ──────────────────────────────────────────────
   const uidsTravados = new Set(guardado.travadas);
-  const travada = (s: Structural) => uidsTravados.has(s.uid) || s.fase === 'EXISTENTE';
+  const travada = (s: Structural) => s.fase === 'EXISTENTE' || (membros.get(s.id) ?? [s]).some((m) => uidsTravados.has(m.uid));
   const menorPossivel = (s: Structural, a: SecaoDaPeca): SecaoDaPeca => {
     if (s.kind === 'LAJE') return { ...a, alturaMm: Math.min(a.alturaMm, 80) };
     if (s.kind !== 'PILAR') {
@@ -571,46 +612,31 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     return a.larguraMm >= a.profundidadeMm ? { ...a, larguraMm: Math.min(a.larguraMm, 190) } : { ...a, profundidadeMm: Math.min(a.profundidadeMm, 190) };
   };
   const partida = new Map<ObjectId, SecaoDaPeca>();
+  /** A seção de antes do último Aplicar, se ninguém editou a peça depois; senão a do desenho. */
+  const propria = (m: Structural): SecaoDaPeca => {
+    const o = origem.get(m.id);
+    const aplicada = guardado.aplicadas[(o?.tipo ?? m).uid];
+    const atual = secaoDe(m);
+    return aplicada && mesmaSecao((o && aplicada.porAndar?.[o.andar]) ?? aplicada.depois, atual) ? aplicada.antes : atual;
+  };
+  const areaEmPlanta = (a: SecaoDaPeca) => a.larguraMm * a.profundidadeMm;
   for (const s of chefes) {
-    const atual = secaoDe(s);
-    const aplicada = guardado.aplicadas[s.uid];
-    const propria = aplicada && mesmaSecao(aplicada.depois, atual) ? aplicada.antes : atual;
-    partida.set(s.id, travada(s) ? atual : limites.permitirReduzir ? menorPossivel(s, propria) : propria);
+    // Trecho que mudou de tamanho desde o último Aplicar pode juntar andares de seção diferente: vale a maior.
+    const sec = travada(s) ? secaoDe(s) : membros.get(s.id)!.map(propria).reduce((a, b) => (areaEmPlanta(b) > areaEmPlanta(a) ? b : a));
+    partida.set(s.id, !travada(s) && limites.permitirReduzir ? menorPossivel(s, sec) : sec);
   }
 
   // ─── Pontas de viga que encostam em pilar ─────────────────────────────────
   //
   // O desenho para a viga na face do pilar. Quando ele muda de tamanho ou de lugar, a ponta acompanha a face.
   const pilares = todas.filter((s) => s.kind === 'PILAR');
-  const vinculos: { viga: Structural; ponta: 0 | 1; pilar: Structural; u: P2; L: number }[] = [];
-  /** Até onde o contorno vai a partir de `p`, na direção `u`. `null` = a reta não passa por ele. */
-  const saidaDoContorno = (anel: Point[], p: Point, u: P2): number | null => {
-    let maior: number | null = null;
-    for (let i = 0; i < anel.length; i++) {
-      const a = anel[i];
-      const b = anel[(i + 1) % anel.length];
-      const da = (a.y - p.y) * u.x - (a.x - p.x) * u.y;
-      const db = (b.y - p.y) * u.x - (b.x - p.x) * u.y;
-      if (da * db > 0 || da === db) continue;
-      const k = da / (da - db);
-      const t = (a.x + k * (b.x - a.x) - p.x) * u.x + (a.y + k * (b.y - a.y) - p.y) * u.y;
-      maior = Math.max(maior ?? -Infinity, t);
-    }
-    return maior;
-  };
+  const vinculos: { viga: Structural; i: 0 | 1; pilar: Structural; ponta: PontaNaFace }[] = [];
   for (const viga of todas.filter(ehViga)) {
-    for (const ponta of [0, 1] as const) {
-      const p = viga.pontos[ponta];
-      const q = viga.pontos[1 - ponta];
-      const L = Math.hypot(q.x - p.x, q.y - p.y);
-      if (L < 1) continue;
-      const u = { x: (q.x - p.x) / L, y: (q.y - p.y) / L };
+    for (const i of [0, 1] as const) {
       for (const pilar of pilares) {
         if (topoDe(pilar) < baseDe(viga) - 100 || baseDe(pilar) > topoDe(viga) + 100) continue;
-        if (Math.hypot(pilar.pontos[0].x - p.x, pilar.pontos[0].y - p.y) > Math.hypot(pilar.larguraMm, pilar.profundidadeMm) / 2 + 60) continue;
-        // Só a ponta que está NA face; a viga que atravessa o pilar fica como está.
-        const face = saidaDoContorno(contornoEmPlanta(pilar), p, u);
-        if (face !== null && Math.abs(face) <= 60) vinculos.push({ viga, ponta, pilar, u, L });
+        const ponta = pontaNaFaceDoPilar(viga, i, pilar);
+        if (ponta) vinculos.push({ viga, i, pilar, ponta });
       }
     }
   }
@@ -618,21 +644,19 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     const nova = new Map<ObjectId, Structural>();
     for (const s of chefes) {
       const sec = secoes.get(s.id)!;
-      if (!mesmaSecao(sec, secaoDe(s))) for (const m of membros.get(s.id)!) nova.set(m.id, comSecao(m, sec));
+      if (!travada(s)) for (const m of membros.get(s.id)!) if (!mesmaSecao(sec, secaoDe(m))) nova.set(m.id, comSecao(m, sec));
     }
     const recuos = new Map<string, number>();
     const pontos = new Map<ObjectId, Point[]>();
-    for (const { viga, ponta, pilar, u, L } of vinculos) {
+    for (const { viga, i, pilar, ponta } of vinculos) {
       const novo = nova.get(pilar.id);
-      if (!novo) continue;
-      const p = viga.pontos[ponta];
-      const t = saidaDoContorno(contornoEmPlanta(novo), p, u);
-      if (t === null || L - t < 100) continue;
-      const k = `${viga.id}:${ponta}`;
+      const t = novo ? recuoAteAFace(ponta, novo) : null;
+      if (t === null) continue;
+      const k = `${viga.id}:${i}`;
       const recuo = Math.max(recuos.get(k) ?? -Infinity, t);
       recuos.set(k, recuo);
       const lista = pontos.get(viga.id) ?? viga.pontos.map((x) => ({ ...x }));
-      lista[ponta] = { x: Math.round(p.x + u.x * recuo), y: Math.round(p.y + u.y * recuo) };
+      lista[i] = pontaRecuada(ponta, recuo);
       pontos.set(viga.id, lista);
     }
     return {
@@ -897,15 +921,41 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     const [antes, depois] = [Math.min(s.larguraMm, s.profundidadeMm), Math.min(sec.larguraMm, sec.profundidadeMm)];
     return depois > antes && model.walls.some((w) => w.levelId === s.levelId && depois > w.thicknessMm + 5 && antes <= w.thicknessMm + 5 && aoSegmento(w, s.pontos[0]).d < w.thicknessMm / 2);
   };
-  const pecas = chefes.map((s): PecaPreDimensionada => {
-    const atual = secaoDe(s);
-    const proposta = secoes.get(s.id)!;
-    const muda = !mesmaSecao(atual, proposta);
-    if (!travada(s) && !mesmaSecao(partida.get(s.id)!, proposta)) aplicadas[s.uid] = { antes: partida.get(s.id)!, depois: proposta };
-    if (muda) {
-      const { centro, ...medidas } = proposta;
-      mudancas.set(s.id, { structuralId: s.id, ...medidas, ...(centro ? { pontos: [centro] } : {}) });
+  /** A seção final de cada peça do desenho. */
+  const final = (m: Structural): SecaoDaPeca => {
+    const chefe = porId.get(chefeDe.get(m.id)!)!;
+    return travada(chefe) ? secaoDe(m) : secoes.get(chefe.id)!;
+  };
+  const copias = new Map<ObjectId, Structural[]>();
+  for (const m of todas) {
+    const o = origem.get(m.id);
+    if (o) copias.set(o.tipo.id, [...(copias.get(o.tipo.id) ?? []), m]);
+  }
+  // Um comando por peça própria; as cópias seguem o tipo, e o pilar leva junto a seção dos andares que saem diferentes.
+  for (const s of todas) {
+    if (!membros.has(chefeDe.get(s.id) ?? '') || origem.has(s.id)) continue;
+    const nova = final(s);
+    const andares = s.kind === 'PILAR' ? (copias.get(s.id) ?? []).filter((m) => !mesmaSecao(final(m), nova)) : [];
+    const antes = propria(s);
+    const chefesDaPeca = new Set([s, ...(copias.get(s.id) ?? [])].map((m) => porId.get(chefeDe.get(m.id)!)!));
+    if ([...chefesDaPeca].some((c) => !travada(c)) && (andares.length || !mesmaSecao(antes, nova))) {
+      aplicadas[s.uid] = { antes, depois: nova, ...(andares.length ? { porAndar: Object.fromEntries(andares.map((m) => [origem.get(m.id)!.andar, final(m)])) } : {}) };
     }
+    const porAndar = andares.map((m): SecaoNoAndar => {
+      const f = final(m);
+      return { levelId: origem.get(m.id)!.levelId, larguraMm: f.larguraMm, profundidadeMm: f.profundidadeMm, dx: f.centro!.x - nova.centro!.x, dy: f.centro!.y - nova.centro!.y };
+    });
+    const chave = (a: readonly SecaoNoAndar[]) => a.map((x) => [x.levelId, x.larguraMm, x.profundidadeMm, x.dx, x.dy].join()).sort().join(';');
+    if (mesmaSecao(secaoDe(s), nova) && chave(porAndar) === chave(s.porAndar ?? [])) continue;
+    const { centro, ...medidas } = nova;
+    mudancas.set(s.id, { structuralId: s.id, ...medidas, ...(centro ? { pontos: [centro] } : {}), ...(porAndar.length || s.porAndar ? { porAndar } : {}) });
+  }
+  const pecas = chefes.map((s): PecaPreDimensionada => {
+    const grupo = membros.get(s.id)!;
+    const proposta = secoes.get(s.id)!;
+    const diferente = travada(s) ? undefined : grupo.find((m) => !mesmaSecao(secaoDe(m), proposta));
+    const muda = !!diferente;
+    const atual = secaoDe(diferente ?? s);
     const v = vereditos.get(s.id) ?? PASSA;
     const avisos = [
       s.kind === 'VIGA' && proposta.baseMm < atual.baseMm && desceSobreVao(s, proposta.baseMm) ? 'Desce sobre porta ou janela.' : '',
@@ -913,7 +963,7 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
       doDesenho.get(s.id) ?? '',
     ].filter(Boolean);
     return {
-      id: s.id, uid: s.uid, levelId: s.levelId, kind: s.kind, rotulo: s.rotulo ?? null, andares: membros.get(s.id)!.length, carga: cargas.get(s.id) ?? 0,
+      id: s.id, uid: s.uid, levelId: s.levelId, kind: s.kind, rotulo: s.rotulo ?? null, ids: grupo.map((m) => m.id), carga: cargas.get(s.id) ?? 0,
       atual, proposta, muda, travada: travada(s),
       situacao: !v.passa ? 'REPROVADA' : avisos.length ? 'ATENCAO' : 'PASSA',
       motivo: !v.passa ? `${v.motivo[0].toUpperCase()}${v.motivo.slice(1)}.` : avisos.join(' '),

@@ -59,6 +59,7 @@ export {
   pavimentosDaEscada,
   pisosAcabadosDaEscada,
   problemaDoEixoDaEscada,
+  eixoPeloContornoDeFora,
   vaosEntreLancesParalelos,
 } from './escada';
 export type { DegrauDaEscada, FatiaDaEscada, FuroDaEscada, LanceDaEscada, MedidaEscada, PatamarDaEscada } from './escada';

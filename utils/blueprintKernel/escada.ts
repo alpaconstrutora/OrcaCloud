@@ -258,12 +258,64 @@ export function problemaDoEixoDaEscada(pontos: readonly Point[], tipo: Escada['t
   if (tipo !== 'ESCADA' || pontos.length < 2) return null;
   const [p0, pn] = [pontos[0], pontos[pontos.length - 1]];
   if (pontos.length > 2 && Math.hypot(pn.x - p0.x, pn.y - p0.y) < 1) {
-    return 'A escada é o eixo do lance (o meio da largura), não o contorno: o eixo não pode voltar ao primeiro ponto. Para encaixar a escada numa caixa, use Gerar escada.';
+    return 'Desenhe só os lados por onde a escada passa (reta, L ou U), sem voltar ao primeiro ponto. Para encaixar a escada numa caixa, use Gerar escada.';
   }
   if (pontos.length > 4) {
-    return `A escada é reta, em L ou em U: o eixo tem até 4 pontos (recebeu ${pontos.length}). Para encaixar a escada numa caixa, use Gerar escada.`;
+    return `A escada é reta, em L ou em U: até 4 pontos (recebeu ${pontos.length}). Para encaixar a escada numa caixa, use Gerar escada.`;
   }
   return null;
+}
+
+/**
+ * A LINHA DESENHADA EM L E EM U É O CONTORNO DE FORA (18/12/2026, o print da escada do Garden: tratada como eixo, a linha
+ * rente às paredes punha a escada 60 cm para fora de cada lado e deixava 1,20 m vazio no meio do U). O eixo anda meia
+ * largura para o lado das dobras — o lado de dentro —, e cada vértice vai à interseção dos lados deslocados. A reta não
+ * tem lado de dentro: a linha continua sendo o eixo. Recusa (com o motivo) o Z, que dobra para os dois lados, e o
+ * contorno estreito demais: no U, os lados paralelos precisam de duas larguras entre si (as pernas encostadas, vão 0).
+ */
+export function eixoPeloContornoDeFora(pontos: readonly Point[], larguraMm: number): { pontos: Point[] } | { motivo: string } {
+  if (pontos.length < 3) return { pontos: pontos.map((p) => ({ ...p })) };
+  const dirs = pontos.slice(1).map((b, i) => {
+    const a = pontos[i];
+    const c = Math.hypot(b.x - a.x, b.y - a.y);
+    return { x: (b.x - a.x) / c, y: (b.y - a.y) / c, c };
+  });
+  if (dirs.some((d) => !(d.c > 0))) return { motivo: 'A escada tem dois pontos no mesmo lugar.' };
+  const giros = dirs.slice(1).map((d, i) => Math.sign(dirs[i].x * d.y - dirs[i].y * d.x)).filter((g) => g !== 0);
+  if (giros.length === 0) return { pontos: pontos.map((p) => ({ ...p })) };
+  if (giros.some((g) => g !== giros[0])) {
+    return { motivo: 'A escada dobra para os dois lados (Z): não há lado de dentro para a largura. Desenhe reta, L ou U.' };
+  }
+  const h = larguraMm / 2;
+  // A normal para DENTRO: à esquerda quando as dobras giram à esquerda.
+  const dentro = dirs.map((d) => (giros[0] > 0 ? { x: -d.y, y: d.x } : { x: d.y, y: -d.x }));
+  const linha = (i: number) => ({ p: { x: pontos[i].x + dentro[i].x * h, y: pontos[i].y + dentro[i].y * h }, d: dirs[i] });
+  const saida: { x: number; y: number }[] = [linha(0).p];
+  for (let k = 1; k + 1 < pontos.length; k++) {
+    const a = linha(k - 1);
+    const b = linha(k);
+    const det = a.d.x * b.d.y - a.d.y * b.d.x;
+    if (Math.abs(det) < 1e-9) {
+      saida.push({ x: pontos[k].x + dentro[k].x * h, y: pontos[k].y + dentro[k].y * h });
+      continue;
+    }
+    const t = ((b.p.x - a.p.x) * b.d.y - (b.p.y - a.p.y) * b.d.x) / det;
+    saida.push({ x: a.p.x + a.d.x * t, y: a.p.y + a.d.y * t });
+  }
+  const n = pontos.length - 1;
+  saida.push({ x: pontos[n].x + dentro[n - 1].x * h, y: pontos[n].y + dentro[n - 1].y * h });
+  const eixo = saida.map((p) => point(Math.round(p.x), Math.round(p.y)));
+  // Cada lado tem de continuar no mesmo sentido; e, entre duas dobras do mesmo lado (o U), caber uma largura.
+  const metros = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
+  for (let i = 0; i < n; i++) {
+    const v = { x: eixo[i + 1].x - eixo[i].x, y: eixo[i + 1].y - eixo[i].y };
+    const ao = v.x * dirs[i].x + v.y * dirs[i].y;
+    const meio = i > 0 && i < n - 1;
+    if (ao <= 0 || (meio && ao < larguraMm - 1)) {
+      return { motivo: `O lado de ${metros(dirs[i].c)} m não comporta a escada de ${metros(larguraMm)} m de largura: ${meio ? `no U, precisa de ${metros(2 * larguraMm)} m (as duas pernas)` : 'diminua a largura ou aumente o lado'}.` };
+    }
+  }
+  return { pontos: eixo };
 }
 
 /**

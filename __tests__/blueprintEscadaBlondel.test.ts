@@ -26,6 +26,7 @@ import {
   parseCanonicalPayload,
   payloadDoHash,
   point,
+  eixoPeloContornoDeFora,
   problemaDoEixoDaEscada,
   vaosEntreLancesParalelos,
   type BlueprintModel,
@@ -192,11 +193,52 @@ describe('o alvo de Blondel pelas regras do lugar', () => {
 describe('o eixo que a ferramenta aceita', () => {
   it('recusa o eixo que volta ao primeiro ponto e o de mais de 4 pontos; aceita reta, L, U e a rampa livre', () => {
     const caixa = [point(0, 0), point(0, 3688), point(2400, 3688), point(2400, 0), point(0, 0)];
-    expect(problemaDoEixoDaEscada(caixa)).toMatch(/não pode voltar ao primeiro ponto/);
+    expect(problemaDoEixoDaEscada(caixa)).toMatch(/sem voltar ao primeiro ponto/);
     expect(problemaDoEixoDaEscada([...U, point(5000, 0)])).toMatch(/até 4 pontos \(recebeu 5\)/);
     expect(problemaDoEixoDaEscada(U)).toBeNull();
     expect(problemaDoEixoDaEscada([point(0, 0), point(3000, 0)])).toBeNull();
     expect(problemaDoEixoDaEscada(caixa, 'RAMPA')).toBeNull();
+  });
+});
+
+describe('a linha desenhada em L e em U é o CONTORNO DE FORA (o eixo fica meia largura para dentro)', () => {
+  // O print de 18/12: com a linha rente às paredes tratada como eixo, a escada saía 60 cm para fora de cada lado e
+  // sobrava 1,20 m vazio no meio do U. A linha é o lado de fora; o eixo anda meia largura para o lado das dobras.
+  it('o U do Garden (2,40 × 3,688) vira as duas pernas de 1,20 encostadas, com a volta no alto', () => {
+    expect(eixoPeloContornoDeFora(U, 1200)).toEqual({ pontos: [point(600, 0), point(600, 3088), point(1800, 3088), point(1800, 0)] });
+    // O mesmo U desenhado no outro sentido (dobras para a esquerda): o lado de dentro troca, o resultado não.
+    expect(eixoPeloContornoDeFora([...U].reverse(), 1200)).toEqual({ pontos: [point(1800, 0), point(1800, 3088), point(600, 3088), point(600, 0)] });
+  });
+
+  it('o L: os dois lados entram meia largura', () => {
+    expect(eixoPeloContornoDeFora([point(0, 0), point(4000, 0), point(4000, 3000)], 1200)).toEqual({ pontos: [point(0, 600), point(3400, 600), point(3400, 3000)] });
+  });
+
+  it('a reta continua sendo o eixo (não há lado de dentro)', () => {
+    expect(eixoPeloContornoDeFora([point(0, 0), point(5000, 0)], 1200)).toEqual({ pontos: [point(0, 0), point(5000, 0)] });
+  });
+
+  it('U estreito demais para duas pernas, e o Z (sem lado de dentro): recusa dizendo o motivo', () => {
+    const estreito = eixoPeloContornoDeFora([point(0, 0), point(0, 3000), point(2000, 3000), point(2000, 0)], 1200);
+    expect('motivo' in estreito && estreito.motivo).toMatch(/2,00 m.*2,40 m/);
+    const z = eixoPeloContornoDeFora([point(0, 0), point(3000, 0), point(3000, 3000), point(6000, 3000)], 1200);
+    expect('motivo' in z && z.motivo).toMatch(/lado de dentro/);
+  });
+
+  it('o U do Garden pelo contorno: 9 + 8 espelhos, a volta inteira como patamar, tudo dentro da caixa', () => {
+    const r = eixoPeloContornoDeFora(U, 1200);
+    if (!('pontos' in r)) throw new Error(r.motivo);
+    const m = escada(r.pontos, { comPatamares: true, alvoBlondelMm: 637 });
+    const med = medirEscada(m, m.stairs[0]);
+    expect(med.lances.map((l) => l.degraus)).toEqual([9, 8]);
+    expect(med.patamares).toHaveLength(1);
+    for (const p of med.contorno) {
+      expect(p.x).toBeGreaterThanOrEqual(-0.5);
+      expect(p.x).toBeLessThanOrEqual(2400.5);
+      expect(p.y).toBeGreaterThanOrEqual(-0.5);
+      expect(p.y).toBeLessThanOrEqual(3688.5);
+    }
+    expect(vaosEntreLancesParalelos(m.stairs[0])).toEqual([0]);
   });
 });
 

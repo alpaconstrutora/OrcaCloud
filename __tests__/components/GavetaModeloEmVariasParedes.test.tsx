@@ -80,6 +80,7 @@ describe('GavetaModeloEmVariasParedes', () => {
     expect(screen.getByRole('button', { name: 'Aplicar a 5 paredes' })).toBeEnabled();
     await user.selectOptions(screen.getByLabelText('Espessura atual'), '150');
     expect(screen.getByRole('button', { name: 'Aplicar a 1 parede' })).toBeEnabled();
+    expect(screen.getByText('1 muda de espessura, para 190 mm.')).toBeInTheDocument();
     expect(destacadas(onDestacar)!.size).toBe(1);
   });
 

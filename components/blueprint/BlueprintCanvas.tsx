@@ -10606,10 +10606,18 @@ export default function BlueprintCanvas({
       }
       ctx.restore();
     }
+    // Como o traço antigo, que andava pelas paredes À VISTA: sem parede à vista (fase/etapa escondendo), não desenha;
+    // com a arquitetura atenuada (isolar outra disciplina), sai em meio-tom.
+    if (contornoAVista && paredesDoNivel.length > 0) {
+      meioTom(paredesDoNivel.some((w) => atenuados.has(w.id)));
+      desenharContornoDasUnidades(ctx, contornoAVista, paraTela);
+      meioTom(false);
+    }
+    // Por último: o contorno das unidades corre na mesma linha da fachada e cobriria o destaque.
     if (paredesDestacadas?.size) {
       ctx.save();
-      ctx.fillStyle = 'rgba(245,158,11,0.45)';
-      ctx.strokeStyle = '#b45309';
+      ctx.fillStyle = 'rgba(37,99,235,0.6)';
+      ctx.strokeStyle = '#1d4ed8';
       ctx.lineWidth = 1.5;
       for (const w of paredesDoNivel) {
         if (!paredesDestacadas.has(w.id)) continue;
@@ -10622,13 +10630,6 @@ export default function BlueprintCanvas({
         ctx.stroke();
       }
       ctx.restore();
-    }
-    // Como o traço antigo, que andava pelas paredes À VISTA: sem parede à vista (fase/etapa escondendo), não desenha;
-    // com a arquitetura atenuada (isolar outra disciplina), sai em meio-tom.
-    if (contornoAVista && paredesDoNivel.length > 0) {
-      meioTom(paredesDoNivel.some((w) => atenuados.has(w.id)));
-      desenharContornoDasUnidades(ctx, contornoAVista, paraTela);
-      meioTom(false);
     }
   }, [
     atenuados,

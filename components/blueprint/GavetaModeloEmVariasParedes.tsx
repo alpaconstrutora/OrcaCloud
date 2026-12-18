@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Layers } from 'lucide-react';
 import type { TipoDeElemento } from '../../services/blueprintElementTypeService';
-import { wallLength, type BlueprintModel, type Wall } from '../../utils/blueprintKernel';
+import { somaDasCamadas, wallLength, type BlueprintModel, type Wall } from '../../utils/blueprintKernel';
 import { camadasDoModelo } from '../../utils/blueprintModelosDeComposicao';
 import {
   lerParedes,
@@ -85,8 +85,11 @@ export default function GavetaModeloEmVariasParedes({ model, parede, levelId, mo
   const alvo = useMemo(() => dosTipos.filter((w) => !espessuraValida || String(w.thicknessMm) === espessuraValida), [dosTipos, espessuraValida]);
 
   const modelo = modelos.find((t) => t.nome === nome);
-  const partes = useMemo(() => separarPeloModelo(alvo, nome, modelo ? camadasDoModelo(modelo.propriedades) : []), [alvo, nome, modelo]);
+  const camadas = useMemo(() => (modelo ? camadasDoModelo(modelo.propriedades) : []), [modelo]);
+  const partes = useMemo(() => separarPeloModelo(alvo, nome, camadas), [alvo, nome, camadas]);
   const aMudar = partes.livres.length + partes.comOutra.length;
+  const espessuraNova = somaDasCamadas(camadas);
+  const mudamDeEspessura = [...partes.livres, ...partes.comOutra].filter((w) => w.thicknessMm !== espessuraNova).length;
 
   useEffect(() => {
     onDestacar(new Set(alvo.map((w) => w.id)));
@@ -136,7 +139,7 @@ export default function GavetaModeloEmVariasParedes({ model, parede, levelId, mo
         </SheetTitle>
         <SheetDescription>As paredes escolhidas ficam destacadas na planta.</SheetDescription>
       </SheetHeader>
-      <SheetPanel>
+      <SheetPanel className="p-6">
         <div className="space-y-4" data-testid="modelo-varias-paredes">
           <label className="block text-xs font-medium text-slate-600">
             Modelo
@@ -222,6 +225,11 @@ export default function GavetaModeloEmVariasParedes({ model, parede, levelId, mo
               {paredesTexto(alvo.length)} · {metros.toFixed(2).replace('.', ',')} m
             </p>
             {alvo.length > nesteAndar && <p>{nesteAndar ? `${nesteAndar} neste pavimento, as outras em outros.` : 'Nenhuma no pavimento aberto.'}</p>}
+            {modelo && mudamDeEspessura > 0 && (
+              <p>
+                {mudamDeEspessura} {mudamDeEspessura === 1 ? 'muda' : 'mudam'} de espessura, para {espessuraNova} mm.
+              </p>
+            )}
             {modelo && partes.comOutra.length > 0 && <p>{partes.comOutra.length} já com outra composição: o app pergunta antes de trocar.</p>}
             {modelo && partes.prontas.length > 0 && <p>{partes.prontas.length} já com este modelo: não mudam.</p>}
           </div>

@@ -339,6 +339,16 @@ export function configuracaoPadrao(kind: Opening['kind']): ConfiguracaoDaEsquadr
 }
 
 /**
+ * A esquadria como o 3D a monta (18/12/2026): janela e porta de abrir SEM folhas declaradas ganham o padrão de
+ * `configuracaoPadrao` — antes ficava só o furo, e a janela nasce sem folhas. É só desenho: nada se grava, e planta,
+ * fachada e quantitativo seguem lendo a abertura. Porta de correr sem folhas é o modelo de deslizar ou o embutido: segue igual.
+ */
+export function comFolhasParaO3d<T extends AberturaComFolhas>(o: T): T {
+  if (o.configuracao || (o.kind !== 'window' && o.kind !== 'door')) return o;
+  return { ...o, configuracao: configuracaoPadrao(o.kind)! };
+}
+
+/**
  * Com que campos cada MODELO de porta de correr nasce (0.110.0) — a barra ao inserir e a importação do
  * DXF. De correr: `folhas` folhas de correr no vão (2, ou 3 e 4 desde 05/12/2026 — cada uma no seu
  * trilho, ver `trilhosDaPortaDeCorrer`); de deslizar: por fora, sem folhas; embutida: no bolso.

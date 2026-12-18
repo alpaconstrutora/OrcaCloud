@@ -2261,6 +2261,15 @@ export interface Escada {
   comPatamares?: true;
   /** Comprimento do patamar no VÉRTICE ALINHADO (mm inteiro > 0), só com `comPatamares`. Ausente = a largura. */
   patamarMm?: number;
+  /**
+   * PISO PELA FÓRMULA DE BLONDEL (0.135.0, pedido de 18/12/2026: "os degraus não seguem a fórmula de Blondel"): o
+   * `2 × espelho + piso` que se QUER, em mm inteiro (como `alvoEspelhoMm`). Com ele, o piso de cada lance é
+   * `alvoBlondelMm − 2 × espelho` — não o eixo dividido pelas pisadas —, os degraus encostam no patamar e a sobra do eixo
+   * fica livre: antes do 1º degrau (partida) e depois do último (chegada, plano na cota de cima). Eixo curto demais para
+   * esse piso: a conta de sempre (o eixo dividido), e a regra de Blondel acusa. Ausente = a conta de sempre. Quem
+   * preenche é a ferramenta Escada, pelo centro da faixa que as regras do lugar aceitam.
+   */
+  alvoBlondelMm?: number;
 }
 
 /**
@@ -7481,6 +7490,8 @@ export function assertModelInvariants(model: BlueprintModel): void {
     // Patamar real (0.128.0): a marca só `true`; o comprimento, mm inteiro positivo.
     if (e.comPatamares !== undefined && e.comPatamares !== true) throw new KernelError('BAD_STAIR', `Escada ${e.id}: comPatamares só pode ser true`);
     if (e.patamarMm !== undefined && !(Number.isInteger(e.patamarMm) && e.patamarMm > 0)) throw new KernelError('BAD_STAIR', `Escada ${e.id}: o patamar tem de ser mm inteiro positivo`);
+    // Blondel (0.135.0): mm inteiro numa faixa que só pega digitação errada (cm no lugar de mm), não a norma.
+    if (e.alvoBlondelMm !== undefined && !(Number.isInteger(e.alvoBlondelMm) && e.alvoBlondelMm >= 500 && e.alvoBlondelMm <= 800)) throw new KernelError('BAD_STAIR', `Escada ${e.id}: o alvo de Blondel tem de ser mm inteiro entre 500 e 800`);
     assertMateriaisNaFormaNormal(e.materiais, PARTES_DA_ESCADA, `Escada ${e.id}`, 'BAD_STAIR');
   }
   // Escada de acesso (0.103.0): cota inteira, diferente do piso, e sem chegada declarada.

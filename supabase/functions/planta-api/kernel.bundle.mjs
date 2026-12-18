@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.135.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.136.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -1732,15 +1732,19 @@ function trechosDePatamar(escada) {
     const d2 = { x: (pts[k + 1].x - pts[k].x) / c2, y: (pts[k + 1].y - pts[k].y) / c2 };
     const alinhado = Math.abs(d1.x * d2.y - d1.y * d2.x) < 0.05 && d1.x * d2.x + d1.y * d2.y > 0;
     const meio = (alinhado ? escada.patamarMm ?? escada.larguraMm : escada.larguraMm) / 2;
-    brutos.push({ inicioMm: Math.max(0, u - meio), fimMm: Math.min(total, u + meio) });
+    const giro = alinhado ? 0 : Math.sign(d1.x * d2.y - d1.y * d2.x);
+    brutos.push({ inicioMm: Math.max(0, u - meio), fimMm: Math.min(total, u + meio), giro });
   }
   const juntos = [];
   for (const t of brutos) {
     const ultimo = juntos[juntos.length - 1];
-    if (ultimo && t.inicioMm - ultimo.fimMm < escada.larguraMm / 2) ultimo.fimMm = Math.max(ultimo.fimMm, t.fimMm);
-    else juntos.push({ ...t });
+    const voltaDoU = escada.tipo === "ESCADA" && !!ultimo && t.giro !== 0 && ultimo.giro === t.giro;
+    if (ultimo && (voltaDoU || t.inicioMm - ultimo.fimMm < escada.larguraMm / 2)) {
+      ultimo.fimMm = Math.max(ultimo.fimMm, t.fimMm);
+      ultimo.giro = t.giro;
+    } else juntos.push({ ...t });
   }
-  return juntos;
+  return juntos.map(({ inicioMm, fimMm }) => ({ inicioMm, fimMm }));
 }
 function repartirEspelhos(comprimentos, n4) {
   if (comprimentos.length === 1) return [n4];
@@ -1764,6 +1768,31 @@ function repartirEspelhos(comprimentos, n4) {
     }
   }
   return k;
+}
+function pelaFormulaDeBlondel(escada, limites, degraus, espelhoMm) {
+  if (escada.alvoBlondelMm === void 0) return null;
+  const P = escada.alvoBlondelMm - 2 * espelhoMm;
+  if (!(P > 0)) return null;
+  const comprimentos = limites.map((l) => l.fimMm - l.inicioMm);
+  const capacidades = comprimentos.map((L) => Math.floor(L / P + 1e-6) + 1);
+  if (capacidades.reduce((t, c) => t + c, 0) < degraus) return null;
+  const k = repartirEspelhos(comprimentos, degraus).map((x, i) => Math.min(x, capacidades[i]));
+  for (let falta = degraus - k.reduce((t, x) => t + x, 0); falta > 0; falta--) {
+    let melhor = -1;
+    k.forEach((x, i) => {
+      if (x < capacidades[i] && (melhor < 0 || capacidades[i] - x > capacidades[melhor] - k[melhor])) melhor = i;
+    });
+    k[melhor]++;
+  }
+  const ultimo = limites.length - 1;
+  const lances = limites.map((l, i) => {
+    const ocupa = Math.max(0, k[i] - 1) * P;
+    if (limites.length === 1 || i === ultimo) return { inicioMm: l.inicioMm, fimMm: l.inicioMm + ocupa };
+    if (i === 0) return { inicioMm: l.fimMm - ocupa, fimMm: l.fimMm };
+    const folga = (l.fimMm - l.inicioMm - ocupa) / 2;
+    return { inicioMm: l.inicioMm + folga, fimMm: l.inicioMm + folga + ocupa };
+  });
+  return { pisoMm: P, contagens: k, lances };
 }
 function fechoHorario(pontos) {
   const ps = [...new Map(pontos.map((p) => [`${p.x},${p.y}`, p])).values()].sort((a, b) => a.x - b.x || a.y - b.y);
@@ -1847,8 +1876,9 @@ function medirEscada(model, escada) {
   }
   const degraus = Math.max(2, Math.round(desnivelMm / escada.alvoEspelhoMm) || 2);
   const espelhoMm = desnivelMm / degraus;
-  const contagens = repartirEspelhos(limites.map((l) => l.fimMm - l.inicioMm), degraus);
-  const lances = limites.map((l, i) => ({
+  const porBlondel = pelaFormulaDeBlondel(escada, limites, degraus, espelhoMm);
+  const contagens = porBlondel?.contagens ?? repartirEspelhos(limites.map((l) => l.fimMm - l.inicioMm), degraus);
+  const lances = porBlondel ? porBlondel.lances.map((l, i) => ({ ...l, degraus: contagens[i], pisoMm: contagens[i] > 1 ? porBlondel.pisoMm : 0, alturaMm: contagens[i] * espelhoMm })) : limites.map((l, i) => ({
     ...l,
     degraus: contagens[i],
     pisoMm: contagens[i] > 1 ? (l.fimMm - l.inicioMm) / (contagens[i] - 1) : 0,
@@ -1857,10 +1887,11 @@ function medirEscada(model, escada) {
   let acumulado = 0;
   const patamares = trechos.map((t, i) => {
     acumulado += contagens[i];
-    return { ...t, cotaMm: acumulado * espelhoMm };
+    const entre = porBlondel ? { inicioMm: lances[i].fimMm, fimMm: lances[i + 1].inicioMm } : t;
+    return { ...entre, cotaMm: acumulado * espelhoMm };
   });
   const somaDosLances = lances.reduce((t, l) => t + (l.fimMm - l.inicioMm), 0);
-  const pisoMm = degraus > lances.length ? somaDosLances / (degraus - lances.length) : 0;
+  const pisoMm = porBlondel ? porBlondel.pisoMm : degraus > lances.length ? somaDosLances / (degraus - lances.length) : 0;
   const blondelMm = 2 * espelhoMm + pisoMm;
   return {
     desnivelMm,
@@ -1977,6 +2008,11 @@ function fatiasDaEscada(model, escada) {
       cantos: [de.a, ate.a, ate.b, de.b],
       cotasMm: [de.cotaMm, de.cotaMm, de.cotaMm, de.cotaMm]
     });
+  }
+  const ultimo = degraus[degraus.length - 1];
+  if (ultimo && m.comprimentoMm - ultimo.uMm > 1) {
+    const cantos = fechoHorario(bordasEntre(escada, ultimo.uMm, m.comprimentoMm));
+    saida.push({ indice: saida.length, cantos, cotasMm: cantos.map(() => ultimo.cotaMm) });
   }
   return saida;
 }
@@ -3589,6 +3625,8 @@ function projetar(model) {
       // PATAMAR REAL (0.128.0): só quando marcados.
       comPatamares: e.comPatamares ? true : void 0,
       patamarMm: e.patamarMm,
+      // PISO POR BLONDEL (0.135.0): só quando há (ausente não muda o hash de antes).
+      alvoBlondelMm: e.alvoBlondelMm,
       // MODELO (0.120.0): só quando há.
       modelo: e.modelo,
       // MATERIAL POR PARTE (0.121.0): só quando há.
@@ -4565,6 +4603,7 @@ function modelFromCanonicalPayload(payload) {
       ...e.veicular === true && e.tipo === "RAMPA" ? { veicular: true } : {},
       ...e.comPatamares === true ? { comPatamares: true } : {},
       ...typeof e.patamarMm === "number" ? { patamarMm: e.patamarMm } : {},
+      ...typeof e.alvoBlondelMm === "number" ? { alvoBlondelMm: e.alvoBlondelMm } : {},
       ...e.modelo ? { modelo: e.modelo } : {},
       // ⚠️ Relido do JSONB, as chaves vêm na ordem do Postgres (comprimento, bytes): volta à ordem das partes.
       ...comMateriaisRelidos(e.materiais, PARTES_DA_ESCADA, "a escada", "BAD_STAIR")

@@ -1,6 +1,6 @@
 {
   "12000,30000,3,1,2,2,R1-N,1": {
-    "resultado": "767f06dc69d4fd933ee247af9c5c0e2a57e393a6edbec37d90bbb7c664051dde",
+    "resultado": "589c0b4a01318af0d1b15fa31507d533b5a1cd62e4f2361d24fe4804631eeb40",
     "criados": "50450ccc30e5afd6e7725a5c082daca30b6d96a0c3fc78ea6f610021f9c55349",
     "pendencias": "2f9b6d7d85f95d128ae578d59b8ad93751c1f0fed3bb75d4671e34895ba1ca13",
     "etapas": "9461a97bf94fd68505e4a2d9c73b218834a0c0f04490ad721680ae158ae4aece",
@@ -9,7 +9,7 @@
     "nPendencias": 35
   },
   "15000,25000,3,1,2,2,R1-N,1": {
-    "resultado": "7406772a10d1e67a80e094b2a03779e06ac7dc45a7e09f35aa1f60d68bda7892",
+    "resultado": "f6242d4b4761d984a577f9835df8642a86e9c92c8f4e353c2be5b96214ab9384",
     "criados": "a75470cb7d2ee58e10833c4b753c5667a04c8d8e380fb9901b284b54f95fcb6d",
     "pendencias": "105002c4d1fe801aa8bd823a744433b04cf01205a149ed2baeaf0c8f6fc1dc17",
     "etapas": "243a2efe1cbf7c389541ec914acbf77b306801ef75ca2f6b5ae4b5de21b8d47b",
@@ -18,7 +18,7 @@
     "nPendencias": 32
   },
   "10000,30000,2,1,2,1,R1-N,1": {
-    "resultado": "448b20e168bb6d2097b642c053c3ce8b954613ca57b1deafed7e9404f03351ed",
+    "resultado": "3c217e536183ffad2f4257b6aeb5c2aa2ac53207dc5f8e4ae0c429743a577fd8",
     "criados": "128ddadf147623ec22b5a1bec190cbb740a640eea5af3738e505ac8de9aa552c",
     "pendencias": "d7fc64c985ac27d2d23d0bae0ae78db29deae3d51d9fc26578cb1f1961f7f061",
     "etapas": "9d2fb53697fb7a7971015b8725cb7699588c1234df284a0959e5deaf3a003687",
@@ -27,7 +27,7 @@
     "nPendencias": 30
   },
   "15000,30000,4,1,3,2,R1-N,1": {
-    "resultado": "f7e5d068daa93ac8412b569fb76b334634d9e52331903ebf912914396e166f85",
+    "resultado": "e8b323d6b062cb5b5833d7cc318c665fee16b8bc4caf0ec22f76fa98fc7d30d6",
     "criados": "30de5a8942cc4102d1f555de44f5a73f0428e7701696e17124c3cad525bd0a26",
     "pendencias": "cb68f72b4c4a6e4a5b0b2b4ca2e7417730235add16b21dd5cb002d1dd7f61b63",
     "etapas": "53516d6cdcc0fdca1404d9931819809505282e4e75eaa4bd492e0c8d5f569478",
@@ -36,7 +36,7 @@
     "nPendencias": 36
   },
   "15000,30000,3,1,2,2,R1-B,1": {
-    "resultado": "458638b94f4dd05d945e98b359259d53af12c9eaf03aa75cf483d0bc58c1ca10",
+    "resultado": "71be18c693ace052873e246fa5710f9beee55aea98d31f0b9d13f7f6d12c2f38",
     "criados": "c5eb66e1823dc5f6f53280298be2329fcfb4758a096720ab716ad6188945e9ee",
     "pendencias": "66874ee930c85fb7e94ab306f53bc61d04acf44b1e0dd9e41e11c710dd89683a",
     "etapas": "7e1b006a6eaf4a3bea3b9ce5a008e7f511ffba6aee18c36ac70439658e880bb3",
@@ -45,7 +45,7 @@
     "nPendencias": 31
   },
   "14000,28000,3,1,2,2,R1-A,1": {
-    "resultado": "4d07ed1689cebf5edc4b5b0b61ff9cf4ed327aa62c5857b874e63f0f3feb83e1",
+    "resultado": "688e2f4f23c398262d615bf26db2d164ffc438e331f91042deadf28a52cc28a7",
     "criados": "8f46240f1ff93ac289029f9ac058c2052d3c8d67f5a480ac30102e9776c36a73",
     "pendencias": "dfefe98dc0b1885240f94d92650902b661194e719e395ea60bb587104cc28f6f",
     "etapas": "fe2da5f6b6c05c959844fc56e7f6c88c575bb9b42ae08a70500b441104c4501d",
@@ -54,7 +54,7 @@
     "nPendencias": 30
   },
   "12000,30000,3,1,2,2,R1-N,2": {
-    "resultado": "d1e3fc3b933d0c1ceb0dae9bd7481fe483238585afecb2ee546f579c9dcb10a3",
+    "resultado": "37f3f8d937fe0156abbe7cbaab99c6f87060adbc944bcc620e74ac8115b6b7ab",
     "criados": "5bfd41b66fd27569a90141a44f424a62f8b94488a42e78ef442e06bd58f78ac4",
     "pendencias": "51b847a128c7076a96c44bec25c6fc521a7408d4688e159e2261eba9bc34c5e9",
     "etapas": "80ea058a1cd7fa3a4e310ee240c698f75e6265f014853161808928d2f3629e56",
@@ -63,7 +63,7 @@
     "nPendencias": 35
   },
   "10000,30000,4,1,3,2,R1-N,1": {
-    "resultado": "26e01adac3e66f126d99db95b5db88b43603f38af5aff521ac4fe781eb09c8cf",
+    "resultado": "8704e7af28e1bfdeab4bf2b311a2346fdfeb28a368b1af1394efbcbaff24c6b9",
     "criados": "99ab47793f84b251cc8a6dd490f364f002166af2d2552ced30fb5e9c99abb49f",
     "pendencias": "0aadcda6ffd09ac1cd5638a462eb9354f30b890e26d65cb8f8d7537b285b8576",
     "etapas": "a6ae84ce2854a11c6d7a5103bd9ca3bb1846fa8a8a3f898faade2703f0427fac",

@@ -152,7 +152,7 @@ import {
   MAX_ENCOSTO_MM,
 } from '../../utils/blueprintGuardaCorpoEncosto';
 import type { TipoDePontoEletrico, AcabamentosDoAmbiente, ObjectId, TipoDeAreaPublica, TipoDeLote, ModeloDeCorrer } from '../../utils/blueprintKernel';
-import { pontoEletricoDoComponente, TIPOS_DE_CONDENSADORA, TIPOS_DE_CLIMATIZACAO, TIPOS_DE_EVAPORADORA, PARAMETRO_COTA_DA_REDE } from '../../utils/blueprintKernel';
+import { eixoPeloContornoDeFora, problemaDoEixoDaEscada, pontoEletricoDoComponente, TIPOS_DE_CONDENSADORA, TIPOS_DE_CLIMATIZACAO, TIPOS_DE_EVAPORADORA, PARAMETRO_COTA_DA_REDE } from '../../utils/blueprintKernel';
 import { TIPOS_DE_AREA_PUBLICA, TIPOS_DE_AREA_DO_LOTEAMENTO, TIPOS_AMBIENTAIS, FICHA_DA_AREA_PUBLICA, TIPOS_DE_LOTE } from '../../utils/blueprintKernel';
 import {
   numerarQuadra,
@@ -235,7 +235,7 @@ import PainelEletrica from './PainelEletrica';
 import PainelAguaSelecionada from './PainelAguaSelecionada';
 import PainelEscadaSelecionada from './PainelEscadaSelecionada';
 import GeradorDeEscada from './GeradorDeEscada';
-import { areaDaCaixa, caixaDoAmbienteNoPonto, type AreaDaEscada } from '../../utils/blueprintGeradorDeEscada';
+import { alvoDeBlondelDaEscada, areaDaCaixa, caixaDoAmbienteNoPonto, type AreaDaEscada } from '../../utils/blueprintGeradorDeEscada';
 import PainelNucleoSelecionado from './PainelNucleoSelecionado';
 import PainelSubRegiaoSelecionada from './PainelSubRegiaoSelecionada';
 import PainelVagaSelecionada from './PainelVagaSelecionada';
@@ -8841,8 +8841,23 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     setAvisoConexaoT(`Escada gerada com ${corrimaos} corrimão${corrimaos === 1 ? '' : 's'}${guardas ? ` e ${guardas} guarda-corpo${guardas === 1 ? '' : 's'} no furo, no pavimento de cima` : ''}. Ctrl+Z desfaz tudo.`);
   }
 
-  function adicionarEscada(pontos: Point[]) {
+  function adicionarEscada(desenhados: Point[]) {
     if (!levelId) return;
+    // A ESCADA DESENHADA À MÃO (18/12/2026): reta, L ou U e aberta; em L e em U a linha é o CONTORNO DE FORA (o eixo
+    // anda meia largura para dentro); cada dobra é patamar (no U, a volta inteira); e o piso segue Blondel pelas regras
+    // do lugar, com a sobra livre na partida e na chegada. A rampa segue pelo eixo.
+    const problema = problemaDoEixoDaEscada(desenhados, tipoCirculacao);
+    if (problema) {
+      setAvisoConexaoT(problema);
+      return;
+    }
+    const escada = tipoCirculacao === 'ESCADA';
+    const pelaFace = escada ? eixoPeloContornoDeFora(desenhados, larguraEscada) : { pontos: desenhados };
+    if ('motivo' in pelaFace) {
+      setAvisoConexaoT(pelaFace.motivo);
+      return;
+    }
+    const { pontos } = pelaFace;
     const criados = editor.run({
       type: 'AddEscada',
       levelId,
@@ -8850,6 +8865,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       tipo: tipoCirculacao,
       larguraMm: larguraEscada,
       alvoEspelhoMm: alvoEspelho,
+      ...(escada && pontos.length > 2 ? { comPatamares: true } : {}),
+      ...(escada ? { alvoBlondelMm: alvoDeBlondelDaEscada(editor.model, { levelId, pontos, larguraMm: larguraEscada, alvoEspelhoMm: alvoEspelho }, regrasDaPlanta) } : {}),
     });
     if (criados.length > 0) selecionar(criados);
   }

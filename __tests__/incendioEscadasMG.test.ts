@@ -18,7 +18,7 @@ const daIT = LEGISLACAO.find((l) => l.id === 'it08-cbmmg')!.regras.filter((r) =>
 
 describe('IT 08 · escadas: as regras da IT batem com a transcrição', () => {
   it('a transcrição tem os sete itens com número', () => {
-    expect(linhas.map((c) => c[0])).toEqual(['5.7.3.1 a', '5.7.3.1 b', '5.7.3.2', '5.4.2.1 a', '5.7.5.1 b', '5.7.5.1 a', '5.7.5.2 a']);
+    expect(linhas.map((c) => c[0])).toEqual(['5.7.3.1 a', '5.7.3.1 b', '5.7.3.2', '5.4.2.1 a', '5.7.5.1 b', '5.7.5.1 a', '5.7.5.2 a', '5.7.2.1 c']);
   });
 
   it.each(linhas.map((c) => [c[0], c[1]] as const))('%s: há regra com o artigo e os números %s', (artigo, numeros) => {

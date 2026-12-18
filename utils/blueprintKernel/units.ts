@@ -996,7 +996,17 @@
  * carregados: nenhum ambiente muda. Golden `obliquos`: 78 → 67 (os 11 triângulos entre paredes que se cruzam, vazio de
  * 0,4 a 40 cm²).
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.135.0';
+/*
+ * ─── 0.135.0 → 0.136.0 (18/12/2026) — A ESCADA DESENHADA À MÃO: BLONDEL E A VOLTA DO U ──────────────────────────
+ *
+ * Pedido do usuário sobre a escada em U desenhada no Garden: (1) `Escada.alvoBlondelMm?` (AddEscada/SetEscadaProps):
+ * o piso é `alvo − 2 × espelho`, os degraus encostam nos patamares e a sobra do eixo fica livre na partida e na
+ * chegada (plana na cota de cima, `fatiasDaEscada`); eixo curto demais = a conta de sempre. Omitido no canônico quando
+ * ausente. (2) Patamar: duas dobras seguidas para o MESMO lado (a volta do U) fazem um patamar só, por mais longo que
+ * seja o trecho do meio — antes, com os lances afastados, o meio da volta ganhava degraus. Só na escada. As escadas do
+ * gerador já juntavam (o vão de 10 cm é menor que meia largura): o desenho delas não muda.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.136.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

@@ -14,7 +14,7 @@ import { ToastProvider } from '../../components/ui/toast';
 import { useToast } from '../../hooks/useToast';
 
 /** Componente que NÃO desenha nada — o caso dos 15 componentes mudos. */
-function TelaMuda({ msg, tipo }: { msg: string; tipo?: 'success' | 'error' | 'aviso' }) {
+function TelaMuda({ msg, tipo }: { msg: string; tipo?: 'success' | 'error' }) {
     const { showToast } = useToast();
     return <button onClick={() => showToast(msg, tipo)}>disparar</button>;
 }
@@ -47,14 +47,6 @@ describe('ToastProvider', () => {
         await clicar();
         const aviso = screen.getByText('Falhou feio').closest('[role=status]');
         expect(aviso?.getAttribute('aria-live')).toBe('assertive');
-    });
-
-    it('aviso (17/12/2026): âmbar, educado, e some sozinho mais devagar que a confirmação', async () => {
-        render(<ToastProvider><TelaMuda msg="3 paredes atravessam a divisa" tipo="aviso" /></ToastProvider>);
-        await clicar();
-        const aviso = screen.getByText('3 paredes atravessam a divisa').closest('[role=status]');
-        expect(aviso?.getAttribute('aria-live')).toBe('polite');
-        expect(aviso?.className).toContain('bg-amber-600');
     });
 
     it('NÃO duplica em quem já desenhava o próprio aviso', async () => {

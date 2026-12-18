@@ -103,7 +103,7 @@ import {
   type FonteDoMapa,
 } from '../../utils/blueprintMapaDeFundo';
 import type { Georreferencia } from '../../utils/blueprintKernel';
-import type { CorteNaDivisa } from '../../utils/blueprintCorteNaDivisa';
+import type { TrechoDaOutraTorre } from '../../utils/blueprintParteDaOutraTorre';
 import {
   modeloParaPixel,
   pixelParaModelo,
@@ -204,9 +204,6 @@ import type { PressoesDaRede } from '../../utils/blueprintPressaoDaRede';
 /** Referência estável para o padrão (um `[]` literal no parâmetro refaria as marcas a cada render). */
 const SEM_PRESSOES: readonly PressoesDaRede[] = [];
 const SEM_MARCAS: readonly MarcaDeVerificacao[] = [];
-const SEM_CORTES: readonly CorteNaDivisa[] = [];
-/** Ponto da divisa que não dá para cortar (abertura no caminho): vermelho. */
-const COR_CORTE_RECUSADO = '#dc2626';
 import { useRodaNaoPassiva } from '../../hooks/useRodaNaoPassiva';
 import { useToqueNoDesenho } from '../../hooks/useToqueNoDesenho';
 import { SIGLA_DO_PONTO_HIDRAULICO } from '../../utils/blueprintHidraulica';
@@ -317,6 +314,7 @@ export type AcaoDeNavegacao = 'ENQUADRAR' | 'ZOOM_MAIS' | 'ZOOM_MENOS' | 'ESCALA
 /** Identidade estável para o padrão: `[]` literal a cada render redesenharia o canvas sem parar. */
 const SEM_PECAS_PREVISTAS: readonly PecaPrevistaNoCanvas[] = [];
 const SEM_OCULTOS: ReadonlySet<string> = new Set();
+const SEM_TRECHOS_DA_OUTRA_TORRE: readonly TrechoDaOutraTorre[] = [];
 /**
  * O alfa da camada em MEIO-TOM (04/10/2026). Multiplica o que o desenho já usa
  * (a laje a 0,35 atenuada sai a 0,35 × 0,25) — ver `meioTom` no efeito de desenho.
@@ -1207,11 +1205,6 @@ interface Props {
   /** Incêndio E2.4: as marcas que só o CÁLCULO dá (velocidade, pressão máxima, hidrante que não atende). */
   marcasDoCalculo?: readonly MarcaDeVerificacao[];
   /**
-   * Paredes que atravessam a DIVISA entre torres (17/12/2026, "botão, aviso e visualmente na parede"): tracejado âmbar
-   * no eixo e um traço atravessando a parede em cada ponto de corte (vermelho = não dá para cortar ali).
-   */
-  cortesNaDivisa?: readonly CorteNaDivisa[];
-  /**
    * A primeira ponta já escolhida na ferramenta Juntar. Sai preenchida e noutra
    * cor: é o "mudou de cor" que confirma o clique.
    */
@@ -1596,6 +1589,11 @@ interface Props {
    */
   atenuados?: ReadonlySet<string>;
   /**
+   * A PARTE DA PAREDE QUE É DA OUTRA TORRE (17/12/2026): no pavimento de uma torre, o trecho (e o lado, pelo eixo) da
+   * parede que está do lado da outra torre sai em meio-tom — sem cortar a parede. Ver `utils/blueprintParteDaOutraTorre.ts`.
+   */
+  parteDaOutraTorre?: readonly TrechoDaOutraTorre[];
+  /**
    * O TERRENO em meio-tom (camadas): leva junto o que não é peça do modelo —
    * curvas de nível, declividade, terraplenagem, drenagem, cotas do lote.
    */
@@ -1881,7 +1879,6 @@ export default function BlueprintCanvas({
   pontasSoltas = [],
   pressoesDaAgua = SEM_PRESSOES,
   marcasDoCalculo = SEM_MARCAS,
-  cortesNaDivisa = SEM_CORTES,
   pontaEmJuncao = null,
   onEscolherPontaJuncao,
   onJuntarPontas,
@@ -1941,6 +1938,7 @@ export default function BlueprintCanvas({
   pecasPrevistas = SEM_PECAS_PREVISTAS,
   ocultos = SEM_OCULTOS,
   atenuados = SEM_OCULTOS,
+  parteDaOutraTorre = SEM_TRECHOS_DA_OUTRA_TORRE,
   terrenoEmMeioTom = false,
   onRegiaoDefinida,
   onPontoArmado = null,
@@ -4759,6 +4757,38 @@ export default function BlueprintCanvas({
         }
       }
       meioTom(false);
+    }
+
+    // A PARTE DA OUTRA TORRE (17/12/2026): lava de branco o trecho da parede que é da outra torre — a parede inteira ou
+    // só a meia espessura do lado de lá do eixo —, o mesmo meio-tom das peças atenuadas (ALFA_ATENUADO sobre o branco).
+    // Um caminho só, todos no mesmo sentido: onde dois trechos se encontram (no eixo da divisa) não clareia duas vezes.
+    if (parteDaOutraTorre.length) {
+      const porId = new Map(traco.map((t) => [t.w.id, t]));
+      ctx.save();
+      ctx.beginPath();
+      for (const p of parteDaOutraTorre) {
+        const t = porId.get(p.wallId);
+        if (!t || t.comp < 0.5) continue;
+        const L = Math.hypot(t.w.b.x - t.w.a.x, t.w.b.y - t.w.a.y);
+        if (L <= 0) continue;
+        const ini = (p.t0 / L) * t.comp - (p.t0 <= 0.5 ? t.extA : 0);
+        const fim = (p.t1 / L) * t.comp + (p.t1 >= L - 0.5 ? t.extB : 0);
+        // A esquerda de a→b NO MUNDO, levada para a tela (a tela inverte o y).
+        const nx = t.uy;
+        const ny = -t.ux;
+        const meia = t.cheia / 2;
+        const [d0, d1] = p.lado === 'ESQ' ? [0, meia] : p.lado === 'DIR' ? [-meia, 0] : [-meia, meia];
+        const ponto = (s: number, d: number) => ({ x: t.a.x + t.ux * s + nx * d, y: t.a.y + t.uy * s + ny * d });
+        const q = [ponto(ini, d0), ponto(fim, d0), ponto(fim, d1), ponto(ini, d1)];
+        const area = q.reduce((acc, v, i) => acc + v.x * q[(i + 1) % 4].y - q[(i + 1) % 4].x * v.y, 0);
+        if (area < 0) q.reverse();
+        ctx.moveTo(q[0].x, q[0].y);
+        for (const v of q.slice(1)) ctx.lineTo(v.x, v.y);
+        ctx.closePath();
+      }
+      ctx.fillStyle = `rgba(255,255,255,${1 - ALFA_ATENUADO})`;
+      ctx.fill('nonzero');
+      ctx.restore();
     }
 
     // Aberturas — desenhadas DEPOIS das paredes, em tres etapas:
@@ -10063,42 +10093,6 @@ export default function BlueprintCanvas({
       ctx.fill();
     }
 
-    // PAREDES QUE ATRAVESSAM A DIVISA entre torres (17/12/2026): o eixo tracejado e o traço de cada corte, que atravessa
-    // a parede com folga de 8 px para cada lado — dá para achar sem procurar, mesmo com a parede em meio-tom.
-    if (cortesNaDivisa.length > 0) {
-      ctx.save();
-      for (const c of cortesNaDivisa) {
-        const w = paredesDoNivel.find((x) => x.id === c.wallId);
-        if (!w) continue;
-        const a = paraTela(w.a);
-        const b = paraTela(w.b);
-        const comp = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-        const nx = -(b.y - a.y) / comp;
-        const ny = (b.x - a.x) / comp;
-        ctx.strokeStyle = COR_ALERTA;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([8, 5]);
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        const meia = (w.thicknessMm / 2) * vista.escala + 8;
-        const traco = (p: { x: number; y: number }, cor: string) => {
-          const t = paraTela(p);
-          ctx.strokeStyle = cor;
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(t.x - nx * meia, t.y - ny * meia);
-          ctx.lineTo(t.x + nx * meia, t.y + ny * meia);
-          ctx.stroke();
-        };
-        for (const p of c.pontos) traco(p, COR_ALERTA);
-        for (const r of c.recusados) traco(r.ponto, COR_CORTE_RECUSADO);
-      }
-      ctx.restore();
-    }
-
     // Pontas soltas e vãos candidatos.
     //
     // Desenhados por último, por cima de tudo: são o que impede o ambiente de
@@ -10616,6 +10610,7 @@ export default function BlueprintCanvas({
     }
   }, [
     atenuados,
+    parteDaOutraTorre,
     terrenoEmMeioTom,
     model,
     blocosComProblema,
@@ -10645,7 +10640,6 @@ export default function BlueprintCanvas({
     vaos,
     vaoEmDestaque,
     pontasSoltas,
-    cortesNaDivisa,
     destaqueDePonta,
     desencostesDoArraste,
     pontaEmJuncao,

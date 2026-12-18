@@ -155,6 +155,8 @@ import {
   nomeDoTipoEstrutural,
   pontosEsperados,
   pontasDeslocadas,
+  faceOndeAPontaMorre,
+  pontaNaFaceNova,
   reservaDeAberturas,
   pontasNoVerticeMovido,
   wallLength,
@@ -4810,6 +4812,7 @@ function aplicarSemHash(
           `A espessura de ${wall.id} vem das camadas — edite a composição`,
         );
       }
+      acompanharPontasNaFace(next, diff, wall, command.thicknessMm);
       wall.thicknessMm = command.thicknessMm;
       diff.updated.push(wall.id);
       break;
@@ -4847,6 +4850,7 @@ function aplicarSemHash(
         // Cópia profunda: o array vem de fora (da UI), e guardá-lo por
         // referência deixaria quem o montou capaz de reescrever o modelo por
         // baixo do histórico.
+        acompanharPontasNaFace(next, diff, wall, somaDasCamadas(command.camadas));
         wall.camadas = clonarCamadas(command.camadas);
         // A soma MANDA. `assertModelInvariants` confere logo em seguida e
         // recusa camada de espessura zero ou negativa — aqui não se valida de
@@ -6710,6 +6714,47 @@ function semConfiguracaoSeNaoCabe(o: Opening, kind: Opening['kind'], embutida: b
   if (cabe) return o;
   const { configuracao: _descartada, ...resto } = o;
   return resto;
+}
+
+/**
+ * F2-5: a espessura de `wall` vai mudar (eixo parado). As pontas de outras paredes e de separadores do pavimento que
+ * morriam numa FACE dela (`faceOndeAPontaMorre`) vão para a face nova, pela própria reta — sem isso a parede que
+ * afina abre uma fresta na ponta da vizinha, e o ambiente que ela fechava some. Chamado ANTES de gravar a espessura
+ * nova (a face velha é a da espessura atual).
+ *
+ * A ponta `a` de uma parede que anda leva as aberturas junto no mundo (o `offsetMm` mede de `a`). Se alguma
+ * sairia da parede, essa ponta fica — o gesto não falha por isso.
+ */
+function acompanharPontasNaFace(next: BlueprintModel, diff: Diff, wall: Wall, novaEspessuraMm: number): void {
+  if (novaEspessuraMm === wall.thicknessMm) return;
+  const segmentos = [...next.walls, ...next.boundaries].filter((x) => x.levelId === wall.levelId && x.id !== wall.id);
+  for (const seg of segmentos) {
+    // Faceta de parede curva não anda pela ponta: sairia do círculo.
+    if ('arco' in seg && seg.arco) continue;
+    for (const end of ['a', 'b'] as const) {
+      const p = seg[end];
+      const fixo = end === 'a' ? seg.b : seg.a;
+      const lado = faceOndeAPontaMorre(p, fixo, wall);
+      if (!lado) continue;
+      const novo = pontaNaFaceNova(p, fixo, wall, novaEspessuraMm, lado);
+      if (!novo || (novo.x === p.x && novo.y === p.y)) continue;
+      const ehParede = next.walls.some((w) => w.id === seg.id);
+      const aberturas = ehParede ? next.openings.filter((o) => o.wallId === seg.id) : [];
+      const comp = Math.hypot(fixo.x - novo.x, fixo.y - novo.y);
+      // Quanto `a` andou rumo a `b` (positivo = encurtou do lado de `a`): o offset anda o contrário.
+      const L = Math.hypot(seg.b.x - seg.a.x, seg.b.y - seg.a.y);
+      const andouA = end === 'a' ? ((novo.x - p.x) * (seg.b.x - seg.a.x) + (novo.y - p.y) * (seg.b.y - seg.a.y)) / L : 0;
+      const offsets = aberturas.map((o) => roundToMm(o.offsetMm - andouA));
+      if (aberturas.some((o, k) => offsets[k] < 0 || offsets[k] + o.widthMm > comp)) continue;
+      aberturas.forEach((o, k) => {
+        if (offsets[k] === o.offsetMm) return;
+        o.offsetMm = assertIntegerMm(offsets[k], 'offsetMm');
+        diff.updated.push(o.id);
+      });
+      seg[end] = { x: assertIntegerMm(novo.x, 'ponta na face'), y: assertIntegerMm(novo.y, 'ponta na face') };
+      diff.updated.push(seg.id);
+    }
+  }
 }
 
 function adicionarAbertura(next: BlueprintModel, diff: Diff, command: ComandoAddOpening): void {

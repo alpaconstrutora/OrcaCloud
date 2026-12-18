@@ -31,6 +31,7 @@ import {
   pointKey,
   polygonArea,
   projecaoNoSegmento,
+  SENO_MINIMO_CANTO,
   type AlinhamentoParede,
   type Point,
   isSimplePolygon,
@@ -5605,11 +5606,67 @@ export function findAgua(model: BlueprintModel, id: ObjectId): Agua {
   return r;
 }
 
-/** O mínimo que `pontasDeslocadas` precisa saber: um id e duas pontas. */
+/**
+ * O mínimo que `pontasDeslocadas` precisa saber: um id e duas pontas. `thicknessMm` (parede) dá as FACES — a ponta
+ * que morre numa delas também é presa (F2-5); divisa não tem.
+ */
 export interface SegmentoIdentificado {
   id: ObjectId;
   a: Point;
   b: Point;
+  thicknessMm?: number;
+}
+
+/**
+ * ─── A PONTA NA FACE (F2-5, 17/12/2026) ─────────────────────────────────────
+ *
+ * Desde os vazios entre corpos (kernel 0.131.0) a ponta que para na FACE de outra parede fecha o ambiente, e desde a
+ * F2-4 ninguém a leva mais ao eixo: é ligação. Então quando a face se move — a espessura muda, ou a parede é
+ * arrastada com junções — a ponta vai junto, pela direção da PRÓPRIA parede (muda de comprimento, nunca de rumo),
+ * como o vértice compartilhado sempre foi.
+ *
+ * Folga de 5 mm em torno da face: a mesma do separador (`trechosDoSeparador`) e do importador. Fora da faixa do
+ * eixo (`FAIXA_DE_PRESA_MM`), que é a regra de sempre; dentro da extensão da hospedeira; e cruzando (a paralela
+ * que corre rente à face não está ligada a ela).
+ */
+const FAIXA_DA_FACE_MM = 5;
+
+/** De que face de `host` a ponta `p` (do segmento cuja outra ponta é `fixo`) é ligação: +1 à esquerda de a→b, −1 à direita. */
+export function faceOndeAPontaMorre(p: Point, fixo: Point, host: { a: Point; b: Point; thicknessMm: number }): 1 | -1 | null {
+  const dx = host.b.x - host.a.x;
+  const dy = host.b.y - host.a.y;
+  const L = Math.hypot(dx, dy);
+  const vx = p.x - fixo.x;
+  const vy = p.y - fixo.y;
+  const Lv = Math.hypot(vx, vy);
+  if (L === 0 || Lv === 0) return null;
+  // Distância COM SINAL à reta do eixo, positiva à esquerda (normal (−dy, dx)/L, a de `ESQUERDA`).
+  const sd = (-(p.x - host.a.x) * dy + (p.y - host.a.y) * dx) / L;
+  if (Math.abs(sd) <= FAIXA_DE_PRESA_MM) return null;
+  if (Math.abs(Math.abs(sd) - host.thicknessMm / 2) > FAIXA_DA_FACE_MM) return null;
+  const u = ((p.x - host.a.x) * dx + (p.y - host.a.y) * dy) / (L * L);
+  if (u < 0 || u > 1) return null;
+  if (Math.abs(vx * dy - vy * dx) / (L * Lv) < SENO_MINIMO_CANTO) return null;
+  // A parede CHEGA pela face: a outra ponta fica do mesmo lado, fora do corpo.
+  const sdFixo = (-(fixo.x - host.a.x) * dy + (fixo.y - host.a.y) * dx) / L;
+  if (Math.sign(sdFixo) !== Math.sign(sd) || Math.abs(sdFixo) <= host.thicknessMm / 2) return null;
+  return sd > 0 ? 1 : -1;
+}
+
+/** Onde a ponta na face `lado` vai parar quando a hospedeira passa a ser `a`→`b` com `espessuraMm`: a reta da ponta × a reta da face. */
+export function pontaNaFaceNova(p: Point, fixo: Point, novo: { a: Point; b: Point }, espessuraMm: number, lado: 1 | -1): Point | null {
+  const dx = novo.b.x - novo.a.x;
+  const dy = novo.b.y - novo.a.y;
+  const L = Math.hypot(dx, dy);
+  if (L === 0) return null;
+  const k = (lado * espessuraMm) / 2 / L;
+  const desl = { x: -dy * k, y: dx * k };
+  const q = intersecaoDeRetas(fixo, p, { x: novo.a.x + desl.x, y: novo.a.y + desl.y }, { x: novo.b.x + desl.x, y: novo.b.y + desl.y });
+  if (!q) return null;
+  // Nem colapso nem inversão: a parede não atravessa a si mesma para chegar lá.
+  if (q.x === fixo.x && q.y === fixo.y) return null;
+  if ((q.x - fixo.x) * (p.x - fixo.x) + (q.y - fixo.y) * (p.y - fixo.y) < 0) return null;
+  return q;
 }
 
 /**
@@ -5755,6 +5812,17 @@ export function pontasDeslocadas(
     return melhor?.host ?? null;
   };
 
+  /** A face de um selecionado (parede) onde esta ponta morre — o de menor id em empate, pelo mesmo motivo. */
+  const faceDeSelecionado = (p: Point, fixo: Point): { host: SegmentoIdentificado; lado: 1 | -1 } | null => {
+    let melhor: { host: SegmentoIdentificado; lado: 1 | -1 } | null = null;
+    for (const alvo of alvos) {
+      if (!alvo.thicknessMm) continue;
+      const lado = faceOndeAPontaMorre(p, fixo, { a: alvo.a, b: alvo.b, thicknessMm: alvo.thicknessMm });
+      if (lado && (!melhor || alvo.id < melhor.host.id)) melhor = { host: alvo, lado };
+    }
+    return melhor;
+  };
+
   /** Em que PONTA do hospedeiro (como estava) a junta ficava — `null` = no corpo (T). */
   const pontaDoHost = (p: Point, host: SegmentoIdentificado): 'a' | 'b' | null => {
     const da = Math.hypot(p.x - host.a.x, p.y - host.a.y);
@@ -5780,13 +5848,31 @@ export function pontasDeslocadas(
 
     const hostA = hospedeiroDe(s.a);
     const hostB = hospedeiroDe(s.b);
-    if (!hostA && !hostB) continue;
+    // F2-5: ponta na FACE de um selecionado (só onde não há junta no eixo).
+    const faceA = hostA ? null : faceDeSelecionado(s.a, s.b);
+    const faceB = hostB ? null : faceDeSelecionado(s.b, s.a);
+    if (!hostA && !hostB && !faceA && !faceB) continue;
 
     // PONTE entre dois selecionados: os dois hospedeiros andaram o mesmo delta,
     // então a ponte é carregada inteira. Projetar cada ponta no eixo dela a
     // encolheria sem que ninguém tenha pedido.
-    if (hostA && hostB) {
+    if ((hostA || faceA) && (hostB || faceB)) {
       destinos.set(s.id, { a: andar(s.a), b: andar(s.b) });
+      continue;
+    }
+
+    // Presa só pela FACE: vai para a face nova, pela própria reta. Não puxa a ponta do hospedeiro a canto nenhum —
+    // a ligação é no corpo dele.
+    if (faceA || faceB) {
+      const end: 'a' | 'b' = faceA ? 'a' : 'b';
+      const f = (faceA ?? faceB)!;
+      const fixo = end === 'a' ? s.b : s.a;
+      const novo = pontaNaFaceNova(s[end], fixo, { a: andar(f.host.a), b: andar(f.host.b) }, f.host.thicknessMm!, f.lado);
+      if (!novo) {
+        soltas.push({ id: s.id, end });
+        continue;
+      }
+      destinos.set(s.id, { a: end === 'a' ? novo : s.a, b: end === 'b' ? novo : s.b });
       continue;
     }
 

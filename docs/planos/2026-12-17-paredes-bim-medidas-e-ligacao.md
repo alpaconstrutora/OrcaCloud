@@ -327,6 +327,23 @@ Parede que encolhe abre vão na ponta da vizinha que morria na face dela; parede
   - A `ESQUERDA` → a face traçada não anda e B não se mexe se estiver nela.
 - [ ] Ver falhar → implementar → passar.
 
+**Como a F2-5 ficou (17/12/2026, kernel 0.133.0):**
+- A regra mora no kernel. `faceOndeAPontaMorre` decide qual ponta conta como "na face":
+  - fica a ±5 mm da face e fora da faixa do eixo;
+  - cai dentro da extensão da hospedeira;
+  - cruza com ela (não é paralela);
+  - a outra ponta da parede fica do mesmo lado, fora do corpo.
+- `pontaNaFaceNova` leva a ponta até a face nova pela reta da própria parede.
+- Quem usa a regra:
+  - `SetThickness` e `SetWallLayers`, antes de gravar a espessura nova;
+  - `pontasDeslocadas`, ou seja, `TranslateEntities` com `manterJuncoes` e a prévia do arraste no canvas. A ponta presa só pela face vai para a face nova e não puxa a ponta da hospedeira a canto nenhum.
+- O lote do editor numa parede traçada pela face (espessura + translação do eixo) dá certo sem código no editor: a face traçada fica e a ponta nela não se mexe; a outra face anda a diferença inteira e leva a ponta junto.
+- Separadores na face andam junto.
+- Na ponta `a`, as aberturas ficam no mesmo lugar do mundo (o offset compensa). Se alguma sairia da parede, essa ponta fica onde está.
+- A faceta de parede curva não anda pela ponta.
+- O arraste sem `manterJuncoes` continua sendo o MOVE do CAD.
+- Nenhum golden, marco ou plantaApi muda com a string antiga (7 arquivos, 23 testes); a versão sobe só pelo hash.
+
 ### Pontos de revisão (sem teste nas tarefas acima, mais prováveis de morder primeiro)
 
 1. Separador entre 5 e 20 mm da face: cria uma faixa fina, como hoje a 5–20 mm do eixo. O comportamento é igual ao de hoje, mas vale olhar no Garden se aparece alguma.

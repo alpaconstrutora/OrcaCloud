@@ -313,6 +313,8 @@ Com a F2-1, a ponta na face já fecha o ambiente; levar ao eixo deixa de ser nec
 - Estender até a face: o botão "até o eixo" continua, com o título dizendo que a medida sai igual.
 - Ímã da ferramenta de desenho: não precisou de código, porque `encaixeGeometrico` já prende nas faces.
 - Garden: a revisão aponta 0 encostos, 0 cantos e 10 extensões, antes e depois, com as mesmas 10 (vãos reais de 770 a 1086 mm). Todas as paredes estão no EIXO e nenhuma ponta para na face. A mudança só aparece em plantas desenhadas pela face e nos traços novos de separador; os separadores já gravados não mudam.
+- Complemento (mesmo dia): `pontasSoltasDoNivel` (Revisão de pontas, círculos âmbar, detector de vãos, Juntar paralelas) contava como solta toda ponta de grau 1 no grafo de eixos, e a ponta na face, que a F2-4a deixa onde está, aparecia como solta. Agora a sonda olha 1 mm além da ponta: se ali há corpo de uma parede que CRUZA (não paralela, ângulo ≥ 15°), a ponta está ligada. A paralela sobreposta continua solta, porque o corpo soma duas vezes. Garden: 96 soltas antes e depois, a mesma lista; 11 → 27 ms nos 20 pavimentos.
+- Importador DXF (a F2-4b do plano) NÃO mudou. A ponta na face e a ponta no eixo dão o mesmo corpo e os mesmos ambientes, e as etapas depois do encosto (`fecharCantos`, rabicho, `contarPontasSoltas`) contam pelo eixo. Deixar a ponta na face faria `fecharCantos` tomá-la por solta e juntá-la num canto com outra ponta a até 300 mm. Decisão com o usuário.
 
 ### Tarefa F2-5: mudar a espessura mantém a ligação na face
 

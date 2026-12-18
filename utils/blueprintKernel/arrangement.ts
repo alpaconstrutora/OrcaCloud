@@ -1743,6 +1743,17 @@ export function extensoesAteEncontrar(
   return achados;
 }
 
+/** Seno de 15°: abaixo disso duas paredes correm juntas, não se cruzam. */
+const SENO_DE_CRUZAR = Math.sin((15 * Math.PI) / 180);
+
+/**
+ * As pontas que não se ligam a nada: grau 1 no grafo de eixos E sem o corpo de outra parede logo além delas.
+ *
+ * F2-4b (17/12/2026): desde os vazios entre corpos (kernel 0.131.0) a ponta que para na FACE da vizinha, ou dentro do
+ * corpo dela, fecha o ambiente — e desde a F2-4a ninguém a leva mais ao eixo. Pelo grafo de eixos ela segue com grau 1;
+ * a pergunta que esta lista responde ("o contorno fecha aqui?") é a do vazio, por isso a sonda: 1 mm além da ponta, na
+ * direção da própria parede, há material de outra parede? A fresta de 3 mm antes da face não tem, e continua solta.
+ */
 export function pontasSoltasDoNivel(
   model: BlueprintModel,
   level: Level,
@@ -1762,7 +1773,29 @@ export function pontasSoltasDoNivel(
       soltas.push({ wallId: w.id, end, p, oposta, thicknessMm: w.thicknessMm });
     }
   }
-  return soltas;
+  if (soltas.length === 0) return soltas;
+
+  const corpos = pecasDasParedes(paredes);
+  const caixas = corpos.map((c) => caixaDe(c.poligono));
+  return soltas.filter((s) => {
+    const L = Math.hypot(s.p.x - s.oposta.x, s.p.y - s.oposta.y);
+    if (L === 0) return true;
+    const ux = (s.p.x - s.oposta.x) / L;
+    const uy = (s.p.y - s.oposta.y) / L;
+    const sonda = { x: s.p.x + ux, y: s.p.y + uy };
+    return !corpos.some((c, k) => {
+      if (c.dono.tipo === 'PAREDE' && c.dono.id === s.wallId) return false;
+      // Só a parede que CRUZA (T, L): a paralela sobreposta fecha o vazio mas soma o corpo duas vezes — essa ponta
+      // segue solta, para Juntar paralelas / Unir em linha a acharem.
+      if (c.eixo) {
+        const ex = c.eixo.b.x - c.eixo.a.x;
+        const ey = c.eixo.b.y - c.eixo.a.y;
+        const Le = Math.hypot(ex, ey);
+        if (Le === 0 || Math.abs(ux * ey - uy * ex) / Le < SENO_DE_CRUZAR) return false;
+      }
+      return naCaixa(caixas[k], sonda) && pointInPolygon(c.poligono, sonda);
+    });
+  });
 }
 
 /**

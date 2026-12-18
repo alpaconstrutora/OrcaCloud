@@ -1274,20 +1274,22 @@ describe('TelaAmbientes · ferramentas de ambiente', () => {
     await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
     expect(canvas.props!.tool).toBe('separador');
     act(() => canvas.props!.onAddLimite!({ x: 2000, y: 0 }, { x: 2000, y: 3000 }, 'DIVISA'));
-    expect(onAddSeparador).toHaveBeenCalledWith({ x: 2000, y: 0 }, { x: 2000, y: 3000 });
+    // F2-4: o traço de eixo a eixo é aparado nas faces (paredes de 150: y = 75 e 2925) — nenhum trecho dentro da parede.
+    expect(onAddSeparador).toHaveBeenCalledWith({ x: 2000, y: 75 }, { x: 2000, y: 2925 });
     await user.keyboard('{Escape}');
     expect(canvas.props!.tool).toBe('ambiente');
   });
 
   // Print de 08/12/2026: "dividi o ambiente circulação, veja linha tracejada e não dividiu o ambiente em dois". O ímã
-  // prende o traço na FACE (y = 75 / 2925); o arranjo vê a parede pelo EIXO, e o separador de face a face ficava solto.
-  it('⚠️ Dividir de FACE a FACE: o separador vai até o eixo das paredes (senão não divide)', async () => {
+  // prende o traço na FACE (y = 75 / 2925). Até o kernel 0.130.0 o arranjo via a parede pelo EIXO e o separador ia até
+  // lá; desde a F2-4 (17/12/2026) ele fica na face, onde o ímã o pôs — o vazio entre os corpos já divide.
+  it('⚠️ Dividir de FACE a FACE: o separador fica na face, onde o ímã o pôs, e divide', async () => {
     const user = userEvent.setup();
     const onAddSeparador = vi.fn();
     montar({ onAddSeparador });
     await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
     act(() => canvas.props!.onAddLimite!({ x: 2000, y: 75 }, { x: 2000, y: 2925 }, 'DIVISA'));
-    expect(onAddSeparador).toHaveBeenCalledWith({ x: 2000, y: 0 }, { x: 2000, y: 3000 });
+    expect(onAddSeparador).toHaveBeenCalledWith({ x: 2000, y: 75 }, { x: 2000, y: 2925 });
   });
 
   it('o separador de face a face da tentativa anterior (print depois do #994) já divide sozinho (vazios, kernel 0.131.0)', () => {

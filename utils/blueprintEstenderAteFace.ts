@@ -18,11 +18,12 @@
 //     PILAR. `extensoesAteEncontrar` só olha parede; aqui entram as peças
 //     estruturais pelo contorno em planta (retângulo, círculo ou polígono).
 //
-// ⚠️ AS DUAS PARADAS SÃO LEGÍTIMAS, E A TELA TEM DE DIZER QUAL É QUAL. Encostar
-// na face é o correto para o desenho; o arranjo, porém, só fecha o ambiente
-// quando a ponta alcança o eixo (é o que `encostosSemJuncao` resolve depois).
-// Por isso o resultado carrega os DOIS pontos — `to` (face) e `noEixo` — e quem
-// chama escolhe, sabendo o que ganha e o que perde.
+// AS DUAS PARADAS SÃO LEGÍTIMAS. Encostar na face é o correto para o desenho e,
+// desde o kernel 0.131.0 (o ambiente é o vazio entre os corpos), já fecha o
+// ambiente — a medida pelo corpo sai igual à do eixo. O resultado carrega os
+// DOIS pontos — `to` (face) e `noEixo` — e o eixo fica como atalho para quem
+// quer a ponta no encontro dos eixos (F2-4, 17/12/2026; até então a tela avisava
+// que só o eixo fechava o ambiente).
 
 import {
   cantosDaParede,
@@ -53,8 +54,8 @@ export interface ExtensaoAteFace {
    * Onde ela pararia indo até o EIXO do alvo — `null` para estrutura, que não
    * tem eixo no sentido do arranjo.
    *
-   * Existe porque encostar na face é o certo para o desenho e não basta para o
-   * arranjo fechar o ambiente. Quem chama decide, e a tela diz a diferença.
+   * Atalho para quem quer a ponta no encontro dos eixos. Desde o kernel 0.131.0
+   * a face já fecha o ambiente (F2-4); quem chama decide.
    */
   noEixo: Point | null;
   alvoId: ObjectId;

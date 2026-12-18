@@ -2856,7 +2856,7 @@ describe('encostosSemJuncao · a ponta que morre na FACE e não no eixo', () => 
   // parecia perfeito, porque as faixas de espessura se sobrepõem; no modelo, que
   // é feito de eixos, a ponta estava solta.
 
-  it('acha a ponta que para na face da hospedeira e diz para onde ela vai', () => {
+  it('F2-4: a ponta que para na FACE da hospedeira não é mais apontada — o corpo já mede igual ao do eixo', () => {
     const { model, levelId } = withLevel();
     // Parede base horizontal em y=0, espessura 150 → faces em y=±75.
     // O montante desce e PARA em y=75: encostado na face, longe do eixo.
@@ -2864,14 +2864,12 @@ describe('encostosSemJuncao · a ponta que morre na FACE e não no eixo', () => 
       wall(levelId, 0, 0, 6000, 0),
       wall(levelId, 3000, 75, 3000, 3000),
     ]);
-
-    const achados = encostosSemJuncao(built.model, level0(built.model));
-    expect(achados).toHaveLength(1);
-    expect(achados[0].to).toEqual({ x: 3000, y: 0 });
-    expect(achados[0].distanciaMm).toBe(75);
+    // Até a F2-4 era apontado (para (3000, 0), 75 mm). Pelo corpo recortado nas junções o montante termina na face
+    // nos dois casos — levar ao eixo não muda o que se constrói.
+    expect(encostosSemJuncao(built.model, level0(built.model))).toHaveLength(0);
   });
 
-  it('depois de levar a ponta ao eixo, o T vira grau 3', () => {
+  it('depois de levar a ponta ao eixo (à mão: a revisão não aponta mais), o T vira grau 3', () => {
     const { model, levelId } = withLevel();
     const built = applyBatch(model, [
       wall(levelId, 0, 0, 6000, 0),
@@ -2879,11 +2877,8 @@ describe('encostosSemJuncao · a ponta que morre na FACE e não no eixo', () => 
     ]);
     expect(vertexDegrees(built.model, level0(built.model)).get('3000,75')).toBe(1);
 
-    const achados = encostosSemJuncao(built.model, level0(built.model));
-    const depois = applyBatch(
-      built.model,
-      achados.map((e) => ({ type: 'MoveVertex', wallId: e.wallId, end: e.end, to: e.to })),
-    ).model;
+    const montante = built.model.walls[1];
+    const depois = applyBatch(built.model, [{ type: 'MoveVertex', wallId: montante.id, end: 'a', to: point(3000, 0) }]).model;
 
     // Grau 3: dois trechos da base mais o montante que chega.
     expect(vertexDegrees(depois, level0(depois)).get('3000,0')).toBe(3);
@@ -2902,13 +2897,14 @@ describe('encostosSemJuncao · a ponta que morre na FACE e não no eixo', () => 
     ]);
     expect(built.model.spaces).toHaveLength(2);
 
-    const achados = encostosSemJuncao(built.model, level0(built.model));
-    expect(achados).toHaveLength(2);
+    // F2-4: as duas pontas na face não são apontadas (até então eram 2) — o corpo já termina na face.
+    expect(encostosSemJuncao(built.model, level0(built.model))).toHaveLength(0);
 
-    const depois = applyBatch(
-      built.model,
-      achados.map((e) => ({ type: 'MoveVertex', wallId: e.wallId, end: e.end, to: e.to })),
-    ).model;
+    const divisoria = built.model.walls[built.model.walls.length - 1];
+    const depois = applyBatch(built.model, [
+      { type: 'MoveVertex', wallId: divisoria.id, end: 'a', to: point(3000, 0) },
+      { type: 'MoveVertex', wallId: divisoria.id, end: 'b', to: point(3000, 3000) },
+    ]).model;
     expect(depois.spaces).toHaveLength(2);
   });
 
@@ -2960,10 +2956,14 @@ describe('encostosSemJuncao · a ponta que morre na FACE e não no eixo', () => 
     ]);
     expect(encostosSemJuncao(built.model, level0(built.model))).toHaveLength(0);
 
-    const cantos = cantosEncostados(built.model, level0(built.model));
+    // F2-4: este canto o corpo já fecha — a vertical começa na face da horizontal (75) e a horizontal vai até o eixo
+    // da vertical (4000): a mitra cobre a quina, volume igual ao do L no eixo. Até a F2-4 era apontado.
+    expect(cantosEncostados(built.model, level0(built.model))).toHaveLength(0);
+    // Cada ponta na face de DENTRO da outra deixa a quina de fora vazia: aí sim, apontado, as duas para o mesmo ponto.
+    const aberto = applyBatch(model, [wall(levelId, 0, 0, 3925, 0), wall(levelId, 4000, 75, 4000, 3000)]);
+    const cantos = cantosEncostados(aberto.model, level0(aberto.model));
     expect(cantos).toHaveLength(1);
     expect(cantos[0].movimentos).toHaveLength(2);
-    // As duas vão para o MESMO ponto — é isso que faz o canto existir.
     expect(cantos[0].movimentos[0].to).toEqual(cantos[0].movimentos[1].to);
   });
 
@@ -3595,12 +3595,10 @@ describe('encosto sem junção fecha o ambiente', () => {
     return { model: m, level: m.levels[0] };
   }
 
-  it('a ponta pendurada é detectada como encosto sem junção', () => {
+  it('F2-4: a ponta pendurada DENTRO do corpo da hospedeira não é mais apontada — o corpo termina na face', () => {
     const { model, level } = comPontaPendurada();
-    const achados = encostosSemJuncao(model, level);
-    expect(achados.length).toBeGreaterThanOrEqual(1);
-    // O destino é o EIXO da hospedeira — é lá que o grafo fecha.
-    expect(achados.some((e) => e.to.y === 4000)).toBe(true);
+    // Até a F2-4 era apontada (para o eixo, y = 4000).
+    expect(encostosSemJuncao(model, level)).toHaveLength(0);
   });
 
   it('SEM encostar no eixo, a ponta DENTRO do corpo da hospedeira já divide (vazios, kernel 0.131.0)', () => {
@@ -3610,16 +3608,10 @@ describe('encosto sem junção fecha o ambiente', () => {
     expect(model.spaces).toHaveLength(2);
   });
 
-  it('DEPOIS de encostar, o ambiente se divide em dois', () => {
-    const { model, level } = comPontaPendurada();
-    const lote: Command[] = encostosSemJuncao(model, level).map((e) => ({
-      type: 'MoveVertex' as const,
-      wallId: e.wallId,
-      end: e.end,
-      to: e.to,
-    }));
-    expect(lote.length).toBeGreaterThan(0);
-
+  it('levando a ponta ao eixo à mão, continuam dois ambientes', () => {
+    const { model } = comPontaPendurada();
+    const divisoria = model.walls[model.walls.length - 1];
+    const lote: Command[] = [{ type: 'MoveVertex', wallId: divisoria.id, end: 'b', to: point(3000, 4000) }];
     const depois = applyBatch(model, lote).model;
     expect(depois.spaces).toHaveLength(2);
   });

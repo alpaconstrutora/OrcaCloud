@@ -849,10 +849,11 @@ export default function TelaAmbientes({
   /**
    * Um separador por vez (revisão de 07/12/2026): o traço muda os ids dos cômodos, e a marcação antiga apontaria outro.
    *
-   * ⚠️ As pontas vão até o EIXO das paredes (08/12/2026, print da Circulação: "não dividiu o ambiente em dois"): o ímã
-   * prende o traço na FACE, mas o arranjo vê a parede pelo eixo — de face a face, o separador ficava solto no ar. E o
-   * traço que mesmo assim não divide (ponta solta no meio do cômodo) não é gravado: a tela diz por quê e a ferramenta
-   * continua, em vez de deixar uma linha tracejada que não faz nada.
+   * As pontas ficam na FACE das paredes (F2-4, 17/12/2026): desde o kernel 0.131.0 o ambiente é o vazio entre os
+   * corpos e o separador de face a face já divide — `trechosDoSeparador` só apara o que entrou na parede e prolonga a
+   * ponta que parou até 50 mm antes da face. (De 08/12 até a F2-4 elas iam ao EIXO: o arranjo via a parede pelo eixo.)
+   * O traço que mesmo assim não divide (ponta solta no meio do cômodo) não é gravado: a tela diz por quê e a
+   * ferramenta continua, em vez de deixar uma linha tracejada que não faz nada.
    */
   const separar = (a: Point, b: Point) => {
     if (!levelId) return;

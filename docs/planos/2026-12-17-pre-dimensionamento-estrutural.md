@@ -15,6 +15,7 @@
 | 17/12/2026 | O pré-dimensionamento muda as peças no desenho ou só informa? | "Mudar o desenho" |
 | 18/12/2026 | Qual caminho para as cargas e a seção por andar? | "caminho 3": descida completa laje → viga → pilar, com seção por trecho de andares |
 | 18/12/2026 | Aprova o desenho e o início pela correção do cálculo? Tem a NBR 6118:2023 e a 6120:2019? | *"inicie sem essas duas normas atualizada. Vou procurar e depois atualizamos o app. anote como pendencia"* |
+| 18/12/2026 | Publicar a F1 com o gabarito parcial (total +11,6 %, 59 % dos pilares), parede contada com reboco, e seguir para a F2? | "Sim" |
 
 ## Para quê
 

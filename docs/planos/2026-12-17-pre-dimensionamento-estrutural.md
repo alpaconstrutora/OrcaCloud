@@ -14,6 +14,7 @@
 |---|---|---|
 | 17/12/2026 | O pré-dimensionamento muda as peças no desenho ou só informa? | "Mudar o desenho" |
 | 18/12/2026 | Qual caminho para as cargas e a seção por andar? | "caminho 3": descida completa laje → viga → pilar, com seção por trecho de andares |
+| 18/12/2026 | Aprova o desenho e o início pela correção do cálculo? Tem a NBR 6118:2023 e a 6120:2019? | *"inicie sem essas duas normas atualizada. Vou procurar e depois atualizamos o app. anote como pendencia"* |
 
 ## Para quê
 
@@ -40,14 +41,25 @@ Medido em 18/12/2026 em dois projetos feitos por calculista no Eberick.
 
 **Projeto B (executivo, 4 níveis):** tem a carga de cada pilar na fundação, a sobrecarga de cada laje, o aço por prancha, a arquitetura e a sondagem. É o gabarito numérico. Ressalva: a carga publicada é o MÁXIMO da envoltória de todas as combinações, não só a carga vertical.
 
-## Defeitos já vistos no cálculo atual (`structuralMath.ts`)
+## Defeitos do cálculo atual (`structuralMath.ts`), auditados em 18/12/2026
 
-1. Estribo da viga: usa `Vsw / (fyd·d)`. A NBR 6118 17.4.2.2 traz `Vsw = (Asw/s)·0,9·d·fywd`. Sai cerca de 10 % menos estribo, contra a segurança.
-2. Sapata: a tensão mostrada em kgf/cm² é 10 vezes menor que a real.
-3. Laje: os coeficientes de momento são uma reta, não a tabela. A espessura mínima L/30 é atribuída à norma, e a norma (13.2.4.1) traz 7/8/10/12 cm conforme o uso.
-4. Curvatura de 2ª ordem do pilar: divide por `d`; a norma (15.8.3.3.2) divide por `h`.
-5. Sapata rígida: usa (a − ap)/4; a 22.6.1 pede h ≥ (a − ap)/3. A altura sai menor que a exigida.
-6. Pilar: soma o aço da compressão com o do momento sem diagrama de interação, e só verifica uma direção. Escolher seção por ele daria pilar maior que o necessário.
+Conferidos no texto da NBR 6118:2014 e nos exemplos resolvidos das apostilas da UNESP-Bauru (P. S. Bastos: Pilares, Vigas, Cortante, Lajes, Sapatas).
+
+| # | Onde | Defeito | Item | Lado |
+|---|---|---|---|---|
+| 1 | Pilar | Soma aço de compressão com aço de momento, sem interação N–M. Nos exemplos 2 e 3 da apostila dá 22,4 e 17,6 cm² contra 31,0 e 29,6 | 17.2.2 | contra a segurança |
+| 2 | Pilar | Aceita lado menor que 19 cm sem γn, e área menor que 360 cm² | 13.2.3 | contra |
+| 3 | Pilar | Aceita até 8 % de aço, sem contar a emenda por traspasse (na prática, 4 %) | 17.3.5.3.2 | contra |
+| 4 | Pilar | Curvatura dividida por `d`, não por `h`; momento mínimo com a regra antiga de 2 cm; só uma direção | 15.8.3.3.2, 11.3.3.4.3 | misto |
+| 5 | Vigas | Estribo sem o 0,9·d | 17.4.2.2 | contra (10 %) |
+| 6 | Viga contínua | Redistribuição sem o limite de x/d; momento positivo sem o piso do engastamento perfeito | 14.6.4.3, 14.6.6.1 a | contra |
+| 7 | Vigas e treliçada | Inércia fissurada chutada em 0,3·Ic; fissuração com 1,2 em seção retangular (é 1,5); flecha × 3 (é × 2,32) | 17.3.1, 17.3.2.1 | quase sempre a favor |
+| 8 | Laje maciça | Momentos por uma reta, abaixo da teoria das placas; vão maior informado primeiro dá momento errado; flecha trocada por L/30 | 14.7, 13.3 | contra |
+| 9 | Laje maciça | kg de aço conta uma direção, e a malha é nas duas | — | quantidade |
+| 10 | Laje treliçada | Cortante com a expressão do Eurocode (k até 2,0), não `1,6 − d` | 19.4.1 | contra |
+| 11 | Laje treliçada | Banzo do TR16745 com 2 Ø 6,0 (a designação da NBR 14862 diz 5,0); reforço multiplicado duas vezes no kg | — | contra / quantidade |
+| 12 | Sapata | Altura rígida por (a − ap)/4, não /3; momento na face do pilar; compressão diagonal não verificada; kgf/cm² dez vezes menor na tela | 22.6.1, 22.6.2.2 | contra |
+| 13 | Todas | Armadura mínima acima de C30 por uma reta, não a Tabela 17.3 | 17.3.5.2.1 | a favor |
 
 O módulo se declara "NBR 6118:2023", mas o texto que existe na biblioteca da empresa é o de 2014. A auditoria é feita contra 2014 e a tela passa a dizer 2014, até o texto de 2023 chegar.
 
@@ -164,7 +176,7 @@ O cálculo em si não é gravado: é refeito do desenho e das hipóteses.
 
 | # | O que muda | Como sei que terminou |
 |---|---|---|
-| F0 | Auditoria de `structuralMath.ts` contra o texto da NBR 6118:2014, com os 6 defeitos corrigidos. Vale para o módulo Ferragem Armada também | Cada fórmula com o item da norma; exemplos resolvidos de livro a ±3 %; o usuário sabe quais números do módulo mudam |
+| F0 | Auditoria de `structuralMath.ts` contra o texto da NBR 6118:2014, com os 13 defeitos corrigidos. Vale para o módulo Ferragem Armada também | Cada fórmula com o item da norma; exemplos resolvidos de livro a ±3 %; o usuário sabe quais números do módulo mudam |
 | F1 | Descida das cargas, sem tela | Soma fecha em 0,1 %; casos de mão (biapoiada, contínua, viga em viga, transição, laje em L); Projeto B: total da fundação a ±10 % e 80 % dos pilares a ±25 %, com a ressalva da envoltória |
 | F2 | Escolha das seções, botão, prévia e aplicar. Pilar do tipo com uma seção só, a do andar mais carregado | Projeto A: 80 % dos pilares a até um passo (20 cm de comprimento) do calculista. Conferido no app por mim |
 | F3 | Seção por trecho de andares | Prédio de 12 andares: seção diminui subindo, o IFC e o quantitativo batem com a tabela, estudo antigo com o mesmo hash |
@@ -176,9 +188,29 @@ F3 vem depois da F2 porque, no prédio real medido, só 2 de 71 pilares mudam en
 
 As tolerâncias são proposta minha. Se um gabarito não fechar, a diferença é explicada e levada ao usuário antes de seguir; não se afrouxa a tolerância.
 
+## Pendências
+
+- [ ] **Normas atualizadas: NBR 6118:2023 e NBR 6120:2019.** O usuário vai procurar (18/12/2026). Quando chegarem: conferir o cálculo contra o texto novo, rever as sobrecargas e trocar a edição citada na tela, que mora num lugar só (`EDICAO_NBR_6118` em `utils/concretoArmado.ts`). Já se sabe, pela apostila da UNESP que segue a edição de 2023, que concreto acima de C40 passa a ter a resistência reduzida por (40/fck)^(1/3). No app isso atinge só o C50 (7 % menos).
+- [ ] `rhoMinDeFlexao` em `utils/blueprintArmadura.ts` usa a mesma reta do defeito 13. Não foi alterada na F0 porque mudaria o aço de orçamentos existentes em C35 e C40 (para menos). Decidir na F5.
+
+## Plano da F0
+
+**Objetivo:** o cálculo do módulo Ferragem Armada passa a bater com a NBR 6118:2014 e com os exemplos da UNESP.
+
+**Como:** as fórmulas que hoje estão copiadas em quatro funções vão para `utils/concretoArmado.ts` (funções puras, kN e cm). `structuralMath.ts` mantém as mesmas funções, parâmetros e formato de resposta, e passa a usar as novas. A F2 reutiliza o mesmo arquivo.
+
+**Restrições:** nenhum número da Planta nem de orçamento muda (`blueprintArmadura.ts` só importa o cobrimento, que não muda). Texto de tela em português. Nada de banco.
+
+- [ ] **1. `utils/concretoArmado.ts`** com testes em `__tests__/concretoArmado.test.ts`. Pronto quando, contra a apostila: pilar 10,84 / 31,03 / 29,56 cm²; cortante 5,73 cm²/m; inércia fissurada 383.483 cm⁴ e flecha final 3,64 cm; coeficientes de laje da tabela de Bares (4,23 / 7,72 / 9,91).
+- [ ] **2. `structuralMath.ts`** usando o arquivo novo, com os 13 defeitos corrigidos e um teste por defeito.
+- [ ] **3. Telas e PDF:** kgf/cm² certo, "Curto" do memorial pelo λ real, edição 2014 em todos os textos.
+- [ ] **4. Antes × depois** medido e relatado ao usuário; travas (`vitest run Guard guard`), tipos, publicação.
+
+**Foco de revisão (entradas que os testes cobrem):** lado maior informado como `b`; laje com vão maior primeiro; pilar sem seção possível; momento zero na viga; C50.
+
 ## Estado
 
-Desenho escrito e revisado em 18/12/2026. Aguarda aprovação do usuário. Nenhum código escrito.
+- 18/12/2026: desenho aprovado pelo usuário. F0 em execução.
 
 ## Para quem constrói
 

@@ -25,6 +25,7 @@ import SecaoNbr12721DaVersao from './SecaoNbr12721DaVersao';
 import type { BlueprintSnapshotTopografiaRow } from '../../types/blueprint';
 import {
   exportarDxf,
+  exportarDwg,
   exportarIfc,
   exportarCollada,
   exportarManifesto,
@@ -567,11 +568,12 @@ export default function PainelVersoes({
     }
   }
 
-  function exportar(fn: (m: BlueprintModel, o: OpcoesExportacao) => void) {
+  // O DWG é assíncrono (carrega o gravador no clique): a falha dele cai na MESMA mensagem das outras.
+  async function exportar(fn: (m: BlueprintModel, o: OpcoesExportacao) => void | Promise<void>) {
     if (!modelo || trocandoPadrao) return;
     setErro(null);
     try {
-      fn(modelo, opcoes());
+      await fn(modelo, opcoes());
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'falha ao exportar');
     }
@@ -1049,6 +1051,16 @@ export default function PainelVersoes({
                 }
                 disabled={!modelo || trocandoPadrao}
               />
+              {/* A1b (18/12/2026): o mesmo desenho do DXF, gravado em DWG (AutoCAD 2018) no navegador. */}
+              <BotaoExportar
+                icone={Shapes}
+                rotulo="DWG"
+                nomeAcessivel="Exportar DWG (AutoCAD 2018)"
+                onClick={() =>
+                  exportar((m, o) => exportarDwg(m, o, elevacoesSelecionadas, undefined, topografia))
+                }
+                disabled={!modelo || trocandoPadrao}
+              />
               <BotaoExportar
                 icone={Boxes}
                 rotulo="IFC"
@@ -1101,8 +1113,8 @@ export default function PainelVersoes({
             </label>
 
             <p className="mt-1 text-[11px] text-slate-500">
-              DXF e IFC saem em <strong>1:1, em milímetro real</strong> — a escala é da
-              prancha, não do arquivo. Cada um vem com um <code>.txt</code> dizendo o que
+              DXF, DWG e IFC saem em <strong>1:1, em milímetro real</strong> — a escala é da
+              prancha, não do arquivo. O DWG é o mesmo desenho do DXF, para o AutoCAD 2018 em diante. Cada um vem com um <code>.txt</code> dizendo o que
               contém e o que não contém. O IFC é de <strong>coordenação</strong>: leva
               portas e janelas com vão, propriedades e quantidades, e cada elemento mantém
               o mesmo identificador entre versões, escada, forro e as instalações (redes,

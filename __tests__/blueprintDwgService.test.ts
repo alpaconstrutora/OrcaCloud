@@ -15,9 +15,8 @@ vi.mock('../lib/supabase', () => ({ supabase: { functions: { invoke: (...a: unkn
 import { conferirDwg, converterDwgParaDxf, MAX_DWG_BYTES, releaseDoCabecalho } from '../services/blueprintDwgService';
 import { lerDxf } from '../utils/dxfLeitor';
 import { lerDxfTopografia } from '../utils/blueprintTopografiaDxf';
-// @ts-expect-error -- o gravador ainda não tem tipos (entram com a exportação de DWG, item A1b do plano)
 import { writeDwg } from '../vendor/cadcraft-dwg/write.js';
-// @ts-expect-error -- idem
+// @ts-expect-error -- `model.js` não tem tipos (só `read.js`, `write.js` e `dxf-model.js` têm: ver ORIGEM.md)
 import { newModel } from '../vendor/cadcraft-dwg/model.js';
 
 /** Um DWG de verdade, na versão pedida: uma parede, um contorno fechado e um texto acentuado, em milímetros. */

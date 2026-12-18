@@ -1006,7 +1006,17 @@
  * seja o trecho do meio — antes, com os lances afastados, o meio da volta ganhava degraus. Só na escada. As escadas do
  * gerador já juntavam (o vão de 10 cm é menor que meia largura): o desenho delas não muda.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.136.0';
+/*
+ * ─── 0.136.0 → 0.137.0 (18/12/2026) — SEPARADOR SOBRE A PAREDE NÃO CONTA ─────────────────────────────────────────────
+ *
+ * O separador paralelo a paredes retas e inteiro sobre o corpo ou a face delas (no canto, até a face de fora da parede
+ * que cruza a ponta) não entra na montagem dos ambientes: a parede já separa. Contado, ele fechava o ambiente pela
+ * FACE — a Área Técnica do Garden ficava 100 mm afastada dos cômodos da própria unidade e o tracejado a cercava. O
+ * separador continua no desenho e no canônico. Provado com a string 0.136.0: goldens e marcos idênticos. Nas 53 plantas
+ * do banco com separador ou unidade, os vazios dos ambientes são os mesmos; muda o anel de eixo de quem tinha separador
+ * rente à parede.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.137.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

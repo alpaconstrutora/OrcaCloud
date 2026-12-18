@@ -995,11 +995,29 @@ export function montarDxf(
   levelIds?: string[],
   topografia?: TopografiaParaDxf,
 ): ArtefatoExportado[] {
+  return [
+    {
+      blob: new Blob([conteudoDxf(model, o, vistas, levelIds, topografia)], { type: 'application/dxf' }),
+      nome: nomeArquivoSemEscala(o, 'dxf'),
+      tipo: 'dxf',
+    },
+    coberturaComoArtefato(o, 'dxf', COBERTURA_DXF),
+  ];
+}
+
+/** O texto do DXF — o mesmo para o `.dxf` e para o `.dwg` (que é este desenho gravado em DWG). */
+function conteudoDxf(
+  model: BlueprintModel,
+  o: OpcoesExportacao,
+  vistas?: Exclude<PranchaExport, 'planta'>[],
+  levelIds?: string[],
+  topografia?: TopografiaParaDxf,
+): string {
   const projetadas = (vistas ?? [])
     .map((p) => projecaoDaPrancha(model, p, levelIds, o.terrenoDoCorte, o.pisosDaMassa))
     .filter((x): x is ProjecaoElevacao | ProjecaoCorte => x !== null);
 
-  const conteudo = gerarDxf(model, {
+  return gerarDxf(model, {
     titulo: o.titulo,
     revisao: o.revisao,
     hash: o.hash,
@@ -1019,15 +1037,6 @@ export function montarDxf(
     elevacoes: projetadas.length ? projetadas : undefined,
     topografia,
   });
-
-  return [
-    {
-      blob: new Blob([conteudo], { type: 'application/dxf' }),
-      nome: nomeArquivoSemEscala(o, 'dxf'),
-      tipo: 'dxf',
-    },
-    coberturaComoArtefato(o, 'dxf', COBERTURA_DXF),
-  ];
 }
 
 export function exportarDxf(
@@ -1038,6 +1047,39 @@ export function exportarDxf(
   topografia?: TopografiaParaDxf,
 ): void {
   baixarArtefatos(montarDxf(model, o, vistas, levelIds, topografia));
+}
+
+/**
+ * DWG (A1b, 18/12/2026): o MESMO desenho do DXF, gravado em DWG no navegador (`utils/dxfParaDwg`, AutoCAD 2018). O
+ * gravador (~800 KB) só é carregado aqui, no clique. A cobertura é a do DXF, com a versão na frente.
+ */
+export async function montarDwg(
+  model: BlueprintModel,
+  o: OpcoesExportacao,
+  vistas?: Exclude<PranchaExport, 'planta'>[],
+  levelIds?: string[],
+  topografia?: TopografiaParaDxf,
+): Promise<ArtefatoExportado[]> {
+  const dxf = conteudoDxf(model, o, vistas, levelIds, topografia);
+  const { dxfParaDwg } = await import('../utils/dxfParaDwg');
+  const { bytes } = dxfParaDwg(dxf, 'R2018');
+  return [
+    { blob: new Blob([bytes], { type: 'image/vnd.dwg' }), nome: nomeArquivoSemEscala(o, 'dwg'), tipo: 'dwg' },
+    coberturaComoArtefato(o, 'dwg', [
+      'DWG do AutoCAD 2018 (abre do 2018 em diante): o mesmo desenho do DXF — camadas, linhas, polilinhas, círculos e textos.',
+      ...COBERTURA_DXF,
+    ]),
+  ];
+}
+
+export async function exportarDwg(
+  model: BlueprintModel,
+  o: OpcoesExportacao,
+  vistas?: Exclude<PranchaExport, 'planta'>[],
+  levelIds?: string[],
+  topografia?: TopografiaParaDxf,
+): Promise<void> {
+  baixarArtefatos(await montarDwg(model, o, vistas, levelIds, topografia));
 }
 
 /**

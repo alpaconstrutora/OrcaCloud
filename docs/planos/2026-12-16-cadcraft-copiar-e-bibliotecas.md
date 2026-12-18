@@ -90,6 +90,19 @@ Decisões que ficam com o usuário **antes** de construir (não assumir):
   1. O DWG gravado, relido pelo **libredwg** (oráculo independente do gravador), dá as mesmas contagens do DXF de origem.
   2. O usuário abre o arquivo no AutoCAD dele. O próprio CadCraft declara que nunca testou no AutoCAD, então este item só
      fecha com a confirmação do usuário.
+- Como ficou (18/12/2026):
+  - `dxf-model.js` foi copiado byte a byte de `app/` (mesmo commit). Vieram junto `write.d.ts` e `dxf-model.d.ts`, que são nossos.
+  - `utils/dxfParaDwg.ts` faz a conversão. Por padrão grava R2018 (AC1032). Lança erro, em vez de gravar um arquivo
+    incompleto calado, se alguma entidade fosse ficar de fora.
+  - `montarDwg` e `exportarDwg` carregam o gravador só no clique. O botão "DWG" fica entre DXF e IFC, em Versões ›
+    Para outros programas.
+  - Achado no AutoCAD: `readDxfModel` não lê os traços do tipo de linha (grupo 49), e EIXO e TRACEJADO saíam contínuos.
+    O AUDIT acusava "Continuous Pattern Length Not Zero". `dxfParaDwg` completa os traços a partir do próprio DXF.
+- Prova (Garden inteiro, com cotas, eixos e elétrica: 26.113 LINE, 2.360 POLYLINE e 5.729 TEXT):
+  1. libredwg relendo o DWG em R2018 e em R2013: `lerDxf` dá os mesmos 36.952 segmentos, o mesmo comprimento
+     total ao milímetro, os mesmos 5.729 textos e as mesmas camadas do DXF.
+  2. AutoCAD 2024 (accoreconsole) abre 34.202 entidades, 61 camadas e INSUNITS 4, com AUDIT de 0 erros, e salva de novo.
+  3. Falta o usuário abrir no AutoCAD dele.
 
 **A1c. Desligar a edge function `dwg-converter`**
 - O que muda: a pasta `supabase/functions/dwg-converter/` sai do repositório (sai junto o código GPL do libredwg) e a

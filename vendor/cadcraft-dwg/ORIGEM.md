@@ -19,7 +19,11 @@ nesta pasta, que acompanham a cópia sem alteração).
   `new Function`), `read-async.js` (carrega os módulos por `fetch` para o worker deles; o nosso worker é do Vite),
   `proxy-graphics.js` e `dynblock-write.js`.
 - `read.d.ts` é **nosso**: só declara os tipos da parte que o app usa, para o TypeScript não inferir 800 KB de
-  JavaScript. (O `write.d.ts` entra com a exportação de DWG, item A1b do plano.)
+  JavaScript.
+- **A1b (18/12/2026), exportar DWG:** entrou `dxf-model.js`, copiado **byte a byte** de `app/dxf-model.js` do MESMO
+  commit (SHA-256 `18de77d46b42d68362bc0cf5c364bc368122ae2c01685d759eaaa9aa08cb1887`). Ele lê o DXF ASCII para o
+  modelo que `writeDwg` grava. Não importa nada, e foi auditado como os outros (sem rede, disco, `eval` nem DOM).
+  `write.d.ts` e `dxf-model.d.ts` são **nossos**, só com a parte que o app usa (`utils/dxfParaDwg.ts`).
 
 Alterações nos arquivos copiados: nenhuma.
 

@@ -31,6 +31,7 @@ const exportarPranchasPdf = vi.fn();
 const exportarPranchasPng = vi.fn();
 const exportarManifesto = vi.fn();
 const exportarDxf = vi.fn();
+const exportarDwg = vi.fn();
 const exportarIfc = vi.fn();
 const publicarNoGed = vi.fn();
 const compartilharComCliente = vi.fn();
@@ -87,6 +88,7 @@ vi.mock('../../services/blueprintExportService', () => ({
   exportarPranchasPng: (...a: unknown[]) => exportarPranchasPng(...a),
   exportarManifesto: (...a: unknown[]) => exportarManifesto(...a),
   exportarDxf: (...a: unknown[]) => exportarDxf(...a),
+  exportarDwg: (...a: unknown[]) => exportarDwg(...a),
   exportarIfc: (...a: unknown[]) => exportarIfc(...a),
   exportarConjuntoPdf: (...a: unknown[]) => exportarConjuntoPdf(...a),
   // Puro — a mesma lista do serviço (E2.1 acrescentou hidráulica e esgoto).
@@ -368,6 +370,24 @@ describe('PainelVersoes · DXF, IFC e cotas', () => {
     // a cobertura do próprio arquivo declara de fora.
     expect(await screen.findByText(/armadura, ar-condicionado, gás nem os preventivos de incêndio/i)).toBeInTheDocument();
     expect(await screen.findByText(/escada, forro e as instalações/i)).toBeInTheDocument();
+  });
+
+  // A1b (18/12/2026): o DWG mora entre o DXF e o IFC, em "Para outros programas" — é o mesmo desenho do DXF.
+  it('DWG: fica entre DXF e IFC, exporta com as mesmas vistas do DXF, e a falha aparece como a das outras', async () => {
+    await montar();
+    const user = userEvent.setup();
+    const dwg = await screen.findByRole('button', { name: /exportar dwg/i });
+    const ordem = ['DXF', 'Exportar DWG (AutoCAD 2018)', 'IFC'].map((n) => screen.getByRole('button', { name: n }));
+    expect(ordem[0].compareDocumentPosition(ordem[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ordem[1].compareDocumentPosition(ordem[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    exportarDwg.mockResolvedValueOnce(undefined);
+    await user.click(dwg);
+    expect(exportarDwg).toHaveBeenCalledTimes(1);
+
+    exportarDwg.mockRejectedValueOnce(new Error('O DWG sairia sem 2 HATCH — exporte o DXF.'));
+    await user.click(dwg);
+    expect(await screen.findByText(/O DWG sairia sem 2 HATCH/)).toBeInTheDocument();
   });
 
   it('a tela declara que DXF e IFC saem em 1:1', async () => {

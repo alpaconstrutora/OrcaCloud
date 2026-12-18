@@ -24,7 +24,7 @@ import { colunasDoModelo } from './blueprintEsquemaVertical';
 import { temEsquemaVerticalEletrico } from './blueprintEsquemaVerticalEletrico';
 import { ROTULO_DO_RECORTE, categoriaDoPonto, type RecorteEletrico } from './blueprintRecorteEletrico';
 import type { BlueprintModel, ObjectId, Point, TipoDeAmbiente } from './blueprintKernel';
-import { ESCALAS, PAPEIS, type Papel } from './blueprintExport';
+import { enquadrar, ESCALAS, PAPEIS, type Enquadramento, type Papel } from './blueprintExport';
 
 export type PapelId = 'A4' | 'A3' | 'A2' | 'A1' | 'A0';
 
@@ -346,8 +346,9 @@ export function rotuloDaEscala(denominador: number): string {
 /**
  * O MODELO SÓ DESTE PAVIMENTO — para a planta por pavimento sair sem as
  * paredes do andar de cima por cima. Cópia rasa com as listas filtradas;
- * `levels`, `boundaries` e `sections` ficam inteiros (a divisa e o corte
- * atravessam pavimentos). É desenho, não modelo válido para o kernel.
+ * `levels` e `sections` ficam inteiros, e dos limites o TERRENO e a faixa restrita (o lote vale para todo pavimento).
+ * O SEPARADOR de ambiente (DIVISA) é do pavimento: inteiro, o tracejado de um andar saía nas folhas dos outros
+ * (18/12/2026). É desenho, não modelo válido para o kernel.
  */
 export function modeloDoPavimento(model: BlueprintModel, levelId: ObjectId): BlueprintModel {
   const paredes = model.walls.filter((w) => w.levelId === levelId);
@@ -356,6 +357,7 @@ export function modeloDoPavimento(model: BlueprintModel, levelId: ObjectId): Blu
   return {
     ...model,
     walls: paredes,
+    boundaries: model.boundaries.filter((b) => b.kind !== 'DIVISA' || b.levelId === levelId),
     openings: model.openings.filter((o) => idsDeParede.has(o.wallId)),
     spaces: model.spaces.filter((s) => s.levelId === levelId),
     labels: doNivel(model.labels),
@@ -373,6 +375,53 @@ export function modeloDoPavimento(model: BlueprintModel, levelId: ObjectId): Blu
     quadros: doNivel(model.quadros),
     eixos: model.eixos ?? [],
   };
+}
+
+/** Que pavimentos saem na planta exportada — PDF, PNG, DXF e DWG (18/12/2026): quem exporta escolhe. */
+export type PavimentosExportados = { modo: 'UM'; levelId: string } | { modo: 'TODOS' };
+
+/** O pavimento tem algo desenhado em planta? (O terreno conta só no pavimento dele.) */
+function temDesenho(model: BlueprintModel, levelId: string): boolean {
+  const m = modeloDoPavimento(model, levelId);
+  return [m.walls, m.structures, m.stairs, m.roofs, m.muros, m.guardaCorpos, m.componentes, m.vagas, m.trechos, m.terminais, m.quadros, m.nucleos, m.boundaries.filter((b) => b.levelId === levelId)]
+    .some((lista) => (lista?.length ?? 0) > 0);
+}
+
+/** Os pavimentos com desenho, na ordem da altura (empate, a do modelo) — a mesma lista na tela e nos arquivos. */
+export function pavimentosComDesenho(model: BlueprintModel): BlueprintModel['levels'] {
+  return model.levels
+    .map((l, i) => ({ l, i }))
+    .filter(({ l }) => temDesenho(model, l.id))
+    .sort((a, b) => a.l.elevationMm - b.l.elevationMm || a.i - b.i)
+    .map(({ l }) => l);
+}
+
+/** Uma planta por folha: o modelo a desenhar e o nome do pavimento (`null` = o desenho tem um pavimento só). */
+export interface PlantaDoPavimento {
+  nome: string | null;
+  model: BlueprintModel;
+}
+
+/**
+ * AS PLANTAS QUE SAEM no PDF e no PNG avulsos (18/12/2026): uma por pavimento com desenho, ou só a do escolhido. O
+ * modelo inteiro numa folha punha todos os pavimentos um por cima do outro — o mesmo defeito do DXF.
+ */
+export function plantasDosPavimentos(model: BlueprintModel, p: PavimentosExportados = { modo: 'TODOS' }): PlantaDoPavimento[] {
+  const desenhados = pavimentosComDesenho(model);
+  const escolhidos = p.modo === 'UM' ? model.levels.filter((l) => l.id === p.levelId) : desenhados;
+  if (escolhidos.length === 0 || (desenhados.length <= 1 && p.modo === 'TODOS')) return [{ nome: null, model }];
+  return escolhidos.map((l) => ({ nome: l.name, model: modeloDoPavimento(model, l.id) }));
+}
+
+/**
+ * O enquadramento que MANDA quando as plantas saem na mesma escala: o do pavimento que pede a escala menor (empate, o
+ * que mais ocupa a folha). Se ele cabe, todos cabem.
+ */
+export function enquadrarPlantas(plantas: readonly PlantaDoPavimento[], denominador: number, papel: Papel, cotas?: boolean): Enquadramento {
+  const peso = (e: Enquadramento) => e.escalaSugerida ?? Infinity;
+  return plantas
+    .map((x) => enquadrar(x.model, denominador, papel, cotas))
+    .reduce((a, b) => (peso(b) > peso(a) || (peso(b) === peso(a) && b.ocupacao > a.ocupacao) ? b : a));
 }
 
 /** As redes hidrossanitárias que o template pede (E2.3). */

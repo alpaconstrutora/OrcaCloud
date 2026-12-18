@@ -65,7 +65,7 @@ import {
 } from '../utils/blueprintElevation';
 import { type ProjecaoCorte, type TerrenoParaCorte, projetarCorte } from '../utils/blueprintCorte';
 import { comMassa, type PisosDaMassa } from '../utils/blueprintMassaNaVista';
-import { modeloDoPavimento, papelDoTemplate, planejarConjunto, type PranchaPlanejada, type TemplateDePrancha, redesDoTemplate } from '../utils/blueprintPranchas';
+import { enquadrarPlantas, modeloDoPavimento, papelDoTemplate, planejarConjunto, plantasDosPavimentos, type PlantaDoPavimento, type PranchaPlanejada, type TemplateDePrancha, redesDoTemplate } from '../utils/blueprintPranchas';
 import { COBERTURA_DXF, gerarDxfDosPavimentos, type TopografiaParaDxf } from '../utils/blueprintDxf';
 import { COBERTURA_IFC, gerarIfc, ifcGuidDoProjeto, type ResultadoDeClimatizacaoIfc } from '../utils/blueprintIfc';
 import { TIPOS_DE_CLIMATIZACAO } from '../utils/blueprintKernel';
@@ -467,112 +467,128 @@ export class EscalaNaoCabe extends Error {
  * Encolher para caber produziria uma folha que diz 1:100 e mede outra coisa. É
  * pior do que não exportar: o erro sai da tela e vira papel.
  */
-function exigirQueCaiba(model: BlueprintModel, o: OpcoesExportacao) {
+/** Recusa quando algum dos pavimentos não cabe na escala pedida — todos saem na mesma. */
+function exigirQueCaiba(plantas: PlantaDoPavimento[], o: OpcoesExportacao): void {
   // `o.cotas` entra aqui: a faixa de cota consome área útil, então ligar cota
   // pode fazer uma escala que cabia deixar de caber. Descobrir isso na hora de
   // desenhar seria tarde — o desenho já teria saído por cima da margem.
-  const enq = enquadrar(model, o.denominador, o.papel, o.cotas);
+  const enq = enquadrarPlantas(plantas, o.denominador, o.papel, o.cotas);
   if (!enq.cabe) throw new EscalaNaoCabe(o.denominador, enq.escalaSugerida);
-  return enq;
 }
 
-export function montarPdf(model: BlueprintModel, o: OpcoesExportacao): ArtefatoExportado[] {
-  const enq = exigirQueCaiba(model, o);
-
-  const doc = new jsPDF({
+const novoPdf = (o: OpcoesExportacao): jsPDF =>
+  new jsPDF({
     unit: 'mm',
     format: [o.papel.larguraMm, o.papel.alturaMm],
     orientation: o.papel.larguraMm > o.papel.alturaMm ? 'landscape' : 'portrait',
   });
 
-  desenharPlanta(new DesenhistaPdf(doc), model, o, enq);
-  // `output('blob')` em vez de `save()`: o `save` baixa por conta própria, e
-  // aqui quem decide o destino é quem chama.
-  return [{ blob: doc.output('blob'), nome: nomeArquivo(o, 'pdf'), tipo: 'pdf' }];
+const tituloDaPlanta = (titulo: string, pavimento: string | null): string => (pavimento ? `${titulo} — ${pavimento}` : titulo);
+
+/**
+ * A numeração do desenho INTEIRO (colunas, incêndio, climatização) para cada planta de pavimento: contada só no
+ * pavimento, o H-3 do 2º andar viraria H-1. Só calcula a que a prancha usa.
+ */
+function numeracaoDoDesenho(model: BlueprintModel, o: Partial<OpcoesExportacao>): Partial<OpcoesExportacao> {
+  return {
+    ...(o.hidrossanitaria ? { nomesDasColunas: nomesDasColunas(model) } : {}),
+    ...(o.incendio ? { numerosDeIncendio: numeracaoDeIncendio(model) } : {}),
+    ...(o.climatizacao ? { numerosDeClimatizacao: numeracaoDeClimatizacao(model) } : {}),
+  };
 }
 
-export function exportarPdf(model: BlueprintModel, o: OpcoesExportacao): void {
-  baixarArtefatos(montarPdf(model, o));
+/** A planta em PDF, uma folha por pavimento (`o.pavimentos`) — a que vai para o GED. */
+export function montarPdf(model: BlueprintModel, o: OpcoesExportacao): ArtefatoExportado[] {
+  const plantas = plantasDosPavimentos(model, o.pavimentos);
+  exigirQueCaiba(plantas, o);
+  const numeros = numeracaoDoDesenho(model, o);
+  const doc = novoPdf(o);
+  plantas.forEach((x, i) => {
+    if (i > 0) doc.addPage([o.papel.larguraMm, o.papel.alturaMm]);
+    desenharPlanta(new DesenhistaPdf(doc), x.model, { ...o, ...numeros, titulo: tituloDaPlanta(o.titulo, x.nome) }, enquadrar(x.model, o.denominador, o.papel, o.cotas));
+  });
+  // `output('blob')` em vez de `save()`: o `save` baixa por conta própria, e
+  // aqui quem decide o destino é quem chama.
+  return [{ blob: doc.output('blob'), nome: nomeComPavimento(model, o, nomeArquivo(o, 'pdf')), tipo: 'pdf' }];
+}
+
+/** Uma folha das pranchas marcadas: o nome do arquivo PNG dela, o título do carimbo, e como desenhá-la. */
+export interface PaginaDasPranchas {
+  png: string;
+  titulo: string;
+  desenhar: (d: Desenhista) => void;
 }
 
 /**
- * PDF de várias pranchas — planta e/ou elevações — uma por página, no mesmo
- * papel e escala. Recusa ANTES de gerar qualquer página se alguma não couber.
+ * AS FOLHAS DAS PRANCHAS MARCADAS, na ordem — uma lista só para o PDF (uma página por folha) e o PNG (um arquivo por
+ * folha). Enquadra tudo ANTES: recusa sem gerar nada se alguma não couber.
+ *
+ * A PLANTA (técnica ou de instalação) sai uma por pavimento (`o.pavimentos`); as folhas de legenda, quadro, unifilar e
+ * lista são do desenho inteiro e saem uma vez, depois das plantas.
  */
+export function paginasDasPranchas(model: BlueprintModel, o: OpcoesExportacao, pranchas: PranchaExport[], levelIds?: string[]): PaginaDasPranchas[] {
+  const plantas = plantasDosPavimentos(model, o.pavimentos);
+  return pranchas.flatMap<PaginaDasPranchas>((p) => {
+    // `corte:abc` no nome do arquivo NÃO desce no Windows: dois-pontos é ilegal, e o download sai sem nome nenhum.
+    const png = (titulo: string, sufixo = p.replace(':', '-')) => nomeArquivo({ ...o, titulo }, 'png').replace(/\.png$/, `-${sufixo}.png`);
+    const tituloDaPrancha = `${o.titulo} — ${rotuloDaPrancha(model, p)}`;
+    // As anotações do corte/elevação viajam nas opções: a folha não recebe o modelo (E8.1).
+    const daPrancha = { ...o, anotacoes: model.anotacoes ?? [], ...opcoesDaCamada(p) };
+
+    if (!ehPlantaDaPrancha(p)) {
+      const proj = projecaoDaPrancha(model, p, levelIds, o.terrenoDoCorte, o.pisosDaMassa);
+      if (!proj) return [];
+      const enq = enquadrarElevacao(proj, o.denominador, o.papel);
+      if (!enq.cabe) throw new EscalaNaoCabe(o.denominador, enq.escalaSugerida);
+      const instalacoesNoCorte = redesDasPranchas(pranchas).length > 0 || pranchas.includes('incendio') || pranchas.includes('climatizacao');
+      return [{ png: png(tituloDaPrancha), titulo: tituloDaPrancha, desenhar: (d) => desenharElevacao(d, proj, { ...daPrancha, titulo: tituloDaPrancha, instalacoesNoCorte }, enq) }];
+    }
+
+    exigirQueCaiba(plantas, o);
+    const numeros = numeracaoDoDesenho(model, daPrancha);
+    const folhas: PaginaDasPranchas[] = plantas.map((x) => {
+      const titulo = tituloDaPlanta(tituloDaPrancha, x.nome);
+      return { png: png(titulo), titulo, desenhar: (d) => desenharPlanta(d, x.model, { ...daPrancha, ...numeros, titulo }, enquadrar(x.model, o.denominador, o.papel, o.cotas)) };
+    });
+
+    const enq = enquadrar(model, o.denominador, o.papel, o.cotas);
+    const extra = (sufixoExtra: string, rotulo: string, desenhar: (d: Desenhista, op: OpcoesExportacao) => void) => {
+      const titulo = `${o.titulo} — ${rotulo}`;
+      folhas.push({ png: png(tituloDaPrancha, sufixoExtra), titulo, desenhar: (d) => desenhar(d, { ...daPrancha, titulo }) });
+    };
+    // A prancha elétrica: as plantas, o quadro de cargas, o unifilar e (E5.2) a lista de materiais.
+    if (p === 'eletrica') {
+      extra('quadro-de-cargas', 'Quadro de cargas', (d, op) => desenharFolhaDoQuadroDeCargas(d, model, op, enq));
+      extra('unifilar', 'Diagrama unifilar', (d, op) => desenharFolhaDoUnifilar(d, model, op, enq));
+      extra('materiais', 'Lista de materiais — elétrica', (d, op) => desenharFolhaDaListaDeMateriaisEletrica(d, model, op, enq));
+    }
+    // E8.1 da climatização: a folha de legenda e quadro-resumo.
+    if (p === 'climatizacao') extra('legenda-climatizacao', 'Climatização — quadro-resumo e legenda', (d, op) => desenharFolhaDeClimatizacao(d, model, { ...op, climatizacao: false, denominador: 0 }, enq));
+    // E2.1: a legenda hidrossanitária, uma vez só; e (E2.3) o esquema vertical, quando há coluna.
+    if (levaLegendaHidro(p, pranchas)) {
+      const redes = redesDasPranchas(pranchas);
+      extra('legenda-hidrossanitaria', 'Legenda hidrossanitária', (d, op) => desenharFolhaDeDetalhesHidro(d, model, { ...op, denominador: 0 }, enq));
+      if (temColuna(model, redes)) extra('esquema-vertical', 'Esquema vertical', (d, op) => desenharFolhaDoEsquemaVertical(d, model, { ...op, denominador: 0 }, enq, redes));
+    }
+    return folhas;
+  });
+}
+
+/** PDF das pranchas marcadas, uma folha por página, no mesmo papel e escala. */
 export function exportarPranchasPdf(
   model: BlueprintModel,
   o: OpcoesExportacao,
   pranchas: PranchaExport[],
   levelIds?: string[],
 ): void {
-  if (pranchas.length === 0) return;
-
-  type Pagina = {
-    p: PranchaExport;
-    enq: Enquadramento;
-    proj: ProjecaoElevacao | ProjecaoCorte | null;
-    /** F8: a segunda página da prancha elétrica — legenda e quadro de cargas. */
-    quadroDeCargas?: boolean;
-    unifilar?: boolean;
-    /** E5.2: a folha da lista de materiais elétricos. */
-    materiais?: boolean;
-    /** E2.1: a folha de legenda das plantas hidrossanitárias. */
-    legendaHidro?: boolean;
-    /** E2.3: a folha do esquema vertical, logo depois da legenda. */
-    esquemaHidro?: boolean;
-    /** E8.1 da climatização: a folha de legenda e quadro-resumo, logo depois da planta. */
-    legendaClima?: boolean;
-  };
-
-  // Enquadra tudo antes: uma página não pode sair e a seguinte falhar.
-  const enquadrados = pranchas.flatMap<Pagina>((p) => {
-    if (ehPlantaDaPrancha(p)) {
-      const enq = enquadrar(model, o.denominador, o.papel, o.cotas);
-      if (!enq.cabe) throw new EscalaNaoCabe(o.denominador, enq.escalaSugerida);
-      // A prancha elétrica são QUATRO folhas: a planta, o quadro de cargas, o unifilar e (E5.2) a lista de materiais.
-      if (p === 'eletrica') return [{ p, enq, proj: null }, { p, enq, proj: null, quadroDeCargas: true }, { p, enq, proj: null, unifilar: true }, { p, enq, proj: null, materiais: true }];
-      if (p === 'climatizacao') return [{ p, enq, proj: null }, { p, enq, proj: null, legendaClima: true }];
-      if (levaLegendaHidro(p, pranchas)) {
-        const esquema = temColuna(model, redesDasPranchas(pranchas)) ? [{ p, enq, proj: null, esquemaHidro: true }] : [];
-        return [{ p, enq, proj: null }, { p, enq, proj: null, legendaHidro: true }, ...esquema];
-      }
-      return [{ p, enq, proj: null }];
-    }
-    const proj = projecaoDaPrancha(model, p, levelIds, o.terrenoDoCorte, o.pisosDaMassa);
-    if (!proj) return [];
-    const enq = enquadrarElevacao(proj, o.denominador, o.papel);
-    if (!enq.cabe) throw new EscalaNaoCabe(o.denominador, enq.escalaSugerida);
-    return [{ p, enq, proj }];
-  });
-  if (enquadrados.length === 0) return;
-
-  const doc = new jsPDF({
-    unit: 'mm',
-    format: [o.papel.larguraMm, o.papel.alturaMm],
-    orientation: o.papel.larguraMm > o.papel.alturaMm ? 'landscape' : 'portrait',
-  });
-
-  enquadrados.forEach(({ p, enq, proj, quadroDeCargas, unifilar, materiais, legendaHidro, esquemaHidro, legendaClima }, i) => {
+  const paginas = paginasDasPranchas(model, o, pranchas, levelIds);
+  if (paginas.length === 0) return;
+  const doc = novoPdf(o);
+  paginas.forEach((pagina, i) => {
     if (i > 0) doc.addPage([o.papel.larguraMm, o.papel.alturaMm]);
-    const oPagina = {
-      ...o,
-      // As anotações do corte/elevação viajam nas opções: a folha não recebe o modelo (E8.1).
-      anotacoes: model.anotacoes ?? [],
-      ...opcoesDaCamada(p),
-      titulo: `${o.titulo} — ${quadroDeCargas ? 'Quadro de cargas' : unifilar ? 'Diagrama unifilar' : materiais ? 'Lista de materiais — elétrica' : legendaHidro ? 'Legenda hidrossanitária' : legendaClima ? 'Climatização — quadro-resumo e legenda' : esquemaHidro ? 'Esquema vertical' : rotuloDaPrancha(model, p)}`,
-    };
-    const desenhista = new DesenhistaPdf(doc);
-    if (quadroDeCargas) desenharFolhaDoQuadroDeCargas(desenhista, model, oPagina, enq);
-    else if (unifilar) desenharFolhaDoUnifilar(desenhista, model, oPagina, enq);
-    else if (materiais) desenharFolhaDaListaDeMateriaisEletrica(desenhista, model, oPagina, enq);
-    else if (legendaClima) desenharFolhaDeClimatizacao(desenhista, model, { ...oPagina, climatizacao: false, denominador: 0 }, enq);
-    else if (legendaHidro) desenharFolhaDeDetalhesHidro(desenhista, model, { ...oPagina, denominador: 0 }, enq);
-    else if (esquemaHidro) desenharFolhaDoEsquemaVertical(desenhista, model, { ...oPagina, denominador: 0 }, enq, redesDasPranchas(pranchas));
-    else if (proj) desenharElevacao(desenhista, proj, { ...oPagina, instalacoesNoCorte: redesDasPranchas(pranchas).length > 0 || pranchas.includes('incendio') || pranchas.includes('climatizacao') }, enq);
-    else desenharPlanta(desenhista, model, oPagina, enq);
+    pagina.desenhar(new DesenhistaPdf(doc));
   });
-
-  doc.save(nomeArquivo(o, 'pdf'));
+  doc.save(nomeComPavimento(model, o, nomeArquivo(o, 'pdf')));
 }
 
 /**
@@ -828,7 +844,7 @@ export function exportarConjuntoPdf(model: BlueprintModel, o: OpcoesExportacao, 
   baixarArtefatos(montarConjuntoPdf(model, o, template));
 }
 
-/** Um PNG por prancha marcada. Cada arquivo baixa separado. */
+/** Um PNG por folha das pranchas marcadas. Cada arquivo baixa separado; o título (com o pavimento) entra no nome. */
 export function exportarPranchasPng(
   model: BlueprintModel,
   o: OpcoesExportacao,
@@ -837,10 +853,7 @@ export function exportarPranchasPng(
   dpi = 300,
 ): void {
   const k = dpi / 25.4;
-  for (const p of pranchas) {
-    const proj = projecaoDaPrancha(model, p, levelIds, o.terrenoDoCorte, o.pisosDaMassa);
-    if (!ehPlantaDaPrancha(p) && !proj) continue;
-    const oArquivo = { ...o, ...opcoesDaCamada(p), titulo: `${o.titulo} — ${rotuloDaPrancha(model, p)}` };
+  for (const pagina of paginasDasPranchas(model, o, pranchas, levelIds)) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(o.papel.larguraMm * k);
     canvas.height = Math.round(o.papel.alturaMm * k);
@@ -848,137 +861,11 @@ export function exportarPranchasPng(
     if (!ctx) throw new Error('blueprintExport: canvas 2D indisponível');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    if (ehPlantaDaPrancha(p)) {
-      const enq = enquadrar(model, o.denominador, o.papel, o.cotas);
-      if (!enq.cabe) throw new EscalaNaoCabe(o.denominador, enq.escalaSugerida);
-      desenharPlanta(new DesenhistaCanvas(ctx, dpi), model, oArquivo, enq);
-      if (p === 'climatizacao') {
-        // E8.1 da climatização: a folha de legenda e quadro-resumo.
-        const c2 = document.createElement('canvas');
-        c2.width = canvas.width;
-        c2.height = canvas.height;
-        const ctx2 = c2.getContext('2d');
-        if (ctx2) {
-          ctx2.fillStyle = '#ffffff';
-          ctx2.fillRect(0, 0, c2.width, c2.height);
-          desenharFolhaDeClimatizacao(new DesenhistaCanvas(ctx2, dpi), model, { ...oArquivo, climatizacao: false, denominador: 0, titulo: `${o.titulo} — Climatização — quadro-resumo e legenda` }, enq);
-          const nome2 = nomeArquivo(oArquivo, 'png').replace(/\.png$/, '-legenda-climatizacao.png');
-          c2.toBlob((blob) => {
-            if (blob) baixar(blob, nome2);
-          }, 'image/png');
-        }
-      }
-      if (levaLegendaHidro(p, pranchas)) {
-        // E2.1: a folha de legenda hidrossanitária, uma vez só.
-        const c2 = document.createElement('canvas');
-        c2.width = canvas.width;
-        c2.height = canvas.height;
-        const ctx2 = c2.getContext('2d');
-        if (ctx2) {
-          ctx2.fillStyle = '#ffffff';
-          ctx2.fillRect(0, 0, c2.width, c2.height);
-          desenharFolhaDeDetalhesHidro(new DesenhistaCanvas(ctx2, dpi), model, { ...oArquivo, denominador: 0, titulo: `${o.titulo} — Legenda hidrossanitária` }, enq);
-          const nome2 = nomeArquivo(oArquivo, 'png').replace(/\.png$/, '-legenda-hidrossanitaria.png');
-          c2.toBlob((blob) => {
-            if (blob) baixar(blob, nome2);
-          }, 'image/png');
-        }
-        // E2.3: e o esquema vertical, quando há coluna.
-        const redes = redesDasPranchas(pranchas);
-        const c3 = temColuna(model, redes) ? document.createElement('canvas') : null;
-        const ctx3 = c3?.getContext('2d');
-        if (c3 && ctx3) {
-          c3.width = canvas.width;
-          c3.height = canvas.height;
-          ctx3.fillStyle = '#ffffff';
-          ctx3.fillRect(0, 0, c3.width, c3.height);
-          desenharFolhaDoEsquemaVertical(new DesenhistaCanvas(ctx3, dpi), model, { ...oArquivo, denominador: 0, titulo: `${o.titulo} — Esquema vertical` }, enq, redes);
-          const nome3 = nomeArquivo(oArquivo, 'png').replace(/\.png$/, '-esquema-vertical.png');
-          c3.toBlob((blob) => {
-            if (blob) baixar(blob, nome3);
-          }, 'image/png');
-        }
-      }
-      if (p === 'eletrica') {
-        // A segunda folha da prancha elétrica: legenda + quadro de cargas.
-        const c2 = document.createElement('canvas');
-        c2.width = canvas.width;
-        c2.height = canvas.height;
-        const ctx2 = c2.getContext('2d');
-        if (ctx2) {
-          ctx2.fillStyle = '#ffffff';
-          ctx2.fillRect(0, 0, c2.width, c2.height);
-          desenharFolhaDoQuadroDeCargas(new DesenhistaCanvas(ctx2, dpi), model, { ...oArquivo, titulo: `${o.titulo} — Quadro de cargas` }, enq);
-          const nome2 = nomeArquivo(oArquivo, 'png').replace(/\.png$/, '-quadro-de-cargas.png');
-          c2.toBlob((blob) => {
-            if (blob) baixar(blob, nome2);
-          }, 'image/png');
-        }
-        // E a terceira: o diagrama unifilar.
-        const c3 = document.createElement('canvas');
-        c3.width = canvas.width;
-        c3.height = canvas.height;
-        const ctx3 = c3.getContext('2d');
-        if (ctx3) {
-          ctx3.fillStyle = '#ffffff';
-          ctx3.fillRect(0, 0, c3.width, c3.height);
-          desenharFolhaDoUnifilar(new DesenhistaCanvas(ctx3, dpi), model, { ...oArquivo, titulo: `${o.titulo} — Diagrama unifilar` }, enq);
-          const nome3 = nomeArquivo(oArquivo, 'png').replace(/\.png$/, '-unifilar.png');
-          c3.toBlob((blob) => {
-            if (blob) baixar(blob, nome3);
-          }, 'image/png');
-        }
-        // E5.2: e a quarta — a lista de materiais.
-        const c4 = document.createElement('canvas');
-        c4.width = canvas.width;
-        c4.height = canvas.height;
-        const ctx4 = c4.getContext('2d');
-        if (ctx4) {
-          ctx4.fillStyle = '#ffffff';
-          ctx4.fillRect(0, 0, c4.width, c4.height);
-          desenharFolhaDaListaDeMateriaisEletrica(new DesenhistaCanvas(ctx4, dpi), model, { ...oArquivo, titulo: `${o.titulo} — Lista de materiais — elétrica` }, enq);
-          const nome4 = nomeArquivo(oArquivo, 'png').replace(/\.png$/, '-materiais.png');
-          c4.toBlob((blob) => {
-            if (blob) baixar(blob, nome4);
-          }, 'image/png');
-        }
-      }
-    } else {
-      const enq = enquadrarElevacao(proj!, o.denominador, o.papel);
-      if (!enq.cabe) throw new EscalaNaoCabe(o.denominador, enq.escalaSugerida);
-      desenharElevacao(new DesenhistaCanvas(ctx, dpi), proj!, { ...oArquivo, anotacoes: model.anotacoes ?? [], instalacoesNoCorte: redesDasPranchas(pranchas).length > 0 || pranchas.includes('incendio') || pranchas.includes('climatizacao') }, enq);
-    }
-
-    // `corte:abc` no nome do arquivo NAO desce no Windows: dois-pontos e
-    // ilegal, e o download sai sem nome nenhum.
-    const sufixo = p.replace(':', '-');
-    const nome = nomeArquivo(oArquivo, 'png').replace(/\.png$/, `-${sufixo}.png`);
+    pagina.desenhar(new DesenhistaCanvas(ctx, dpi));
     canvas.toBlob((blob) => {
-      if (blob) baixar(blob, nome);
+      if (blob) baixar(blob, pagina.png);
     }, 'image/png');
   }
-}
-
-export function exportarPng(model: BlueprintModel, o: OpcoesExportacao, dpi = 300): void {
-  const enq = exigirQueCaiba(model, o);
-
-  const k = dpi / 25.4;
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(o.papel.larguraMm * k);
-  canvas.height = Math.round(o.papel.alturaMm * k);
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('blueprintExport: canvas 2D indisponível');
-
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  desenharPlanta(new DesenhistaCanvas(ctx, dpi), model, o, enq);
-
-  canvas.toBlob((blob) => {
-    if (blob) baixar(blob, nomeArquivo(o, 'png'));
-  }, 'image/png');
 }
 
 /**
@@ -999,7 +886,7 @@ export function montarDxf(
   return [
     {
       blob: new Blob([conteudoDxf(model, o, vistas, levelIds, topografia)], { type: 'application/dxf' }),
-      nome: nomeDoDxf(model, o, 'dxf'),
+      nome: nomeComPavimento(model, o, nomeArquivoSemEscala(o, 'dxf')),
       tipo: 'dxf',
     },
     coberturaComoArtefato(o, 'dxf', COBERTURA_DXF),
@@ -1037,17 +924,15 @@ function conteudoDxf(
     // arquivo ter dois espaçamentos diferentes para a mesma coisa.
     elevacoes: projetadas.length ? projetadas : undefined,
     topografia,
-  }, o.pavimentosNoDxf ?? { modo: 'TODOS' });
+  }, o.pavimentos ?? { modo: 'TODOS' });
 }
 
-/** O nome do DXF/DWG: com UM pavimento, o nome dele no fim — dois pavimentos exportados não se sobrescrevem. */
-function nomeDoDxf(model: BlueprintModel, o: OpcoesExportacao, extensao: 'dxf' | 'dwg'): string {
-  const base = nomeArquivoSemEscala(o, extensao);
-  const p = o.pavimentosNoDxf;
+/** Com UM pavimento, o nome dele no fim do arquivo — dois pavimentos exportados não se sobrescrevem. */
+function nomeComPavimento(model: BlueprintModel, o: OpcoesExportacao, arquivo: string): string {
+  const p = o.pavimentos;
   const nome = p?.modo === 'UM' ? model.levels.find((l) => l.id === p.levelId)?.name : undefined;
-  if (!nome) return base;
-  const limpo = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase();
-  return limpo ? base.replace(new RegExp(`\\.${extensao}$`), `-${limpo}.${extensao}`) : base;
+  const limpo = nome?.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase();
+  return limpo ? arquivo.replace(/\.(\w+)$/, `-${limpo}.$1`) : arquivo;
 }
 
 export function exportarDxf(
@@ -1075,7 +960,7 @@ export async function montarDwg(
   const { dxfParaDwg } = await import('../utils/dxfParaDwg');
   const { bytes } = dxfParaDwg(dxf, 'R2018');
   return [
-    { blob: new Blob([bytes], { type: 'image/vnd.dwg' }), nome: nomeDoDxf(model, o, 'dwg'), tipo: 'dwg' },
+    { blob: new Blob([bytes], { type: 'image/vnd.dwg' }), nome: nomeComPavimento(model, o, nomeArquivoSemEscala(o, 'dwg')), tipo: 'dwg' },
     coberturaComoArtefato(o, 'dwg', [
       'DWG do AutoCAD 2018 (abre do 2018 em diante): o mesmo desenho do DXF — camadas, linhas, polilinhas, círculos e textos.',
       ...COBERTURA_DXF,

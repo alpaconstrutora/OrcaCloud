@@ -342,10 +342,11 @@ export const AVISO_HUMANIZADA = 'PLANTA HUMANIZADA — ilustrativa. Mobiliário,
 
 export interface OpcoesExportacao {
   /**
-   * Pavimentos no DXF/DWG (18/12/2026): UM (o escolhido) ou TODOS lado a lado (`gerarDxfDosPavimentos`). Ausente =
-   * TODOS — o único modo que nunca põe um pavimento por cima do outro.
+   * Pavimentos da planta (18/12/2026): UM (o escolhido) ou TODOS — no DXF/DWG lado a lado (`gerarDxfDosPavimentos`),
+   * no PDF uma folha por pavimento, no PNG um arquivo por pavimento (`plantasDosPavimentos`). Ausente = TODOS. Nenhum
+   * modo põe um pavimento por cima do outro.
    */
-  pavimentosNoDxf?: import('./blueprintDxf').PavimentosNoDxf;
+  pavimentos?: import('./blueprintPranchas').PavimentosExportados;
   /**
    * Frente 3a, aparência (10/12/2026): a biblioteca de materiais (da org dona do estudo), por código — a fachada e o
    * corte pintam as partes da esquadria pelo material. Ausente = o desenho de sempre.

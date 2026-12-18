@@ -77,7 +77,7 @@ import { contornoDaNuvem, posicaoDaEtiquetaDaNuvem, cotaAngularDesenhada, cotaLi
 import type { ProjecaoElevacao } from './blueprintElevation';
 import { nomeDoBlocoAVista, rotulosDosPavimentos, textosDaUnidade, type ExibirNaMassa } from './blueprintMassaNaVista';
 import { simboloDaElevacao, simboloDasFolhas } from './blueprintFolhas';
-import { modeloDoPavimento } from './blueprintPranchas';
+import { modeloDoPavimento, pavimentosComDesenho, type PavimentosExportados } from './blueprintPranchas';
 import type { ProjecaoCorte } from './blueprintCorte';
 import { medidasDoCorte } from './blueprintCorteMedidas';
 import { areaUtilDoAmbiente, paredesDaArea, contornoDaEscada, degrausDaEscada, corposDoNivel, silhuetaDasParedes, type CorpoDaParede } from './blueprintKernel';
@@ -1145,9 +1145,6 @@ function entidadesDeMarcaDeCorte(model: BlueprintModel): string {
  * entidades, conferir a unidade, achar a camada. Teste de exportação binária
  * costuma virar comparação de bytes que ninguém sabe interpretar quando falha.
  */
-/** Como os pavimentos saem no DXF/DWG (18/12/2026): quem exporta escolhe. */
-export type PavimentosNoDxf = { modo: 'UM'; levelId: string } | { modo: 'TODOS' };
-
 /** Folga entre dois blocos de pavimento lado a lado (mm). */
 const FOLGA_ENTRE_PAVIMENTOS_MM = 5000;
 /** Altura do nome do pavimento acima do bloco (mm de desenho). */
@@ -1155,25 +1152,10 @@ const ALTURA_DO_NOME_DO_PAVIMENTO_MM = 400;
 
 /**
  * O modelo de UM pavimento para o DXF: `modeloDoPavimento` (o da prancha por pavimento) e também os limites DELE —
- * lá os limites ficam inteiros, e aqui o separador da Torre A apareceria no bloco da Torre B.
+ * lá o terreno sai em toda folha; aqui ele se repetiria em cada bloco do mesmo arquivo.
  */
 function modeloDoPavimentoNoDxf(model: BlueprintModel, levelId: string): BlueprintModel {
   return { ...modeloDoPavimento(model, levelId), boundaries: model.boundaries.filter((b) => b.levelId === levelId) };
-}
-
-/** O pavimento tem algo desenhado em planta? (Os que não têm não ganham bloco.) */
-function temDesenho(m: BlueprintModel): boolean {
-  return [m.walls, m.structures, m.stairs, m.roofs, m.muros, m.guardaCorpos, m.componentes, m.vagas, m.trechos, m.terminais, m.quadros, m.nucleos, m.boundaries]
-    .some((lista) => (lista?.length ?? 0) > 0);
-}
-
-/** Os pavimentos que ganham bloco no DXF, na ordem do arquivo (altura; empate, a do modelo) — a mesma lista da tela. */
-export function pavimentosComDesenho(model: BlueprintModel): BlueprintModel['levels'] {
-  return model.levels
-    .map((l, i) => ({ l, i }))
-    .filter(({ l }) => temDesenho(modeloDoPavimentoNoDxf(model, l.id)))
-    .sort((a, b) => a.l.elevationMm - b.l.elevationMm || a.i - b.i)
-    .map(({ l }) => l);
 }
 
 /**
@@ -1187,7 +1169,7 @@ export function pavimentosComDesenho(model: BlueprintModel): BlueprintModel['lev
  *   `circulo`, `texto`). As vistas e a topografia saem uma vez: as vistas à direita do último bloco, a topografia no
  *   primeiro. Com um pavimento só (ou nenhum), o arquivo de sempre.
  */
-export function gerarDxfDosPavimentos(model: BlueprintModel, o: OpcoesDxf, p: PavimentosNoDxf): string {
+export function gerarDxfDosPavimentos(model: BlueprintModel, o: OpcoesDxf, p: PavimentosExportados): string {
   if (p.modo === 'UM') return gerarDxf(modeloDoPavimentoNoDxf(model, p.levelId), o);
   const niveis = pavimentosComDesenho(model).map((l) => ({ l, m: modeloDoPavimentoNoDxf(model, l.id) }));
   if (niveis.length <= 1) return gerarDxf(model, o);

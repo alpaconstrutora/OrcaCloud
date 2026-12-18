@@ -11,7 +11,7 @@ import { origemDoValor, type LinhaDePreferencia } from '../../utils/preferencias
 import { forEachTargetOrg, useOrgContext, useOrgWriteTarget } from '../../hooks/useOrgContext';
 import PainelConjuntoDePranchas from './PainelConjuntoDePranchas';
 import { blueprintSheetTemplateService } from '../../services/blueprintSheetTemplateService';
-import { TEMPLATES_DE_PRANCHA_DE_FABRICA, type TemplateDePrancha, type TemplateDePranchaSalvo } from '../../utils/blueprintPranchas';
+import { enquadrarPlantas, pavimentosComDesenho, plantasDosPavimentos, TEMPLATES_DE_PRANCHA_DE_FABRICA, type PavimentosExportados, type TemplateDePrancha, type TemplateDePranchaSalvo } from '../../utils/blueprintPranchas';
 import { exportarConjuntoPdf } from '../../services/blueprintExportService';
 import { AlertCircle, Boxes, Download, FileText, GitCompare, Image, Maximize2, Ruler, Shapes, Share2, Table, UploadCloud } from 'lucide-react';
 import type { BlueprintStudy, BlueprintSnapshotSummary } from '../../types/blueprint';
@@ -40,13 +40,12 @@ import {
   ESCALAS,
   MENOR_ESCALA_DE_PLANTA,
   PAPEIS,
-  enquadrar,
   orientar,
   type OpcoesExportacao,
 } from '../../utils/blueprintExport';
 import ClientSelect, { type ClientOption } from '../ClientSelect';
 import { diffSnapshots, type DiffSnapshots } from '../../utils/blueprintDiff';
-import { pavimentosComDesenho, type TopografiaParaDxf } from '../../utils/blueprintDxf';
+import type { TopografiaParaDxf } from '../../utils/blueprintDxf';
 import {
   compartilharComCliente,
   publicarNoGed,
@@ -176,10 +175,11 @@ export default function PainelVersoes({
   /** E7.1: o esquema do IFC. IFC4 é o que todo leitor abre; IFC4X3 (4.3 ADD2) põe o quadro na classe exata. */
   const [esquemaIfc, setEsquemaIfc] = useState<'IFC4' | 'IFC4X3'>('IFC4');
   /**
-   * Pavimentos no DXF/DWG (18/12/2026): 'TODOS' (lado a lado) ou o id do pavimento. O DXF punha todos um por cima do
-   * outro — "parede onde nunca existiu". Id que não está no modelo da versão escolhida vale TODOS.
+   * Pavimentos da planta (18/12/2026): 'TODOS' ou o id do pavimento, para PDF, PNG, DXF, DWG e o GED. Os arquivos
+   * punham todos um por cima do outro — "parede onde nunca existiu". Id que não está no modelo da versão escolhida
+   * vale TODOS.
    */
-  const [pavimentosDxf, setPavimentosDxf] = useState<string>('TODOS');
+  const [pavimentoEscolhido, setPavimentoEscolhido] = useState<string>('TODOS');
   const [papelId, setPapelId] = useState('A4');
   const [paisagem, setPaisagem] = useState(false);
   const [cotas, setCotas] = useState(false);
@@ -248,12 +248,18 @@ export default function PainelVersoes({
     };
   }, [selecionada, selecionada === DESENHO_ATUAL ? modeloAtual : null]);
 
-  const pavimentosDoDxf = useMemo(() => (modelo ? pavimentosComDesenho(modelo) : []), [modelo]);
+  const pavimentosDesenhados = useMemo(() => (modelo ? pavimentosComDesenho(modelo) : []), [modelo]);
+  const pavimentos = useMemo<PavimentosExportados>(
+    () => (pavimentosDesenhados.some((l) => l.id === pavimentoEscolhido) ? { modo: 'UM', levelId: pavimentoEscolhido } : { modo: 'TODOS' }),
+    [pavimentosDesenhados, pavimentoEscolhido],
+  );
+  /** As folhas de planta que vão sair: é por elas, e não pelo desenho inteiro, que se mede se cabe. */
+  const plantas = useMemo(() => (modelo ? plantasDosPavimentos(modelo, pavimentos) : null), [modelo, pavimentos]);
   const papel = orientar(PAPEIS.find((p) => p.id === papelId) ?? PAPEIS[0], paisagem);
   const snapshot = snapshots.find((s) => s.id === selecionada) ?? null;
   // O enquadramento precisa saber das cotas: elas consomem uma faixa fixa de
   // papel, então ligar cota pode fazer uma escala que cabia deixar de caber.
-  const enq = modelo ? enquadrar(modelo, denominador, papel, cotas) : null;
+  const enq = plantas ? enquadrarPlantas(plantas, denominador, papel, cotas) : null;
 
   /**
    * Quanto o desenho ocuparia NA ESCALA SUGERIDA.
@@ -265,8 +271,8 @@ export default function PainelVersoes({
    * a escala, é não haver o que desenhar.
    */
   const ocupacaoNaSugerida =
-    modelo && enq?.escalaSugerida
-      ? enquadrar(modelo, enq.escalaSugerida, papel, cotas).ocupacao
+    plantas && enq?.escalaSugerida
+      ? enquadrarPlantas(plantas, enq.escalaSugerida, papel, cotas).ocupacao
       : null;
 
   /**
@@ -506,7 +512,7 @@ export default function PainelVersoes({
 
   function opcoes(): OpcoesExportacao {
     return {
-      pavimentosNoDxf: pavimentosDoDxf.some((l) => l.id === pavimentosDxf) ? { modo: 'UM', levelId: pavimentosDxf } : { modo: 'TODOS' },
+      pavimentos,
       exibicaoEletrica,
       // As definições com fórmula (E1.5): o IFC e a planilha levam os calculados.
       definicoesDeParametro: definicoesComFormula.length ? definicoesComFormula : undefined,
@@ -872,6 +878,27 @@ export default function PainelVersoes({
               </p>
             )}
 
+            {/* PAVIMENTOS — um seletor só para todo arquivo que leva a planta. */}
+            {pavimentosDesenhados.length > 1 && (
+              <label className="mt-2 block text-[11px] text-slate-600">
+                Pavimentos
+                <select
+                  value={pavimentos.modo === 'UM' ? pavimentos.levelId : 'TODOS'}
+                  onChange={(e) => setPavimentoEscolhido(e.target.value)}
+                  aria-label="Pavimentos"
+                  title="Vale para PDF, PNG, DXF, DWG e GED. Com todos: o PDF sai com uma folha por pavimento, o PNG com um arquivo por pavimento, e o DXF/DWG com os pavimentos lado a lado. O conjunto de pranchas sai sempre com todos."
+                  className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
+                >
+                  <option value="TODOS">Todos ({pavimentosDesenhados.length})</option>
+                  {pavimentosDesenhados.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      Só {l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
             {/* PRANCHAS — planta e/ou as quatro elevações. O PDF sai com uma
                 página por prancha marcada; o PNG, um arquivo por prancha. As
                 elevações são derivadas (read-only) e sem remoção de linha
@@ -1091,24 +1118,6 @@ export default function PainelVersoes({
             <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
               Para outros programas
             </h3>
-            {pavimentosDoDxf.length > 1 && (
-              <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-600">
-                Pavimentos no DXF/DWG
-                <select
-                  value={pavimentosDoDxf.some((l) => l.id === pavimentosDxf) ? pavimentosDxf : 'TODOS'}
-                  onChange={(e) => setPavimentosDxf(e.target.value)}
-                  aria-label="Pavimentos no DXF/DWG"
-                  className="rounded border border-gray-300 px-1.5 py-0.5 text-[11px] bg-white enabled:hover:border-gray-400"
-                >
-                  <option value="TODOS">Todos, lado a lado</option>
-                  {pavimentosDoDxf.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      Só {l.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
             <div className="mt-1.5 flex gap-1.5">
               <BotaoExportar
                 icone={Shapes}

@@ -208,13 +208,17 @@ export function contornoDasUnidades(model: BlueprintModel, levelId: ObjectId): T
   const paredesDoNivel = paredesDaArea(model).filter((w) => w.levelId === levelId);
   // ÁREAS COMUNS (07/12/2026 — *"a linha tracejada que separa as unidades também deve separar as áreas comuns"*;
   // decisão: cada uma com contorno próprio). Ambiente com nome e sem unidade = um grupo `comum:<uid da etiqueta>`.
-  // A FORÇA do grupo decide onde a linha corre: unidade 2, área comum 1, sem etiqueta ou fachada 0. Força igual (unidade
+  // A FORÇA do grupo decide onde a linha corre: unidade 2, área comum 1 (1,5 com "Paredes inteiras"), sem etiqueta ou fachada 0. Força igual (unidade
   // × unidade, comum × comum): no eixo. Diferente: na face voltada para o lado MAIS FRACO — a parede entra inteira no
   // mais forte (unidade × comum e unidade × fachada, como na privativa; comum × fachada, face de fora).
+  const comParedesInteiras = new Set(model.labels.filter((l) => l.paredesInteiras).map((l) => l.uid));
   const grupoDe = (s: Space): { id: ObjectId; forca: number } | null => {
     if (!s.labelUid) return null;
     const u = porEtiqueta.get(s.labelUid);
-    return u ? { id: u.id, forca: 2 } : { id: `comum:${s.labelUid}`, forca: 1 };
+    if (u) return { id: u.id, forca: 2 };
+    // PAREDES INTEIRAS (18/12/2026): a área comum marcada pelo usuário fica com a parede contra outra área comum (a
+    // linha vai para a face do lado da outra) — e continua abaixo da unidade. As duas marcadas: força igual, no eixo.
+    return { id: `comum:${s.labelUid}`, forca: comParedesInteiras.has(s.labelUid) ? 1.5 : 1 };
   };
   const EPS_MM = 20;
   const chave = (p: { x: number; y: number }) => `${Math.round(p.x)},${Math.round(p.y)}`;

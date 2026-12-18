@@ -975,7 +975,18 @@
  * para a face nova, pela própria reta; `pontasDeslocadas` (`TranslateEntities` com `manterJuncoes`, e a prévia do
  * arraste) idem. Sem isso, a parede que afina abria fresta e o ambiente sumia. Desenho sem ponta na face: idêntico.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.133.0';
+/**
+ * ─── 0.133.0 → 0.134.0 (18/12/2026) — PAREDES INTEIRAS E A FAIXA DENTRO DA PAREDE ───────────────────────────────────
+ *
+ * (1) `SpaceLabel.paredesInteiras?: true` (NameSpace/SetSpaceLabelProps `paredesInteiras`): entre duas ÁREAS COMUNS a
+ * parede divide pelo eixo; a marcada fica com ela toda (o contorno vai para a face do lado da outra). Decisão do
+ * usuário: quem marca é o usuário — o app não adivinha qual área "cria" a parede. Contra unidade nada muda. Omitido no
+ * canônico quando ausente. (2) Arranjo: ambiente de eixo SEM vazio, com lado sobre um separador e interior no corpo de
+ * parede, sai — a faixa em U que separadores nas faces da escada fechavam com o eixo (Garden: 14 ambientes "a
+ * classificar" de 0,5 m²). Nenhum outro ambiente muda (10 plantas do banco comparadas). (3) `interiorPoint`, plano B:
+ * o candidato de maior folga até a borda (era a faixa mais larga — o nome do Corredor caía em cima da parede).
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.134.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

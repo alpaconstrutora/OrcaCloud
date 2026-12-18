@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: '69f8ea20847144dec4efd1fc63f4b42bf3c9a702b693b8cc8d2c90e4a843a9f1',
+    hash: '8142267659267f717c2f7197bcbed5cd7a22de93ed90184eaa4877f3d94e174a',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: 'c30abd8a1648df6c7443af927f57e6a912c977b18276a8f5ff265f4a73ed9646',
+    hash: '9c7fb2004003d672952ea94684f76374b9cc95c9042f22b59d44048568712510',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: 'aaa1812aed9996cc827d0b74c1faf752e16cee5f29d16783e847f92010fac9b7',
+    hash: 'c516f543f7e4434ce50ab1363458223173a2893dd715f5d49fd226c34afddbe4',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: '5b5b0068a3fe2c99d57c84160a8a940627336f9b4aea1c4068744814f994d6bb',
+    hash: '69532924c10ce4fc33c186f7688d99e759e9ce82f3caf7bdbfc547120e3ddd47',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: '7f2959555ff81246ad58b1f9e0c4bb168bc1c139c7fecfc8b079c01410bb6007',
+    hash: '3c9a7f11c6160e1659fa6f2c4d460f2ef4721de7f2584943293d304b3afc6334',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '33091b7ea3607b40b57280ead573b3ee44776fc1863a72d16735a2beb88a856c',
+    hash: '5b1be7d838d635f82414c9e35cde32091591680839bb869ba12006d00484d01b',
   },
 };
 
@@ -1069,6 +1069,10 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
  *   junções levam a ponta de parede e de separador que morria numa face para a face nova. Nenhum dos seis casos tem
  *   ponta na face. Mesma prova, ANTES de tocar num hash: com a string em 0.132.0, goldens, marcos e plantaApi
  *   passaram (7 arquivos, 23 testes); depois, só hash.
+ *   0.133.0 → 0.134.0 (18/12/2026): `SpaceLabel.paredesInteiras` (só emitida quando ligada), a faixa dentro da parede
+ *   fechada por separador na face sai do arranjo e `interiorPoint(…, porFolga)` para o nome do ambiente (o padrão não
+ *   muda). Nenhum dos seis casos tem separador nem etiqueta. Mesma prova, ANTES de tocar num hash: com a string em
+ *   0.133.0, goldens, marcos e plantaApi passaram (7 arquivos, 23 testes); depois, só hash.
  */
 describe('kernel geométrico · golden files', () => {
   it.each(Object.entries(CASES))('%s mantém o payload canônico', (_name, expected) => {

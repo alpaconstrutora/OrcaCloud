@@ -886,11 +886,14 @@ export function cantosDaParede(
  * com vazio central ele cai dentro do vazio. Nos dois casos a etiqueta ficaria
  * ancorada onde o ambiente não está, e o nome sumiria na próxima rederivação.
  *
- * O plano B varre uma linha horizontal e escolhe o MEIO do maior trecho
- * interno — que é onde a etiqueta cabe, e não por acaso onde um projetista a
- * colocaria.
+ * O plano B varre uma linha horizontal no meio de cada faixa entre vértices e
+ * fica com o MEIO do maior trecho interno. Com `porFolga`, fica com o de maior
+ * FOLGA até a borda (empate: o mais largo) — é onde o NOME cabe: num L com um
+ * vértice a 25 mm da base, a faixa fina empatava em largura e o nome do Corredor
+ * saía em cima da parede (Garden, 18/12/2026). O padrão continua pela largura:
+ * luminária, terminal e o resto do prédio automático se posicionam por ele.
  */
-export function interiorPoint(ring: Point[], holes: Point[][] = []): Point {
+export function interiorPoint(ring: Point[], holes: Point[][] = [], porFolga = false): Point {
   const dentro = (p: Point) =>
     pointInPolygon(ring, p) && !holes.some((h) => pointInPolygon(h, p));
 
@@ -915,6 +918,20 @@ export function interiorPoint(ring: Point[], holes: Point[][] = []): Point {
   const ys = [...new Set([...ring, ...holes.flat()].map((p) => p.y))].sort((a, b) => a - b);
   let melhor: Point | null = null;
   let maiorVao = -1;
+  let maiorFolga = -1;
+  const folgaAteABorda = (p: Point) => {
+    let d = Infinity;
+    for (const anel of [ring, ...holes]) {
+      for (let j = 0; j < anel.length; j++) {
+        const a = anel[j];
+        const b = anel[(j + 1) % anel.length];
+        const L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+        const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L2)) : 0;
+        d = Math.min(d, Math.hypot(p.x - (a.x + t * (b.x - a.x)), p.y - (a.y + t * (b.y - a.y))));
+      }
+    }
+    return d;
+  };
 
   for (let i = 0; i + 1 < ys.length; i++) {
     const y = Math.round((ys[i] + ys[i + 1]) / 2);
@@ -930,9 +947,11 @@ export function interiorPoint(ring: Point[], holes: Point[][] = []): Point {
     xs.sort((p, q) => p - q);
     for (let k = 0; k + 1 < xs.length; k += 2) {
       const vao = xs[k + 1] - xs[k];
-      if (vao <= maiorVao) continue;
       const candidato = point(Math.round((xs[k] + xs[k + 1]) / 2), y);
       if (!dentro(candidato)) continue;
+      const f = porFolga ? folgaAteABorda(candidato) : 0;
+      if (f < maiorFolga || (f === maiorFolga && vao <= maiorVao)) continue;
+      maiorFolga = f;
       maiorVao = vao;
       melhor = candidato;
     }

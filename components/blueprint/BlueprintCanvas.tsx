@@ -104,6 +104,7 @@ import {
 } from '../../utils/blueprintMapaDeFundo';
 import type { Georreferencia } from '../../utils/blueprintKernel';
 import type { TrechoDaOutraTorre } from '../../utils/blueprintParteDaOutraTorre';
+import { ancoraDoRotulo } from '../../utils/blueprintAncoraDoRotulo';
 import {
   modeloParaPixel,
   pixelParaModelo,
@@ -5196,7 +5197,8 @@ export default function BlueprintCanvas({
         // não desconta buraco, e a do Shaft fechado DENTRO da Circulação (no anel externo dela) vinha primeiro — o
         // nome da Circulação saía em cima do Shaft (print de 08/12/2026).
         const etiqueta = s.labelUid ? model.labels.find((l) => l.uid === s.labelUid) : undefined;
-        const ancora = paraTela(etiqueta ? etiqueta.at : interiorPoint(s.ring, s.holes));
+        // Posição gravada dentro da parede (o Corredor do Garden, 18/12/2026): o nome vai para o meio do vão.
+        const ancora = paraTela(ancoraDoRotulo(s, etiqueta));
 
         // SÓ SAI SE COUBER. Mesma régua da cadeia de cotas: rótulo que
         // transborda o cômodo suja o desenho fingindo informar. A largura do

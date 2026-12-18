@@ -1230,6 +1230,8 @@ function projetar(model: BlueprintModel): {
       nbr12721: nbr12721Canonica(l.nbr12721),
       // VAZIO — SEM PISO (0.132.0): só quando ligado.
       semPiso: l.semPiso ? (true as const) : undefined,
+      // PAREDES INTEIRAS (0.134.0): só quando ligada.
+      paredesInteiras: l.paredesInteiras ? (true as const) : undefined,
       // ACABAMENTOS (0.43.0): só quando declarados, campo a campo na ordem
       // fixa — o `stableStringify` ordena chaves, mas a forma tem de ser a
       // mesma na ida e na volta.
@@ -2214,6 +2216,8 @@ export interface CanonicalPayload {
     nbr12721?: Nbr12721Canonica;
     /** Ambiente vazio (buraco, sem piso). Ausente sob kernel < 0.132.0 e quando o ambiente tem piso. */
     semPiso?: true;
+    /** O ambiente fica com as paredes inteiras contra outra área comum. Ausente sob kernel < 0.134.0 e quando desligada. */
+    paredesInteiras?: true;
     /** Piso, forro e rodapé (E7.2). Ausente sob kernel < 0.43.0 e quando nada foi declarado. */
     acabamentos?: {
       piso?: CamadaCanonica[];
@@ -3047,6 +3051,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...(l.departamento ? { departamento: l.departamento } : {}),
       ...(l.nbr12721 ? { nbr12721: nbr12721DoCanonico(l.nbr12721) } : {}),
       ...(l.semPiso === true ? { semPiso: true as const } : {}),
+      ...(l.paredesInteiras === true ? { paredesInteiras: true as const } : {}),
       ...(l.acabamentos
         ? {
             acabamentos: {

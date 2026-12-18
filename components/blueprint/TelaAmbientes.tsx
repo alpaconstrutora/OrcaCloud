@@ -16,7 +16,7 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, Combine, DoorClosed, DoorOpen, Grid3x3, Home, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Redo2, Scissors, Settings2, Shapes, Spline, SquareDashed, SquarePlus, Tag, Trash2, Undo2 } from 'lucide-react';
+import { Building2, Combine, DoorClosed, DoorOpen, Grid3x3, Home, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Redo2, Scissors, Settings2, Shapes, Spline, SquareDashed, SquarePlus, BrickWall, Tag, Trash2, Undo2 } from 'lucide-react';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
 import { areasComParedesDoPavimento, dentroDoAmbiente } from '../../utils/blueprintUnidades';
@@ -37,6 +37,8 @@ import {
   AREA_PEQUENA_M2,
   comandosDeUnidade,
   comandosDoPiso,
+  comandosDasParedesInteiras,
+  eAreaComum,
   comandosParaExcluirUso,
   comandosDeUso,
   COR_A_CLASSIFICAR,
@@ -595,6 +597,11 @@ export default function TelaAmbientes({
         <span className="truncate text-sm font-normal text-gray-700" title={l.rotulo}>
           {l.rotulo}
         </span>
+        {l.paredesInteiras && (
+          <span data-testid={`paredes-inteiras-${l.id}`} title="Paredes inteiras: contra outra área comum, a parede é toda deste ambiente" className="shrink-0 rounded-[4px] bg-gray-100 px-1.5 text-xs font-medium text-gray-700">
+            paredes inteiras
+          </span>
+        )}
         {l.semPiso && (
           <span data-testid={`vazio-${l.id}`} title="Vazio (sem piso): a área fica à parte da útil" className="shrink-0 rounded-[4px] bg-gray-100 px-1.5 text-xs font-medium text-gray-700">
             vazio
@@ -837,6 +844,20 @@ export default function TelaAmbientes({
   const motivoDoVazio = motivoDaEdicao ?? (selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : null);
   const alternarVazio = () => {
     const cmds = comandosDoPiso(linhas, selecionados, !todosVazios);
+    if (cmds.length > 0) aplicar(() => onRunBatch(cmds));
+  };
+
+  /**
+   * PAREDES INTEIRAS (18/12/2026, decisão do usuário: quem escolhe é o usuário, o app não adivinha): entre duas áreas
+   * comuns a parede divide pelo eixo; a marcada fica com ela toda. Só área comum leva a marca.
+   */
+  const comunsMarcadas = marcadas.filter(eAreaComum);
+  const todasComParedesInteiras = comunsMarcadas.length > 0 && comunsMarcadas.every((l) => l.paredesInteiras);
+  const motivoDasParedesInteiras =
+    motivoDaEdicao ??
+    (selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : comunsMarcadas.length === 0 ? 'Só área comum (ambiente com nome e sem unidade) — contra unidade, a parede já é da unidade' : null);
+  const alternarParedesInteiras = () => {
+    const cmds = comandosDasParedesInteiras(linhas, selecionados, !todasComParedesInteiras);
     if (cmds.length > 0) aplicar(() => onRunBatch(cmds));
   };
 
@@ -1310,6 +1331,20 @@ export default function TelaAmbientes({
               disabled={motivoDoVazio != null}
               ajuda={motivoDoVazio ?? (todosVazios ? 'Os marcados voltam a ter piso' : 'Buraco — shaft, poço, pé-direito duplo: o ambiente fica (com a área, à parte da útil), sem piso, forro nem rodapé, e a laje do piso dele é furada')}
               onClick={alternarVazio}
+            />
+            <BotaoDoRibbon
+              icone={BrickWall}
+              rotulo="Paredes inteiras"
+              nome={todasComParedesInteiras ? 'Tirar a marca de paredes inteiras' : 'Marcar paredes inteiras'}
+              ativo={todasComParedesInteiras}
+              disabled={motivoDasParedesInteiras != null}
+              ajuda={
+                motivoDasParedesInteiras ??
+                (todasComParedesInteiras
+                  ? 'Contra outra área comum, a parede volta a dividir pelo eixo'
+                  : 'Contra outra área comum, a parede fica toda deste ambiente (a do elevador, da escada, do shaft) — o tracejado vai para a face do lado da outra')
+              }
+              onClick={alternarParedesInteiras}
             />
             <BotaoDoRibbon icone={DoorClosed} rotulo="Excluir vão" ativo={ferramenta === 'VAO'} disabled={motivoDoExcluirVao != null} ajuda={motivoDoExcluirVao ?? 'Clique no vão livre na planta: só o vão sai, a parede fica · Esc sai'} onClick={() => usarFerramenta('VAO')} />
           </GrupoDoRibbon>

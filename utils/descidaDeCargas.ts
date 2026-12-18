@@ -21,7 +21,7 @@ import {
   type BlueprintModel, type ObjectId, type Point, type Structural, type UsoDoAmbiente,
 } from './blueprintKernel';
 import { usoDoAmbiente } from './blueprintPrograma';
-import { resolverGrelha, type ContinuidadeDeVigas, type ForcaGQ } from './grelhaDeVigas';
+import { resolverGrelha, type ContinuidadeDeVigas, type EsforcosDaViga, type ForcaGQ } from './grelhaDeVigas';
 
 export interface HipotesesDeCargas {
   /** NBR 6118:2014, 8.2.2. */
@@ -93,6 +93,17 @@ export interface CargaNaViga extends ForcaGQ {
   mMaxKnM: number;
   mMinKnM: number;
   vMaxKn: number;
+  /** Momento ao longo da viga, m a partir de `pontos[0]` (negativo quando ela foi prolongada até o centro do pilar). */
+  diagrama: { x: number; g: number; q: number }[];
+  /** Onde um pilar, um bloco ou outra viga a encontra, na mesma medida de `diagrama`. */
+  apoios: { x: number; em: 'PILAR' | 'BLOCO' | 'VIGA'; pilarId: ObjectId | null }[];
+}
+
+/** Tudo o que cai numa laje, com o peso dela (kN), e onde ela se apoia (m). */
+export interface CargaNaLaje extends ForcaGQ {
+  id: ObjectId;
+  vigas: { a: { x: number; y: number }; b: { x: number; y: number } }[];
+  pilares: { x: number; y: number }[];
 }
 
 export interface DescidaDeCargas {
@@ -104,6 +115,7 @@ export interface DescidaDeCargas {
   pilares: CargaNoPilar[];
   fundacoes: CargaNaFundacao[];
   vigas: CargaNaViga[];
+  lajes: CargaNaLaje[];
   pendencias: PendenciaDeCarga[];
 }
 
@@ -174,6 +186,8 @@ interface Viga extends Peca {
 }
 
 interface Laje extends Peca {
+  g: number;
+  q: number;
   anel: Point[];
   furos: Point[][];
   apoios: ({ viga: Viga; trechos: [number, number][] } | { pilar: Pilar })[];
@@ -262,7 +276,7 @@ export function descerCargas(model: BlueprintModel, hip: HipotesesDeCargas = HIP
   });
   const furosPorLaje = new Map<ObjectId, { contorno: Point[]; areaMm2: number }[]>();
   for (const f of [...furosDaEscada(model), ...furosDoNucleo(model), ...furosDosAmbientesSemPiso(model)]) furosPorLaje.set(f.structuralId, [...(furosPorLaje.get(f.structuralId) ?? []), f]);
-  const lajes: Laje[] = pecas.filter((s) => s.kind === 'LAJE').map((s) => ({ ...peca(s), furos: (furosPorLaje.get(s.id) ?? []).map((f) => f.contorno), apoios: [] }));
+  const lajes: Laje[] = pecas.filter((s) => s.kind === 'LAJE').map((s) => ({ ...peca(s), g: 0, q: 0, furos: (furosPorLaje.get(s.id) ?? []).map((f) => f.contorno), apoios: [] }));
 
   const espacosPorCota = model.levels.map((l) => ({
     z: cota.get(l.id)!,
@@ -454,6 +468,8 @@ export function descerCargas(model: BlueprintModel, hip: HipotesesDeCargas = HIP
     }
   }
   const carregarLaje = (l: Laje, x: number, y: number, g: number, q: number) => {
+    l.g += g;
+    l.q += q;
     // Empate (o ponto em cima da charneira) divide. Pilar só conta onde nenhuma viga chega tão perto.
     let menor = Infinity;
     let iguais: ({ viga: Viga; x: number } | { pilar: Pilar })[] = [];
@@ -727,7 +743,7 @@ export function descerCargas(model: BlueprintModel, hip: HipotesesDeCargas = HIP
     somar(total.fundacao, g, pisos.reduce((t, p) => t + p.q, 0));
   };
 
-  const esforcos = new Map<Viga, { mMaxKnM: number; mMinKnM: number; vMaxKn: number }>();
+  const esforcos = new Map<Viga, EsforcosDaViga>();
   const resolverGrupo = (g: Viga[]) => {
     const apoiados = new Set(g.flatMap((v) => v.nos.filter((n) => apoiado(n.no)).map((n) => n.no)));
     if (apoiados.size === 0) {
@@ -765,7 +781,7 @@ export function descerCargas(model: BlueprintModel, hip: HipotesesDeCargas = HIP
         return [{ a: indice.get(c.a)!, noA: no, b: indice.get(c.b)!, noB: no, sentido: c.sentido }];
       }),
     );
-    g.forEach((v, i) => esforcos.set(v, r.vigas[i]));
+    g.forEach((v, i) => esforcos.set(v, { ...r.vigas[i], diagrama: r.vigas[i].diagrama.map((p) => ({ ...p, x: p.x + v.nos[0].x })) }));
     const z = Math.max(...g.map((v) => v.topo));
     for (const [no, f] of r.reacoes) {
       const alvo = noPorNumero.get(no)!;
@@ -817,7 +833,24 @@ export function descerCargas(model: BlueprintModel, hip: HipotesesDeCargas = HIP
     ...total,
     pilares: pilares.map((p) => ({ id: p.s.id, g: p.g, q: p.q, qReduzida: reduzir(p.pisos, p.q), pisos: p.pisos.length })),
     fundacoes: [...fundacoes.values()].map(({ pisos, ...f }) => ({ ...f, qReduzida: reduzir(pisos, f.q) })),
-    vigas: vigas.map((v) => ({ id: v.s.id, g: v.g, q: v.q, ...(esforcos.get(v) ?? { mMaxKnM: 0, mMinKnM: 0, vMaxKn: 0 }) })),
+    vigas: vigas.map((v) => ({
+      id: v.s.id, g: v.g, q: v.q,
+      ...(esforcos.get(v) ?? { mMaxKnM: 0, mMinKnM: 0, vMaxKn: 0, diagrama: [] }),
+      apoios: v.nos.flatMap((n): CargaNaViga['apoios'] => {
+        const em = noPorNumero.get(n.no);
+        if (em?.pilar) return [{ x: n.x, em: 'PILAR', pilarId: em.pilar.s.id }];
+        if (em?.bloco) return [{ x: n.x, em: 'BLOCO', pilarId: null }];
+        return porNo.get(n.no)!.length > 1 ? [{ x: n.x, em: 'VIGA', pilarId: null }] : [];
+      }),
+    })),
+    lajes: lajes.map((l) => ({
+      id: l.s.id, g: l.g, q: l.q,
+      vigas: l.apoios.flatMap((a) => ('viga' in a ? a.trechos.map(([x0, x1]) => ({
+        a: { x: a.viga.a.x + a.viga.u.x * x0, y: a.viga.a.y + a.viga.u.y * x0 },
+        b: { x: a.viga.a.x + a.viga.u.x * x1, y: a.viga.a.y + a.viga.u.y * x1 },
+      })) : [])),
+      pilares: l.apoios.flatMap((a) => ('pilar' in a ? [a.pilar.centro] : [])),
+    })),
     pendencias: [...pendencias.values()],
   };
 }

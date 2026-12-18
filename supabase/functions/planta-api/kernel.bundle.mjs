@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.132.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.133.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -2876,6 +2876,7 @@ function ambienteDerivadoDoVazio(v, corpos) {
     vazio: v
   };
 }
+var SENO_DE_PARALELO_NO_ANEL = 0.01;
 function anelDeEixoDoVazio(anel, corpos, sinal) {
   const caixas = corpos.map((c) => caixaDe(c.poligono));
   const lados = [];
@@ -2906,7 +2907,7 @@ function anelDeEixoDoVazio(anel, corpos, sinal) {
     const A = lados[(i + lados.length - 1) % lados.length];
     const B = lados[i];
     const den = A.u.x * B.u.y - A.u.y * B.u.x;
-    if (Math.abs(den) < 1e-9) {
+    if (Math.abs(den) < SENO_DE_PARALELO_NO_ANEL) {
       const entre = Math.abs((B.o.x - A.o.x) * A.u.y - (B.o.y - A.o.y) * A.u.x);
       if (entre < 0.01) continue;
       saida.push({ x: B.p.x + A.fora.x * A.d, y: B.p.y + A.fora.y * A.d }, B.o);
@@ -3162,6 +3163,7 @@ function aplicarEtiquetas(model) {
     }
   }
 }
+var SENO_DE_CRUZAR = Math.sin(15 * Math.PI / 180);
 
 // utils/blueprintKernel/canonical.ts
 function nbr12721Canonica(c) {

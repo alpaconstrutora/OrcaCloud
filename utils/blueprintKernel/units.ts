@@ -966,7 +966,16 @@
  * extintores e iluminação de emergência, que contavam "o próximo da lista ordenada" e pegavam o pavimento de mesma cota
  * (o de referência da massa no subsolo do prédio; o da outra torre). Desenho sem pavimentos na mesma cota: idêntico.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.132.0';
+/**
+ * ─── 0.132.0 → 0.133.0 (17/12/2026) — A PONTA NA FACE ANDA COM A FACE ───────────────────────────────────────────────
+ *
+ * F2-5 do plano das paredes BIM (`docs/planos/2026-12-17-paredes-bim-medidas-e-ligacao.md`). Desde a F2-4 a ponta que
+ * morre na FACE de outra parede é ligação (fecha pelo vazio e não é mais levada ao eixo). `SetThickness` e
+ * `SetWallLayers` levam as pontas de paredes e separadores que estavam numa face (±5 mm, dentro da extensão, cruzando)
+ * para a face nova, pela própria reta; `pontasDeslocadas` (`TranslateEntities` com `manterJuncoes`, e a prévia do
+ * arraste) idem. Sem isso, a parede que afina abria fresta e o ambiente sumia. Desenho sem ponta na face: idêntico.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.133.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

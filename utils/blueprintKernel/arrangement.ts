@@ -904,6 +904,9 @@ function ambienteDerivadoDoVazio(v: VazioDoAmbiente, corpos: readonly PecaDeCorp
  * que está do outro lado dele (0 no separador). Lados vizinhos: o cruzamento das retas; paralelos na mesma reta se
  * fundem; paralelos em retas diferentes (faces alinhadas, eixos não) dão o degrau.
  */
+/** Seno abaixo do qual dois lados vizinhos do anel são paralelos (~0,6°). `u` são unitários, então `den` já é o seno. */
+const SENO_DE_PARALELO_NO_ANEL = 0.01;
+
 function anelDeEixoDoVazio(anel: readonly Point[], corpos: readonly PecaDeCorpo[], sinal: 1 | -1): Point[] | null {
   const caixas = corpos.map((c) => caixaDe(c.poligono));
   const lados: { p: Point; o: Point; u: Point; fora: Point; d: number }[] = [];
@@ -934,7 +937,9 @@ function anelDeEixoDoVazio(anel: readonly Point[], corpos: readonly PecaDeCorpo[
     const A = lados[(i + lados.length - 1) % lados.length];
     const B = lados[i];
     const den = A.u.x * B.u.y - A.u.y * B.u.x;
-    if (Math.abs(den) < 1e-9) {
+    // Quase paralelos contam como paralelos: com distâncias diferentes até o eixo (a face de uma parede seguida de
+    // um separador torto em 0,5 mm por 1 m, Garden 17/12/2026), o cruzamento das duas retas cai a centenas de metros.
+    if (Math.abs(den) < SENO_DE_PARALELO_NO_ANEL) {
       const entre = Math.abs((B.o.x - A.o.x) * A.u.y - (B.o.y - A.o.y) * A.u.x);
       if (entre < 0.01) continue;
       saida.push({ x: B.p.x + A.fora.x * A.d, y: B.p.y + A.fora.y * A.d }, B.o);

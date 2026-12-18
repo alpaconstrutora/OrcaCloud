@@ -54,7 +54,7 @@ const cantos = (r: Point[]) => r.map((p) => `${p.x},${p.y}`).sort();
 
 describe('ambiente pelo vazio entre os corpos (kernel 0.131.0)', () => {
   it('versão nova do kernel', () => {
-    expect(KERNEL_VERSION).toBe('blueprint-kernel-ts-0.132.0');
+    expect(KERNEL_VERSION).toBe('blueprint-kernel-ts-0.133.0');
   });
 
   it('sala fechada no eixo: 1 ambiente, anel de EIXO de sempre, vazio 3,85 × 2,85 = 10,9725 m²', () => {

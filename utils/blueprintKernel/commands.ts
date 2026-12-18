@@ -1564,6 +1564,12 @@ export type Command =
   | { type: 'SetOpeningVidro'; openingId: ObjectId; vidro: VidroDaAbertura | null }
   /** ESQUADRIA CONFIGURÁVEL (0.98.0): as folhas e a bandeira. Só porta e janela. `null` volta ao desenho de sempre. */
   | { type: 'SetOpeningConfiguracao'; openingId: ObjectId; configuracao: ConfiguracaoDaEsquadria | null }
+  /**
+   * EDITAR MUITAS PEÇAS num comando só (18/12/2026): cada edição é um comando da própria peça (`EDICOES_EM_LOTE`), e o
+   * clone, as invariantes e a sincronização dos pavimentos acontecem UMA vez, no fim. Num lote comum, aplicar um modelo a
+   * 34 janelas de um prédio levava 17 s. Vale o resultado final: tudo entra ou nada entra.
+   */
+  | { type: 'EditMany'; edicoes: Command[] }
   /** Nome vazio remove a etiqueta. */
   | { type: 'NameSpace'; spaceId: ObjectId; name: string; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null; semPiso?: boolean; paredesInteiras?: boolean }
   /**
@@ -1781,6 +1787,16 @@ function resolverLevelUid(model: BlueprintModel, command: Command): Command {
   return { ...resto, levelId: nivel.id } as Command;
 }
 
+/** O que entra em `EditMany`: só edição de propriedade de UMA peça, que não lê o que outra edição do lote mudou. */
+const EDICOES_EM_LOTE: ReadonlySet<Command['type']> = new Set([
+  'FlipOpening',
+  'SetOpeningKind',
+  'SetOpeningSize',
+  'SetOpeningEsquadria',
+  'SetOpeningVidro',
+  'SetOpeningConfiguracao',
+]);
+
 function aplicarSemHash(
   model: BlueprintModel,
   comandoCru: Command,
@@ -1804,7 +1820,15 @@ function aplicarSemHash(
   };
   const diff = emptyDiff();
 
+  const executar = (command: Command): void => {
   switch (command.type) {
+    case 'EditMany':
+      for (const c of command.edicoes) {
+        if (!EDICOES_EM_LOTE.has(c.type)) throw new KernelError('BAD_BATCH', `O comando ${c.type} não entra em EditMany`);
+        executar(c);
+      }
+      break;
+
     case 'AddLevel': {
       const id = nextId(next, 'lvl');
       if (command.tipoDeId !== undefined) findLevel(next, command.tipoDeId);
@@ -6454,6 +6478,8 @@ function aplicarSemHash(
       throw new KernelError('UNKNOWN_COMMAND', `Comando desconhecido: ${JSON.stringify(exhaustive)}`);
     }
   }
+  };
+  executar(command);
 
   // GRUPOS (E2.3): origem sem peça viva perde a peça; as instâncias se re-derivam da origem. PA5 do prédio (0.107.0): a
   // re-derivação só quando o comando tocou uma origem, um grupo ou um pavimento — ela marca as cópias das instâncias
@@ -7305,6 +7331,12 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
   const str = (v: unknown) => (typeof v === 'string' ? [v] : []);
   const lista = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
   switch (c.type) {
+    case 'EditMany':
+      for (const x of (c.edicoes as Command[]) ?? []) {
+        const doX = alvosDoComando(x);
+        for (const k of Object.keys(a) as (keyof typeof a)[]) a[k].push(...doX[k]);
+      }
+      break;
     case 'AddWall':
     case 'AddCurvedWall':
     case 'AddStructural':

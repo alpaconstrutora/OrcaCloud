@@ -1192,8 +1192,8 @@ interface Props {
    * o que os painéis mostram e o que Delete apagaria.
    */
   vaoEmDestaque?: number | null;
-  /** As paredes que "Aplicar a várias paredes" vai mudar. Destaque, não seleção: o Delete não as apaga. */
-  paredesDestacadas?: ReadonlySet<string> | null;
+  /** As paredes, portas e janelas que "Aplicar a várias" vai mudar. Destaque, não seleção: o Delete não as apaga. */
+  pecasDestacadas?: ReadonlySet<string> | null;
   /**
    * Pontas de parede sem encontro. São elas que impedem o ambiente de fechar.
    *
@@ -1879,7 +1879,7 @@ export default function BlueprintCanvas({
   onPassoEfetivo,
   vaos = [],
   vaoEmDestaque = null,
-  paredesDestacadas = null,
+  pecasDestacadas = null,
   pontasSoltas = [],
   pressoesDaAgua = SEM_PRESSOES,
   marcasDoCalculo = SEM_MARCAS,
@@ -10614,20 +10614,28 @@ export default function BlueprintCanvas({
       meioTom(false);
     }
     // Por último: o contorno das unidades corre na mesma linha da fachada e cobriria o destaque.
-    if (paredesDestacadas?.size) {
+    if (pecasDestacadas?.size) {
       ctx.save();
       ctx.fillStyle = 'rgba(37,99,235,0.6)';
       ctx.strokeStyle = '#1d4ed8';
       ctx.lineWidth = 1.5;
-      for (const w of paredesDoNivel) {
-        if (!paredesDestacadas.has(w.id)) continue;
+      const faixa = (a: Point, b: Point, espessuraMm: number) => {
         ctx.beginPath();
-        cantosDaParede(w.a, w.b, w.thicknessMm)
+        cantosDaParede(a, b, espessuraMm)
           .map(paraTela)
           .forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+      };
+      const porId = new Map(paredesDoNivel.map((w) => [w.id, w]));
+      for (const w of paredesDoNivel) if (pecasDestacadas.has(w.id)) faixa(w.a, w.b, w.thicknessMm);
+      for (const o of model.openings) {
+        const w = pecasDestacadas.has(o.id) ? porId.get(o.wallId) : undefined;
+        if (!w) continue;
+        const L = wallLength(w) || 1;
+        const em = (mm: number) => ({ x: w.a.x + ((w.b.x - w.a.x) * mm) / L, y: w.a.y + ((w.b.y - w.a.y) * mm) / L });
+        faixa(em(o.offsetMm), em(o.offsetMm + o.widthMm), w.thicknessMm);
       }
       ctx.restore();
     }
@@ -10662,7 +10670,7 @@ export default function BlueprintCanvas({
     previaAbertura,
     vaos,
     vaoEmDestaque,
-    paredesDestacadas,
+    pecasDestacadas,
     pontasSoltas,
     destaqueDePonta,
     desencostesDoArraste,

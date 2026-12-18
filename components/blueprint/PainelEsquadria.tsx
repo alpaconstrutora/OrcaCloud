@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BookMarked, Pencil, Search, X } from 'lucide-react';
+import { BookMarked, Layers, Pencil, Search, X } from 'lucide-react';
 import {
   FATOR_DE_SOMBREAMENTO_DA_PROTECAO,
   PROTECOES_SOLARES,
@@ -52,6 +52,8 @@ interface Props {
   onEsquadria: (esquadria: Esquadria | null) => void;
   /** Aplica um tipo salvo INTEIRO — kind, medidas, esquadria e vidro — num lote. */
   onAplicarTipo: (tipo: TipoDeEsquadria) => void;
+  /** "Aplicar a várias" (18/12/2026): abre a gaveta de unidade, pavimento, torre ou projeto, com os modelos lidos aqui (o recém-salvo também). */
+  onAplicarAVarias?: (modelos: readonly TipoDeEsquadria[]) => void;
   /** VIDRO (E1.1 da climatização): grava fator solar, U e proteção solar. `null` remove a declaração. */
   onVidro: (vidro: VidroDaAbertura | null) => void;
   /** F8 (0.98.0): o editor das folhas e da bandeira, logo depois do tipo. */
@@ -102,7 +104,7 @@ function CampoDoVidro({ rotulo, valor, faixa, passo, unidade, onValor, chave }: 
   );
 }
 
-export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, onVidro, folhasSlot }: Props) {
+export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, onAplicarAVarias, onVidro, folhasSlot }: Props) {
   const [escolhendoItem, setEscolhendoItem] = useState(false);
 
   // ⚠️ REGRA #5: `orgId` do CONTEXTO, e `null` ("Todas") não bloqueia a leitura.
@@ -251,6 +253,23 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
           </button>
         )}
       </div>
+
+      {onAplicarAVarias && (
+        <button
+          type="button"
+          onClick={() => onAplicarAVarias(tipos)}
+          disabled={compativeis.length === 0}
+          title={
+            compativeis.length === 0
+              ? `Nenhum tipo de ${nomeDoTipoDeAbertura(abertura.kind).toLowerCase()} salvo: dê um nome a esta e clique em "Salvar tipo"`
+              : 'Escolhe o modelo e onde aplicar: unidade, pavimento, torre ou projeto todo'
+          }
+          className="mt-2 inline-flex h-8 items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95 disabled:opacity-40"
+        >
+          <Layers className="h-3.5 w-3.5" />
+          {abertura.kind === 'window' ? 'Aplicar a várias janelas' : 'Aplicar a várias portas'}
+        </button>
+      )}
 
       {/* O NOME de projeto. Vazio = sem tipo. */}
       <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-500">

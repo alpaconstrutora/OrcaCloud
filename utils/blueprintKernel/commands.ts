@@ -613,6 +613,8 @@ export type Command =
       comPatamares?: boolean;
       /** Comprimento do patamar no vértice alinhado (0.128.0). Ver `Escada.patamarMm`. */
       patamarMm?: number | null;
+      /** PISO POR BLONDEL (0.135.0). Ver `Escada.alvoBlondelMm`. */
+      alvoBlondelMm?: number | null;
       /** MODELO (0.120.0): o nome do modelo do cadastro. Vazio/nulo = sem modelo. */
       modelo?: string | null;
       /** MATERIAL POR PARTE (0.121.0): `{ DEGRAU, ESPELHO }`. Vazio/nulo = sem materiais. */
@@ -637,6 +639,8 @@ export type Command =
       comPatamares?: boolean | null;
       /** Comprimento do patamar no vértice alinhado (0.128.0); `null` volta à largura. */
       patamarMm?: number | null;
+      /** PISO POR BLONDEL (0.135.0); `null` volta ao piso pelo eixo dividido. */
+      alvoBlondelMm?: number | null;
       /** MODELO (0.120.0): o nome do modelo do cadastro; `null`/`''` limpa. */
       modelo?: string | null;
       /** MATERIAL POR PARTE (0.121.0): substitui os materiais; `null`/`{}` limpa. */
@@ -4075,6 +4079,7 @@ function aplicarSemHash(
           ...(command.veicular ? { veicular: true } : {}),
           ...(command.comPatamares ? { comPatamares: true as const } : {}),
           ...(command.patamarMm != null ? { patamarMm: assertIntegerMm(roundToMm(command.patamarMm), 'patamarMm') } : {}),
+          ...(command.alvoBlondelMm != null ? { alvoBlondelMm: assertIntegerMm(roundToMm(command.alvoBlondelMm), 'alvoBlondelMm') } : {}),
           ...comModelo(command.modelo),
           ...comMateriais(normalizarMateriaisDaPeca(command.materiais, PARTES_DA_ESCADA, 'a escada', 'BAD_STAIR')),
         },
@@ -4569,6 +4574,10 @@ function aplicarSemHash(
       if (command.patamarMm !== undefined) {
         if (command.patamarMm === null) delete escada.patamarMm;
         else escada.patamarMm = assertIntegerMm(roundToMm(command.patamarMm), 'patamarMm');
+      }
+      if (command.alvoBlondelMm !== undefined) {
+        if (command.alvoBlondelMm === null) delete escada.alvoBlondelMm;
+        else escada.alvoBlondelMm = assertIntegerMm(roundToMm(command.alvoBlondelMm), 'alvoBlondelMm');
       }
       if (command.modelo !== undefined) trocarModelo(escada, command.modelo);
       // 0.121.0: escada ↔ rampa NÃO apaga os materiais (a rampa guarda o espelho e o ignora, como o `alvoEspelhoMm`).

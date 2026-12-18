@@ -641,6 +641,8 @@ function projetar(model: BlueprintModel): {
       // PATAMAR REAL (0.128.0): só quando marcados.
       comPatamares: e.comPatamares ? (true as const) : undefined,
       patamarMm: e.patamarMm,
+      // PISO POR BLONDEL (0.135.0): só quando há (ausente não muda o hash de antes).
+      alvoBlondelMm: e.alvoBlondelMm,
       // MODELO (0.120.0): só quando há.
       modelo: e.modelo,
       // MATERIAL POR PARTE (0.121.0): só quando há.
@@ -1876,6 +1878,8 @@ export interface CanonicalPayload {
     /** PATAMAR REAL. Ausentes sob kernel < 0.128.0 e na escada sem patamar. */
     comPatamares?: true;
     patamarMm?: number;
+    /** PISO POR BLONDEL. Ausente sob kernel < 0.135.0 e na escada sem alvo. */
+    alvoBlondelMm?: number;
     /** MODELO (0.120.0). */
     modelo?: string;
     /** MATERIAL POR PARTE (0.121.0): DEGRAU/ESPELHO → código. */
@@ -2562,6 +2566,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...(e.veicular === true && e.tipo === 'RAMPA' ? { veicular: true } : {}),
       ...(e.comPatamares === true ? { comPatamares: true as const } : {}),
       ...(typeof e.patamarMm === 'number' ? { patamarMm: e.patamarMm } : {}),
+      ...(typeof e.alvoBlondelMm === 'number' ? { alvoBlondelMm: e.alvoBlondelMm } : {}),
       ...(e.modelo ? { modelo: e.modelo } : {}),
       // ⚠️ Relido do JSONB, as chaves vêm na ordem do Postgres (comprimento, bytes): volta à ordem das partes.
       ...comMateriaisRelidos(e.materiais, PARTES_DA_ESCADA, 'a escada', 'BAD_STAIR'),

@@ -44,6 +44,7 @@ import {
   type Boundary,
   type Escada,
   medirEscada,
+  vaosEntreLancesParalelos,
 } from './blueprintKernel';
 import { paredeContemLado } from './blueprintLadoDaParede';
 import type { Terreno } from './blueprintTerreno';
@@ -188,6 +189,8 @@ export const VARIAVEIS_DO_ESCOPO: Record<EscopoDaRegra, { nome: string; descrica
     { nome: 'degraus_lance_min', descricao: 'espelhos do lance mais curto' },
     { nome: 'patamares', descricao: 'número de patamares (0 na escada sem patamar)' },
     { nome: 'patamar_min', descricao: 'comprimento do menor patamar, no eixo (m) — só na escada com patamares' },
+    { nome: 'lances_paralelos', descricao: 'voltas em U (dois lanços paralelos lado a lado); 0 na reta e na L' },
+    { nome: 'vao_entre_lances', descricao: 'espaço entre os dois lanços paralelos do U (m) — o menor, se houver mais de uma volta; só com lances_paralelos > 0' },
     { nome: 'inclinacao', descricao: 'inclinação média da rampa (%)' },
     { nome: 'veicular', descricao: 'rampa de veículos (sim/não)' },
     { nome: 'protecao', descricao: "proteção declarada: 'NE', 'EP', 'PF', 'PRESSURIZADA' ou '' (nenhuma)" },
@@ -307,6 +310,7 @@ export const LEGISLACAO: readonly Legislacao[] = [
       { id: 'it08-escada-espelho', nome: 'Escada: espelho de 16 a 18 cm', escopo: 'ESCADA', quando: COLETIVA_IT, expressao: 'espelho >= 0.155 e espelho <= 0.185', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.1 a', descricao: 'Altura do degrau entre 16,0 e 18,0 cm, com tolerância de 0,5 cm' },
       { id: 'it08-escada-blondel', nome: 'Escada: Blondel 63 a 64 cm', escopo: 'ESCADA', quando: ESCADA_IT, expressao: 'blondel >= 0.63 e blondel_max <= 0.64', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.1 b', descricao: '63,0 cm ≤ 2 × espelho + piso ≤ 64,0 cm' },
       { id: 'it08-escada-lance', nome: 'Escada: lance de 3 degraus a 3,70 m', escopo: 'ESCADA', quando: ESCADA_IT, expressao: 'degraus_lance_min >= 3 e altura_lance_max <= 3.7', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.3.2', descricao: 'Lance com ao menos três degraus e no máximo 3,70 m de altura entre patamares' },
+      { id: 'it08-escada-vao-entre-lances', nome: 'Escada: 10 cm entre lanços paralelos', escopo: 'ESCADA', quando: `${COLETIVA_IT} e lances_paralelos > 0`, expressao: 'vao_entre_lances >= 0.1', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.2.1 c', descricao: 'Lanços paralelos com espaço mínimo de 10,0 cm entre eles, para o guarda-corpo ou o corrimão' },
       { id: 'it08-escada-largura', nome: 'Escada: largura mínima de 1,10 m', escopo: 'ESCADA', quando: COLETIVA_IT, expressao: 'largura >= 1.1', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.4.2.1 a', descricao: 'Largura ≥ 1,10 m (2 unidades de passagem); a exigida pela população está em Saídas de incêndio' },
       { id: 'it08-restrita-largura', nome: 'Escada privativa: largura mínima de 80 cm', escopo: 'ESCADA', quando: RESTRITA, expressao: 'largura >= 0.8', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.5.1 b', descricao: 'Escada de acesso restrito (mezanino, área privativa, até 20 pessoas): largura ≥ 80 cm' },
       { id: 'it08-restrita-altura', nome: 'Escada privativa: até 3,70 m de altura', escopo: 'ESCADA', quando: RESTRITA, expressao: 'desnivel <= 3.7', severidade: 'ERRO', fonte: IT08_MG, artigo: '5.7.5.1 a', descricao: 'Escada de acesso restrito com altura ≤ 3,70 m' },
@@ -557,6 +561,7 @@ function alvoDaEscada(model: BlueprintModel, e: Escada, i: number, unidadeDe: Re
   const pisoMin = Math.min(...pisos);
   const pisoMax = Math.max(...pisos);
   const lances = med.lances.length > 0 ? med.lances : [{ alturaMm: med.desnivelMm, degraus: med.degraus }];
+  const vaos = vaosEntreLancesParalelos(e);
   return {
     id: e.id,
     rotulo: e.rotulo ? `${ehEscada ? 'Escada' : 'Rampa'} ${e.rotulo}` : (i >= 0 ? `${ehEscada ? 'Escada' : 'Rampa'} ${i + 1}` : ehEscada ? 'Escada' : 'Rampa'),
@@ -576,6 +581,8 @@ function alvoDaEscada(model: BlueprintModel, e: Escada, i: number, unidadeDe: Re
       degraus_lance_min: Math.min(...lances.map((x) => x.degraus)),
       patamares: med.patamares.length,
       patamar_min: med.patamares.length > 0 ? Math.min(...med.patamares.map((p) => p.fimMm - p.inicioMm)) / 1000 : null,
+      lances_paralelos: vaos.length,
+      vao_entre_lances: vaos.length > 0 ? Math.min(...vaos) / 1000 : null,
       inclinacao: med.inclinacaoPct,
       veicular: !!e.veicular,
       protecao: e.protecao ?? '',

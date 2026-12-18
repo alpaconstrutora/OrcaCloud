@@ -11,6 +11,7 @@ E 5.4.2.1 a | 1.1 | larguras mínimas: 1,10 m (2 UP de 55 cm) em geral
 E 5.7.5.1 b | 0.8 | [escadas de acesso restrito — mezaninos e áreas privativas, população ≤ 20] ter a largura mínima de 80,0 cm
 E 5.7.5.1 a | 3.7 | [acesso restrito] ter altura da escada não superior a 3,70 m
 E 5.7.5.2 a | 0.2 | [acesso restrito] alturas máximas h dos degraus, respeitando-se sempre a lei de Blondel: ocupações A até G: h = 20,0 cm
+E 5.7.2.1 c | 0.1 | lanços paralelos: espaço mínimo de 10,0 cm entre lanços (p. 11; regra desde 18/12/2026)
 //
 // Itens lidos e ainda SEM regra (falta o dado no modelo; entram com o patamar real, fase F1 do plano
 // docs/planos/2026-12-16-gerador-de-escadas.md):
@@ -21,7 +22,6 @@ E 5.7.5.2 a | 0.2 | [acesso restrito] alturas máximas h dos degraus, respeitand
 // 5.7.3.3 a) comprimento dos patamares p = (2h + b) n + b (n = 1, 2 ou 3 na escada reta); b) no mínimo igual à largura da
 //            escada quando há mudança de direção sem degraus ingrauxidos;
 // 5.7.3.4   em ambos os lados de vão da porta, patamares com comprimento mínimo igual à largura da folha da porta;
-// 5.7.2.1 c) lanços paralelos: espaço mínimo de 10,0 cm entre lanços;
 // 5.7.1.1 d) corrimãos em todos os lados; i) pé direito mínimo de 2,0 m, medido verticalmente da parte inferior do teto
 //            a uma linha que una as pontas dos bocéis;
 // 5.7.5.1 d) [acesso restrito] apenas um corrimão nas escadas com até 1,10 m de largura; f) patamar com mínimo de 80,0 cm;

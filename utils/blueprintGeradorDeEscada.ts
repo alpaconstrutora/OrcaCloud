@@ -103,7 +103,12 @@ export interface ResultadoDoGerador {
 }
 
 /** IT 08 CBMMG 5.7.2.1 c: 10 cm entre lances paralelos. */
-const VAO_ENTRE_LANCES_MM = 100;
+/**
+ * O vão entre os lanços do U, na ordem em que se tenta (18/12/2026): primeiro o de 10 cm (IT 08 CBMMG 5.7.2.1 c), e só
+ * se nada couber, sem vão — quem aceita ou recusa os 0 cm é a regra do lugar (a IT 08 recusa na escada coletiva de MG;
+ * a privativa e a casa aceitam). Assim, o que já cabia com 10 cm não muda.
+ */
+const VAOS_ENTRE_LANCES_MM = [100, 0];
 /** Larguras tentadas, da menor para a maior (a primeira em que alguma escada passa nas regras vence). */
 const LARGURAS_DA_BUSCA_MM = [800, 900, 1000, 1100, 1200, 1500];
 /** Janela da BUSCA — não é norma: quem aceita ou recusa são as regras. */
@@ -123,7 +128,7 @@ interface Desenho {
  * O eixo de cada forma com lances de `(k − 1) × P` — ver o cabeçalho. `w` par: o eixo fica em mm inteiro. `a` = o
  * acesso (piso livre antes da partida e depois da chegada, dentro da caixa); 0 = a caixa é só a escada.
  */
-function desenhar(forma: FormaDaEscada, lances: number[], P: number, w: number, a = 0): Desenho {
+function desenhar(forma: FormaDaEscada, lances: number[], P: number, w: number, a = 0, vao = VAOS_ENTRE_LANCES_MM[0]): Desenho {
   const runs = lances.map((k) => (k - 1) * P);
   const h = w / 2;
   if (forma === 'RETA') {
@@ -147,13 +152,13 @@ function desenhar(forma: FormaDaEscada, lances: number[], P: number, w: number, 
   // U: o 2º lance volta; se for mais longo que o 1º, a forma inteira anda para caber a partir do 0. Partida e chegada
   // ficam do mesmo lado: uma faixa de acesso serve as duas.
   const desloca = a + Math.max(0, r2 - r1);
-  const y2 = h + w + VAO_ENTRE_LANCES_MM;
+  const y2 = h + w + vao;
   return {
     forma,
     lances,
     pontos: [point(desloca, h), point(desloca + r1 + h, h), point(desloca + r1 + h, y2), point(desloca + r1 - r2, y2)],
     bx: a + Math.max(r1, r2) + w,
-    by: 2 * w + VAO_ENTRE_LANCES_MM,
+    by: 2 * w + vao,
   };
 }
 
@@ -230,6 +235,20 @@ const NOME_DA_FORMA: Record<FormaDaEscada, string> = { RETA: 'reta', L: 'em L', 
 const metros = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 
 export function gerarEscadas(model: BlueprintModel, pedido: PedidoDeEscada): ResultadoDoGerador {
+  const [vaoPadrao, ...reservas] = VAOS_ENTRE_LANCES_MM;
+  const primeiro = gerarComVao(model, pedido, vaoPadrao);
+  // Nada coube com o vão de 10 cm: o U sem vão, se as regras do lugar aceitarem (a privativa e a casa aceitam). O
+  // "falta" continua o da 1ª tentativa — é a medida que a regra mais exigente pede.
+  const formasU = (pedido.formas ?? FORMAS).filter((f) => f === 'U');
+  if (primeiro.candidatos.length > 0 || formasU.length === 0) return primeiro;
+  for (const vao of reservas) {
+    const outro = gerarComVao(model, { ...pedido, formas: formasU }, vao);
+    if (outro.candidatos.length > 0) return outro;
+  }
+  return primeiro;
+}
+
+function gerarComVao(model: BlueprintModel, pedido: PedidoDeEscada, vao: number): ResultadoDoGerador {
   const { area } = pedido;
   const regras = pedido.regras ?? REGRAS_SEMENTE;
 
@@ -265,7 +284,7 @@ export function gerarEscadas(model: BlueprintModel, pedido: PedidoDeEscada): Res
         const referencias = forma === 'RETA' ? divisoes('RETA', n) : [divisoes(forma, n)[0]];
         for (let P = Math.ceil(BLONDEL_DA_BUSCA_MM.min - 2 * E); P <= Math.floor(BLONDEL_DA_BUSCA_MM.max - 2 * E); P++) {
           for (const ls of referencias) {
-            const d = desenhar(forma, ls, P, w, pedido.comAcesso ? w : 0);
+            const d = desenhar(forma, ls, P, w, pedido.comAcesso ? w : 0, vao);
             if (!avaliarEscada(model, pedido, regras, d, noDesenho(d, VARIANTES[0], area), w, alvo)) continue;
             const chave = `${forma}|${ls.length}|${n}`;
             const item = aceitas.get(chave) ?? { forma, n, lances: ls.length, pisos: [] };
@@ -296,7 +315,7 @@ export function gerarEscadas(model: BlueprintModel, pedido: PedidoDeEscada): Res
       const candidatasDeDivisao = forma === 'RETA' ? [divisoes('RETA', n)[lances - 1]] : divisoes(forma, n);
       for (const v of VARIANTES) {
         posicao: for (const P of pisosDoCentroParaFora) for (const ls of candidatasDeDivisao) {
-          const d = desenhar(forma, ls, P, w, pedido.comAcesso ? w : 0);
+          const d = desenhar(forma, ls, P, w, pedido.comAcesso ? w : 0, vao);
           if (!cabe(d, v, area)) continue;
           const pontos = noDesenho(d, v, area);
           const av = avaliarEscada(model, pedido, regras, d, pontos, w, Math.round(E));
@@ -452,6 +471,7 @@ export function copiaDaEscada(e: Escada, levelId: ObjectId): Extract<Command, { 
     ...(e.veicular ? { veicular: true } : {}),
     ...(e.comPatamares ? { comPatamares: true } : {}),
     ...(e.patamarMm !== undefined ? { patamarMm: e.patamarMm } : {}),
+    ...(e.alvoBlondelMm !== undefined ? { alvoBlondelMm: e.alvoBlondelMm } : {}),
     ...(e.modelo ? { modelo: e.modelo } : {}),
     ...(e.materiais ? { materiais: { ...e.materiais } } : {}),
   };
@@ -473,4 +493,51 @@ export function escadaNaCaixa(
   const melhor = r.candidatos[0];
   if (!melhor) return { motivo: r.faltando ?? 'Nenhuma escada coube na caixa.' };
   return { comando: { ...melhor.comando, levelId, rotulo: opcoes.rotulo } };
+}
+
+/**
+ * O ALVO DE BLONDEL da escada desenhada à mão (18/12/2026): o centro da faixa de `2E + P` que as regras do lugar aceitam
+ * para esta escada — partindo do mesmo ponto, com a mesma largura e o mesmo espelho, numa reta longa o bastante para
+ * qualquer pisada. Só contam as regras que falam do degrau (`blondel`, `piso`); largura, lance e patamar são do desenho.
+ * Se a faixa toda for recusada (regras que se contradizem), vale só Blondel; se nem assim, 640 mm (o meio de 63–65).
+ * Quem decide são as regras: a mesma escada dá 635 em MG (IT 08: 63–64) e 640 onde só vale a NBR 9050 (63–65).
+ */
+export function alvoDeBlondelDaEscada(
+  model: BlueprintModel,
+  escada: Pick<Escada, 'levelId' | 'pontos' | 'larguraMm' | 'alvoEspelhoMm'> & Partial<Pick<Escada, 'protecao' | 'ateLevelId'>>,
+  regras: readonly Regra[],
+): number {
+  const [p0, p1] = escada.pontos;
+  const c = p0 && p1 ? Math.hypot(p1.x - p0.x, p1.y - p0.y) : 0;
+  const dir = c > 0 ? { x: (p1.x - p0.x) / c, y: (p1.y - p0.y) / c } : { x: 1, y: 0 };
+  const provisoria: Escada = {
+    id: '__alvo_de_blondel__',
+    uid: '__alvo_de_blondel__',
+    levelId: escada.levelId,
+    tipo: 'ESCADA',
+    pontos: [p0, p0],
+    larguraMm: escada.larguraMm,
+    alvoEspelhoMm: escada.alvoEspelhoMm,
+    rotulo: null,
+    ...(escada.protecao ? { protecao: escada.protecao } : {}),
+    ...(escada.ateLevelId ? { ateLevelId: escada.ateLevelId } : {}),
+  };
+  const n = medirEscada(model, { ...provisoria, pontos: [p0, point(p0.x + dir.x, p0.y + dir.y)] }).degraus;
+  const comprimento = (n + 2) * 800;
+  provisoria.pontos = [p0, point(Math.round(p0.x + dir.x * comprimento), Math.round(p0.y + dir.y * comprimento))];
+
+  const doDegrau = regras.filter((r) => r.escopo === 'ESCADA' && /\b(blondel|blondel_max|piso|piso_max)\b/.test(r.expressao));
+  const faixa = (lista: readonly Regra[]) => {
+    const aceitos: number[] = [];
+    for (let alvo = 550; alvo <= 720; alvo++) {
+      // AVISO também recusa: é a faixa de conforto (a da casa só tem aviso) — o alvo é o meio do que nada reclama.
+      const violada = avaliarRegrasDaEscada(model, { ...provisoria, alvoBlondelMm: alvo }, lista).some((r) => r.estado === 'VIOLADA');
+      if (!violada) aceitos.push(alvo);
+    }
+    return aceitos;
+  };
+  let aceitos = faixa(doDegrau);
+  if (aceitos.length === 0) aceitos = faixa(doDegrau.filter((r) => /\bblondel/.test(r.expressao)));
+  if (aceitos.length === 0) return 640;
+  return Math.round((aceitos[0] + aceitos[aceitos.length - 1]) / 2);
 }

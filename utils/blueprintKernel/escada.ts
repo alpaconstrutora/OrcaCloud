@@ -248,6 +248,55 @@ function acessoNoPredio(model: BlueprintModel, escada: Escada): { calcadaAbaixo:
   return { calcadaAbaixo: false, pisoMm: pisoAdiante(pts[0], pts[1]) };
 }
 
+/**
+ * O EIXO QUE A FERRAMENTA ESCADA ACEITA (18/12/2026, a escada desenhada em volta da caixa do Garden): reta, L ou U — até
+ * 4 pontos — e aberto. O eixo que volta ao primeiro ponto é o CONTORNO de uma caixa, não o caminho de quem sobe: a escada
+ * sairia meia largura para fora de cada lado. `null` = aceito; senão, o motivo para a tela. A rampa pode ziguezaguear.
+ * Só a ferramenta confere — a escada já gravada (e a cópia viva dela) não é reconferida.
+ */
+export function problemaDoEixoDaEscada(pontos: readonly Point[], tipo: Escada['tipo'] = 'ESCADA'): string | null {
+  if (tipo !== 'ESCADA' || pontos.length < 2) return null;
+  const [p0, pn] = [pontos[0], pontos[pontos.length - 1]];
+  if (pontos.length > 2 && Math.hypot(pn.x - p0.x, pn.y - p0.y) < 1) {
+    return 'A escada é o eixo do lance (o meio da largura), não o contorno: o eixo não pode voltar ao primeiro ponto. Para encaixar a escada numa caixa, use Gerar escada.';
+  }
+  if (pontos.length > 4) {
+    return `A escada é reta, em L ou em U: o eixo tem até 4 pontos (recebeu ${pontos.length}). Para encaixar a escada numa caixa, use Gerar escada.`;
+  }
+  return null;
+}
+
+/**
+ * O VÃO ENTRE LANÇOS PARALELOS (18/12/2026, IT 08 CBMMG 5.7.2.1 c): em cada volta do U — duas dobras seguidas para o
+ * mesmo lado, com os lanços de fora em sentidos opostos —, a distância entre os eixos dos dois lanços menos a largura,
+ * em mm inteiros (o arredondamento das pontas giradas não conta). Vazio sem volta de U. Medido do eixo, como tudo na
+ * escada; quem julga é a regra.
+ */
+export function vaosEntreLancesParalelos(escada: Pick<Escada, 'pontos' | 'larguraMm'>): number[] {
+  const pts = escada.pontos;
+  const dir = (a: Point, b: Point) => {
+    const c = Math.hypot(b.x - a.x, b.y - a.y);
+    return c === 0 ? null : { x: (b.x - a.x) / c, y: (b.y - a.y) / c, c };
+  };
+  const saida: number[] = [];
+  for (let k = 1; k + 2 < pts.length; k++) {
+    const d0 = dir(pts[k - 1], pts[k]);
+    const d1 = dir(pts[k], pts[k + 1]);
+    const d2 = dir(pts[k + 1], pts[k + 2]);
+    if (!d0 || !d1 || !d2) continue;
+    const g1 = d0.x * d1.y - d0.y * d1.x;
+    const g2 = d1.x * d2.y - d1.y * d2.x;
+    if (Math.abs(g1) < 0.05 || Math.abs(g2) < 0.05 || Math.sign(g1) !== Math.sign(g2)) continue;
+    if (d0.x * d2.x + d0.y * d2.y > -0.95) continue;
+    // O eixo é gravado em mm inteiros: girado, cada ponta anda até 0,7 mm e o U de 10 cm do gerador, num ambiente a 30°,
+    // media 99,3 mm — a regra recusaria o U em todo ambiente girado. A até 1,5 mm de um centímetro inteiro, vale o cm.
+    const vao = d1.c - escada.larguraMm;
+    const cm = Math.round(vao / 10) * 10;
+    saida.push(Math.abs(vao - cm) <= 1.5 ? cm : Math.round(vao));
+  }
+  return saida;
+}
+
 /** Escada de ACESSO (0.103.0): liga o terreno (`desdeCotaMm`) ao piso do pavimento — não liga pavimentos. */
 export function ehEscadaDeAcesso(escada: Pick<Escada, 'desdeCotaMm'>): boolean {
   return escada.desdeCotaMm !== undefined && escada.desdeCotaMm !== null;
@@ -411,13 +460,18 @@ export function degrausDaEscada(model: BlueprintModel, escada: Escada): DegrauDa
  * de meia largura viram um só: a faixa entre eles é o vão entre os lances do U (IT 08 5.7.2.1 c pede 10 cm), não um
  * lance — um "lance" mais curto que meia largura não cabe nem um degrau honesto.
  *
+ * NO U, O TRECHO DO MEIO É PATAMAR INTEIRO (0.135.0, pedido de 18/12/2026: "quando o U faz ângulo de 90 graus não pode
+ * ter degrau e sim um patamar"): duas dobras seguidas para o MESMO lado são a volta do U, e o que fica entre elas é o
+ * patamar da volta, por mais afastados que estejam os dois lances (o eixo desenhado com os lances a 2,40 m punha 4
+ * degraus no meio da volta). Dobras para lados opostos (o Z) continuam separadas pelo lance do meio. Só na ESCADA.
+ *
  * ⚠️ Dobras de 90° e 180° (L e U, as do gerador). Num ângulo agudo, o recorte do patamar deixa de ser retângulo.
  */
 function trechosDePatamar(escada: Escada): { inicioMm: number; fimMm: number }[] {
   if (!escada.comPatamares) return [];
   const pts = escada.pontos;
   const total = comprimentoDoPercurso(pts);
-  const brutos: { inicioMm: number; fimMm: number }[] = [];
+  const brutos: { inicioMm: number; fimMm: number; giro: number }[] = [];
   let u = 0;
   for (let k = 1; k + 1 < pts.length; k++) {
     u += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y);
@@ -428,15 +482,21 @@ function trechosDePatamar(escada: Escada): { inicioMm: number; fimMm: number }[]
     const d2 = { x: (pts[k + 1].x - pts[k].x) / c2, y: (pts[k + 1].y - pts[k].y) / c2 };
     const alinhado = Math.abs(d1.x * d2.y - d1.y * d2.x) < 0.05 && d1.x * d2.x + d1.y * d2.y > 0;
     const meio = (alinhado ? escada.patamarMm ?? escada.larguraMm : escada.larguraMm) / 2;
-    brutos.push({ inicioMm: Math.max(0, u - meio), fimMm: Math.min(total, u + meio) });
+    // O lado da dobra (o sinal do produto vetorial); 0 no vértice alinhado.
+    const giro = alinhado ? 0 : Math.sign(d1.x * d2.y - d1.y * d2.x);
+    brutos.push({ inicioMm: Math.max(0, u - meio), fimMm: Math.min(total, u + meio), giro });
   }
-  const juntos: { inicioMm: number; fimMm: number }[] = [];
+  const juntos: { inicioMm: number; fimMm: number; giro: number }[] = [];
   for (const t of brutos) {
     const ultimo = juntos[juntos.length - 1];
-    if (ultimo && t.inicioMm - ultimo.fimMm < escada.larguraMm / 2) ultimo.fimMm = Math.max(ultimo.fimMm, t.fimMm);
-    else juntos.push({ ...t });
+    // Só na escada: a rampa em ziguezague tem trecho inclinado entre as dobras e segue como era.
+    const voltaDoU = escada.tipo === 'ESCADA' && !!ultimo && t.giro !== 0 && ultimo.giro === t.giro;
+    if (ultimo && (voltaDoU || t.inicioMm - ultimo.fimMm < escada.larguraMm / 2)) {
+      ultimo.fimMm = Math.max(ultimo.fimMm, t.fimMm);
+      ultimo.giro = t.giro;
+    } else juntos.push({ ...t });
   }
-  return juntos;
+  return juntos.map(({ inicioMm, fimMm }) => ({ inicioMm, fimMm }));
 }
 
 /**
@@ -467,6 +527,45 @@ function repartirEspelhos(comprimentos: number[], n: number): number[] {
     }
   }
   return k;
+}
+
+/**
+ * O PISO POR BLONDEL (0.135.0): com `alvoBlondelMm`, a pisada é `alvo − 2 × espelho` e cada lance ocupa só
+ * `(espelhos − 1) × pisada` do seu trecho. Os degraus ENCOSTAM nos patamares: o 1º lance termina no patamar (a sobra
+ * fica antes do 1º degrau, na partida), o último começa nele (a sobra fica depois do último, na chegada), um lance só
+ * começa na partida, e o do meio fica centrado (a sobra vai para os patamares dos dois lados). Os espelhos se repartem
+ * como sempre (`repartirEspelhos`) e, onde um lance não comporta a sua parte, o excesso passa ao que tem folga.
+ * `null` = sem alvo, ou o eixo não comporta os espelhos nessa pisada (a conta de sempre, e a regra de Blondel acusa).
+ */
+function pelaFormulaDeBlondel(
+  escada: Escada,
+  limites: readonly { inicioMm: number; fimMm: number }[],
+  degraus: number,
+  espelhoMm: number,
+): { pisoMm: number; contagens: number[]; lances: { inicioMm: number; fimMm: number }[] } | null {
+  if (escada.alvoBlondelMm === undefined) return null;
+  const P = escada.alvoBlondelMm - 2 * espelhoMm;
+  if (!(P > 0)) return null;
+  const comprimentos = limites.map((l) => l.fimMm - l.inicioMm);
+  const capacidades = comprimentos.map((L) => Math.floor(L / P + 1e-6) + 1);
+  if (capacidades.reduce((t, c) => t + c, 0) < degraus) return null;
+  const k = repartirEspelhos(comprimentos, degraus).map((x, i) => Math.min(x, capacidades[i]));
+  for (let falta = degraus - k.reduce((t, x) => t + x, 0); falta > 0; falta--) {
+    let melhor = -1;
+    k.forEach((x, i) => {
+      if (x < capacidades[i] && (melhor < 0 || capacidades[i] - x > capacidades[melhor] - k[melhor])) melhor = i;
+    });
+    k[melhor]++;
+  }
+  const ultimo = limites.length - 1;
+  const lances = limites.map((l, i) => {
+    const ocupa = Math.max(0, k[i] - 1) * P;
+    if (limites.length === 1 || i === ultimo) return { inicioMm: l.inicioMm, fimMm: l.inicioMm + ocupa };
+    if (i === 0) return { inicioMm: l.fimMm - ocupa, fimMm: l.fimMm };
+    const folga = (l.fimMm - l.inicioMm - ocupa) / 2;
+    return { inicioMm: l.inicioMm + folga, fimMm: l.inicioMm + folga + ocupa };
+  });
+  return { pisoMm: P, contagens: k, lances };
 }
 
 /** Fecho convexo em anel HORÁRIO (área com sinal negativa) — o mesmo sentido do degrau: esquerda na ida, direita na volta. */
@@ -582,20 +681,26 @@ export function medirEscada(model: BlueprintModel, escada: Escada): MedidaEscada
   // ── LANCES E PATAMARES (0.128.0) ─────────────────────────────────────────
   // A contagem de cada lance sai da geometria (`repartirEspelhos`), e o patamar fica na cota do topo do lance de baixo.
   // Sem `comPatamares`, um lance só do 0 ao fim — a conta de sempre.
-  const contagens = repartirEspelhos(limites.map((l) => l.fimMm - l.inicioMm), degraus);
-  const lances: LanceDaEscada[] = limites.map((l, i) => ({
-    ...l,
-    degraus: contagens[i],
-    pisoMm: contagens[i] > 1 ? (l.fimMm - l.inicioMm) / (contagens[i] - 1) : 0,
-    alturaMm: contagens[i] * espelhoMm,
-  }));
+  const porBlondel = pelaFormulaDeBlondel(escada, limites, degraus, espelhoMm);
+  const contagens = porBlondel?.contagens ?? repartirEspelhos(limites.map((l) => l.fimMm - l.inicioMm), degraus);
+  const lances: LanceDaEscada[] = porBlondel
+    ? porBlondel.lances.map((l, i) => ({ ...l, degraus: contagens[i], pisoMm: contagens[i] > 1 ? porBlondel.pisoMm : 0, alturaMm: contagens[i] * espelhoMm }))
+    : limites.map((l, i) => ({
+        ...l,
+        degraus: contagens[i],
+        pisoMm: contagens[i] > 1 ? (l.fimMm - l.inicioMm) / (contagens[i] - 1) : 0,
+        alturaMm: contagens[i] * espelhoMm,
+      }));
   let acumulado = 0;
+  // O patamar vai do último espelho de um lance ao primeiro do seguinte: pelo eixo dividido é o trecho do vértice; por
+  // Blondel, o lance do meio que sobra deixa o resto para os patamares dos dois lados.
   const patamares: PatamarDaEscada[] = trechos.map((t, i) => {
     acumulado += contagens[i];
-    return { ...t, cotaMm: acumulado * espelhoMm };
+    const entre = porBlondel ? { inicioMm: lances[i].fimMm, fimMm: lances[i + 1].inicioMm } : t;
+    return { ...entre, cotaMm: acumulado * espelhoMm };
   });
   const somaDosLances = lances.reduce((t, l) => t + (l.fimMm - l.inicioMm), 0);
-  const pisoMm = degraus > lances.length ? somaDosLances / (degraus - lances.length) : 0;
+  const pisoMm = porBlondel ? porBlondel.pisoMm : degraus > lances.length ? somaDosLances / (degraus - lances.length) : 0;
   const blondelMm = 2 * espelhoMm + pisoMm;
 
   return {
@@ -824,6 +929,14 @@ export function fatiasDaEscada(model: BlueprintModel, escada: Escada): FatiaDaEs
       cantos: [de.a, ate.a, ate.b, de.b],
       cotasMm: [de.cotaMm, de.cotaMm, de.cotaMm, de.cotaMm],
     });
+  }
+  // A CHEGADA LIVRE (0.135.0, piso por Blondel): do último espelho ao fim do eixo, o plano na cota de cima — senão o
+  // furo da laje (a pegada inteira) deixaria um buraco onde a escada já chegou. Pela conta de sempre o último espelho
+  // fica no fim do eixo e não há chegada livre.
+  const ultimo = degraus[degraus.length - 1];
+  if (ultimo && m.comprimentoMm - ultimo.uMm > 1) {
+    const cantos = fechoHorario(bordasEntre(escada, ultimo.uMm, m.comprimentoMm));
+    saida.push({ indice: saida.length, cantos, cotasMm: cantos.map(() => ultimo.cotaMm) });
   }
   return saida;
 }

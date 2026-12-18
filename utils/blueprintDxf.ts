@@ -333,6 +333,71 @@ function num(v: number): string {
   return v.toFixed(4);
 }
 
+/**
+ * O retângulo de cada vão em planta: ao longo do eixo da parede, da borda inicial à final; na espessura, até 1 mm
+ * além de cada face (a face está exatamente em ±meia espessura e precisa cair dentro).
+ */
+function vaosEmPlanta(model: BlueprintModel): { wallId: string; levelId: string; quadro: Ponto[] }[] {
+  const saida: { wallId: string; levelId: string; quadro: Ponto[] }[] = [];
+  for (const o of model.openings) {
+    const w = model.walls.find((x) => x.id === o.wallId);
+    if (!w || o.widthMm <= 0) continue;
+    const comp = wallLength(w);
+    if (comp === 0) continue;
+    const ux = (w.b.x - w.a.x) / comp;
+    const uy = (w.b.y - w.a.y) / comp;
+    const n = { x: -uy * (w.thicknessMm / 2 + 1), y: ux * (w.thicknessMm / 2 + 1) };
+    const p = (d: number, s: number): Ponto => ({ x: w.a.x + ux * d + n.x * s, y: w.a.y + uy * d + n.y * s });
+    const de = o.offsetMm;
+    const ate = o.offsetMm + o.widthMm;
+    saida.push({ wallId: w.id, levelId: w.levelId, quadro: [p(de, -1), p(ate, -1), p(ate, 1), p(de, 1)] });
+  }
+  return saida;
+}
+
+/** Os trechos sem o que cai DENTRO de algum quadro convexo (recorte de Cyrus–Beck); o que só encosta na borda fica. */
+export function semOsVaos<T extends { a: Ponto; b: Ponto }>(trechos: readonly T[], quadros: readonly Ponto[][]): { a: Ponto; b: Ponto }[] {
+  let atual: { a: Ponto; b: Ponto }[] = trechos.map((t) => ({ a: t.a, b: t.b }));
+  for (const q of quadros) {
+    // Sentido do quadro, para a normal de cada lado apontar para dentro.
+    let area2 = 0;
+    for (let i = 0; i < q.length; i++) area2 += q[i].x * q[(i + 1) % q.length].y - q[(i + 1) % q.length].x * q[i].y;
+    if (Math.abs(area2) < 1e-9) continue;
+    const sinal = area2 > 0 ? 1 : -1;
+    const proximo: { a: Ponto; b: Ponto }[] = [];
+    for (const t of atual) {
+      const d = { x: t.b.x - t.a.x, y: t.b.y - t.a.y };
+      let t0 = 0;
+      let t1 = 1;
+      let fora = false;
+      for (let i = 0; i < q.length && !fora; i++) {
+        const p = q[i];
+        const r = q[(i + 1) % q.length];
+        const nIn = { x: -(r.y - p.y) * sinal, y: (r.x - p.x) * sinal };
+        const num = nIn.x * (t.a.x - p.x) + nIn.y * (t.a.y - p.y);
+        const den = nIn.x * d.x + nIn.y * d.y;
+        if (Math.abs(den) < 1e-12) {
+          if (num <= 0) fora = true; // paralelo e fora (ou sobre a borda: fica)
+        } else {
+          const tt = -num / den;
+          if (den > 0) t0 = Math.max(t0, tt);
+          else t1 = Math.min(t1, tt);
+        }
+      }
+      const comp = Math.hypot(d.x, d.y);
+      if (fora || (t1 - t0) * comp < 1e-6) {
+        proximo.push(t);
+        continue;
+      }
+      const em = (k: number): Ponto => ({ x: t.a.x + d.x * k, y: t.a.y + d.y * k });
+      if (t0 * comp > 1e-6) proximo.push({ a: t.a, b: em(t0) });
+      if ((1 - t1) * comp > 1e-6) proximo.push({ a: em(t1), b: t.b });
+    }
+    atual = proximo;
+  }
+  return atual;
+}
+
 function linha(camada: string, a: Ponto, b: Ponto): string {
   return (
     par(0, 'LINE') +
@@ -1108,16 +1173,21 @@ export function gerarDxf(model: BlueprintModel, o: OpcoesDxf): string {
   dxf += par(0, 'SECTION') + par(2, 'ENTITIES');
 
   // Paredes: o contorno unido de cada pavimento; depois, por parede, o corpo (camada desligada), o eixo e as juntas.
+  // A parede ABRE no vão (18/12/2026): face e junta param nas bordas de cada abertura, como na tela. O corpo (camada
+  // desligada) e o eixo seguem inteiros — são o sólido que se mede e a linha de onde se reedita.
   const corpos = new Map<string, CorpoDaParede>();
+  const vaos = vaosEmPlanta(model);
   for (const levelId of new Set(model.walls.map((w) => w.levelId))) {
-    for (const t of silhuetaDasParedes(model, levelId)) dxf += linha(CAMADAS.PAREDES, t.a, t.b);
+    const doNivel = vaos.filter((v) => v.levelId === levelId).map((v) => v.quadro);
+    for (const t of semOsVaos(silhuetaDasParedes(model, levelId), doNivel)) dxf += linha(CAMADAS.PAREDES, t.a, t.b);
     for (const [id, c] of corposDoNivel(model, levelId)) corpos.set(id, c);
   }
   for (const w of model.walls) {
     const corpo = corpos.get(w.id);
     if (corpo && corpo.poligono.length >= 3) dxf += polilinha(CAMADAS.PAREDES_CORPO, corpo.poligono);
     dxf += linha(CAMADAS.EIXOS, w.a, w.b);
-    for (const junta of juntasDasCamadas(model, w, corpo?.poligono)) {
+    const daParede = vaos.filter((v) => v.wallId === w.id).map((v) => v.quadro);
+    for (const junta of semOsVaos(juntasDasCamadas(model, w, corpo?.poligono), daParede)) {
       dxf += linha(CAMADAS.PAREDES_CAMADAS, junta.a, junta.b);
     }
   }
@@ -1169,8 +1239,15 @@ export function gerarDxf(model: BlueprintModel, o: OpcoesDxf): string {
       );
     }
     // ESQUADRIA CONFIGURÁVEL (F8, 0.98.0): com folhas declaradas, o símbolo delas — a geometria do
-    // canvas e do PDF. Sem configuração, só as bordas, como sempre (o DXF de antes não muda).
-    for (const sg of simboloDasFolhas(abertura, w)) dxf += linha(CAMADAS.ABERTURAS, sg.a, sg.b);
+    // canvas e do PDF. Sem configuração, só as bordas; a janela, desde 18/12/2026, com o caixilho no eixo (como a
+    // tela): com a parede aberta no vão, sem ele a janela seria lida como passagem.
+    const folhas = simboloDasFolhas(abertura, w);
+    for (const sg of folhas) dxf += linha(CAMADAS.ABERTURAS, sg.a, sg.b);
+    if (folhas.length === 0 && abertura.kind === 'window') {
+      const de = abertura.offsetMm;
+      const ate = abertura.offsetMm + abertura.widthMm;
+      dxf += linha(CAMADAS.ABERTURAS, { x: w.a.x + ux * de, y: w.a.y + uy * de }, { x: w.a.x + ux * ate, y: w.a.y + uy * ate });
+    }
   }
 
   for (const s of model.structures ?? []) {
@@ -1646,7 +1723,7 @@ export const COBERTURA_DXF = [
   'Paredes: contorno unido das paredes do pavimento em PLANTA-PAREDES — cada parede termina na face da que a recebe, como é medida; sem linha de mitra nem de junta. O sólido de cada parede, recortado nas junções, sai como polilinha fechada em PLANTA-PAREDES-CORPO, camada DESLIGADA (ligue-a para pegar uma parede inteira).',
   'Eixos: em camada própria, para reeditar as paredes.',
   'Ambientes: polígono do VAZIO entre as faces das paredes (o limite do ambiente, área útil), em PLANTA-AMBIENTES; o núcleo e a parede solta no meio do ambiente saem como outra polilinha fechada, o furo. O texto da área útil fica no meio do ambiente.',
-  'Aberturas: apenas as bordas do vão. Não há bloco de porta nem de janela.',
+  'Aberturas: a parede abre no vão — as faces e as juntas param nas bordas, o eixo e o corpo (camada desligada) seguem inteiros; as bordas do vão em PLANTA-ABERTURAS e, na janela, o caixilho no eixo. Não há bloco de porta nem de janela.',
   AVISO_COTA_POR_FACE,
   'Estrutura: contorno em planta por peça, em PLANTA-ESTRUTURA (acima do piso) e PLANTA-FUNDACAO (abaixo). Seção redonda sai como CIRCLE, não como quadrado.',
   'Telhado: contorno de cada água em PLANTA-TELHADO (inclui o beiral), com seta de caimento e rótulo da inclinação em PLANTA-TEXTO. O DXF não guarda a cota nem a inclinação — só o rótulo as declara.',

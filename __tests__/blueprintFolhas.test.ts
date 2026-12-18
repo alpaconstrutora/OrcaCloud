@@ -195,8 +195,11 @@ describe('esquadria configurável — o símbolo de planta (canvas, PDF e DXF)',
     const sem = planta([{}]);
     const com = applyCommand(sem, { type: 'SetOpeningConfiguracao', openingId: sem.openings[0].id, configuracao: TRES_FOLHAS }).model;
     const linhas = (m: BlueprintModel) => (gerarDxf(m, { titulo: 't', revisao: 1, hash: 'h' }).match(/\nPLANTA-ABERTURAS\n/g) ?? []).length;
-    expect(linhas(sem)).toBe(1 + 2); // a camada na tabela + as duas bordas, como sempre
-    expect(linhas(com) - linhas(sem)).toBe(simboloDasFolhas(com.openings[0], com.walls[0]).length);
+    // A camada na tabela + as duas bordas + o caixilho no eixo (18/12/2026: a parede abre no vão, e a janela sem
+    // esquadria configurada leva o caixilho, como na tela).
+    expect(linhas(sem)).toBe(1 + 2 + 1);
+    // Com folhas, o símbolo delas toma o lugar do caixilho.
+    expect(linhas(com) - linhas(sem)).toBe(simboloDasFolhas(com.openings[0], com.walls[0]).length - 1);
     const traços = (m: BlueprintModel) => {
       const d = new DesenhistaDeProva();
       desenharAberturas(d, m, (x) => x / 50, (y) => -y / 50, 50);

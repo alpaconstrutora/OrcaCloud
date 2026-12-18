@@ -244,8 +244,10 @@ As tolerâncias são proposta minha. Se um gabarito não fechar, a diferença é
 | | Parede de 20 cm a 13 kN/m³ (padrão do app) | Parede de 15 cm (sem reboco) | Meta |
 |---|---|---|---|
 | Total na fundação | 342 tf contra 307 (+11,6 %) | 304 tf (−0,8 %) | ±10 % |
-| Pilares dentro de ±25 %, todos (49) | 29 | 30 | 80 % |
-| Pilares dentro de ±25 %, os de 5 tf ou mais (28, com 86 % da carga) | 25 (89 %) | 25 (89 %) | 80 % |
+| Pilares dentro de ±25 %, todos (49) | 27 | 27 | 80 % |
+| Pilares dentro de ±25 %, os de 5 tf ou mais (28, com 86 % da carga) | 23 (82 %) | 22 (79 %) | 80 % |
+
+Números refeitos na F2, depois da correção da continuidade (abaixo). Antes dela: 29 e 30 no total, 25 e 25 nos de 5 tf ou mais.
 
 De onde vem a diferença:
 
@@ -276,15 +278,27 @@ Completado à mão, por não vir no IFC: 3 vigas inclinadas, 7 lajes, blocos, pa
 
 **Tarefas:**
 
-- [ ] **1. Saídas da descida.** Diagrama (biapoiada com carga uniforme: pL²/8 no meio), apoios e carga por laje; somas da F1 sem mudança.
-- [ ] **2. Viga.** 3 m residencial fica como está; 7 m carregada cresce de 5 em 5 com o topo parado; vão impossível sai reprovado a 70 cm; viga sobre porta avisa.
-- [ ] **3. Pilar.** Térreo de 8 andares cresce ao longo da parede; canto cresce para dentro; porta ao lado limita; sem espaço, engrossa; não cabe, reprova.
-- [ ] **4. Laje.** Mínimos de 13.2.4.1; painel 4 × 5 passa com 10 cm; 6 × 6 cresce.
-- [ ] **5. Regras gerais.** Rodar duas vezes dá o mesmo; peça travada não muda; peça aplicada e não editada pode diminuir, e a desenhada à mão não; tipo com cópias recebe um comando só.
-- [ ] **6. Projeto A** (roteiro fora do repositório): 80 % dos pilares a até 20 cm de comprimento do calculista.
+- [x] **1. Saídas da descida.** Diagrama (biapoiada com carga uniforme: pL²/8 no meio), apoios e carga por laje; somas da F1 sem mudança.
+- [x] **2. Viga.** 3 m residencial fica como está; 7 m carregada cresce de 5 em 5 com o topo parado; vão impossível sai reprovado a 70 cm; viga sobre porta avisa.
+- [x] **3. Pilar.** Térreo de 8 andares cresce ao longo da parede; canto cresce para dentro; porta ao lado limita; sem espaço, engrossa; não cabe, reprova.
+- [x] **4. Laje.** Mínimos de 13.2.4.1; painel 4 × 5 passa com 10 cm; 6 × 6 cresce.
+- [x] **5. Regras gerais.** Rodar duas vezes dá o mesmo; peça travada não muda; peça aplicada e não editada pode diminuir, e a desenhada à mão não; tipo com cópias recebe um comando só.
+- [x] **6. Projeto A** (roteiro fora do repositório): 80 % dos pilares a até 20 cm de comprimento do calculista.
 - [ ] **7. Hipóteses gravadas** na linha do estudo, sem perder o que já existe nela.
 - [ ] **8. Tela** (REGRA #1): botão, gaveta, tabela, prévia, aplicar, "desatualizado".
 - [ ] **9. Conferência no app** com um prédio do gerador.
+
+### Resultado no Projeto A (18/12/2026)
+
+**Defeito da F1 achado e corrigido.** Duas vigas alinhadas, desenhadas até as faces de um pilar com mais de 20 cm naquela direção, eram calculadas como duas vigas soltas. O P27 saía puxado para cima em 145 tf; passou a receber 248 (o projeto tem 313). Os avisos de arrancamento caíram de 10 para 4.
+
+**Cargas: o projeto não serve de gabarito.** A planta de cargas publica o N máximo da envoltória, com vento, e é de uma versão posterior à do IFC. Na conferência independente por área de influência (cada ponto de laje no pilar mais próximo, carga média de 1,09 tf/m²), 52 pilares somam 4.486 tf; a descida dá 4.261 (−5 %, correlação 0,90); a planta, 7.550.
+
+**Seção: meta atingida com a carga do projeto.** Dando ao verificador o N de cada pilar da planta, com o fck do projeto (35) e o padrão de 2 % de aço, 43 de 49 pilares (88 %, meta 80 %) saem a até 20 cm do comprimento do calculista. A soma dos comprimentos é 10 % menor. Com fck 30 seriam 40 de 49.
+
+**Da descida à seção, sem essa troca, a meta não é atingida:** 16 % dos trechos. Duas causas: a carga da planta é maior, e o calculista repete a seção do pé até a cobertura, enquanto a conta dá 19×19 nos andares altos. Só 12 dos 362 trechos saem maiores que os dele. Pesa pouco no uso: o pré-dimensionamento não diminui peça desenhada, salvo com a hipótese ligada.
+
+**Vigas e lajes do projeto no verificador (fck 35):** 89 % das 2.072 vigas e 89 % das 342 lajes passam. As reprovações maiores são da cinta da contenção, cujas estacas ficaram fora do modelo.
 
 **Foco de revisão:** pilar sem parede (garagem); pilar redondo; viga T importada; laje sem viga em um lado; estudo sem ambientes desenhados.
 

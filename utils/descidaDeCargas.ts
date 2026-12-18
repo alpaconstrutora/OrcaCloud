@@ -364,11 +364,13 @@ export function descerCargas(model: BlueprintModel, hip: HipotesesDeCargas = HIP
   }
 
   const continuidades: { a: Viga; b: Viga; no: number; sentido: 1 | -1 }[] = [];
+  // Pelo eixo já levado ao centro dos pilares: desenhadas até a face, duas vigas ficam afastadas pelo pilar inteiro.
+  const alcances = vigas.map((v) => caixaDe([v.x0, v.x1].map((x) => ({ x: v.a.x + v.u.x * x, y: v.a.y + v.u.y * x })), v.larg / 2 + FOLGA));
   for (let i = 0; i < vigas.length; i++) {
     for (let j = i + 1; j < vigas.length; j++) {
       const a = vigas[i];
       const b = vigas[j];
-      if (!caixasSeTocam(a.caixa, b.caixa) || Math.min(a.topo, b.topo) - Math.max(a.base, b.base) < -0.05) continue;
+      if (!caixasSeTocam(alcances[i], alcances[j]) || Math.min(a.topo, b.topo) - Math.max(a.base, b.base) < -0.05) continue;
       const cruz = a.u.x * b.u.y - a.u.y * b.u.x;
       const comuns = () => nosDaViga.get(a)!.filter((n) => nosDaViga.get(b)!.some((m) => raiz(m.no) === raiz(n.no)));
       if (Math.abs(cruz) > 0.17) {
@@ -784,7 +786,7 @@ export function descerCargas(model: BlueprintModel, hip: HipotesesDeCargas = HIP
     }
     for (const v of g) {
       const presos = v.nos.filter((n) => apoiado(n.no) || porNo.get(n.no)!.length > 1).length;
-      if (presos < 2) pendente('VIGA_EM_BALANCO', v.s.levelId, v.s.id, 'Viga presa num ponto só (balanço).');
+      if (presos < 2 && !contDe.has(v)) pendente('VIGA_EM_BALANCO', v.s.levelId, v.s.id, 'Viga presa num ponto só (balanço).');
     }
     const indice = new Map(g.map((v, i) => [v, i]));
     const r = resolverGrelha(

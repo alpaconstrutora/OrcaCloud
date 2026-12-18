@@ -255,6 +255,39 @@ De onde vem a diferença:
 
 Completado à mão, por não vir no IFC: 3 vigas inclinadas, 7 lajes, blocos, paredes (673 m²), 24 vãos e telhado (0,75 kN/m² com metade da sobrecarga). Ficaram fora a escada e a água do reservatório. O roteiro e os arquivos não entram no repositório.
 
+## Plano da F2
+
+**Objetivo:** escolher a seção de cada pilar, viga e laje pelas cargas da F1, mostrar a proposta no desenho e aplicar num lote só.
+
+**Arquivos:** `utils/grelhaDeVigas.ts` e `utils/descidaDeCargas.ts` (passam a devolver o diagrama da viga, os apoios e a carga da laje); `utils/preDimensionamento.ts` (novo, puro); `utils/blueprintArmadura.ts` (aprende a chave `preDimensionamento` das hipóteses); `components/blueprint/PainelPreDimensionamento.tsx` (novo) e o encaixe dele em `BlueprintEditor.tsx`.
+
+**Interface:** `preDimensionar(model, { fckMpa, caa, guardado })` devolve `pecas` (atual, proposta, situação, motivo), `comandos`, `descida` e `pendencias`. `guardado` é o que fica no estudo: hipóteses de carga, limites, peças travadas e as seções já aplicadas.
+
+**Escolhas desta fase:**
+
+- **Pavimento tipo:** a peça do tipo leva o maior esforço entre ela e as cópias; só a do tipo recebe comando.
+- **De cima para baixo:** o pilar de baixo nunca sai menor que o de cima.
+- **Viga:** vão é a distância entre pilares, e a flecha é medida em relação à linha que os une. Flecha total com g + 0,3 q (11.8.3.1), estádio II e efeito do tempo, contra L/250 (13.3). Altura governada pelo maior momento em módulo; as correções a e b de 14.6.6.1 mudam o aço, não a altura, e ficam para a F5.
+- **Pilar:** momento mínimo, de 2ª ordem e de extremidade (14.6.6.1 c, só onde a viga termina no pilar). Cada direção é verificada separada.
+- **Pilar no lugar:** cresce até porta, janela ou fim da parede; no canto, só para dentro. A ponta da viga que encostava nele é recuada para a face nova.
+- **Laje:** painel entre vigas achado no desenho, apoiado nas bordas, pela solução de placa; borda sem viga é livre e o painel vira uma direção só.
+- **Garagem suspensa:** φ da 6120:1980, 2.2.1.6, na sobrecarga de laje e viga.
+- **Área de ambiente não muda:** quem a define é a parede. O aviso passa a ser "pilar mais largo que a parede".
+
+**Tarefas:**
+
+- [ ] **1. Saídas da descida.** Diagrama (biapoiada com carga uniforme: pL²/8 no meio), apoios e carga por laje; somas da F1 sem mudança.
+- [ ] **2. Viga.** 3 m residencial fica como está; 7 m carregada cresce de 5 em 5 com o topo parado; vão impossível sai reprovado a 70 cm; viga sobre porta avisa.
+- [ ] **3. Pilar.** Térreo de 8 andares cresce ao longo da parede; canto cresce para dentro; porta ao lado limita; sem espaço, engrossa; não cabe, reprova.
+- [ ] **4. Laje.** Mínimos de 13.2.4.1; painel 4 × 5 passa com 10 cm; 6 × 6 cresce.
+- [ ] **5. Regras gerais.** Rodar duas vezes dá o mesmo; peça travada não muda; peça aplicada e não editada pode diminuir, e a desenhada à mão não; tipo com cópias recebe um comando só.
+- [ ] **6. Projeto A** (roteiro fora do repositório): 80 % dos pilares a até 20 cm de comprimento do calculista.
+- [ ] **7. Hipóteses gravadas** na linha do estudo, sem perder o que já existe nela.
+- [ ] **8. Tela** (REGRA #1): botão, gaveta, tabela, prévia, aplicar, "desatualizado".
+- [ ] **9. Conferência no app** com um prédio do gerador.
+
+**Foco de revisão:** pilar sem parede (garagem); pilar redondo; viga T importada; laje sem viga em um lado; estudo sem ambientes desenhados.
+
 ## Estado
 
 - 18/12/2026: desenho aprovado pelo usuário. F0 em execução.

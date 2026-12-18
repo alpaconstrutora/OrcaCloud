@@ -10,7 +10,7 @@ import { gerarCollada } from '../utils/blueprintCollada';
 import { IGNORAR_NOS_PADRAO, OPCOES_PADRAO } from '../utils/colladaParaKernel';
 import * as kernel from '../utils/colladaParaKernel';
 import { criarMotorDoCollada } from '../utils/reconhecimentoDoCollada';
-import { skpParaCollada } from '../utils/skpParaCollada';
+import { lerSkp } from '../utils/lerSkp';
 
 vi.mock('../utils/colladaParaKernel', async (original) => {
   const m = await original<typeof import('../utils/colladaParaKernel')>();
@@ -31,7 +31,7 @@ describe('motor do reconhecimento: o arquivo lido fica guardado', () => {
   it('hipótese de espessura/altura/comprimento não relê; "ignorar pelo nome" relê; arquivo novo relê', async () => {
     const ler = vi.mocked(kernel.lerParaReconhecer);
     ler.mockClear();
-    const motor = criarMotorDoCollada(skpParaCollada);
+    const motor = criarMotorDoCollada(lerSkp);
     await motor({ tipo: 'abrir', nome: 'casa.dae', bytes: casa() });
     expect(paredes(await motor({ tipo: 'reconhecer', opcoes: OPCOES_PADRAO }))).toBe(4);
     expect(paredes(await motor({ tipo: 'reconhecer', opcoes: { ...OPCOES_PADRAO, alturaMinMm: 3000 } }))).toBe(0);
@@ -48,7 +48,7 @@ describe('motor do reconhecimento: o arquivo lido fica guardado', () => {
   });
 
   it('reconhecer de novo não acumula avisos do arquivo', async () => {
-    const motor = criarMotorDoCollada(skpParaCollada);
+    const motor = criarMotorDoCollada(lerSkp);
     // Sem <visual_scene>: a leitura avisa; o aviso tem de aparecer UMA vez a cada reconhecimento.
     const dae = '<?xml version="1.0"?><COLLADA><asset><unit meter="0.001"/><up_axis>Z_UP</up_axis></asset><library_geometries/></COLLADA>';
     await motor({ tipo: 'abrir', nome: 'vazio.dae', bytes: new TextEncoder().encode(dae).buffer as ArrayBuffer });

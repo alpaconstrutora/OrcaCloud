@@ -5,16 +5,16 @@
  * (`reconhecimentoEmSegundoPlano.ts`). Medido no TERRAÇO real (111 MB de .skp): o reconhecimento levava ~19 s no fio
  * da tela, e de novo a cada hipótese mudada no painel.
  *
- * O motor GUARDA o arquivo (o COLLADA do .skp passa de 200 MB) e os triângulos do último reconhecimento: a tela recebe
+ * O motor GUARDA o arquivo (o texto do .dae, ou a cena do .skp) e os triângulos do último reconhecimento: a tela recebe
  * só o resultado, sem os triângulos — o que ela usava deles (os grupos com superfície e o contorno do lote) sai daqui.
  *
  * E guarda o arquivo JÁ LIDO (triângulos e planos, 17/12/2026): só "ignorar grupos pelo nome" muda a leitura; as
  * outras hipóteses só a busca das paredes. No TERRAÇO real, reler eram 2–3 s a cada hipótese mudada.
  */
 import type { Point } from './blueprintKernel';
-import { lerParaReconhecer, reconhecerNoLido, type ColladaLido, type ColladaPreparado, type OpcoesDeReconhecimento } from './colladaParaKernel';
+import { lerParaReconhecer, lidoDosTriangulos, reconhecerNoLido, type ColladaLido, type ColladaPreparado, type OpcoesDeReconhecimento } from './colladaParaKernel';
 import { contornoDosTriangulos, medidasDoAnel } from './blueprintLoteDeLinhas';
-import type { SkpLido } from './skpParaCollada';
+import type { SkpLido } from './lerSkp';
 
 /**
  * Quem lê o .skp (OpenSKP) vem de fora: a Worker o importa direto (o formato das Workers do projeto, `iife`, não
@@ -66,7 +66,8 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Um motor por arquivo aberto. Os pedidos chegam um de cada vez (quem enfileira é `reconhecimentoEmSegundoPlano`). */
 export function criarMotorDoCollada(lerSkp: LeitorDeSkp): (pedido: PedidoAoMotor) => Promise<RespostaDoMotor> {
-  let xml: string | null = null;
+  /** O arquivo aberto, pronto para ler com uma regra de nomes. */
+  let fonte: ((ignorarNos: RegExp | null) => ColladaLido) | null = null;
   let triangulos: ColladaPreparado['triangulos'] = [];
   /** A leitura guardada e a regra de nomes com que foi feita (pelo texto: a cópia da Worker cria outro RegExp). */
   let lido: { regra: string; lido: ColladaLido } | null = null;
@@ -76,18 +77,19 @@ export function criarMotorDoCollada(lerSkp: LeitorDeSkp): (pedido: PedidoAoMotor
         triangulos = [];
         lido = null;
         if (/\.skp$/i.test(pedido.nome)) {
-          const lido = await lerSkp(new Uint8Array(pedido.bytes));
-          xml = lido.xml;
-          return { ok: true, tipo: 'abrir', tagsOcultas: lido.tagsOcultas };
+          const skp = await lerSkp(new Uint8Array(pedido.bytes));
+          fonte = (ignorarNos) => lidoDosTriangulos(skp.ler(ignorarNos));
+          return { ok: true, tipo: 'abrir', tagsOcultas: skp.tagsOcultas };
         }
-        xml = new TextDecoder().decode(pedido.bytes);
+        const xml = new TextDecoder().decode(pedido.bytes);
+        fonte = (ignorarNos) => lerParaReconhecer(xml, ignorarNos);
         return { ok: true, tipo: 'abrir', tagsOcultas: [] };
       }
-      if (xml === null) return { ok: false, erro: 'Nenhum arquivo aberto.' };
+      if (fonte === null) return { ok: false, erro: 'Nenhum arquivo aberto.' };
       if (pedido.tipo === 'reconhecer') {
         const { ignorarNos } = pedido.opcoes;
         const regra = ignorarNos ? `${ignorarNos.source}/${ignorarNos.flags}` : '';
-        if (!lido || lido.regra !== regra) lido = { regra, lido: lerParaReconhecer(xml, ignorarNos) };
+        if (!lido || lido.regra !== regra) lido = { regra, lido: fonte(ignorarNos) };
         const { triangulos: tris, ...resto } = reconhecerNoLido(lido.lido, pedido.opcoes);
         triangulos = tris;
         return { ok: true, tipo: 'reconhecer', r: { ...resto, grupos: gruposComSuperficie(tris) } };

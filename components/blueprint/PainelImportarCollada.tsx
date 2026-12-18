@@ -4,9 +4,9 @@
  * o motivo), deixa casar cada grupo de cota com um pavimento do desenho e
  * escolher onde cai; importa num lote só. Molde dos painéis de DXF e IFC.
  *
- * O `.skp` é lido DIRETO desde 16/12/2026: o OpenSKP o converte em COLLADA e o
- * resto é o mesmo caminho do .dae. Sem os nomes dos grupos — ver
- * `utils/skpParaCollada.ts`.
+ * O `.skp` é lido DIRETO desde 16/12/2026, pela cena do OpenSKP, com os nomes
+ * dos grupos (17/12/2026); o resto é o mesmo caminho do .dae — ver
+ * `utils/lerSkp.ts`.
  *
  * EM SEGUNDO PLANO (F3, 17/12/2026): ler o arquivo, reconhecer as paredes e tirar
  * o contorno do lote rodam numa Web Worker que guarda o arquivo enquanto o painel
@@ -45,11 +45,12 @@ interface Props {
 const m2 = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 const NOVO_PAVIMENTO = 'NOVO';
 /**
- * .skp GRANDE (17/12/2026): medido no Chrome, .skp reais até 162 MB abriram; os de 183 e 203 MB esgotaram a memória
- * do JavaScript (≈4 GB por aba) e a ABA INTEIRA parou — a Worker não salva a página disso, e não chega erro nenhum que
+ * .skp GRANDE (17/12/2026): com a leitura pela cena instanciada (`utils/lerSkp.ts`), .skp reais de 187 a 480 MB abriram
+ * no Chrome — o de 480 MB em ~4 min. (Na leitura antiga, via COLLADA, os de 183 MB já esgotavam a memória.) Acima de
+ * 480 MB não foi medido; se faltar memória a ABA INTEIRA para — a Worker não salva a página disso, e não chega erro que
  * o app possa mostrar. A decisão é tentar sempre: daqui para cima o painel avisa antes de ler, nunca proíbe.
  */
-const SKP_GRANDE_MB = 150;
+const SKP_GRANDE_MB = 300;
 /** Nome do pavimento criado na importação: "Pavimento +2,80". */
 const nomeDoNovoPavimento = (elevacaoMm: number) => `Pavimento ${elevacaoMm < 0 ? '−' : '+'}${m2(Math.abs(elevacaoMm))}`;
 
@@ -266,12 +267,12 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
             Traz as paredes de um modelo do SketchUp exportado como <strong>COLLADA (.dae)</strong>: Arquivo › Exportar › Modelo 3D › COLLADA. O arquivo só tem faces; o leitor reconhece parede onde há duas faces verticais paralelas a uma distância de parede, com a altura que elas têm. Piso, laje, telhado, mobiliário, vidro e painéis finos ficam de fora, e o que foi recusado aparece com o motivo.
           </p>
           <p className="mt-1 text-[11px] text-slate-400" data-testid="aviso-skp">
-            O .skp também é lido direto, sem as tags ocultas; dele não vêm os nomes dos grupos (para ignorar móvel pelo nome ou escolher o lote por grupo, use o .dae). Portas, janelas e vãos livres são reconhecidos onde as duas faces da parede não têm triângulo (retângulo de ao menos 300 mm); grupos com nome de móvel/instalação são ignorados.
+            O .skp também é lido direto, sem as tags ocultas. Portas, janelas e vãos livres são reconhecidos onde as duas faces da parede não têm triângulo (retângulo de ao menos 300 mm); grupos com nome de móvel/instalação são ignorados.
           </p>
           {grande ? (
             <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900" data-testid="aviso-arquivo-grande">
               <p>
-                <strong>{grande.name}</strong> tem {Math.round(grande.size / 1048576)} MB. Nos testes, .skp acima de uns 160 MB esgotaram a memória do navegador, e aí o Chrome fecha a aba — o que a Planta já salvou não se perde, é só recarregar. Para ficar mais leve: numa cópia no SketchUp, apague o que não é parede (mobiliário, vegetação, entorno), ou exporte só a seleção em COLLADA (.dae).
+                <strong>{grande.name}</strong> tem {Math.round(grande.size / 1048576)} MB e leva alguns minutos para abrir (nos testes, um de 480 MB levou uns 4). Se faltar memória ao navegador, o Chrome fecha a aba — o que a Planta já salvou não se perde, é só recarregar. Para ficar mais leve: numa cópia no SketchUp, apague o que não é parede (mobiliário, vegetação, entorno), ou exporte só a seleção em COLLADA (.dae).
               </p>
               <div className="mt-2 flex gap-2">
                 <button

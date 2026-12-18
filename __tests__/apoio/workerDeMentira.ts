@@ -6,7 +6,7 @@
  * `segurar = true` guarda as respostas até `liberar()`: é como o teste vê a tela no meio do cálculo.
  */
 import { criarMotorDoCollada, type PedidoAoMotor, type RespostaDoMotor } from '../../utils/reconhecimentoDoCollada';
-import { skpParaCollada } from '../../utils/skpParaCollada';
+import { lerSkp } from '../../utils/lerSkp';
 
 export class WorkerDeMentira {
   static criadas: WorkerDeMentira[] = [];
@@ -21,7 +21,7 @@ export class WorkerDeMentira {
   encerrada = false;
   segurar = false;
   prontas: RespostaDoMotor[] = [];
-  private motor = criarMotorDoCollada(skpParaCollada);
+  private motor = criarMotorDoCollada(lerSkp);
 
   constructor() {
     this.segurar = WorkerDeMentira.nascerSegurando;

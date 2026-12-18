@@ -45,7 +45,7 @@ function criarWorker(): Worker | null {
 export function novaSessaoDoReconhecimento(): SessaoDoReconhecimento {
   const worker = criarWorker();
   // Sem Worker: o OpenSKP só carrega quando alguém escolhe um .skp.
-  const motor = worker ? null : criarMotorDoCollada(async (bytes) => (await import('./skpParaCollada')).skpParaCollada(bytes));
+  const motor = worker ? null : criarMotorDoCollada(async (bytes) => (await import('./lerSkp')).lerSkp(bytes));
   const fila: NaFila[] = [];
   let emCurso: NaFila | null = null;
   let morta: Error | null = null;

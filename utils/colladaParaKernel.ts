@@ -805,10 +805,16 @@ export interface ColladaLido {
   avisos: readonly string[];
 }
 
-export function lerParaReconhecer(texto: string, ignorarNos: RegExp | null): ColladaLido {
-  const { triangulos, resumo, avisos } = trianguloesDoCollada(texto, ignorarNos);
+/** Os triângulos de um arquivo, de qualquer leitor: o COLLADA (`trianguloesDoCollada`) ou o .skp (`utils/lerSkp.ts`). */
+export type TriangulosLidos = ReturnType<typeof trianguloesDoCollada>;
+
+export function lidoDosTriangulos({ triangulos, resumo, avisos }: TriangulosLidos): ColladaLido {
   const { planos, verticais } = planosVerticais(triangulos);
   return { triangulos, planos, verticais, resumo, avisos };
+}
+
+export function lerParaReconhecer(texto: string, ignorarNos: RegExp | null): ColladaLido {
+  return lidoDosTriangulos(trianguloesDoCollada(texto, ignorarNos));
 }
 
 export function prepararCollada(texto: string, o: OpcoesDeReconhecimento = OPCOES_PADRAO): ColladaPreparado {

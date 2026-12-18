@@ -390,6 +390,36 @@ describe('PainelVersoes · DXF, IFC e cotas', () => {
     expect(await screen.findByText(/O DWG sairia sem 2 HATCH/)).toBeInTheDocument();
   });
 
+  it('PAVIMENTOS no DXF/DWG: com 2 pavimentos desenhados, o seletor aparece; "Só" um chega ao serviço; padrão = todos lado a lado', async () => {
+    // 18/12/2026: o DXF punha os pavimentos um sobre o outro — "parede onde nunca existiu".
+    const doisPavimentos = () => {
+      const base = applyBatch(emptyModel(), [
+        { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 },
+        { type: 'AddLevel', name: 'Superior', elevationMm: 3000, defaultHeightMm: 2800 },
+      ]).model;
+      const parede = (levelId: string, x: number): Command => ({ type: 'AddWall', levelId, a: point(x, 0), b: point(x, 3000), thicknessMm: 150, heightMm: 2800 });
+      return JSON.parse(canonicalPayload(applyBatch(base, [parede(base.levels[0].id, 0), parede(base.levels[1].id, 2000)]).model));
+    };
+    getSnapshot.mockImplementation(async (id: string) => ({ ...snap(id, id === 'snap_1' ? 1 : 2), payload: doisPavimentos() }));
+    await montar();
+    const user = userEvent.setup();
+    const seletor = await screen.findByLabelText('Pavimentos no DXF/DWG');
+    expect((seletor as HTMLSelectElement).value).toBe('TODOS');
+    await user.click(screen.getByRole('button', { name: 'DXF' }));
+    expect(exportarDxf.mock.calls[0][1]).toMatchObject({ pavimentosNoDxf: { modo: 'TODOS' } });
+
+    await user.selectOptions(seletor, 'Só Superior');
+    exportarDwg.mockResolvedValueOnce(undefined);
+    await user.click(screen.getByRole('button', { name: /exportar dwg/i }));
+    expect(exportarDwg.mock.calls[0][1]).toMatchObject({ pavimentosNoDxf: { modo: 'UM', levelId: 'lvl_0002' } });
+  });
+
+  it('com UM pavimento desenhado, sem seletor de pavimentos', async () => {
+    await montar();
+    await screen.findByRole('button', { name: 'DXF' });
+    expect(screen.queryByLabelText('Pavimentos no DXF/DWG')).toBeNull();
+  });
+
   it('a tela declara que DXF e IFC saem em 1:1', async () => {
     await montar();
     expect(await screen.findByText(/1:1, em milímetro real/i)).toBeInTheDocument();

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { listParameterDefinitions } from '../../services/blueprintParameterDefinitionService';
 import { usePreferenciasEletricas } from '../../hooks/usePreferenciasEletricas';
 import { useToast } from '../../hooks/useToast';
@@ -46,7 +46,7 @@ import {
 } from '../../utils/blueprintExport';
 import ClientSelect, { type ClientOption } from '../ClientSelect';
 import { diffSnapshots, type DiffSnapshots } from '../../utils/blueprintDiff';
-import type { TopografiaParaDxf } from '../../utils/blueprintDxf';
+import { pavimentosComDesenho, type TopografiaParaDxf } from '../../utils/blueprintDxf';
 import {
   compartilharComCliente,
   publicarNoGed,
@@ -164,6 +164,11 @@ export default function PainelVersoes({
   const [comCusto, setComCusto] = useState(false);
   /** E7.1: o esquema do IFC. IFC4 é o que todo leitor abre; IFC4X3 (4.3 ADD2) põe o quadro na classe exata. */
   const [esquemaIfc, setEsquemaIfc] = useState<'IFC4' | 'IFC4X3'>('IFC4');
+  /**
+   * Pavimentos no DXF/DWG (18/12/2026): 'TODOS' (lado a lado) ou o id do pavimento. O DXF punha todos um por cima do
+   * outro — "parede onde nunca existiu". Id que não está no modelo da versão escolhida vale TODOS.
+   */
+  const [pavimentosDxf, setPavimentosDxf] = useState<string>('TODOS');
   const [papelId, setPapelId] = useState('A4');
   const [paisagem, setPaisagem] = useState(false);
   const [cotas, setCotas] = useState(false);
@@ -216,6 +221,7 @@ export default function PainelVersoes({
       .catch((e) => setErro(e instanceof Error ? e.message : 'falha ao abrir a versão'));
   }, [selecionada]);
 
+  const pavimentosDoDxf = useMemo(() => (modelo ? pavimentosComDesenho(modelo) : []), [modelo]);
   const papel = orientar(PAPEIS.find((p) => p.id === papelId) ?? PAPEIS[0], paisagem);
   const snapshot = snapshots.find((s) => s.id === selecionada) ?? null;
   // O enquadramento precisa saber das cotas: elas consomem uma faixa fixa de
@@ -473,6 +479,7 @@ export default function PainelVersoes({
 
   function opcoes(): OpcoesExportacao {
     return {
+      pavimentosNoDxf: pavimentosDoDxf.some((l) => l.id === pavimentosDxf) ? { modo: 'UM', levelId: pavimentosDxf } : { modo: 'TODOS' },
       exibicaoEletrica,
       // As definições com fórmula (E1.5): o IFC e a planilha levam os calculados.
       definicoesDeParametro: definicoesComFormula.length ? definicoesComFormula : undefined,
@@ -1042,6 +1049,24 @@ export default function PainelVersoes({
             <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
               Para outros programas
             </h3>
+            {pavimentosDoDxf.length > 1 && (
+              <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-600">
+                Pavimentos no DXF/DWG
+                <select
+                  value={pavimentosDoDxf.some((l) => l.id === pavimentosDxf) ? pavimentosDxf : 'TODOS'}
+                  onChange={(e) => setPavimentosDxf(e.target.value)}
+                  aria-label="Pavimentos no DXF/DWG"
+                  className="rounded border border-gray-300 px-1.5 py-0.5 text-[11px] bg-white enabled:hover:border-gray-400"
+                >
+                  <option value="TODOS">Todos, lado a lado</option>
+                  {pavimentosDoDxf.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      Só {l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="mt-1.5 flex gap-1.5">
               <BotaoExportar
                 icone={Shapes}

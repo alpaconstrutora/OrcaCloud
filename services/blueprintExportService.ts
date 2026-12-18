@@ -65,7 +65,7 @@ import {
 import { type ProjecaoCorte, type TerrenoParaCorte, projetarCorte } from '../utils/blueprintCorte';
 import { comMassa, type PisosDaMassa } from '../utils/blueprintMassaNaVista';
 import { modeloDoPavimento, papelDoTemplate, planejarConjunto, type PranchaPlanejada, type TemplateDePrancha, redesDoTemplate } from '../utils/blueprintPranchas';
-import { COBERTURA_DXF, gerarDxf, type TopografiaParaDxf } from '../utils/blueprintDxf';
+import { COBERTURA_DXF, gerarDxfDosPavimentos, type TopografiaParaDxf } from '../utils/blueprintDxf';
 import { COBERTURA_IFC, gerarIfc, ifcGuidDoProjeto, type ResultadoDeClimatizacaoIfc } from '../utils/blueprintIfc';
 import { TIPOS_DE_CLIMATIZACAO } from '../utils/blueprintKernel';
 import type { HipotesesClimatizacao } from '../utils/blueprintClimatizacao';
@@ -998,7 +998,7 @@ export function montarDxf(
   return [
     {
       blob: new Blob([conteudoDxf(model, o, vistas, levelIds, topografia)], { type: 'application/dxf' }),
-      nome: nomeArquivoSemEscala(o, 'dxf'),
+      nome: nomeDoDxf(model, o, 'dxf'),
       tipo: 'dxf',
     },
     coberturaComoArtefato(o, 'dxf', COBERTURA_DXF),
@@ -1017,7 +1017,7 @@ function conteudoDxf(
     .map((p) => projecaoDaPrancha(model, p, levelIds, o.terrenoDoCorte, o.pisosDaMassa))
     .filter((x): x is ProjecaoElevacao | ProjecaoCorte => x !== null);
 
-  return gerarDxf(model, {
+  return gerarDxfDosPavimentos(model, {
     titulo: o.titulo,
     revisao: o.revisao,
     hash: o.hash,
@@ -1036,7 +1036,17 @@ function conteudoDxf(
     // arquivo ter dois espaçamentos diferentes para a mesma coisa.
     elevacoes: projetadas.length ? projetadas : undefined,
     topografia,
-  });
+  }, o.pavimentosNoDxf ?? { modo: 'TODOS' });
+}
+
+/** O nome do DXF/DWG: com UM pavimento, o nome dele no fim — dois pavimentos exportados não se sobrescrevem. */
+function nomeDoDxf(model: BlueprintModel, o: OpcoesExportacao, extensao: 'dxf' | 'dwg'): string {
+  const base = nomeArquivoSemEscala(o, extensao);
+  const p = o.pavimentosNoDxf;
+  const nome = p?.modo === 'UM' ? model.levels.find((l) => l.id === p.levelId)?.name : undefined;
+  if (!nome) return base;
+  const limpo = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase();
+  return limpo ? base.replace(new RegExp(`\\.${extensao}$`), `-${limpo}.${extensao}`) : base;
 }
 
 export function exportarDxf(
@@ -1064,7 +1074,7 @@ export async function montarDwg(
   const { dxfParaDwg } = await import('../utils/dxfParaDwg');
   const { bytes } = dxfParaDwg(dxf, 'R2018');
   return [
-    { blob: new Blob([bytes], { type: 'image/vnd.dwg' }), nome: nomeArquivoSemEscala(o, 'dwg'), tipo: 'dwg' },
+    { blob: new Blob([bytes], { type: 'image/vnd.dwg' }), nome: nomeDoDxf(model, o, 'dwg'), tipo: 'dwg' },
     coberturaComoArtefato(o, 'dwg', [
       'DWG do AutoCAD 2018 (abre do 2018 em diante): o mesmo desenho do DXF — camadas, linhas, polilinhas, círculos e textos.',
       ...COBERTURA_DXF,

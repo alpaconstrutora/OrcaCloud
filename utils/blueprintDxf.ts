@@ -76,6 +76,7 @@ import { contornoDaNuvem, posicaoDaEtiquetaDaNuvem, cotaAngularDesenhada, cotaLi
 import type { ProjecaoElevacao } from './blueprintElevation';
 import { nomeDoBlocoAVista, rotulosDosPavimentos, textosDaUnidade, type ExibirNaMassa } from './blueprintMassaNaVista';
 import { simboloDaElevacao, simboloDasFolhas } from './blueprintFolhas';
+import { modeloDoPavimento } from './blueprintPranchas';
 import type { ProjecaoCorte } from './blueprintCorte';
 import { medidasDoCorte } from './blueprintCorteMedidas';
 import { areaUtilDoAmbiente, paredesDaArea, contornoDaEscada, degrausDaEscada, corposDoNivel, silhuetaDasParedes, type CorpoDaParede } from './blueprintKernel';
@@ -1142,6 +1143,88 @@ function entidadesDeMarcaDeCorte(model: BlueprintModel): string {
  * entidades, conferir a unidade, achar a camada. Teste de exportação binária
  * costuma virar comparação de bytes que ninguém sabe interpretar quando falha.
  */
+/** Como os pavimentos saem no DXF/DWG (18/12/2026): quem exporta escolhe. */
+export type PavimentosNoDxf = { modo: 'UM'; levelId: string } | { modo: 'TODOS' };
+
+/** Folga entre dois blocos de pavimento lado a lado (mm). */
+const FOLGA_ENTRE_PAVIMENTOS_MM = 5000;
+/** Altura do nome do pavimento acima do bloco (mm de desenho). */
+const ALTURA_DO_NOME_DO_PAVIMENTO_MM = 400;
+
+/**
+ * O modelo de UM pavimento para o DXF: `modeloDoPavimento` (o da prancha por pavimento) e também os limites DELE —
+ * lá os limites ficam inteiros, e aqui o separador da Torre A apareceria no bloco da Torre B.
+ */
+function modeloDoPavimentoNoDxf(model: BlueprintModel, levelId: string): BlueprintModel {
+  return { ...modeloDoPavimento(model, levelId), boundaries: model.boundaries.filter((b) => b.levelId === levelId) };
+}
+
+/** O pavimento tem algo desenhado em planta? (Os que não têm não ganham bloco.) */
+function temDesenho(m: BlueprintModel): boolean {
+  return [m.walls, m.structures, m.stairs, m.roofs, m.muros, m.guardaCorpos, m.componentes, m.vagas, m.trechos, m.terminais, m.quadros, m.nucleos, m.boundaries]
+    .some((lista) => (lista?.length ?? 0) > 0);
+}
+
+/** Os pavimentos que ganham bloco no DXF, na ordem do arquivo (altura; empate, a do modelo) — a mesma lista da tela. */
+export function pavimentosComDesenho(model: BlueprintModel): BlueprintModel['levels'] {
+  return model.levels
+    .map((l, i) => ({ l, i }))
+    .filter(({ l }) => temDesenho(modeloDoPavimentoNoDxf(model, l.id)))
+    .sort((a, b) => a.l.elevationMm - b.l.elevationMm || a.i - b.i)
+    .map(({ l }) => l);
+}
+
+/**
+ * PAVIMENTOS NO DXF/DWG (18/12/2026). `gerarDxf` desenha todos os pavimentos nas MESMAS coordenadas — numa torre com
+ * andares diferentes, a parede de um caía sobre o corredor do outro ("parede onde nunca existiu", usuário no AutoCAD).
+ *
+ * - UM: só o pavimento escolhido, nas coordenadas dele.
+ * - TODOS: um bloco por pavimento com desenho, na ordem da altura, da esquerda para a direita, a
+ *   `FOLGA_ENTRE_PAVIMENTOS_MM` um do outro, com o nome do pavimento acima. Cada bloco é o `gerarDxf` do pavimento
+ *   (cotas, eixos e textos dele) com o X somado — toda coordenada do DXF sai em 10/11 (`linha`, `polilinha`,
+ *   `circulo`, `texto`). As vistas e a topografia saem uma vez: as vistas à direita do último bloco, a topografia no
+ *   primeiro. Com um pavimento só (ou nenhum), o arquivo de sempre.
+ */
+export function gerarDxfDosPavimentos(model: BlueprintModel, o: OpcoesDxf, p: PavimentosNoDxf): string {
+  if (p.modo === 'UM') return gerarDxf(modeloDoPavimentoNoDxf(model, p.levelId), o);
+  const niveis = pavimentosComDesenho(model).map((l) => ({ l, m: modeloDoPavimentoNoDxf(model, l.id) }));
+  if (niveis.length <= 1) return gerarDxf(model, o);
+
+  const INICIO = par(0, 'SECTION') + par(2, 'ENTITIES');
+  const FIM = par(0, 'ENDSEC') + par(0, 'EOF');
+  let cabecalho = '';
+  let corpo = '';
+  let cursor = 0;
+  niveis.forEach(({ l, m }, k) => {
+    const ultimo = k === niveis.length - 1;
+    const dxf = gerarDxf(m, { ...o, elevacoes: ultimo ? o.elevacoes : undefined, topografia: k === 0 ? o.topografia : undefined });
+    const ini = dxf.indexOf(INICIO);
+    if (k === 0) cabecalho = dxf.slice(0, ini + INICIO.length);
+    const entidades = dxf.slice(ini + INICIO.length, dxf.lastIndexOf(FIM)).split('\n');
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (let i = 0; i + 1 < entidades.length; i += 2) {
+      const c = entidades[i];
+      if (c === '10' || c === '11') {
+        const v = Number(entidades[i + 1]);
+        x0 = Math.min(x0, v);
+        x1 = Math.max(x1, v);
+      } else if (c === '20' || c === '21') y1 = Math.max(y1, Number(entidades[i + 1]));
+    }
+    if (!Number.isFinite(x0)) return;
+    // O primeiro fica nas coordenadas dele; os outros encostam na folga depois do anterior.
+    const dx = k === 0 ? 0 : cursor - x0;
+    for (let i = 0; i + 1 < entidades.length; i += 2) {
+      if (entidades[i] === '10' || entidades[i] === '11') entidades[i + 1] = num(Number(entidades[i + 1]) + dx);
+    }
+    corpo += entidades.join('\n');
+    corpo += texto(CAMADAS.TEXTO, { x: x0 + dx, y: y1 + ALTURA_DO_NOME_DO_PAVIMENTO_MM * 2 }, l.name, ALTURA_DO_NOME_DO_PAVIMENTO_MM);
+    cursor = x1 + dx + FOLGA_ENTRE_PAVIMENTOS_MM;
+  });
+  return cabecalho + corpo + FIM;
+}
+
 export function gerarDxf(model: BlueprintModel, o: OpcoesDxf): string {
   const camadas = Object.values(CAMADAS);
 
@@ -1723,6 +1806,7 @@ export const COBERTURA_DXF = [
   'Paredes: contorno unido das paredes do pavimento em PLANTA-PAREDES — cada parede termina na face da que a recebe, como é medida; sem linha de mitra nem de junta. O sólido de cada parede, recortado nas junções, sai como polilinha fechada em PLANTA-PAREDES-CORPO, camada DESLIGADA (ligue-a para pegar uma parede inteira).',
   'Eixos: em camada própria, para reeditar as paredes.',
   'Ambientes: polígono do VAZIO entre as faces das paredes (o limite do ambiente, área útil), em PLANTA-AMBIENTES; o núcleo e a parede solta no meio do ambiente saem como outra polilinha fechada, o furo. O texto da área útil fica no meio do ambiente.',
+  'Pavimentos: quem exporta escolhe — UM pavimento (o escolhido, nas coordenadas dele) ou TODOS no mesmo arquivo, lado a lado da esquerda para a direita na ordem da altura, com o nome do pavimento acima de cada bloco; nunca um por cima do outro. Lado a lado, as vistas saem à direita do último bloco.',
   'Aberturas: a parede abre no vão — as faces e as juntas param nas bordas, o eixo e o corpo (camada desligada) seguem inteiros; as bordas do vão em PLANTA-ABERTURAS e, na janela, o caixilho no eixo. Não há bloco de porta nem de janela.',
   AVISO_COTA_POR_FACE,
   'Estrutura: contorno em planta por peça, em PLANTA-ESTRUTURA (acima do piso) e PLANTA-FUNDACAO (abaixo). Seção redonda sai como CIRCLE, não como quadrado.',

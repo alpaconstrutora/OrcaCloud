@@ -229,12 +229,30 @@ As tolerâncias são proposta minha. Se um gabarito não fechar, a diferença é
 
 **Tarefas:**
 
-- [ ] **1. Grelha.** Biapoiada (R = qL/2, M = qL²/8), dois vãos (1,25 qL no meio; −qL²/8), viga em viga, balanço com contrapeso, duas vigas iguais cruzadas (metade para cada).
-- [ ] **2. Descida.** Laje sobre quatro vigas (trapézio e triângulo); laje em L; parede com porta; parede no meio da laje; pilar sobre pilar; transição; reservatório; escada; tipo com cópias.
-- [ ] **3. Soma** fecha em 0,1 % em todos os casos e no prédio do gerador.
-- [ ] **4. Projeto B** (roteiro fora do repositório), com a lista do que foi completado à mão.
+- [x] **1. Grelha.** Biapoiada (R = qL/2, M = qL²/8), dois vãos (1,25 qL no meio; −qL²/8), viga em viga, balanço com contrapeso, duas vigas iguais cruzadas (metade para cada).
+- [x] **2. Descida.** Laje sobre quatro vigas (trapézio e triângulo); laje em L; parede com porta; parede no meio da laje; pilar sobre pilar; transição; reservatório; escada; tipo com cópias.
+- [x] **3. Soma** fecha em 0,1 % em todos os casos e no prédio do gerador.
+- [x] **4. Projeto B** (roteiro fora do repositório), com a lista do que foi completado à mão.
 
 **Foco de revisão:** laje sem viga em um lado; ambiente sem uso declarado; pilar de cima deslocado em relação ao de baixo; viga presa num ponto só; desenho sem nenhuma peça estrutural.
+
+### Resultado no Projeto B (18/12/2026)
+
+**A meta não foi atingida por inteiro.** O cálculo foi comparado com a média entre a carga máxima e a mínima publicadas em cada pilar, que cancela o vento e equivale a permanente mais meia sobrecarga.
+
+| | Parede de 20 cm a 13 kN/m³ (padrão do app) | Parede de 15 cm (sem reboco) | Meta |
+|---|---|---|---|
+| Total na fundação | 342 tf contra 307 (+11,6 %) | 304 tf (−0,8 %) | ±10 % |
+| Pilares dentro de ±25 %, todos (49) | 29 | 30 | 80 % |
+| Pilares dentro de ±25 %, os de 5 tf ou mais (28, com 86 % da carga) | 25 (89 %) | 25 (89 %) | 80 % |
+
+De onde vem a diferença:
+
+- **Peso da parede.** O projeto publica a carga das lajes, mas não a das paredes; o total do cálculo passa de +11,6 % para −0,8 % só com isso. O padrão fica em 13 kN/m³ sobre a espessura desenhada: bloco de 14 cm mais 5 cm de reboco dá 2,8 kN/m², contra 2,6 do app. O lado é o seguro.
+- **Pilaretes de muro e estacas isoladas (21 peças de até 5 tf).** Pesam pouco, e a parede do muro que cada um leva não está no projeto.
+- **Um pilar fora sem explicação fechada.** Ele segura no meio uma viga inclinada com rampa em balanço: 16,9 tf contra 5,3. Os cinco pilares daquela linha, somados com a parede de 15 cm, dão 51 contra 45 tf, então a carga existe e o que difere é a divisão entre o pilar do meio e os das pontas. O motor não tem viga inclinada: ela foi posta na horizontal.
+
+Completado à mão, por não vir no IFC: 3 vigas inclinadas, 7 lajes, blocos, paredes (673 m²), 24 vãos e telhado (0,75 kN/m² com metade da sobrecarga). Ficaram fora a escada e a água do reservatório. O roteiro e os arquivos não entram no repositório.
 
 ## Estado
 
@@ -242,6 +260,7 @@ As tolerâncias são proposta minha. Se um gabarito não fechar, a diferença é
 - 18/12/2026: F0 escrita. Contra a apostila da UNESP (valores de antes → depois): pilar 2 22,4 → 31,1 cm² (gabarito 31,0); pilar 3 17,6 → 28,3 (gabarito 29,6, lido em ábaco; um modelo de fibras independente dá 28,3); sapata 1 h 55 → 65 cm (mínimo 61,7); laje 4 × 5,6 m h 12 1,82 → 2,34 cm²/m e 32 → 82 kg; treliçada TR16745 em 4,5 m 1 → 2 barras de reforço; viga 19×50 em 6 m: flecha 7,6 → 3,9 cm.
 - 18/12/2026: F0 no `main` (#1217). F1 em execução.
 - Não coberto pela F0 (dito aqui para ninguém supor que está): abertura de fissuras, cortante em laje maciça, pilar com momento aplicado e flexão oblíqua (entra na F2), efeitos localizados em pilar-parede, ancoragens.
+- 18/12/2026: F1 escrita e testada. Gabarito do Projeto B comparado (acima); levado ao usuário antes da F2. A comparação mostrou que o importador de IFC punha as peças fora do lugar: corrigido à parte (#1220).
 
 ## Para quem constrói
 

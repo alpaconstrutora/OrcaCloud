@@ -111,7 +111,7 @@ import { ehTransversal, segmentosDaArmaduraDoModelo } from '../../utils/blueprin
 import { caixasDaPecaNoMundo, paineisDaPolilinha, paineisDoMuro, pecaNoMundo } from '../../utils/blueprint3dPecas';
 import { aparenciaDaPeca, desenhaPorPecas, solidosDoGuardaCorpo } from '../../utils/blueprintGuardaCorpoPecas';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { pecas3dDasFolhas, type MaterialDaPecaDaEsquadria } from '../../utils/blueprintFolhas';
+import { comFolhasParaO3d, pecas3dDasFolhas, type MaterialDaPecaDaEsquadria } from '../../utils/blueprintFolhas';
 import { aparenciaDaCamada, aparenciaDaParte, corDaPeca3d } from '../../utils/blueprintAparenciaDaParte';
 import { coresDaEscada, geometriasDaEscada, pinturaDoGltf } from '../../utils/blueprint3dPartes';
 import { aparenciaDoMaterial } from '../../utils/blueprintPartesDoComponente';
@@ -2214,30 +2214,44 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
   }, [model.muros, model.levels, levelIds, ocultos]);
 
   /**
-   * ESQUADRIA CONFIGURÁVEL (F8, 0.98.0): na abertura com folhas declaradas, o caixilho, os
-   * montantes, a travessa da bandeira e o pano de cada folha (vidro; na porta, folha opaca) —
-   * `pecas3dDasFolhas`. Sem configuração, o vão continua só o furo, como sempre.
+   * ESQUADRIA CONFIGURÁVEL (F8, 0.98.0): o caixilho, os montantes, a travessa da bandeira e o pano de cada
+   * folha (vidro; na porta, folha opaca) — `pecas3dDasFolhas`. Janela e porta de abrir sem folhas declaradas saem
+   * no padrão (`comFolhasParaO3d`, 18/12/2026). Uma malha por material em cada abertura, não uma por peça: num
+   * prédio são centenas de esquadrias.
    */
   const pecasDeEsquadria = useMemo(() => {
-    const out: { id: string; chave: string; geom: THREE.BufferGeometry; pos: [number, number, number]; rot: number; material: MaterialDaPecaDaEsquadria; cor: string; opacidade: number }[] = [];
+    const out: { id: string; chave: string; geom: THREE.BufferGeometry; pos: [number, number, number]; material: MaterialDaPecaDaEsquadria; cor: string; opacidade: number }[] = [];
+    const paredePorId = new Map(model.walls.map((w) => [w.id, w]));
+    const nivelPorId = new Map(model.levels.map((l) => [l.id, l]));
     for (const o of model.openings) {
-      if (!o.configuracao || ocultos?.has(o.id) || ocultos?.has(o.wallId)) continue;
-      const w = model.walls.find((x) => x.id === o.wallId);
+      if (ocultos?.has(o.id) || ocultos?.has(o.wallId)) continue;
+      const w = paredePorId.get(o.wallId);
       if (!w || !idsVisiveis.has(w.levelId)) continue;
-      const nivel = model.levels.find((l) => l.id === w.levelId);
+      const nivel = nivelPorId.get(w.levelId);
       if (!nivel) continue;
-      pecas3dDasFolhas(o, w).forEach((p, k) => {
+      const pecas = pecas3dDasFolhas(comFolhasParaO3d(o), w);
+      if (pecas.length === 0) continue;
+      const origem = pecas[0].centro;
+      const porMaterial = new Map<MaterialDaPecaDaEsquadria, THREE.BufferGeometry[]>();
+      for (const p of pecas) {
+        const g = new THREE.BoxGeometry(p.comprimentoMm * S, p.alturaMm * S, p.espessuraMm * S);
+        g.rotateY(p.giro);
+        g.translate((p.centro.x - origem.x) * S, p.centroAlturaMm * S, (p.centro.y - origem.y) * S);
+        porMaterial.set(p.material, [...(porMaterial.get(p.material) ?? []), g]);
+      }
+      for (const [material, partes] of porMaterial) {
+        const geom = partes.length === 1 ? partes[0] : mergeGeometries(partes, false);
+        if (partes.length > 1) partes.forEach((x) => x.dispose());
         out.push({
           id: o.id,
-          chave: `${o.id}-${k}`,
-          geom: new THREE.BoxGeometry(p.comprimentoMm * S, p.alturaMm * S, p.espessuraMm * S),
-          pos: [p.centro.x * S, (nivel.elevationMm + p.centroAlturaMm) * S, p.centro.y * S],
-          rot: p.giro,
-          material: p.material,
+          chave: `${o.id}-${material}`,
+          geom,
+          pos: [origem.x * S, nivel.elevationMm * S, origem.y * S],
+          material,
           // Frente 3a: a aparência do material da parte; o que ele não declara, a cor fixa de sempre.
-          ...corDaPeca3d(p.material, aparenciaDaParte(p.material, o.esquadria?.materiais?.[p.material], materiaisPorCodigo)),
+          ...corDaPeca3d(material, aparenciaDaParte(material, o.esquadria?.materiais?.[material], materiaisPorCodigo)),
         });
-      });
+      }
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2361,7 +2375,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
         </mesh>
       ))}
       {pecasDeEsquadria.map((p) => (
-        <mesh key={`esquadria-${p.chave}`} geometry={p.geom} position={p.pos} rotation={[0, p.rot, 0]} castShadow={p.material !== 'VIDRO'} receiveShadow {...cliqueDe(p.id)}>
+        <mesh key={`esquadria-${p.chave}`} geometry={p.geom} position={p.pos} castShadow={p.material !== 'VIDRO'} receiveShadow {...cliqueDe(p.id)}>
           <meshStandardMaterial
             // A chave troca o material quando a peça passa de opaca a translúcida: o three compila `transparent` no
             // programa e o r3f não marca `needsUpdate` — sem isto, a opacidade nova do material era ignorada.

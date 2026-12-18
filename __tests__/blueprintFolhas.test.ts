@@ -28,6 +28,7 @@ import {
 import {
   acrescentarFolha,
   bandeiraPadrao,
+  comFolhasParaO3d,
   mudarLarguraDaFolha,
   pecas3dDasFolhas,
   removerFolha,
@@ -227,6 +228,21 @@ describe('esquadria configurável — as peças do 3D', () => {
     const pecas = pecas3dDasFolhas(m.openings[0], m.walls[0]);
     expect(pecas.filter((p) => p.material === 'CAIXILHO')).toHaveLength(3 + 1);
     expect(pecas.map((p) => p.material).filter((x) => x !== 'CAIXILHO').sort()).toEqual(['FOLHA', 'VIDRO']);
+  });
+
+  it('sem folhas declaradas, a janela sai com 2 de correr e a porta com 1 fechada; a declarada vence (18/12/2026)', () => {
+    const w = { a: point(0, 0), b: point(4000, 0), thicknessMm: 150 };
+    const vao = { offsetMm: 500, widthMm: 1200, heightMm: 1200, sillMm: 1000, hingeAtStart: true, swingReversed: false };
+    const conta = (o: Parameters<typeof comFolhasParaO3d>[0]) => {
+      const n: Record<string, number> = {};
+      for (const p of pecas3dDasFolhas(comFolhasParaO3d(o), w)) n[p.material] = (n[p.material] ?? 0) + 1;
+      return n;
+    };
+    expect(conta({ ...vao, kind: 'window' })).toEqual({ CAIXILHO: 5, VIDRO: 2 });
+    expect(conta({ ...vao, kind: 'door', sillMm: 0, heightMm: 2100, widthMm: 900 })).toEqual({ CAIXILHO: 3, FOLHA: 1 });
+    expect(conta({ ...vao, kind: 'window', configuracao: { folhas: [{ mecanismo: 'FIXA', larguraPct: 100 }] } })).toEqual({ CAIXILHO: 4, VIDRO: 1 });
+    // De correr sem folhas é a de deslizar/embutida, e o vão livre é vão: os dois seguem sem peça.
+    for (const kind of ['sliding', 'passage'] as const) expect(conta({ ...vao, kind })).toEqual({});
   });
 
   it('a largura das folhas segue as frações', () => {

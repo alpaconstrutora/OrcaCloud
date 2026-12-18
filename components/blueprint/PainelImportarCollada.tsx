@@ -267,7 +267,7 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
             Traz as paredes de um modelo do SketchUp exportado como <strong>COLLADA (.dae)</strong>: Arquivo › Exportar › Modelo 3D › COLLADA. O arquivo só tem faces; o leitor reconhece parede onde há duas faces verticais paralelas a uma distância de parede, com a altura que elas têm. Piso, laje, telhado, mobiliário, vidro e painéis finos ficam de fora, e o que foi recusado aparece com o motivo.
           </p>
           <p className="mt-1 text-[11px] text-slate-400" data-testid="aviso-skp">
-            O .skp também é lido direto, sem as tags ocultas. Portas, janelas e vãos livres são reconhecidos onde as duas faces da parede não têm triângulo (retângulo de ao menos 300 mm); grupos com nome de móvel/instalação são ignorados.
+            O .skp também é lido direto, sem as tags ocultas. Portas, janelas e vãos livres são reconhecidos onde as duas faces da parede não têm triângulo (retângulo de ao menos 300 mm); grupos com nome de móvel, instalação ou entorno são ignorados.
           </p>
           {grande ? (
             <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900" data-testid="aviso-arquivo-grande">
@@ -378,8 +378,8 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
           </div>
 
           <label className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-600">
-            <input type="checkbox" checked={opcoes.ignorarNos !== null} onChange={(e) => setOpcoes({ ...opcoes, ignorarNos: e.target.checked ? IGNORAR_NOS_PADRAO : null })} aria-label="Ignorar grupos com nome de móvel ou instalação" />
-            Ignorar grupos com nome de móvel/instalação{r.resumo.triangulosIgnoradosPorNome > 0 ? ` (${r.resumo.triangulosIgnoradosPorNome} triângulos fora)` : ''}
+            <input type="checkbox" checked={opcoes.ignorarNos !== null} onChange={(e) => setOpcoes({ ...opcoes, ignorarNos: e.target.checked ? IGNORAR_NOS_PADRAO : null })} aria-label="Ignorar grupos com nome de móvel, instalação ou entorno" />
+            Ignorar grupos com nome de móvel/instalação/entorno{r.resumo.triangulosIgnoradosPorNome > 0 ? ` (${r.resumo.triangulosIgnoradosPorNome} triângulos fora)` : ''}
           </label>
           <label className="mt-1 flex items-center gap-2 text-[11px] text-slate-600">
             <input type="checkbox" checked={importarAberturas} onChange={(e) => setImportarAberturas(e.target.checked)} aria-label="Importar as aberturas reconhecidas" data-testid="importar-aberturas" />

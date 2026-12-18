@@ -31,6 +31,12 @@
 > (perguntado: publicar aceitando as 3–4 "paredes" suspeitas da fachada do predio4?) → aim (sim)
 >
 > (oferecido: trocar a leitura do .skp para a cena instanciada — nomes dos grupos de volta, abrir mais rápido) → faça
+>
+> qual sua sugestão? iniciar F8, resolver: Ainda vale: uma face solta numa tag oculta continua entrando na importação.
+> atacar pendencias? → (sugerido: 1. o usuário importa um .skp do Garden; 2. diagnosticar a fachada grande; 3. a face
+> solta espera o OpenSKP) → Siga na ordem sugerida
+>
+> (proposto: acrescentar "entorno" e "vizinh" à regra padrão de ignorar pelo nome) → Sim
 
 Sessão: cc91c517-aaa3-41e5-80d6-c6a03373bd00 · 16/12/2026.
 
@@ -179,6 +185,11 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
   Chromium (build, Worker): TERRAÇO 42 paredes / 190,8 m, abrir 20,6 s, reconhecer 1,6 s; e abriram .skp que antes
   derrubavam a aba: 187 MB (18,6 s), 238 MB (76 s), 256 MB (31 s), 302 MB (67 s), 391 MB (158 s), 480 MB (218 s);
   maior pausa 33–35 ms, nenhum erro. Aviso de arquivo grande passou de 150 para 300 MB e fala da demora.
+- [x] F9 — entorno ignorado pelo nome (18/12). Diagnóstico da FACHADA NOVA r107: 2.140 das 2.285 paredes vinham do
+  grupo "Vizinhanca do barulho pro entorno" (o prédio vizinho, ~34 andares); do modelo, 145. A regra padrão ganhou
+  `entorno|vizinh`: r107 2.285 → 158, r106 2.276 → 150; os outros 7 `.skp` sem mudança. Tempo (Node, r107): OpenSKP
+  36 s, triângulos 2,5 s, planos 16 s, pareamento 6,5 s — o peso são 7 milhões de triângulos de esquadria e planta
+  ("Janela+Integrada…", "Janelas maxim-ar", "Swiss Cheese Plant"); sem o entorno, reconhecer 20 → 17,7 s.
 
 ## Pendências
 
@@ -194,7 +205,9 @@ O "1" é o achado da avaliação: o IngeTrazo lê `.skp` com o **OpenSKP** (MIT,
 - ~~Nomes de grupo perdidos com `.skp`~~ — voltaram (F8). Nos modelos reais, a maioria dos grupos se chama
   "Agrupar#N" (o nome que o SketchUp dá), e esses não ajudam a ignorar nada.
 - `emendarColineares` (a emenda de vãos livres, compartilhada com o importador DXF) compara cada parede com todas:
-  12 mil paredes sintéticas = 1,3 s; no TERRAÇO real, ~30 ms. Só pesa com milhares de paredes; não mexido.
+  12 mil paredes sintéticas = 1,3 s; no TERRAÇO real, ~30 ms. Na fachada de 2.285 paredes não era o que pesava (F9).
+- **Modelo de render com milhões de triângulos de esquadria leva 17–24 s para reconhecer** (F9): o peso é separar os
+  planos (16 s no r107). Ignorar janela pelo nome pode estragar a leitura dos vãos — não feito sem medir.
 - ~~`.skp` acima de ~160 MB derruba a aba~~ — com o F8 abriram até 480 MB (o maior medido). Acima de 300 MB o painel
   avisa que demora minutos; acima de 480 MB não foi medido.
 - Fora deste plano: `__tests__/sindicoPortalDocumentosEdital.test.ts` falha só no Windows (procura `\n` e o

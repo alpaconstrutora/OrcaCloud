@@ -58,12 +58,14 @@ export interface OpcoesDeReconhecimento {
   vaoLivreMaxMm: number;
   /**
    * Nós (grupos/componentes) ignorados pelo NOME — móveis, instalações,
-   * luminárias. Um armário de 2 m tem duas faces paralelas a 600 mm e viraria
+   * luminárias, entorno. Um armário de 2 m tem duas faces paralelas a 600 mm e viraria
    * parede; o nome do grupo é a única pista que a malha dá. `null` = nada.
+   * Entorno (18/12/2026): na FACHADA NOVA, 2.140 de 2.285 paredes eram do prédio
+   * vizinho, no grupo "Vizinhanca do barulho pro entorno".
    */
   ignorarNos: RegExp | null;
 }
-export const IGNORAR_NOS_PADRAO = /mobili|m[oó]vel|furniture|instala|el[eé]tric|hidr|tubo|pipe|duto|duct|lumin|\bponto\b|\bquadro\b|\btrecho\b/i;
+export const IGNORAR_NOS_PADRAO = /mobili|m[oó]vel|furniture|instala|el[eé]tric|hidr|tubo|pipe|duto|duct|lumin|\bponto\b|\bquadro\b|\btrecho\b|entorno|vizinh/i;
 export const OPCOES_PADRAO: OpcoesDeReconhecimento = { espessuraMinMm: 50, espessuraMaxMm: 600, comprimentoMinMm: 300, alturaMinMm: 1000, vaoMinMm: 300, vaoLivreMaxMm: 1500, ignorarNos: IGNORAR_NOS_PADRAO };
 
 /** ABERTURAS (P2.29): o vão reconhecido numa parede — o retângulo onde as DUAS faces não têm triângulo. O tipo mora em `emendaDeParedes` (P2.33: o DXF usa o mesmo). */

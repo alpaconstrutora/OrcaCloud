@@ -67,7 +67,7 @@ describe('ambiente vazio (sem piso) — a marca na etiqueta', () => {
 
     const m2 = applyCommand(m1, { type: 'SetSpaceLabelProps', labelId: etiqueta(m1, 'Shaft').id, semPiso: false }).model;
     expect(etiqueta(m2, 'Shaft').semPiso).toBeUndefined();
-    expect(KERNEL_VERSION).toBe('blueprint-kernel-ts-0.134.0');
+    expect(KERNEL_VERSION).toBe('blueprint-kernel-ts-0.135.0');
   });
 
   it('NameSpace também marca — o ambiente sem nome ganha a etiqueta já vazia', () => {

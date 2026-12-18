@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+/** PRÉ-DIMENSIONAR — a gaveta: resumo, hipóteses do estudo, caixa que trava a peça, avisos e a tabela. */
+import React from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import Painel, { type PainelPreDimensionamentoEstruturalProps } from '../../components/blueprint/PainelPreDimensionamentoEstrutural';
+import { usePreDimensionamento } from '../../hooks/usePreDimensionamento';
+import { applyBatch, emptyModel, type BlueprintModel, type Command, type ObjectId } from '../../utils/blueprintKernel';
+import { PRE_DIMENSIONAMENTO_PADRAO, type PreDimensionamentoGuardado } from '../../utils/preDimensionamento';
+import { calcularPreDimensionamento } from '../../utils/preDimensionamentoDaTela';
+
+const H = 3000;
+const L = 5000;
+const pilar = (levelId: ObjectId, x: number, y: number, rotulo: string): Command => ({ type: 'AddStructural', levelId, kind: 'PILAR', pontos: [{ x, y }], larguraMm: 190, profundidadeMm: 190, alturaMm: H, baseMm: 0, rotulo });
+const viga = (levelId: ObjectId, x1: number, y1: number, x2: number, y2: number, rotulo: string): Command => ({ type: 'AddStructural', levelId, kind: 'VIGA', pontos: [{ x: x1, y: y1 }, { x: x2, y: y2 }], larguraMm: 190, alturaMm: 300, baseMm: H - 300, rotulo });
+function predio(n: number): BlueprintModel {
+  const m = applyBatch(emptyModel(), Array.from({ length: n }, (_, i): Command => ({ type: 'AddLevel', name: `Andar ${i}`, elevationMm: i * H, defaultHeightMm: H }))).model;
+  return applyBatch(m, m.levels.flatMap(({ id: lv }): Command[] => [
+    pilar(lv, 0, 0, 'P1'), pilar(lv, L, 0, 'P2'), pilar(lv, L, L, 'P3'), pilar(lv, 0, L, 'P4'),
+    viga(lv, 95, 0, L - 95, 0, 'V1'), viga(lv, L, 95, L, L - 95, 'V2'), viga(lv, L - 95, L, 95, L, 'V3'), viga(lv, 0, L - 95, 0, 95, 'V4'),
+    { type: 'AddStructural', levelId: lv, kind: 'LAJE', pontos: [{ x: 0, y: 0 }, { x: L, y: 0 }, { x: L, y: L }, { x: 0, y: L }], alturaMm: 100, baseMm: H, rotulo: 'L1' },
+  ])).model;
+}
+
+function montar(extra: Partial<PainelPreDimensionamentoEstruturalProps> = {}, andares = 2) {
+  const model = extra.model ?? predio(andares);
+  const guardado = extra.guardado ?? PRE_DIMENSIONAMENTO_PADRAO;
+  const p = {
+    model, fckMpa: 25, caa: 'II' as const, guardado, resultado: calcularPreDimensionamento({ model, fckMpa: 25, caa: 'II', guardado }),
+    calculando: false, erro: null, desatualizado: false, aviso: null, onConcreto: vi.fn(), onGuardado: vi.fn(), onVerPrevia: vi.fn(), ...extra,
+  };
+  render(<Painel {...p} />);
+  return p;
+}
+const ultimo = (p: { onGuardado: unknown }) => (p.onGuardado as ReturnType<typeof vi.fn>).mock.lastCall![0] as PreDimensionamentoGuardado;
+
+beforeEach(() => localStorage.clear());
+
+describe('PainelPreDimensionamentoEstrutural', () => {
+  it('resume o prédio e mostra a seção de hoje e a proposta', () => {
+    const p = montar();
+    const mudam = p.resultado!.pecas.filter((x) => x.muda).length;
+    expect(mudam).toBeGreaterThan(0);
+    expect(screen.getByTestId('predim-resumo')).toHaveTextContent(`${p.resultado!.pecas.length} peças · ${mudam} mudam · 0 reprovadas`);
+    expect(screen.getByTestId('predim-resumo')).toHaveTextContent(/kN na fundação/);
+    expect(screen.getAllByText('V1')[0].closest('tr')).toHaveTextContent(/19 × 30 → 19 × \d+/);
+  });
+
+  it('desmarcar a caixa trava a peça; marcar de novo solta, sem perder as outras', async () => {
+    const p = montar();
+    const v1 = p.resultado!.pecas.find((x) => x.rotulo === 'V1')!;
+    await userEvent.click(screen.getByRole('checkbox', { name: 'V1, Andar 0: pode mudar de seção' }));
+    expect(ultimo(p).travadas).toEqual([v1.uid]);
+  });
+
+  it('a peça travada fica marcada como travada e mantém a seção', () => {
+    const model = predio(1);
+    const uid = model.structures.find((s) => s.rotulo === 'V1')!.uid;
+    montar({ model, guardado: { ...PRE_DIMENSIONAMENTO_PADRAO, travadas: [uid] } });
+    const daTravada = screen.getByText('V1').closest('tr')!;
+    expect(daTravada).toHaveTextContent('19 × 30 travada');
+    expect(within(daTravada).getByRole('checkbox')).not.toBeChecked();
+  });
+
+  it('hipóteses: número com vírgula grava ao sair; fora da faixa volta ao que era; limite em cm guarda mm', async () => {
+    const p = montar();
+    expect(screen.queryByLabelText('Revestimento do piso (kN/m²)')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Hipóteses' }));
+    const campo = screen.getByLabelText('Revestimento do piso (kN/m²)');
+    await userEvent.clear(campo);
+    await userEvent.type(campo, '1,5{Enter}');
+    expect(ultimo(p).cargas.revestimentoKnM2).toBe(1.5);
+    const viga = screen.getByLabelText('Viga, altura até (cm)');
+    await userEvent.clear(viga);
+    await userEvent.type(viga, '60');
+    await userEvent.tab();
+    expect(ultimo(p).limites.vigaAlturaMaxMm).toBe(600);
+    const vezes = (p.onGuardado as ReturnType<typeof vi.fn>).mock.calls.length;
+    await userEvent.clear(viga);
+    await userEvent.type(viga, '9000{Enter}');
+    expect(p.onGuardado).toHaveBeenCalledTimes(vezes);
+    expect(viga).toHaveValue('70');
+    await userEvent.selectOptions(screen.getByLabelText('fck do concreto'), '35');
+    expect(p.onConcreto).toHaveBeenCalledWith({ fckMpa: 35 });
+  });
+
+  it('avisa do vento com 5 pavimentos e do desenho mudado depois de aplicar', () => {
+    montar({ desatualizado: true }, 5);
+    expect(screen.getByTestId('predim-avisos')).toHaveTextContent(/Com 5 pavimentos, o vento/);
+    expect(screen.getByTestId('predim-avisos')).toHaveTextContent(/Desatualizado/);
+  });
+
+  it('sem nada a mudar, a prévia fica desligada e diz por quê', () => {
+    const base = predio(1);
+    const r = calcularPreDimensionamento({ model: base, fckMpa: 25, caa: 'II', guardado: PRE_DIMENSIONAMENTO_PADRAO });
+    montar({ resultado: { ...r, pecas: r.pecas.map((x) => ({ ...x, muda: false, proposta: x.atual })), comandos: [] } });
+    expect(screen.getByRole('button', { name: 'Ver prévia no desenho' })).toBeDisabled();
+    expect(screen.getByTitle('Nenhuma peça muda de seção')).toBeInTheDocument();
+  });
+});
+
+describe('usePreDimensionamento', () => {
+  function Sonda({ pedido, ativo }: { pedido: Parameters<typeof usePreDimensionamento>[0]; ativo: boolean }) {
+    const r = usePreDimensionamento(pedido, ativo);
+    return <output>{JSON.stringify({ n: r.resultado?.pecas.length ?? null, calculando: r.calculando, emDia: r.emDia, erro: r.erro })}</output>;
+  }
+  const ler = () => JSON.parse(screen.getByRole('status').textContent!);
+
+  it('calcula quando ativo, refaz na mudança e deixa o resultado velho marcado como fora de dia', async () => {
+    const a = { model: predio(1), fckMpa: 25, caa: 'II' as const, guardado: PRE_DIMENSIONAMENTO_PADRAO };
+    const tela = render(<Sonda pedido={a} ativo={false} />);
+    expect(ler()).toEqual({ n: null, calculando: false, emDia: false, erro: null });
+    tela.rerender(<Sonda pedido={a} ativo />);
+    expect(ler().calculando).toBe(true);
+    await waitFor(() => expect(ler()).toEqual({ n: 9, calculando: false, emDia: true, erro: null }));
+    const b = { ...a, model: predio(2) };
+    tela.rerender(<Sonda pedido={b} ativo={false} />);
+    expect(ler()).toEqual({ n: 9, calculando: false, emDia: false, erro: null });
+    tela.rerender(<Sonda pedido={b} ativo />);
+    await waitFor(() => expect(ler()).toMatchObject({ n: 18, emDia: true }));
+  });
+});

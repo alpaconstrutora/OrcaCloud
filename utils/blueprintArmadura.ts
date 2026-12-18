@@ -3,6 +3,7 @@ import { secaoTValida } from './blueprintKernel/secaoT';
 import type { QuantidadeEstrutural, Quantitativos } from './blueprintKernel';
 import { getCobrimentoNominalCm } from './structuralMath';
 import { theoreticalLinearWeight } from './rebarEngine';
+import { preDimensionamentoDaColuna, type PreDimensionamentoGuardado } from './preDimensionamento';
 
 /**
  * ARMADURA ESQUEMÁTICA — o pré-quantitativo de aço da Planta (16/09/2026).
@@ -80,6 +81,11 @@ export interface HipotesesDeArmadura {
   taxaEstacaKgM3: number;
   /** Armadura MANUAL por peça, pelo `uid` — sobrepõe o esquema automático daquela peça. */
   porPeca?: Record<string, ArmaduraManual>;
+  /**
+   * O pré-dimensionamento do estudo (cargas, limites, peças travadas e o que ele já aplicou). Mora aqui porque usa o
+   * mesmo fck e a mesma CAA da armadura. Ausente = nunca usado.
+   */
+  preDimensionamento?: PreDimensionamentoGuardado;
 }
 
 export const HIPOTESES_ARMADURA_PADRAO: HipotesesDeArmadura = {
@@ -520,6 +526,7 @@ export function hipotesesDeArmaduraDaColuna(raw: unknown): HipotesesDeArmadura {
   const em = <T,>(lista: readonly T[], v: unknown, padrao: T): T => (lista.includes(v as T) ? (v as T) : padrao);
   const P = HIPOTESES_ARMADURA_PADRAO;
   const trecho = r.trechoArmadoDaEstacaM;
+  const preDimensionamento = preDimensionamentoDaColuna(r.preDimensionamento);
   return {
     fckMpa: em(FCKS_MPA, r.fckMpa, P.fckMpa),
     caa: em(CLASSES_DE_AGRESSIVIDADE, r.caa, P.caa),
@@ -537,6 +544,7 @@ export function hipotesesDeArmaduraDaColuna(raw: unknown): HipotesesDeArmadura {
     taxaBlocoKgM3: num(r.taxaBlocoKgM3, P.taxaBlocoKgM3),
     taxaEstacaKgM3: num(r.taxaEstacaKgM3, P.taxaEstacaKgM3),
     ...(porPecaDaColuna(r.porPeca) ? { porPeca: porPecaDaColuna(r.porPeca)! } : {}),
+    ...(preDimensionamento ? { preDimensionamento } : {}),
   };
 }
 

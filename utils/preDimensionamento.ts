@@ -70,6 +70,69 @@ export const PRE_DIMENSIONAMENTO_PADRAO: PreDimensionamentoGuardado = {
   assinatura: null,
 };
 
+const ehObjeto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** O que cada limite aceita. A tela usa as mesmas faixas. */
+export const FAIXA_DOS_LIMITES: Record<Exclude<keyof LimitesDeSecao, 'permitirReduzir'>, readonly [number, number]> = {
+  pilarComprimentoMaxMm: [190, 3000],
+  pilarLarguraMaxMm: [140, 1000],
+  taxaMaximaDoPilarPct: [0.4, 4],
+  vigaAlturaMaxMm: [250, 2000],
+};
+/** Carga declarada em kN/m² ou kN/m³. */
+export const CARGA_MAXIMA = 100;
+
+/**
+ * O JSON guardado no estudo, completado com o padrão campo a campo; valor fora da faixa cai no padrão. `null` quando o
+ * estudo nunca usou o pré-dimensionamento.
+ */
+export function preDimensionamentoDaColuna(raw: unknown): PreDimensionamentoGuardado | null {
+  if (!ehObjeto(raw)) return null;
+  const num = (v: unknown, padrao: number, [min, max]: readonly [number, number] = [0, CARGA_MAXIMA]) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : padrao);
+  const sim = (v: unknown, padrao: boolean) => (typeof v === 'boolean' ? v : padrao);
+  const c = ehObjeto(raw.cargas) ? raw.cargas : {};
+  const l = ehObjeto(raw.limites) ? raw.limites : {};
+  const porUso = ehObjeto(c.sobrecargaKnM2) ? c.sobrecargaKnM2 : {};
+  const C = HIPOTESES_DE_CARGAS_PADRAO;
+  const L = LIMITES_DE_SECAO_PADRAO;
+  const secao = (v: unknown): SecaoDaPeca | null => {
+    if (!ehObjeto(v) || ![v.larguraMm, v.profundidadeMm, v.alturaMm, v.baseMm].every((n) => Number.isSafeInteger(n))) return null;
+    const p = v.centro;
+    const centro = ehObjeto(p) && Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y) ? { x: p.x as number, y: p.y as number } : null;
+    return { larguraMm: v.larguraMm as number, profundidadeMm: v.profundidadeMm as number, alturaMm: v.alturaMm as number, baseMm: v.baseMm as number, ...(centro ? { centro } : {}) };
+  };
+  const aplicadas: PreDimensionamentoGuardado['aplicadas'] = {};
+  for (const [uid, par] of Object.entries(ehObjeto(raw.aplicadas) ? raw.aplicadas : {})) {
+    const antes = ehObjeto(par) ? secao(par.antes) : null;
+    const depois = ehObjeto(par) ? secao(par.depois) : null;
+    if (antes && depois) aplicadas[uid] = { antes, depois };
+  }
+  return {
+    cargas: {
+      concretoKnM3: num(c.concretoKnM3, C.concretoKnM3),
+      revestimentoKnM2: num(c.revestimentoKnM2, C.revestimentoKnM2),
+      sobrecargaKnM2: Object.fromEntries(Object.entries(C.sobrecargaKnM2).map(([uso, v]) => [uso, num(porUso[uso], v)])) as HipotesesDeCargas['sobrecargaKnM2'],
+      coberturaKnM2: num(c.coberturaKnM2, C.coberturaKnM2),
+      paredeKnM3: num(c.paredeKnM3, C.paredeKnM3),
+      cortinaKnM2: num(c.cortinaKnM2, C.cortinaKnM2),
+      telhadoKnM2: num(c.telhadoKnM2, C.telhadoKnM2),
+      escadaKnM2: num(c.escadaKnM2, C.escadaKnM2),
+      sobrecargaEscadaKnM2: num(c.sobrecargaEscadaKnM2, C.sobrecargaEscadaKnM2),
+      reduzirSobrecargaNosPilares: sim(c.reduzirSobrecargaNosPilares, C.reduzirSobrecargaNosPilares),
+    },
+    limites: {
+      pilarComprimentoMaxMm: num(l.pilarComprimentoMaxMm, L.pilarComprimentoMaxMm, FAIXA_DOS_LIMITES.pilarComprimentoMaxMm),
+      pilarLarguraMaxMm: num(l.pilarLarguraMaxMm, L.pilarLarguraMaxMm, FAIXA_DOS_LIMITES.pilarLarguraMaxMm),
+      taxaMaximaDoPilarPct: num(l.taxaMaximaDoPilarPct, L.taxaMaximaDoPilarPct, FAIXA_DOS_LIMITES.taxaMaximaDoPilarPct),
+      vigaAlturaMaxMm: num(l.vigaAlturaMaxMm, L.vigaAlturaMaxMm, FAIXA_DOS_LIMITES.vigaAlturaMaxMm),
+      permitirReduzir: sim(l.permitirReduzir, L.permitirReduzir),
+    },
+    travadas: Array.isArray(raw.travadas) ? [...new Set(raw.travadas.filter((u): u is string => typeof u === 'string'))] : [],
+    aplicadas,
+    assinatura: typeof raw.assinatura === 'string' ? raw.assinatura : null,
+  };
+}
+
 export type SituacaoDaPeca = 'PASSA' | 'ATENCAO' | 'REPROVADA';
 
 export interface PecaPreDimensionada {

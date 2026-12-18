@@ -139,3 +139,5 @@ export * from './fiacao';
 export * from './ligacaoDaPeca';
 // E3.1 (29/09/2026): o DR como peça do quadro, com o legado `protecaoDR` lido igual.
 export * from './protecaoDr';
+// Seção do pilar por andar (0.138.0): o que muda na cópia do pavimento tipo.
+export { estruturaNoAndar, pilarNoAndar, pontaNaFaceDoPilar, pontaRecuada, recuoAteAFace, type PontaNaFace } from './pilarPorAndar';

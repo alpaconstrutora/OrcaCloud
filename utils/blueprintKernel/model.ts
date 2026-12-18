@@ -1622,6 +1622,15 @@ export function pontosEsperados(kind: StructuralKind): number {
  * que o pilar, em vez de exigir um pavimento "Fundação" só para eles — e é o
  * que o 3D lê para empilhar as peças na altura certa.
  */
+/** A seção do pilar numa cópia do tipo. `dx`/`dy`: o centro dela em relação ao do pilar do tipo, em mm de planta. */
+export interface SecaoNoAndar {
+  levelId: ObjectId;
+  larguraMm: number;
+  profundidadeMm: number;
+  dx: number;
+  dy: number;
+}
+
 export interface Structural {
   id: ObjectId;
   /** Identidade persistente — ver `identity.ts`. Fora do hash. */
@@ -1662,6 +1671,11 @@ export interface Structural {
   secaoT?: { mesaAlturaMm: number; almaLarguraMm: number };
   /** Giro da seção em planta, em graus inteiros. Só `PONTO` usa. */
   rotacaoDeg: number;
+  /**
+   * SEÇÃO POR ANDAR (0.138.0): só no PILAR do pavimento TIPO — a seção de cada cópia que sai diferente da dele. Ausente =
+   * todas iguais ao tipo. A cópia nunca a tem. Ver `pilarPorAndar.ts`.
+   */
+  porAndar?: SecaoNoAndar[];
   /**
    * Como o projeto estrutural chama a peça: "P1", "V3", "L2".
    *
@@ -5149,6 +5163,7 @@ export function cloneModel(model: BlueprintModel): BlueprintModel {
     structures: (model.structures ?? []).map((s) => ({
       ...s,
       pontos: s.pontos.map((p) => ({ ...p })),
+      ...(s.porAndar ? { porAndar: s.porAndar.map((a) => ({ ...a })) } : {}),
     })),
     // Mesma cópia profunda de `structures.pontos`, pelo mesmo motivo.
     roofs: (model.roofs ?? []).map((r) => ({
@@ -7262,6 +7277,18 @@ export function assertModelInvariants(model: BlueprintModel): void {
         'LEVEL_NOT_FOUND',
         `Estrutura ${s.id} num nível inexistente: ${s.levelId}`,
       );
+    }
+
+    // SEÇÃO POR ANDAR: só o pilar do tipo a tem, uma por cópia dele.
+    if (s.porAndar) {
+      if (s.kind !== 'PILAR') throw new KernelError('BAD_STRUCTURAL', `${s.id} (${s.kind}) não tem seção por andar — só o pilar`);
+      const andares = new Set(s.porAndar.map((a) => a.levelId));
+      if (andares.size === 0 || andares.size !== s.porAndar.length) throw new KernelError('BAD_STRUCTURAL', `${s.id}: seção por andar vazia ou repetida`);
+      for (const a of s.porAndar) {
+        if (model.levels.find((l) => l.id === a.levelId)?.tipoDeId !== s.levelId) throw new KernelError('BAD_STRUCTURAL', `${s.id}: ${a.levelId} não é cópia do pavimento do pilar`);
+        for (const k of ['larguraMm', 'profundidadeMm', 'dx', 'dy'] as const) assertIntegerMm(a[k], `${s.id}.porAndar.${k}`);
+        if (a.larguraMm <= 0 || (!s.circular && a.profundidadeMm <= 0)) throw new KernelError('BAD_STRUCTURAL_SIZE', `Seção não positiva em ${s.id}`);
+      }
     }
   }
 

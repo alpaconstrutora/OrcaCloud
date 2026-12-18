@@ -18,7 +18,7 @@
 // Separado de `ifcViewerService` porque são dois usos distintos do mesmo
 // parser: aquele produz malha para VER; este produz medida para IMPORTAR.
 
-import { obterApi, texto, type FlatMeshIfc } from './ifcViewerService';
+import { obterApi, texto, type FlatMeshIfc, type IfcApi } from './ifcViewerService';
 
 /** O perfil de uma extrusão, na unidade do ARQUIVO. */
 export type PerfilIfc =
@@ -37,7 +37,8 @@ export interface PecaParametrica {
   /** Comprimento da extrusão, na unidade do arquivo. */
   profundidade: number;
   /**
-   * A matriz 4×4 (coluna-maior) que leva a geometria local ao mundo do web-ifc.
+   * A matriz 4×4 (coluna-maior) que leva a geometria local ao mundo do web-ifc: o perfil no plano z = 0, nas coordenadas
+   * do arquivo, e a extrusão de 0 a `profundidade`. É a do parser já corrigida por `casarComAMalha`.
    *
    * ⚠️ ELA JÁ CARREGA A CONVERSÃO DE UNIDADE. O modelo real do usuário está em
    * CENTÍMETRO e esta matriz tem escala 0,01 — o mundo do web-ifc é METRO.
@@ -485,6 +486,59 @@ async function tabelaDeTipos(): Promise<Record<string, unknown>> {
   return (mod.IfcAPI ? mod : mod.default) as Record<string, unknown>;
 }
 
+/**
+ * A MALHA DO web-ifc VEM CENTRADA (18/12/2026).
+ *
+ * O parser não devolve a extrusão de 0 a `profundidade`: ele recentra a malha no meio da caixa dela e põe o
+ * deslocamento na matriz. Aplicar essa matriz ao perfil do arquivo, como se a peça começasse em z = 0, punha TODA peça
+ * meio comprimento fora do lugar (3.985 de 3.985, em dois projetos reais), e a laje de contorno fora da origem em outro
+ * canto da planta.
+ *
+ * Em vez de supor o recentro (que é detalhe de versão do parser, e depende do sentido da extrusão), mede-se: a caixa da
+ * malha e a caixa que o perfil ocuparia são a mesma caixa, e a diferença entre os centros é a correção.
+ */
+function casarComAMalha(centro: readonly number[], matriz: number[], perfil: PerfilIfc, profundidade: number): number[] {
+  const pontos = perfil.forma === 'POLIGONO' ? perfil.pontos : [{ x: 0, y: 0 }];
+  const meio = (eixo: 'x' | 'y') => (Math.min(...pontos.map((p) => p[eixo])) + Math.max(...pontos.map((p) => p[eixo]))) / 2;
+  const d = [centro[0] - meio('x'), centro[1] - meio('y'), centro[2] - profundidade / 2];
+  const saida = [...matriz];
+  for (let linha = 0; linha < 3; linha++) saida[12 + linha] += matriz[linha] * d[0] + matriz[4 + linha] * d[1] + matriz[8 + linha] * d[2];
+  return saida;
+}
+
+/**
+ * O centro da malha, em coordenadas locais: o da caixa e o dos vértices distintos. `null` sem vértice.
+ *
+ * No círculo serve o dos vértices: a malha dele é um polígono regular, cuja caixa pode não ter o centro do círculo no
+ * meio (3 mm numa estaca de 300).
+ *
+ * Só vale DENTRO do `StreamAllMeshes`: depois dele o parser já liberou a malha.
+ */
+function centroDaMalha(api: IfcApi, modeloId: number, geometryExpressID: number): { caixa: number[]; vertices: number[] } | null {
+  const g = api.GetGeometry(modeloId, geometryExpressID);
+  const v = api.GetVertexArray(g.GetVertexData(), g.GetVertexDataSize());
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  // O mesmo canto vem repetido, uma vez por face.
+  const distintos = new Map<string, number[]>();
+  // Cada vértice são seis números: posição e normal.
+  for (let i = 0; i < v.length; i += 6) {
+    for (let e = 0; e < 3; e++) {
+      min[e] = Math.min(min[e], v[i + e]);
+      max[e] = Math.max(max[e], v[i + e]);
+    }
+    const ponto = [v[i], v[i + 1], v[i + 2]];
+    distintos.set(ponto.map((c) => Math.round(c * 1e4)).join(), ponto);
+  }
+  g.delete?.();
+  if (distintos.size === 0) return null;
+  const lista = [...distintos.values()];
+  return {
+    caixa: min.map((m, e) => (m + max[e]) / 2),
+    vertices: [0, 1, 2].map((e) => lista.reduce((s, q) => s + q[e], 0) / lista.length),
+  };
+}
+
 export async function lerPecasParametricas(modeloId: number): Promise<LeituraParametrica> {
   const api = await obterApi();
   const raiz = await tabelaDeTipos();
@@ -493,10 +547,22 @@ export async function lerPecasParametricas(modeloId: number): Promise<LeituraPar
   // unidade embutida — ver `PecaParametrica.matriz`.
   const matrizes = new Map<number, number[]>();
   const geometriasPorProduto = new Map<number, number>();
+  const centros = new Map<number, { caixa: number[]; vertices: number[] }>();
+  const estruturais = new Set<number>();
+  for (const classe of CLASSES_ESTRUTURAIS) {
+    const codigo = raiz[classe];
+    if (typeof codigo !== 'number') continue;
+    const ids = api.GetLineIDsWithType(modeloId, codigo);
+    for (let i = 0; i < ids.size(); i++) estruturais.add(ids.get(i));
+  }
   api.StreamAllMeshes(modeloId, (malha: FlatMeshIfc) => {
     geometriasPorProduto.set(malha.expressID, malha.geometries.size());
     if (malha.geometries.size() > 0) {
       matrizes.set(malha.expressID, malha.geometries.get(0).flatTransformation);
+      if (estruturais.has(malha.expressID) && malha.geometries.size() === 1) {
+        const centro = centroDaMalha(api, modeloId, malha.geometries.get(0).geometryExpressID);
+        if (centro) centros.set(malha.expressID, centro);
+      }
     }
   });
 
@@ -582,6 +648,12 @@ export async function lerPecasParametricas(modeloId: number): Promise<LeituraPar
         continue;
       }
 
+      const centro = centros.get(eid);
+      if (!centro) {
+        recusar('a malha da peça veio vazia, e sem ela não dá para saber onde a peça começa');
+        continue;
+      }
+
       const area = item.SweptArea as Record<string, unknown>;
       let perfil: PerfilIfc | null = null;
       if (area.type === raiz.IFCRECTANGLEPROFILEDEF) {
@@ -612,14 +684,15 @@ export async function lerPecasParametricas(modeloId: number): Promise<LeituraPar
         continue;
       }
 
+      const profundidade = Number((item.Depth as { value?: number } | undefined)?.value ?? 0);
       pecas.push({
         expressID: eid,
         classe,
         nome,
         globalId: texto(el.GlobalId),
         perfil,
-        profundidade: Number((item.Depth as { value?: number } | undefined)?.value ?? 0),
-        matriz,
+        profundidade,
+        matriz: casarComAMalha(perfil.forma === 'CIRCULO' ? centro.vertices : centro.caixa, matriz, perfil, profundidade),
         pavimento: pavimentoDe.get(eid) ?? null,
       });
     }

@@ -281,14 +281,11 @@ export function traduzirPecas(
         recusar('viga com seção circular; o kernel desenha viga de seção retangular ou em T');
         continue;
       }
-      // O EIXO é o centro do perfil nas duas pontas da extrusão.
-      const centroDe = (ps: { X: number; Y: number; Z: number }[]): { X: number; Y: number; Z: number } => ({
-        X: ps.reduce((s, q) => s + q.X, 0) / ps.length,
-        Y: ps.reduce((s, q) => s + q.Y, 0) / ps.length,
-        Z: ps.reduce((s, q) => s + q.Z, 0) / ps.length,
-      });
-      const a = arredondar(paraPlano(centroDe(base)));
-      const b = arredondar(paraPlano(centroDe(topo)));
+      // O EIXO é o centro da CAIXA do perfil nas duas pontas da extrusão. Não a média dos vértices: na T ela não é o
+      // meio, e o contorno do arquivo repete o primeiro ponto, o que punha o eixo de 219 vigas reais ao lado do certo.
+      const meioDe = (eixo: 'x' | 'y') => (Math.min(...cantos.map((c) => c[eixo])) + Math.max(...cantos.map((c) => c[eixo]))) / 2;
+      const a = arredondar(paraPlano(aplicar(p.matriz, meioDe('x'), meioDe('y'), 0)));
+      const b = arredondar(paraPlano(aplicar(p.matriz, meioDe('x'), meioDe('y'), p.profundidade)));
       if (dist(a, b) < 1) {
         recusar('as duas pontas da viga caem no mesmo ponto em planta');
         continue;

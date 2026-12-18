@@ -30,13 +30,15 @@ import { traduzirPecas } from '../utils/ifcParaKernel';
 import type { PecaParametrica } from '../services/ifcParametricoService';
 
 /**
- * A matriz do pilar P1 do modelo real, copiada do parser.
+ * A matriz do pilar P1 do modelo real, como `lerPecasParametricas` a entrega: a do parser com o recentro da malha
+ * desfeito (`casarComAMalha`). Até 18/12/2026 estava aqui a do parser crua, com 1,7 m de cota, e os testes conferiam o
+ * erro contra ele mesmo. Quem prova a posição com o leitor de verdade é `ifcEstruturaPosicao.test.ts`.
  *
  * Coluna-maior. Escala 0,01 — o arquivo está em CENTÍMETRO e o mundo do
  * `web-ifc` é METRO, e é a matriz que carrega essa conversão. O X local vai
  * para −Z do mundo; o Y local, para −X; o Z local (a extrusão), para +Y.
  */
-const MATRIZ_P1 = [0, 0, -0.01, 0, -0.01, 0, 0, 0, 0, 0.01, 0, 0, 9.2, 1.7, -19.9, 1];
+const MATRIZ_P1 = [0, 0, -0.01, 0, -0.01, 0, 0, 0, 0, 0.01, 0, 0, 9.2, 0, -19.9, 1];
 
 function pilar(over: Partial<PecaParametrica> = {}): PecaParametrica {
   return {
@@ -68,13 +70,16 @@ describe('ifc → kernel · a unidade', () => {
   });
 
   it('a cota é ABSOLUTA e vem da matriz, não do pavimento', () => {
-    // A translação Y da matriz é 1,7 m → 1700 mm. Quem importa é que desconta
+    // A translação Y da matriz, em metros, vira mm. Quem importa é que desconta
     // a cota do pavimento escolhido.
-    expect(traduzirPecas([pilar()]).pecas[0].cotaBaseMm).toBe(1700);
+    expect(traduzirPecas([pilar()]).pecas[0].cotaBaseMm).toBe(0);
+    const acima = [...MATRIZ_P1];
+    acima[13] = 3.4;
+    expect(traduzirPecas([pilar({ matriz: acima })]).pecas[0].cotaBaseMm).toBe(3400);
   });
 
   it('o plano vem de (X, −Z): o sinal de Z é o que espelha a planta', () => {
-    // Translação (9,2 · 1,7 · −19,9) m → plano (9200, 19900) mm.
+    // Translação (9,2 · 0 · −19,9) m → plano (9200, 19900) mm.
     const p = traduzirPecas([pilar()]).pecas[0];
     expect(p.pontos[0]).toEqual({ x: 9200, y: 19900 });
   });

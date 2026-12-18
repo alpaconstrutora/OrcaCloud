@@ -831,9 +831,16 @@ function ambientesPeloVazio(eixo: Space[], e: EntradaDoNivel, level: Level, tole
       origens: [...origensDoAnel(v.ring, 1, corpoAtras), ...v.holes.flatMap((h) => origensDoAnel(h, -1, corpoAtras))],
     }));
 
+  // FRESTA (kernel 0.135.0, 18/12/2026): vazio onde não cabe um círculo de `LARGURA_MINIMA_DO_AMBIENTE_MM` — afinar
+  // uma parede colada numa paralela abria 25 mm entre as duas, e eles viravam ambiente de 0,025 m². Não é ambiente:
+  // não conta como vazio do ambiente de eixo que o contém nem gera ambiente derivado; o ambiente de eixo cujos vazios
+  // eram todos fresta sai (sem isso voltaria pela regra do "ambiente de eixo sem vazio").
+  const fresta = vazios.map((v) => !cabeCirculo(v.ring, v.holes, LARGURA_MINIMA_DO_AMBIENTE_MM / 2));
+
   // Cada vazio vai ao MENOR ambiente de eixo que contém o ponto interior dele (fora dos furos).
   const caixasDoEixo = eixo.map((s) => caixaDe(s.ring));
   const porAmbiente = new Map<number, number[]>();
+  const comFresta = new Set<number>();
   const soltos: number[] = [];
   vazios.forEach((v, k) => {
     const p = interiorPoint(v.ring, v.holes);
@@ -842,7 +849,9 @@ function ambientesPeloVazio(eixo: Space[], e: EntradaDoNivel, level: Level, tole
       if (!naCaixa(caixasDoEixo[i], p) || !pointInPolygon(s.ring, p) || s.holes.some((h) => pointInPolygon(h, p))) return;
       if (dono === -1 || s.areaMm2 < eixo[dono].areaMm2) dono = i;
     });
-    if (dono === -1) soltos.push(k);
+    if (fresta[k]) {
+      if (dono !== -1) comFresta.add(dono);
+    } else if (dono === -1) soltos.push(k);
     else porAmbiente.set(dono, [...(porAmbiente.get(dono) ?? []), k]);
   });
 
@@ -850,6 +859,9 @@ function ambientesPeloVazio(eixo: Space[], e: EntradaDoNivel, level: Level, tole
   semVazio.forEach((s, i) => {
     const meus = porAmbiente.get(i) ?? [];
     if (meus.length === 1) saida.push({ ...s, vazio: vazios[meus[0]] });
+    else if (meus.length === 0 && comFresta.has(i)) {
+      // Só fresta (e corpo) dentro do anel de eixo: não é ambiente.
+    }
     // FAIXA DENTRO DA PAREDE (kernel 0.134.0, 18/12/2026): no Garden, separadores nas FACES das paredes da escada (o
     // contorno de fora e o de dentro) fechavam, com o eixo, faixas em U dentro do corpo — ambientes "a classificar" de
     // 0,5 m² que ninguém desenhou. Ambiente de eixo sem vazio, com lado sobre um separador e interior no corpo de parede,
@@ -865,6 +877,51 @@ function ambientesPeloVazio(eixo: Space[], e: EntradaDoNivel, level: Level, tole
   }
   // A mesma ordem canônica do arranjo (pelo vértice inicial); estável, então só de eixo = a ordem de sempre.
   return saida.sort((a, b) => (a.ring[0].x !== b.ring[0].x ? a.ring[0].x - b.ring[0].x : a.ring[0].y - b.ring[0].y));
+}
+
+/** Abaixo desta largura (mm) o vazio entre as paredes é FRESTA, não ambiente — "menos de 50 mm" (usuário, 18/12/2026). */
+export const LARGURA_MINIMA_DO_AMBIENTE_MM = 50;
+
+/**
+ * Cabe um círculo de `raio` dentro do polígono (anel menos furos)? É o "mais largo que 2·raio em algum lugar". Busca
+ * por quadrados (a do polo de inacessibilidade): o centro de cada quadrado dá a distância à borda; o quadrado cujo
+ * melhor caso (distância + meia diagonal) não chega ao raio é descartado; os outros se dividem em quatro. Para no
+ * primeiro centro com folga — num ambiente de verdade, o primeiro. Folga de 0,01 mm no raio: a largura exata conta
+ * como cabe.
+ */
+function cabeCirculo(anel: readonly Point[], furos: readonly (readonly Point[])[], raio: number): boolean {
+  const xs = anel.map((p) => p.x);
+  const ys = anel.map((p) => p.y);
+  const x0 = Math.min(...xs);
+  const y0 = Math.min(...ys);
+  const largura = Math.max(...xs) - x0;
+  const altura = Math.max(...ys) - y0;
+  if (Math.min(largura, altura) < 2 * raio) return false;
+  const bordas = [anel, ...furos];
+  const distanciaComSinal = (p: Point): number => {
+    let d = Infinity;
+    for (const b of bordas) {
+      for (let i = 0; i < b.length; i++) {
+        const q = projecaoNoTrecho(p, b[i], b[(i + 1) % b.length]);
+        d = Math.min(d, Math.hypot(p.x - q.x, p.y - q.y));
+      }
+    }
+    const dentro = pointInPolygon(anel as Point[], p) && !furos.some((h) => pointInPolygon(h as Point[], p));
+    return dentro ? d : -d;
+  };
+  const alvo = raio - 0.01;
+  const lado = Math.min(largura, altura);
+  const pilha: { x: number; y: number; h: number }[] = [];
+  for (let x = x0; x < x0 + largura; x += lado) for (let y = y0; y < y0 + altura; y += lado) pilha.push({ x: x + lado / 2, y: y + lado / 2, h: lado / 2 });
+  while (pilha.length > 0) {
+    const c = pilha.pop()!;
+    const d = distanciaComSinal(c);
+    if (d >= alvo) return true;
+    if (d + c.h * Math.SQRT2 < alvo) continue;
+    const h = c.h / 2;
+    pilha.push({ x: c.x - h, y: c.y - h, h }, { x: c.x + h, y: c.y - h, h }, { x: c.x - h, y: c.y + h, h }, { x: c.x + h, y: c.y + h, h });
+  }
+  return false;
 }
 
 /** Algum lado do anel corre sobre um separador (o meio do lado a até `tolerance` dele). */

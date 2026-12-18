@@ -986,7 +986,17 @@
  * classificar" de 0,5 m²). Nenhum outro ambiente muda (10 plantas do banco comparadas). (3) `interiorPoint`, plano B:
  * o candidato de maior folga até a borda (era a faixa mais larga — o nome do Corredor caía em cima da parede).
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.134.0';
+/**
+ * ─── 0.134.0 → 0.135.0 (18/12/2026) — FRESTA NÃO É AMBIENTE ─────────────────────────────────────────────────────────
+ *
+ * Vazio entre as paredes onde não cabe um círculo de 50 mm (`LARGURA_MINIMA_DO_AMBIENTE_MM`, "menos de 50 mm" —
+ * decisão do usuário) não é ambiente: não conta como vazio do ambiente de eixo que o contém, não gera ambiente
+ * derivado, e o ambiente de eixo cujos vazios eram todos fresta sai. Garden: afinar a wal_0285 (colada numa paralela)
+ * de 150 para 100 criava 14 ambientes de 0,025 m² (784 → 798); agora fica em 784. Garden e Planta 06/12/2026 v2
+ * carregados: nenhum ambiente muda. Golden `obliquos`: 78 → 67 (os 11 triângulos entre paredes que se cruzam, vazio de
+ * 0,4 a 40 cm²).
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.135.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

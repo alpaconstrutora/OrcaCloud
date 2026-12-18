@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.134.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.135.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -2834,8 +2834,10 @@ function ambientesPeloVazio(eixo, e, level, tolerance) {
     holes: v.holes,
     origens: [...origensDoAnel(v.ring, 1, corpoAtras), ...v.holes.flatMap((h) => origensDoAnel(h, -1, corpoAtras))]
   }));
+  const fresta = vazios.map((v) => !cabeCirculo(v.ring, v.holes, LARGURA_MINIMA_DO_AMBIENTE_MM / 2));
   const caixasDoEixo = eixo.map((s2) => caixaDe(s2.ring));
   const porAmbiente = /* @__PURE__ */ new Map();
+  const comFresta = /* @__PURE__ */ new Set();
   const soltos = [];
   vazios.forEach((v, k) => {
     const p = interiorPoint(v.ring, v.holes);
@@ -2844,14 +2846,17 @@ function ambientesPeloVazio(eixo, e, level, tolerance) {
       if (!naCaixa(caixasDoEixo[i], p) || !pointInPolygon(s2.ring, p) || s2.holes.some((h) => pointInPolygon(h, p))) return;
       if (dono === -1 || s2.areaMm2 < eixo[dono].areaMm2) dono = i;
     });
-    if (dono === -1) soltos.push(k);
+    if (fresta[k]) {
+      if (dono !== -1) comFresta.add(dono);
+    } else if (dono === -1) soltos.push(k);
     else porAmbiente.set(dono, [...porAmbiente.get(dono) ?? [], k]);
   });
   const saida = [];
   semVazio.forEach((s2, i) => {
     const meus = porAmbiente.get(i) ?? [];
     if (meus.length === 1) saida.push({ ...s2, vazio: vazios[meus[0]] });
-    else if (meus.length === 0) {
+    else if (meus.length === 0 && comFresta.has(i)) {
+    } else if (meus.length === 0) {
       if (!(ladoSobreSeparador(s2.ring, e.limites, tolerance) && dentroDeCorpo(interiorPoint(s2.ring, s2.holes)))) saida.push(s2);
     } else soltos.push(...meus);
   });
@@ -2860,6 +2865,41 @@ function ambientesPeloVazio(eixo, e, level, tolerance) {
     if (derivado) saida.push(derivado);
   }
   return saida.sort((a, b) => a.ring[0].x !== b.ring[0].x ? a.ring[0].x - b.ring[0].x : a.ring[0].y - b.ring[0].y);
+}
+var LARGURA_MINIMA_DO_AMBIENTE_MM = 50;
+function cabeCirculo(anel, furos, raio) {
+  const xs = anel.map((p) => p.x);
+  const ys = anel.map((p) => p.y);
+  const x0 = Math.min(...xs);
+  const y0 = Math.min(...ys);
+  const largura = Math.max(...xs) - x0;
+  const altura = Math.max(...ys) - y0;
+  if (Math.min(largura, altura) < 2 * raio) return false;
+  const bordas = [anel, ...furos];
+  const distanciaComSinal = (p) => {
+    let d = Infinity;
+    for (const b of bordas) {
+      for (let i = 0; i < b.length; i++) {
+        const q = projecaoNoTrecho(p, b[i], b[(i + 1) % b.length]);
+        d = Math.min(d, Math.hypot(p.x - q.x, p.y - q.y));
+      }
+    }
+    const dentro = pointInPolygon(anel, p) && !furos.some((h) => pointInPolygon(h, p));
+    return dentro ? d : -d;
+  };
+  const alvo = raio - 0.01;
+  const lado = Math.min(largura, altura);
+  const pilha = [];
+  for (let x = x0; x < x0 + largura; x += lado) for (let y = y0; y < y0 + altura; y += lado) pilha.push({ x: x + lado / 2, y: y + lado / 2, h: lado / 2 });
+  while (pilha.length > 0) {
+    const c = pilha.pop();
+    const d = distanciaComSinal(c);
+    if (d >= alvo) return true;
+    if (d + c.h * Math.SQRT2 < alvo) continue;
+    const h = c.h / 2;
+    pilha.push({ x: c.x - h, y: c.y - h, h }, { x: c.x + h, y: c.y - h, h }, { x: c.x - h, y: c.y + h, h }, { x: c.x + h, y: c.y + h, h });
+  }
+  return false;
 }
 function ladoSobreSeparador(anel, limites, tolerance) {
   if (limites.length === 0) return false;

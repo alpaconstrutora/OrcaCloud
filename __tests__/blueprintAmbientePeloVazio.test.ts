@@ -54,7 +54,7 @@ const cantos = (r: Point[]) => r.map((p) => `${p.x},${p.y}`).sort();
 
 describe('ambiente pelo vazio entre os corpos (kernel 0.131.0)', () => {
   it('versão nova do kernel', () => {
-    expect(KERNEL_VERSION).toBe('blueprint-kernel-ts-0.134.0');
+    expect(KERNEL_VERSION).toBe('blueprint-kernel-ts-0.135.0');
   });
 
   it('sala fechada no eixo: 1 ambiente, anel de EIXO de sempre, vazio 3,85 × 2,85 = 10,9725 m²', () => {
@@ -152,5 +152,49 @@ describe('ambiente pelo vazio entre os corpos (kernel 0.131.0)', () => {
   it('o vazio não entra no payload canônico', () => {
     const json = JSON.stringify(canonicalPayload(sala()));
     expect(json).not.toContain('vazio');
+  });
+});
+
+describe('FRESTA não é ambiente (18/12/2026)', () => {
+  // Pedido: "incluir a fresta também" — afinar uma parede colada numa paralela abria um vão de 25 mm entre as duas, e
+  // ele virava ambiente de 0,025 m². Decidido: vazio onde não cabe um círculo de 50 mm (mais estreito que 50 mm em
+  // todo o comprimento) não vira ambiente — sem área, piso, rodapé nem etiqueta. As paredes não mudam.
+  /** Sala 4 × 3 m e uma parede de `t` paralela à de baixo, com `frestaMm` entre as faces, de eixo a eixo. */
+  function comParalela(frestaMm: number, t = 100): BlueprintModel {
+    const y = 75 + frestaMm + t / 2;
+    return sala(0, (l) => [parede(l, 0, y, 4000, y, t)]);
+  }
+  const vaziosEstreitos = (m: BlueprintModel) => m.spaces.filter((s) => !s.vazio || areaDoVazio(s) < 1_000_000);
+
+  it('fresta de 25 mm entre duas paredes paralelas: só a sala, nenhum ambiente de 25 mm', () => {
+    const m = comParalela(25);
+    expect(vaziosEstreitos(m)).toEqual([]);
+    expect(m.spaces).toHaveLength(1);
+    expect(areaDoVazio(m.spaces[0])).toBeCloseTo(3850 * (2925 - (75 + 25 + 100)), 3);
+  });
+
+  it('o caso do pedido: afinar a parede colada (150 → 100) não cria ambiente na fresta', () => {
+    const { base, levelId } = nivel();
+    let m = applyBatch(base, [
+      parede(levelId, 0, 0, 4000, 0),
+      parede(levelId, 4000, 0, 4000, 3000),
+      parede(levelId, 4000, 3000, 0, 3000),
+      parede(levelId, 0, 3000, 0, 0),
+      parede(levelId, 0, 150, 4000, 150),
+    ]).model;
+    const colada = m.walls[4].id;
+    m = applyBatch(m, [{ type: 'SetThickness', wallId: colada, thicknessMm: 100 }]).model;
+    expect(vaziosEstreitos(m)).toEqual([]);
+    // Só a sala. (Coladas, o anel de eixo de 150 entre as duas era "ambiente de eixo sem vazio"; com a fresta dentro,
+    // ele sai.)
+    expect(m.spaces).toHaveLength(1);
+    expect(areaDoVazio(m.spaces[0])).toBeCloseTo(3850 * (2925 - (75 + 25 + 100)), 3);
+  });
+
+  it('49 mm ainda é fresta; 50 mm já é ambiente (o limite é "menos de 50")', () => {
+    expect(vaziosEstreitos(comParalela(49))).toEqual([]);
+    const com50 = vaziosEstreitos(comParalela(50));
+    expect(com50).toHaveLength(1);
+    expect(areaDoVazio(com50[0])).toBeCloseTo(3850 * 50, 3);
   });
 });

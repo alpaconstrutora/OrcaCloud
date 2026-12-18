@@ -1015,8 +1015,14 @@
  * separador continua no desenho e no canônico. Provado com a string 0.136.0: goldens e marcos idênticos. Nas 53 plantas
  * do banco com separador ou unidade, os vazios dos ambientes são os mesmos; muda o anel de eixo de quem tinha separador
  * rente à parede.
+ *
+ * ─── 0.137.0 → 0.138.0 (18/12/2026) — SEÇÃO DO PILAR POR ANDAR NO PAVIMENTO TIPO ─────────────────────────────────────
+ *
+ * O pilar do tipo ganha `porAndar`: a seção e o deslocamento do centro em cada andar repetido que difere dele. A cópia
+ * do andar nasce com a seção dele, e a ponta da viga que encosta no pilar acompanha a face. Só existe quando há andar
+ * diferente: o campo ausente não entra no canônico. Provado com a string 0.137.0: goldens e marcos idênticos.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.137.0';
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.138.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

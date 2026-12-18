@@ -5,7 +5,8 @@
  * essa seção na sincronização (`sincronizarPavimentosVinculados`), e a ponta da viga que morre na face do pilar
  * acompanha a face daquele andar. Sem `porAndar`, a cópia é igual ao tipo, como sempre.
  */
-import { contornoEmPlanta, type BlueprintModel, type ObjectId, type Point, type Structural } from './model';
+import type { Point } from './geom';
+import { contornoEmPlanta, type BlueprintModel, type ObjectId, type Structural } from './model';
 import { roundToMm } from './units';
 
 /** Distância da ponta à face para ela contar como "na face", mm. */

@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.137.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.138.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -3588,7 +3588,9 @@ function projetar(model) {
       // Seção T: mesma regra da linha acima, e pela mesma razão. Toda peça do
       // acervo é de seção cheia, então a chave ausente mantém o payload —
       // e o hash — byte a byte como estava.
-      secaoT: s2.secaoT ? { mesaAlturaMm: s2.secaoT.mesaAlturaMm, almaLarguraMm: s2.secaoT.almaLarguraMm } : void 0
+      secaoT: s2.secaoT ? { mesaAlturaMm: s2.secaoT.mesaAlturaMm, almaLarguraMm: s2.secaoT.almaLarguraMm } : void 0,
+      // SEÇÃO POR ANDAR (0.138.0): só quando declarada; o andar entra pelo índice, como em toda referência a pavimento.
+      porAndar: s2.porAndar?.length ? s2.porAndar.map((a) => ({ level: nivel(a.levelId), larguraMm: a.larguraMm, profundidadeMm: a.profundidadeMm, dx: a.dx, dy: a.dy })).sort((a, b) => a.level - b.level) : void 0
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.pontos[0].x - y.pontos[0].x || x.pontos[0].y - y.pontos[0].y || cmpStr(x.kind, y.kind)
   );
@@ -4573,7 +4575,8 @@ function modelFromCanonicalPayload(payload) {
       ...refDeEtapa(s2.etapa),
       ...refDeDemolicao(s2.demolidaEm),
       ...s2.parametros && Object.keys(s2.parametros).length > 0 ? { parametros: { ...s2.parametros } } : {},
-      ...s2.secaoT ? { secaoT: s2.secaoT } : {}
+      ...s2.secaoT ? { secaoT: s2.secaoT } : {},
+      ...s2.porAndar?.length ? { porAndar: s2.porAndar.map(({ level, ...a }) => ({ levelId: levelIds[level], ...a })) } : {}
     });
   });
   const roofs = payload.roofs ?? [];
@@ -9939,6 +9942,47 @@ var EDICAO_NBR_6118 = "2014";
 var NBR_6118 = `NBR 6118:${EDICAO_NBR_6118}`;
 var FYD = 50 / 1.15;
 
+// utils/blueprintPrograma.ts
+var FICHA_SEM_TIPO = {
+  SALA: { rotulo: "Sala", privacidade: "SOCIAL", areaMinM2: 12, areaIdealM2: 18, areaMaxM2: 35, larguraMinMm: 2700, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: true, nomes: /\b(sala|estar|jantar|living|home)\b/i },
+  COZINHA: { rotulo: "Cozinha", privacidade: "SERVICO", areaMinM2: 6, areaIdealM2: 9, areaMaxM2: 16, larguraMinMm: 1800, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: false, nomes: /\b(coz(inha)?|copa|gourmet)\b/i },
+  DORMITORIO: { rotulo: "Dormit\xF3rio", privacidade: "INTIMO", areaMinM2: 9, areaIdealM2: 11, areaMaxM2: 16, larguraMinMm: 2500, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: true, nomes: /\b(dorm(it[oó]rio)?|quarto|q\d)\b/i },
+  SUITE: { rotulo: "Su\xEDte", privacidade: "INTIMO", areaMinM2: 12, areaIdealM2: 15, areaMaxM2: 24, larguraMinMm: 2800, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: true, nomes: /\bsu[ií]te\b/i },
+  BANHEIRO: { rotulo: "Banheiro", privacidade: "INTIMO", areaMinM2: 3, areaIdealM2: 4, areaMaxM2: 8, larguraMinMm: 1200, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: true, exigeFachada: false, nomes: /\b(banh(o|eiro)?|wc|bwc|sanit[aá]rio)\b/i },
+  LAVABO: { rotulo: "Lavabo", privacidade: "SOCIAL", areaMinM2: 1.5, areaIdealM2: 2.2, areaMaxM2: 4, larguraMinMm: 900, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: true, exigeFachada: false, nomes: /\blavabo\b/i },
+  AREA_DE_SERVICO: { rotulo: "\xC1rea de servi\xE7o", privacidade: "SERVICO", areaMinM2: 3, areaIdealM2: 4.5, areaMaxM2: 8, larguraMinMm: 1200, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: true, exigeFachada: false, nomes: /\b(serv(i[cç]o)?|lavand(eria)?|a\.?\s*s\.?)\b/i },
+  VARANDA: { rotulo: "Varanda", privacidade: "SOCIAL", areaMinM2: 3, areaIdealM2: 6, areaMaxM2: 15, larguraMinMm: 1200, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: false, exigeFachada: true, nomes: /\b(varanda|sacada|terra[cç]o)\b/i },
+  CIRCULACAO: { rotulo: "Circula\xE7\xE3o", privacidade: "INTIMO", areaMinM2: 0, areaIdealM2: 2, areaMaxM2: null, larguraMinMm: 900, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: false, exigeFachada: false, nomes: /\b(circ(ula[cç][aã]o)?|corredor|hall)\b/i },
+  GARAGEM: { rotulo: "Garagem", privacidade: "SERVICO", areaMinM2: 12.5, areaIdealM2: 15, areaMaxM2: null, larguraMinMm: 2500, peDireitoMinMm: 2200, exigeIluminacao: false, exigeVentilacao: true, exigeFachada: false, nomes: /\b(garag(em)?|vaga|abrigo)\b/i },
+  ESCRITORIO: { rotulo: "Escrit\xF3rio", privacidade: "SOCIAL", areaMinM2: 6, areaIdealM2: 8, areaMaxM2: 14, larguraMinMm: 2200, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: true, nomes: /\b(escrit[oó]rio|office|estudo)\b/i },
+  DEPOSITO: { rotulo: "Dep\xF3sito", privacidade: "SERVICO", areaMinM2: 1.5, areaIdealM2: 2.5, areaMaxM2: 6, larguraMinMm: 900, peDireitoMinMm: 2200, exigeIluminacao: false, exigeVentilacao: false, exigeFachada: false, nomes: /\b(dep[oó]sito|despensa|closet|rouparia)\b/i },
+  OUTRO: { rotulo: "Outro", privacidade: "SOCIAL", areaMinM2: 0, areaIdealM2: 6, areaMaxM2: null, larguraMinMm: 900, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: false, exigeFachada: false, nomes: /$^/ }
+};
+var FICHA_DO_USO = Object.fromEntries(
+  USOS_DO_AMBIENTE.map((u) => [u, { ...FICHA_SEM_TIPO[u], tipoNbr5410: TIPO_NBR5410_DO_USO[u] }])
+);
+var USO_DO_TIPO_DE_AMBIENTE = {
+  SALA_DORMITORIO: "SALA",
+  COZINHA_SERVICO: "COZINHA",
+  BANHEIRO: "BANHEIRO",
+  VARANDA: "VARANDA",
+  OUTRO: null
+};
+function usoDoAmbiente(nome, tipoDeAmbiente, declarado) {
+  return declarado ?? usoDoNome(nome) ?? (tipoDeAmbiente ? USO_DO_TIPO_DE_AMBIENTE[tipoDeAmbiente] : null);
+}
+function usoDoNome(nome) {
+  const n4 = (nome ?? "").trim();
+  if (!n4) return null;
+  const ordem = ["SUITE", "LAVABO", "AREA_DE_SERVICO", "COZINHA", "BANHEIRO", "DORMITORIO", "SALA", "VARANDA", "CIRCULACAO", "GARAGEM", "ESCRITORIO", "DEPOSITO"];
+  let melhor = null;
+  for (const uso of ordem) {
+    const m = FICHA_DO_USO[uso].nomes.exec(n4);
+    if (m && (!melhor || m.index < melhor.pos)) melhor = { uso, pos: m.index };
+  }
+  return melhor?.uso ?? null;
+}
+
 // utils/blueprintArmadura.ts
 var ROTULO_DA_ORIGEM = {
   ESQUEMA: "esquema m\xEDnimo",
@@ -11118,47 +11162,6 @@ function mmParaCm(mm) {
 }
 function textoEmCm(mm) {
   return mmParaCm(mm).toFixed(casasEmCm(mm)).replace(".", ",");
-}
-
-// utils/blueprintPrograma.ts
-var FICHA_SEM_TIPO = {
-  SALA: { rotulo: "Sala", privacidade: "SOCIAL", areaMinM2: 12, areaIdealM2: 18, areaMaxM2: 35, larguraMinMm: 2700, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: true, nomes: /\b(sala|estar|jantar|living|home)\b/i },
-  COZINHA: { rotulo: "Cozinha", privacidade: "SERVICO", areaMinM2: 6, areaIdealM2: 9, areaMaxM2: 16, larguraMinMm: 1800, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: false, nomes: /\b(coz(inha)?|copa|gourmet)\b/i },
-  DORMITORIO: { rotulo: "Dormit\xF3rio", privacidade: "INTIMO", areaMinM2: 9, areaIdealM2: 11, areaMaxM2: 16, larguraMinMm: 2500, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: true, nomes: /\b(dorm(it[oó]rio)?|quarto|q\d)\b/i },
-  SUITE: { rotulo: "Su\xEDte", privacidade: "INTIMO", areaMinM2: 12, areaIdealM2: 15, areaMaxM2: 24, larguraMinMm: 2800, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: true, nomes: /\bsu[ií]te\b/i },
-  BANHEIRO: { rotulo: "Banheiro", privacidade: "INTIMO", areaMinM2: 3, areaIdealM2: 4, areaMaxM2: 8, larguraMinMm: 1200, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: true, exigeFachada: false, nomes: /\b(banh(o|eiro)?|wc|bwc|sanit[aá]rio)\b/i },
-  LAVABO: { rotulo: "Lavabo", privacidade: "SOCIAL", areaMinM2: 1.5, areaIdealM2: 2.2, areaMaxM2: 4, larguraMinMm: 900, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: true, exigeFachada: false, nomes: /\blavabo\b/i },
-  AREA_DE_SERVICO: { rotulo: "\xC1rea de servi\xE7o", privacidade: "SERVICO", areaMinM2: 3, areaIdealM2: 4.5, areaMaxM2: 8, larguraMinMm: 1200, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: true, exigeFachada: false, nomes: /\b(serv(i[cç]o)?|lavand(eria)?|a\.?\s*s\.?)\b/i },
-  VARANDA: { rotulo: "Varanda", privacidade: "SOCIAL", areaMinM2: 3, areaIdealM2: 6, areaMaxM2: 15, larguraMinMm: 1200, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: false, exigeFachada: true, nomes: /\b(varanda|sacada|terra[cç]o)\b/i },
-  CIRCULACAO: { rotulo: "Circula\xE7\xE3o", privacidade: "INTIMO", areaMinM2: 0, areaIdealM2: 2, areaMaxM2: null, larguraMinMm: 900, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: false, exigeFachada: false, nomes: /\b(circ(ula[cç][aã]o)?|corredor|hall)\b/i },
-  GARAGEM: { rotulo: "Garagem", privacidade: "SERVICO", areaMinM2: 12.5, areaIdealM2: 15, areaMaxM2: null, larguraMinMm: 2500, peDireitoMinMm: 2200, exigeIluminacao: false, exigeVentilacao: true, exigeFachada: false, nomes: /\b(garag(em)?|vaga|abrigo)\b/i },
-  ESCRITORIO: { rotulo: "Escrit\xF3rio", privacidade: "SOCIAL", areaMinM2: 6, areaIdealM2: 8, areaMaxM2: 14, larguraMinMm: 2200, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: true, nomes: /\b(escrit[oó]rio|office|estudo)\b/i },
-  DEPOSITO: { rotulo: "Dep\xF3sito", privacidade: "SERVICO", areaMinM2: 1.5, areaIdealM2: 2.5, areaMaxM2: 6, larguraMinMm: 900, peDireitoMinMm: 2200, exigeIluminacao: false, exigeVentilacao: false, exigeFachada: false, nomes: /\b(dep[oó]sito|despensa|closet|rouparia)\b/i },
-  OUTRO: { rotulo: "Outro", privacidade: "SOCIAL", areaMinM2: 0, areaIdealM2: 6, areaMaxM2: null, larguraMinMm: 900, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: false, exigeFachada: false, nomes: /$^/ }
-};
-var FICHA_DO_USO = Object.fromEntries(
-  USOS_DO_AMBIENTE.map((u) => [u, { ...FICHA_SEM_TIPO[u], tipoNbr5410: TIPO_NBR5410_DO_USO[u] }])
-);
-var USO_DO_TIPO_DE_AMBIENTE = {
-  SALA_DORMITORIO: "SALA",
-  COZINHA_SERVICO: "COZINHA",
-  BANHEIRO: "BANHEIRO",
-  VARANDA: "VARANDA",
-  OUTRO: null
-};
-function usoDoAmbiente(nome, tipoDeAmbiente, declarado) {
-  return declarado ?? usoDoNome(nome) ?? (tipoDeAmbiente ? USO_DO_TIPO_DE_AMBIENTE[tipoDeAmbiente] : null);
-}
-function usoDoNome(nome) {
-  const n4 = (nome ?? "").trim();
-  if (!n4) return null;
-  const ordem = ["SUITE", "LAVABO", "AREA_DE_SERVICO", "COZINHA", "BANHEIRO", "DORMITORIO", "SALA", "VARANDA", "CIRCULACAO", "GARAGEM", "ESCRITORIO", "DEPOSITO"];
-  let melhor = null;
-  for (const uso of ordem) {
-    const m = FICHA_DO_USO[uso].nomes.exec(n4);
-    if (m && (!melhor || m.index < melhor.pos)) melhor = { uso, pos: m.index };
-  }
-  return melhor?.uso ?? null;
 }
 
 // utils/blueprintQuadroDeComponentes.ts

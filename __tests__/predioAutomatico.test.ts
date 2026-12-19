@@ -9,7 +9,7 @@
  * `predioAutomaticoComum.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import { applyBatch, applyCommand, emptyModel, pavimentosDoNucleo, pointInPolygon, point, snapshotHash, type Point } from '../utils/blueprintKernel';
+import { applyBatch, applyCommand, computeQuantities, emptyModel, pavimentosDoNucleo, pointInPolygon, point, snapshotHash, type Point } from '../utils/blueprintKernel';
 import { assinaturaDoPedidoDoPredio, conferirPlanoDoPredio, motivoParaNaoGerarPredio, NOME_DA_COBERTURA, ORDEM_DAS_ETAPAS_DO_PREDIO, planejarPredioDoPedido, SALA_BOMBAS, SALA_COMUM, SALA_HALL, SALA_MEDICAO, SALA_MEDICAO_E_BOMBAS } from '../utils/blueprintPredioAutomatico';
 import { CLIMATIZACAO, pedidoDoR4, pedidoDoR8, SO_O_TIPO, peloPainelDoBloco } from './predioAutomaticoComum';
 
@@ -207,6 +207,21 @@ describe('prédio automático — o motor (PA2)', { timeout: 180_000 }, () => {
     const cobertura = r.levels.find((l) => l.name === 'Torre · cobertura')!;
     expect(conta(cobertura.id, 'LAJE')).toBe(0);
     expect(r.eixos.length).toBe(e.eixos);
+  });
+
+  it('parede cede à estrutura em todo andar: a viga do térreo tem o concreto da do tipo, e nada conta duas vezes', () => {
+    const plano = planejarPredioDoPedido(pedidoDoR4());
+    const r = plano.resultado;
+    const q = computeQuantities(r);
+    const terreo = r.levels.find((l) => l.name === 'Torre · 1º pav (térreo)')!;
+    const concreto = (levelId: string, kind: string) => {
+      const ids = new Set(r.structures.filter((s) => s.levelId === levelId && s.kind === kind).map((s) => s.id));
+      return q.estruturas.filter((e) => ids.has(e.structuralId)).reduce((t, e) => t + e.volumeConcretoM3, 0);
+    };
+    expect(concreto(plano.tipoLevelId, 'VIGA')).toBeGreaterThan(7);
+    expect(concreto(terreo.id, 'VIGA')).toBeCloseTo(concreto(plano.tipoLevelId, 'VIGA'), 2);
+    const paredes = new Set(r.walls.map((w) => w.id));
+    expect(q.sobreposicoes.filter((d) => paredes.has(d.aId) && d.quemCede !== 'PAREDE')).toEqual([]);
   });
 
   it('a estrutura roda antes das plantas e não as muda: os mesmos cômodos com e sem ela', () => {

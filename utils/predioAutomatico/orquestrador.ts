@@ -38,7 +38,7 @@ import {
   type PlanoDoPredio,
 } from './hipoteses';
 import { lancarReservatorios, montarCobertura, montarTerreo, nomearTerreo, SALA_BOMBAS, SALA_COMUM, SALA_HALL, SALA_MEDICAO, SALA_MEDICAO_E_BOMBAS, uidDaCobertura, type BaseDoPredio, type ContextoDoPredio } from './terreoECobertura';
-import { lancarEstrutura, lancarFundacao, pendenciaDaEstrutura, pendenciaDaFundacao } from './estrutura';
+import { lancarEstrutura, lancarFundacao, paredesCedemAEstrutura, pendenciaDaEstrutura, pendenciaDaFundacao } from './estrutura';
 import { conferirEletricaDoPredio, entradaConjunta, lancarEletrica } from './eletrica';
 import { lancarClimatizacao, lancarEletrodutosEPrumada, type ClimatizacaoDoPedido } from './climatizacaoERede';
 import { conferirPressaoDaAgua, lancarAguaFria, lancarLoucasEPontos } from './agua';
@@ -322,6 +322,8 @@ export function planejarPredio(desenho: BlueprintModel, entrada: EntradaDoPredio
     for (const g of pl.grupos) decisoes.push(`Unidades iguais: ${g.origem} → ${g.iguais.map((i) => `${i.numero} ${i.repeticao}`).join(', ')} (edite a planta da origem e a mudança vai para as iguais).`);
     etapa('PLANTAS', 'LANCOU', n, n ? `${plantas.unidades} unidade(s), ${comodos} cômodo(s), ${pl.geracoes} tentativa(s) do gerador` : pl.avisos.join(' ') || null);
   } else etapa('PLANTAS', 'NAO_EXIGIDA', 0, 'Desligada nas hipóteses: as unidades saem só com o perímetro.');
+  // Com todas as paredes no lugar, e antes das instalações: cada comando custa pelo tamanho do modelo.
+  if (estrutura) paredesCedemAEstrutura(ctx, criados);
   // PE7c (18/11/2026): a PAREDE COMUM com outra torre do estudo (o Garden tem as duas coladas) é cega — as janelas que o
   // gerador pôs no lado do contorno que encosta no bloco da outra torre saem do tipo (as cópias acompanham).
   const outrasTorres = (original.blocos ?? []).filter((x) => x.id !== b.id && x.uso !== 'GARAGEM');

@@ -98,8 +98,9 @@ describe('financeiroFlowService — desenho', () => {
     });
 
     it('modelo ativo em payable.approved → Alçada → Pagamento orquestrada (aresta e nó) e a Alçada resume as instâncias', async () => {
-        const tpl = { id: 't1', name: 'Programar pagamento', trigger_event_key: 'payable.approved', organization_id: 'org1' };
+        const tpl = { id: 't1', name: 'Programar pagamento', trigger_event_key: 'payable.approved' };
         dados.process_templates = [tpl];
+        dados.process_template_org_settings = [{ organization_id: 'org1', process_template_id: 't1' }];
         dados.process_instances = [{
             id: 'i1', title: 'Aluguel do galpão', status: 'EM_ANDAMENTO', started_at: ONTEM, due_at: ONTEM,
             current_step_id: null, process_templates: tpl,
@@ -114,7 +115,8 @@ describe('financeiroFlowService — desenho', () => {
     });
 
     it('transição orquestrada mantém a nota do retrato (a regra da baixa não some quando o modelo existe)', async () => {
-        dados.process_templates = [{ id: 't3', name: 'Pós-pagamento', trigger_event_key: 'payable.settled', organization_id: 'org1' }];
+        dados.process_templates = [{ id: 't3', name: 'Pós-pagamento', trigger_event_key: 'payable.settled' }];
+        dados.process_template_org_settings = [{ organization_id: 'org1', process_template_id: 't3' }];
         const { edges } = await financeiroFlowService.getSnapshot('org1');
         const baixa = edges.find(e => e.id === 'pagamento->baixado')!;
         expect(baixa.seam).toBe('orquestrada');
@@ -122,7 +124,8 @@ describe('financeiroFlowService — desenho', () => {
     });
 
     it('evento do P2P não orquestra nenhuma transição do Financeiro', async () => {
-        dados.process_templates = [{ id: 't9', name: 'Pagamento de fornecedor', trigger_event_key: 'internal_transaction.paid', organization_id: 'org1' }];
+        dados.process_templates = [{ id: 't9', name: 'Pagamento de fornecedor', trigger_event_key: 'internal_transaction.paid' }];
+        dados.process_template_org_settings = [{ organization_id: 'org1', process_template_id: 't9' }];
         const { edges } = await financeiroFlowService.getSnapshot('org1');
         expect(edges.some(e => e.seam === 'orquestrada')).toBe(false);
         expect(edges.flatMap(e => e.eventKeys ?? []).sort()).toEqual(['boleto.approved', 'payable.approved', 'payable.overdue', 'payable.settled', 'receivable.overdue', 'receivable.settled']);
@@ -130,7 +133,8 @@ describe('financeiroFlowService — desenho', () => {
 
     it('motor fora do ar → retrato estático, o quadro não some', async () => {
         motorFalha = true;
-        dados.process_templates = [{ id: 't1', name: 'X', trigger_event_key: 'payable.approved', organization_id: 'org1' }];
+        dados.process_templates = [{ id: 't1', name: 'X', trigger_event_key: 'payable.approved' }];
+        dados.process_template_org_settings = [{ organization_id: 'org1', process_template_id: 't1' }];
         const { stages, edges } = await financeiroFlowService.getSnapshot('org1');
         expect(stages).toHaveLength(11);
         expect(edges.some(e => e.seam === 'orquestrada')).toBe(false);

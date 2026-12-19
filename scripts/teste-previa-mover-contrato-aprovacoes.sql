@@ -61,7 +61,7 @@ BEGIN
      WHERE om.organization_id = org_a AND nullif(btrim(au.email), '') IS NOT NULL
      ORDER BY (om.role = 'member') DESC, au.id LIMIT 1;
     SELECT o.id INTO org_b FROM public.organizations o WHERE o.id <> org_a ORDER BY o.id LIMIT 1;
-    SELECT pt.id, pt.version INTO tpl, tpl_ver FROM public.process_templates pt WHERE pt.organization_id = org_a ORDER BY pt.id LIMIT 1;
+    SELECT pt.id, pt.version INTO tpl, tpl_ver FROM public.process_templates pt ORDER BY pt.id LIMIT 1;
     PERFORM pg_temp.confere(m IS NOT NULL AND org_b IS NOT NULL AND tpl IS NOT NULL, 'fixture: membro, org B e modelo de processo');
     passo := jsonb_build_array(jsonb_build_object('level', 1, 'action', 'APROVADO', 'approved_by', 'teste@teste', 'approved_at', now()));
 

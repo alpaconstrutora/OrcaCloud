@@ -57,10 +57,10 @@ vi.mock('../services/approvalService', () => ({ approvalService: {} }));
 
 import { processService } from '../services/processService';
 
-const TEMPLATE = { id: 'tpl', organization_id: 'org', version: 3, criticality: 'MEDIA', department_id: null };
+const TEMPLATE = { id: 'tpl', version: 3, criticality: 'MEDIA' };
 const etapa = (id: string, order_index: number, extra: Linha = {}) => ({
     id, process_template_id: 'tpl', name: id, step_type: 'manual', order_index,
-    default_responsible_type: null, default_responsible_id: null, sla_hours: null, condition: null, ...extra,
+    sla_hours: null, condition: null, ...extra,
 });
 const pedido = (total: number) => ({ id: 'po1', items: [{ code: 'a', description: 'x', unit: 'un', quantity: 1, unitPrice: total, total }] });
 

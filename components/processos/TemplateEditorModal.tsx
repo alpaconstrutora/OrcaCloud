@@ -7,6 +7,11 @@
  * fluxo (`inicial` com `trigger_type='EVENTO'` e o evento da aresta). Não é
  * um segundo editor: o módulo Processos importa daqui e nada muda para ele.
  *
+ * O modelo é um cadastro só, para todas as organizações (19/12/2026): nome,
+ * disparo e etapas, que só o acesso total altera. Uso, dono, valor mínimo,
+ * responsáveis e escalonamento são da organização aberta, e qualquer membro
+ * dela ajusta.
+ *
  * `STEP_TYPE_LABEL` e `ListaDeMarcacao` são exportados porque o módulo os usa
  * fora do editor (timeline da instância, fila "Pendente comigo", Equipes).
  */
@@ -15,15 +20,17 @@ import { Layers, Plus, Loader2, GitBranch } from 'lucide-react';
 import ActionIconButton from '../ui/ActionIconButton';
 import { processService, problemaDoModelo } from '../../services/processService';
 import type {
-    ProcessTemplate, ProcessTemplateStep, ProcessStepType, ProcessEventKey, ProcessTriggerType,
+    ProcessTemplateStep, ProcessStepType, ProcessEventKey, ProcessTriggerType,
     ProcessTemplateStepDraft, ProcessTemplateHeader, ProcessCondition, ProcessConditionField,
     ProcessConditionOp, ProcessAssignableMember, ProcessGroup, ProcessResponsibleType,
+    ProcessTemplateStepUse, ModeloEmEdicao,
 } from '../../types/process';
 import { PROCESS_EVENT_LABEL } from '../../types/process';
 import { CONDITION_FIELD_LABEL, CONDITION_OP_LABEL, CONDITION_OPS_BY_FIELD, validarCondicao } from '../../utils/processCondition';
 import { useStore } from '../../store/useStore';
 import { supplierService } from '../../services/supplierService';
 import SupplierSelect, { type SupplierOption } from '../SupplierSelect';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import Button from '../ui/Button';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../ui/modal';
 
@@ -35,8 +42,8 @@ export const STEP_TYPE_LABEL: Record<ProcessStepType, string> = {
 
 /** Etapa como o formulário a edita: a condição guarda o valor como TEXTO (ou lista de ids, no `in`) até gravar. */
 interface EtapaEmEdicao {
-    /** Etapa que já existe no modelo (edição). Ausente = etapa nova. */
-    id?: string;
+    /** Etapa nova já nasce com id: o responsável da organização aponta para ele. */
+    id: string;
     name: string;
     step_type: ProcessStepType;
     requires_document: boolean;
@@ -49,10 +56,10 @@ interface EtapaEmEdicao {
     escalation_after_hours: string;
 }
 
-const ETAPA_VAZIA: EtapaEmEdicao = {
-    name: '', step_type: 'manual', requires_document: false, condition: null,
+const etapaVazia = (): EtapaEmEdicao => ({
+    id: crypto.randomUUID(), name: '', step_type: 'manual', requires_document: false, condition: null,
     sla_hours: '', responsavel: '', escalation_user_id: '', escalation_after_hours: '',
-};
+});
 
 /** 'DEPARTMENT:abc' → { type, id }; '' → nulls. */
 function decodificarResponsavel(v: string): { type: ProcessResponsibleType | null; id: string | null } {
@@ -75,8 +82,8 @@ function ResponsavelSelect({ value, onChange, membros, grupos }: {
     const rotulo = (g: ProcessGroup) => `${g.name}${g.memberUserIds.length === 0 ? ' — ninguém marcado em Equipes' : ` (${g.memberUserIds.length})`}`;
     return (
         <select value={value} onChange={e => onChange(e.target.value)}
-            className="h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal min-w-44 max-w-64 truncate bg-white enabled:hover:border-gray-400">
-            <option value="">Responsável (quem assume)</option>
+            className="h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal w-48 truncate bg-white enabled:hover:border-gray-400">
+            <option value="">Responsável…</option>
             <optgroup label="Pessoas">
                 {membros.map(m => (
                     <option key={m.email} value={m.userId ? `USER:${m.userId}` : ''} disabled={!m.userId}
@@ -106,7 +113,7 @@ const horasOuNull = (v: string): number | null => {
 };
 
 /** Seletor de membro da organização. Quem não tem login vinculado aparece desabilitado COM o motivo — nunca escondido. */
-function MembroSelect({ value, onChange, membros, placeholder, className = 'min-w-44 max-w-56' }: {
+function MembroSelect({ value, onChange, membros, placeholder, className = 'w-48' }: {
     value: string; onChange: (userId: string) => void; membros: ProcessAssignableMember[]; placeholder: string;
     /** Largura: compacto na linha da etapa (padrão); `w-full` no cabeçalho do formulário. */
     className?: string;
@@ -155,8 +162,8 @@ export function ListaDeMarcacao({ opcoes, marcados, onChange }: {
     );
 }
 
-/** Etapa gravada no modelo → como o formulário a edita (o inverso de `condicaoParaGravar`). */
-function etapaParaEdicao(s: ProcessTemplateStep): EtapaEmEdicao {
+/** Etapa gravada (a do modelo e o uso dela pela organização) → como o formulário a edita. */
+function etapaParaEdicao(s: ProcessTemplateStep, uso?: ProcessTemplateStepUse): EtapaEmEdicao {
     const c = s.condition;
     return {
         id: s.id,
@@ -165,16 +172,19 @@ function etapaParaEdicao(s: ProcessTemplateStep): EtapaEmEdicao {
         requires_document: s.requires_document,
         condition: c ? { field: c.field, op: c.op, value: Array.isArray(c.value) ? c.value.map(String) : String(c.value ?? '') } : null,
         sla_hours: s.sla_hours != null ? String(s.sla_hours) : '',
-        responsavel: s.default_responsible_type && s.default_responsible_id ? `${s.default_responsible_type}:${s.default_responsible_id}` : '',
-        escalation_user_id: s.escalation_user_id ?? '',
-        escalation_after_hours: s.escalation_after_hours != null ? String(s.escalation_after_hours) : '',
+        responsavel: uso?.default_responsible_type && uso.default_responsible_id ? `${uso.default_responsible_type}:${uso.default_responsible_id}` : '',
+        escalation_user_id: uso?.escalation_user_id ?? '',
+        escalation_after_hours: uso?.escalation_after_hours != null ? String(uso.escalation_after_hours) : '',
     };
 }
 
-const EVENT_KEYS = Object.keys(PROCESS_EVENT_LABEL) as ProcessEventKey[];
+/** O que é do MODELO, em texto: serve para saber se a edição mexeu nele (e só então subir a versão). */
+const retratoDoModelo = (h: ProcessTemplateHeader, etapas: ProcessTemplateStepDraft[]) => JSON.stringify([
+    h.name.trim(), h.category?.trim() || null, h.trigger_type, h.trigger_event_key ?? null,
+    etapas.map(e => [e.id, e.name.trim(), e.step_type, e.requires_document, e.condition ? [e.condition.field, e.condition.op, e.condition.value] : null, e.sla_hours ?? null]),
+]);
 
-/** Modelo em edição: o modelo gravado + as etapas dele. Ausente = criar modelo novo. */
-export interface ModeloEmEdicao { template: ProcessTemplate; steps: ProcessTemplateStep[] }
+const EVENT_KEYS = Object.keys(PROCESS_EVENT_LABEL) as ProcessEventKey[];
 
 export default function TemplateEditorModal({ open, onClose, organizationId, onSaved, editando, inicial }: {
     open: boolean; onClose: () => void; organizationId: string; onSaved: () => void; editando?: ModeloEmEdicao | null;
@@ -188,7 +198,10 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
 }) {
     const [name, setName] = useState('');
     const [category, setCategory] = useState('');
-    const [steps, setSteps] = useState<EtapaEmEdicao[]>([{ ...ETAPA_VAZIA }]);
+    const [steps, setSteps] = useState<EtapaEmEdicao[]>(() => [etapaVazia()]);
+    const semEditar = useMotivoSemEditarCatalogo();
+    const nomeDaOrg = useStore(s => s.organizations?.find(o => o.id === organizationId)?.name) ?? 'esta organização';
+    const [ativo, setAtivo] = useState(true);
     // Dono e disparo (04/10/2026): modelo automático sem dono deixava processo vencer sem aviso.
     const [ownerUserId, setOwnerUserId] = useState('');
     const [triggerType, setTriggerType] = useState<ProcessTriggerType>('MANUAL');
@@ -203,11 +216,15 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
         const t = editando?.template;
         setName(t?.name ?? inicial?.name ?? '');
         setCategory(t?.category ?? '');
-        setOwnerUserId(t?.owner_user_id ?? '');
+        // Modelo novo já nasce em uso em quem o cria; o existente mostra o que está gravado.
+        setAtivo(editando ? !!editando.uso?.ativo : true);
+        setOwnerUserId(editando?.uso?.owner_user_id ?? '');
         setTriggerType(t?.trigger_type ?? inicial?.trigger_type ?? 'MANUAL');
         setTriggerEventKey(t?.trigger_event_key ?? inicial?.trigger_event_key ?? '');
-        setMinAmount(t?.trigger_min_amount != null ? String(t.trigger_min_amount) : '');
-        setSteps(editando?.steps.length ? editando.steps.map(etapaParaEdicao) : [{ ...ETAPA_VAZIA }]);
+        setMinAmount(editando?.uso?.trigger_min_amount != null ? String(editando.uso.trigger_min_amount) : '');
+        setSteps(editando?.steps.length
+            ? editando.steps.map(e => etapaParaEdicao(e, editando.usoDasEtapas.find(u => u.template_step_id === e.id)))
+            : [etapaVazia()]);
         setErro(null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, editando]);
@@ -230,7 +247,7 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
 
     if (!open) return null;
 
-    const addStep = () => setSteps(s => [...s, { ...ETAPA_VAZIA }]);
+    const addStep = () => setSteps(s => [...s, etapaVazia()]);
     const removeStep = (idx: number) => setSteps(s => s.filter((_, i) => i !== idx));
     const setStep = (idx: number, patch: Partial<EtapaEmEdicao>) => setSteps(arr => arr.map((x, i) => i === idx ? { ...x, ...patch } : x));
 
@@ -247,6 +264,9 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
         const header = {
             name, category, trigger_type: triggerType,
             trigger_event_key: triggerType === 'EVENTO' ? (triggerEventKey || null) : null,
+        };
+        const uso = {
+            ativo,
             owner_user_id: ownerUserId || null,
             trigger_min_amount: triggerType === 'EVENTO' && minAmount.trim() !== ''
                 ? Number(minAmount.replace(',', '.'))
@@ -263,13 +283,18 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
             escalation_after_hours: s.escalation_user_id ? (horasOuNull(s.escalation_after_hours) ?? 0) : null,
         }));
         // Mesma regra do service, checada antes para o motivo aparecer sem ida ao banco.
-        const problema = problemaDoModelo(header, etapas);
+        const problema = problemaDoModelo(header, uso, etapas);
         if (problema) { setErro(problema); return; }
         setErro(null);
         setSaving(true);
         try {
-            if (editando) await processService.updateTemplate(editando.template.id, header, etapas);
-            else await processService.createTemplate(organizationId, header, etapas);
+            if (editando) {
+                const { template, steps: gravadas } = editando;
+                if (!semEditar && retratoDoModelo(header, etapas) !== retratoDoModelo(template, gravadas)) {
+                    await processService.updateTemplate(template.id, header, etapas);
+                }
+                await processService.saveTemplateUse(organizationId, template.id, uso, etapas);
+            } else await processService.createTemplate(organizationId, header, uso, etapas);
             onSaved();
             onClose();
         } catch (e) {
@@ -280,30 +305,31 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
     };
 
     return (
-        <Modal open={open} onClose={onClose} size="xl">
+        <Modal open={open} onClose={onClose} size="2xl">
             <ModalHeader title={editando ? `Editar modelo · v${editando.template.version}` : 'Novo template de processo'} icon={<Layers className="w-5 h-5 text-blue-600" />} onClose={onClose} />
             <ModalBody className="space-y-4">
                 {editando && (
                     <p className="text-sm text-gray-500">
-                        Salvar cria a versão {editando.template.version + 1}. Processos já iniciados continuam com as etapas, prazos e responsáveis de quando começaram.
+                        Processos já iniciados continuam com as etapas, prazos e responsáveis de quando começaram.
                     </p>
                 )}
+                <h3 className="text-sm font-semibold text-gray-900">Modelo, igual em todas as organizações</h3>
                 {/* §21 rótulo sentence case · §30 malha: par space-y-1.5, grade gap-x-6 gap-y-4 */}
                 <div className="grid grid-cols-2 gap-x-6 gap-y-4">
                     <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-slate-500">Nome</label>
-                        <input value={name} onChange={e => setName(e.target.value)}
-                            className="w-full h-9 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Ex.: Admissão de funcionário" />
+                        <input value={name} onChange={e => setName(e.target.value)} disabled={!!semEditar} title={semEditar ?? undefined}
+                            className="w-full h-9 px-3 rounded-[6px] border border-gray-300 text-sm text-gray-900 bg-white enabled:hover:border-gray-400 disabled:bg-gray-100 disabled:opacity-100 disabled:cursor-not-allowed" placeholder="Ex.: Admissão de funcionário" />
                     </div>
                     <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-slate-500">Categoria</label>
-                        <input value={category} onChange={e => setCategory(e.target.value)}
-                            className="w-full h-9 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Ex.: RH" />
+                        <input value={category} onChange={e => setCategory(e.target.value)} disabled={!!semEditar} title={semEditar ?? undefined}
+                            className="w-full h-9 px-3 rounded-[6px] border border-gray-300 text-sm text-gray-900 bg-white enabled:hover:border-gray-400 disabled:bg-gray-100 disabled:opacity-100 disabled:cursor-not-allowed" placeholder="Ex.: RH" />
                     </div>
                     <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-slate-500">Disparo</label>
-                        <select value={triggerType} onChange={e => setTriggerType(e.target.value as ProcessTriggerType)}
-                            className="w-full h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal bg-white enabled:hover:border-gray-400">
+                        <select value={triggerType} onChange={e => setTriggerType(e.target.value as ProcessTriggerType)} disabled={!!semEditar} title={semEditar ?? undefined}
+                            className="w-full h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal text-gray-900 bg-white enabled:hover:border-gray-400 disabled:bg-gray-100 disabled:opacity-100 disabled:cursor-not-allowed">
                             <option value="MANUAL">Manual: alguém inicia</option>
                             <option value="EVENTO">Automático: nasce de um evento</option>
                         </select>
@@ -311,77 +337,45 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
                     {triggerType === 'EVENTO' && (
                         <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-slate-500">Dispara quando</label>
-                            <select value={triggerEventKey} onChange={e => setTriggerEventKey(e.target.value)}
-                                className="w-full h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal bg-white enabled:hover:border-gray-400">
+                            <select value={triggerEventKey} onChange={e => setTriggerEventKey(e.target.value)} disabled={!!semEditar} title={semEditar ?? undefined}
+                                className="w-full h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal text-gray-900 bg-white enabled:hover:border-gray-400 disabled:bg-gray-100 disabled:opacity-100 disabled:cursor-not-allowed">
                                 <option value="">Escolha o evento…</option>
                                 {EVENT_KEYS.map(k => <option key={k} value={k}>{PROCESS_EVENT_LABEL[k]}</option>)}
                             </select>
                         </div>
                     )}
-                    {triggerType === 'EVENTO' && (
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-semibold text-slate-500">Só dispara a partir de (R$)</label>
-                            <input
-                                type="number" min="0" step="0.01" inputMode="decimal"
-                                value={minAmount} onChange={e => setMinAmount(e.target.value)}
-                                className="w-full h-9 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Vazio = todo evento"
-                            />
-                            <p className="text-xs text-gray-500">Vale para eventos com valor (título, boleto, pedido). Abaixo dele, o evento não abre processo.</p>
-                        </div>
-                    )}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-slate-500">
-                            Dono do modelo{triggerType === 'EVENTO' ? ' (obrigatório)' : ''}
-                        </label>
-                        <MembroSelect value={ownerUserId} onChange={setOwnerUserId} membros={membros} placeholder="Escolha o dono…" className="w-full" />
-                        <p className="text-xs text-gray-500">Recebe o aviso quando uma etapa vence sem responsável nem escalado.</p>
-                    </div>
                 </div>
 
                 <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-slate-500">Etapas (sequenciais)</label>
                     <div className="space-y-4">
                         {steps.map((s, idx) => (
-                            <div key={idx} className="space-y-1.5">
+                            <div key={s.id} className="space-y-1.5">
                                 <div className="flex items-center gap-2">
                                     <span className="w-5 text-xs font-black text-gray-400">{idx + 1}.</span>
-                                    <input value={s.name} onChange={e => setStep(idx, { name: e.target.value })}
-                                        className="flex-1 h-9 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Nome da etapa" />
-                                    <select value={s.step_type} onChange={e => setStep(idx, { step_type: e.target.value as ProcessStepType })}
-                                        className="h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal bg-white enabled:hover:border-gray-400">
+                                    <input value={s.name} onChange={e => setStep(idx, { name: e.target.value })} disabled={!!semEditar} title={semEditar ?? undefined}
+                                        className="flex-1 min-w-0 h-9 px-3 rounded-[6px] border border-gray-300 text-sm text-gray-900 bg-white enabled:hover:border-gray-400 disabled:bg-gray-100 disabled:opacity-100 disabled:cursor-not-allowed" placeholder="Nome da etapa" />
+                                    <select value={s.step_type} onChange={e => setStep(idx, { step_type: e.target.value as ProcessStepType })} disabled={!!semEditar} title={semEditar ?? undefined}
+                                        className="h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal text-gray-900 bg-white enabled:hover:border-gray-400 disabled:bg-gray-100 disabled:opacity-100 disabled:cursor-not-allowed">
                                         {(Object.keys(STEP_TYPE_LABEL) as ProcessStepType[]).map(t => (
                                             <option key={t} value={t}>{STEP_TYPE_LABEL[t]}</option>
                                         ))}
                                     </select>
-                                    {!s.condition && (
+                                    <label className="flex items-center gap-1.5 text-xs text-gray-500 whitespace-nowrap">
+                                        SLA (h)
+                                        <input inputMode="decimal" value={s.sla_hours} onChange={e => setStep(idx, { sla_hours: e.target.value })} disabled={!!semEditar} title={semEditar ?? undefined}
+                                            className="h-9 w-16 px-3 rounded-[6px] border border-gray-300 text-sm text-gray-900 bg-white enabled:hover:border-gray-400 disabled:bg-gray-100 disabled:opacity-100 disabled:cursor-not-allowed" placeholder="48" />
+                                    </label>
+                                    {!s.condition && !semEditar && (
                                         <ActionIconButton kind="settings" title="Só executa quando… (condição)" icon={<GitBranch className="w-4 h-4" />}
                                             onClick={() => setStep(idx, { condition: { field: 'amount', op: 'gt', value: '' } })} />
                                     )}
-                                    {steps.length > 1 && (
+                                    {steps.length > 1 && !semEditar && (
                                         <ActionIconButton kind="delete" onClick={() => removeStep(idx)} />
                                     )}
                                 </div>
-                                {/* F3 — prazo, responsável e escalonamento da etapa */}
-                                <div className="ml-7 flex flex-wrap items-center gap-2">
-                                    <label className="flex items-center gap-1.5 text-xs text-gray-500 whitespace-nowrap">
-                                        SLA (h)
-                                        <input inputMode="decimal" value={s.sla_hours} onChange={e => setStep(idx, { sla_hours: e.target.value })}
-                                            className="h-9 w-20 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="48" />
-                                    </label>
-                                    <ResponsavelSelect value={s.responsavel} onChange={v => setStep(idx, { responsavel: v })}
-                                        membros={membros} grupos={grupos} />
-                                    <MembroSelect value={s.escalation_user_id} onChange={v => setStep(idx, { escalation_user_id: v })}
-                                        membros={membros} placeholder="Escalonar para… (opcional)" />
-                                    {s.escalation_user_id && (
-                                        <label className="flex items-center gap-1.5 text-xs text-gray-500 whitespace-nowrap">
-                                            após (h)
-                                            <input inputMode="decimal" value={s.escalation_after_hours} onChange={e => setStep(idx, { escalation_after_hours: e.target.value })}
-                                                className="h-9 w-16 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="0" />
-                                        </label>
-                                    )}
-                                </div>
                                 {s.condition && (
-                                    <div className="ml-7 flex flex-wrap items-center gap-2">
+                                    <fieldset disabled={!!semEditar} title={semEditar ?? undefined} className="ml-7 flex flex-wrap items-center gap-2">
                                         <span className="text-xs text-gray-500 whitespace-nowrap">Só executa quando</span>
                                         <select value={s.condition.field}
                                             onChange={e => {
@@ -430,20 +424,71 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
                                             </div>
                                         )}
                                         <ActionIconButton kind="delete" title="Remover condição" onClick={() => setStep(idx, { condition: null })} />
-                                    </div>
+                                    </fieldset>
                                 )}
                             </div>
                         ))}
                     </div>
-                    <Button variant="secondary" size="sm" onClick={addStep}>
+                    <Button variant="secondary" size="sm" onClick={addStep} disabled={!!semEditar} title={semEditar ?? undefined}>
                         <Plus className="w-3.5 h-3.5" /> Adicionar etapa
                     </Button>
                 </div>
+                <h3 className="text-sm font-semibold text-gray-900">Uso em {nomeDaOrg}</h3>
+                <label className="flex items-center gap-2 text-sm font-normal text-gray-700 cursor-pointer">
+                    <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-blue-600" checked={ativo} onChange={e => setAtivo(e.target.checked)} />
+                    Usar este modelo nesta organização
+                </label>
+                {ativo && (<>
+                <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                    {triggerType === 'EVENTO' && (
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-slate-500">Só dispara a partir de (R$)</label>
+                            <input
+                                type="number" min="0" step="0.01" inputMode="decimal"
+                                value={minAmount} onChange={e => setMinAmount(e.target.value)}
+                                className="w-full h-9 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Vazio = todo evento"
+                            />
+                            <p className="text-xs text-gray-500">Vale para eventos com valor (título, boleto, pedido). Abaixo dele, o evento não abre processo.</p>
+                        </div>
+                    )}
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-500">
+                            Dono do modelo{triggerType === 'EVENTO' && ativo ? ' (obrigatório)' : ''}
+                        </label>
+                        <MembroSelect value={ownerUserId} onChange={setOwnerUserId} membros={membros} placeholder="Escolha o dono…" className="w-full" />
+                        <p className="text-xs text-gray-500">Recebe o aviso quando uma etapa vence sem responsável nem escalado.</p>
+                    </div>
+                </div>
+                <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-500">Quem cuida de cada etapa</label>
+                    <div className="space-y-2">
+                        {steps.map((s, idx) => (
+                            <div key={s.id} className="flex flex-wrap items-center gap-2">
+                                <span className="w-5 text-xs font-black text-gray-400">{idx + 1}.</span>
+                                <span className="flex-1 min-w-28 text-sm text-gray-700 truncate" title={s.name}>{s.name || 'Etapa sem nome'}</span>
+                                <ResponsavelSelect value={s.responsavel} onChange={v => setStep(idx, { responsavel: v })}
+                                    membros={membros} grupos={grupos} />
+                                <MembroSelect value={s.escalation_user_id} onChange={v => setStep(idx, { escalation_user_id: v })}
+                                    membros={membros} placeholder="Escalonar para…" />
+                                {s.escalation_user_id && (
+                                    <label className="flex items-center gap-1.5 text-xs text-gray-500 whitespace-nowrap">
+                                        após (h)
+                                        <input inputMode="decimal" value={s.escalation_after_hours} onChange={e => setStep(idx, { escalation_after_hours: e.target.value })}
+                                            className="h-9 w-16 px-3 rounded-[6px] border border-gray-300 text-sm text-gray-900 bg-white enabled:hover:border-gray-400" placeholder="0" />
+                                    </label>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+                </>)}
                 {erro && <p className="text-sm text-red-600">{erro}</p>}
             </ModalBody>
             <ModalFooter>
                 <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-                <Button onClick={save} disabled={saving}>{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : editando ? 'Salvar nova versão' : 'Criar template'}</Button>
+                <Button onClick={save} disabled={saving || (!editando && !!semEditar)} title={!editando ? semEditar ?? undefined : undefined}>
+                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : editando ? 'Salvar' : 'Criar template'}
+                </Button>
             </ModalFooter>
         </Modal>
     );

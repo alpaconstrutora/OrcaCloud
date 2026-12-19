@@ -15,10 +15,11 @@ import { vi, describe, it, expect, afterEach, beforeEach } from 'vitest';
 const real = await vi.importActual<typeof import('../../services/p2pFlowService')>('../../services/p2pFlowService');
 
 const TEMPLATE = {
-  id: 'tpl', organization_id: 'org', name: 'Aprovação de pagamento de fornecedor', category: 'Financeiro',
+  id: 'tpl', name: 'Aprovação de pagamento de fornecedor', category: 'Financeiro',
   status: 'ATIVO', version: 1, criticality: 'MEDIA', trigger_type: 'EVENTO', trigger_event_key: 'purchase_order.received',
-  owner_user_id: 'u-ana', created_at: '', updated_at: '',
+  created_at: '', updated_at: '',
 };
+const USO = { organization_id: 'org', process_template_id: 'tpl', ativo: true, owner_user_id: 'u-ana', trigger_min_amount: null };
 const ETAPAS = [
   { id: 's1', process_template_id: 'tpl', name: 'Conferência Fiscal', step_type: 'document', order_index: 0, is_required: true,
     requires_document: true, can_skip: false, sla_hours: 24, condition: { field: 'amount', op: 'gt', value: 30000 }, created_at: '', updated_at: '' },
@@ -44,6 +45,7 @@ const p2p = vi.hoisted(() => ({
   getStageProcesses: vi.fn(async () => []),
 }));
 const proc = vi.hoisted(() => ({
+  listTemplateUses: vi.fn(), openTemplate: vi.fn(), saveTemplateUse: vi.fn(),
   listTemplates: vi.fn(), getTemplateSteps: vi.fn(), createTemplate: vi.fn(), updateTemplate: vi.fn(),
   listAssignableMembers: vi.fn(), listGroups: vi.fn(),
 }));
@@ -60,7 +62,8 @@ vi.mock('../../services/processService', async () => {
 vi.mock('../../hooks/useOrgContext', () => ({
   useOrgWriteTarget: () => ({ resolveWriteOrg, orgTargetModal: null }),
 }));
-vi.mock('../../store/useStore', () => ({ useStore: (sel: (s: { projects: unknown[] }) => unknown) => sel({ projects: [] }) }));
+const sessao = vi.hoisted(() => ({ email: 'desenvolvedor@alpaconstrutora.com.br' }));
+vi.mock('../../store/useStore', () => ({ useStore: (sel: (s: unknown) => unknown) => sel({ projects: [], session: { user: { email: sessao.email } } }) }));
 vi.mock('../../services/supplierService', () => ({ supplierService: { listSuppliers: vi.fn(async () => []) } }));
 
 import { P2PFlowBoard } from '../../components/P2PFlowBoard';
@@ -84,6 +87,10 @@ beforeEach(() => {
   p2p.getSnapshot.mockResolvedValue({ generatedAt: '2026-10-16T12:00:00Z', stages: STAGES, edges: edges(false), groups: [...real.P2P_GROUPS] });
   proc.listTemplates.mockResolvedValue([TEMPLATE]);
   proc.getTemplateSteps.mockResolvedValue(ETAPAS);
+  proc.listTemplateUses.mockResolvedValue([USO]);
+  proc.openTemplate.mockImplementation(async (template, organizationId) => ({ template, steps: ETAPAS, organizationId, uso: null, usoDasEtapas: [] }));
+  proc.saveTemplateUse.mockResolvedValue(undefined);
+  sessao.email = 'desenvolvedor@alpaconstrutora.com.br';
   proc.listAssignableMembers.mockResolvedValue(MEMBROS);
   proc.listGroups.mockResolvedValue([]);
   proc.createTemplate.mockResolvedValue({ ...TEMPLATE, id: 'novo' });
@@ -115,9 +122,10 @@ describe('P2PFlowBoard — editor de gatilhos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Criar template' }));
 
     await waitFor(() => expect(proc.createTemplate).toHaveBeenCalledTimes(1));
-    const [orgId, header, etapas] = proc.createTemplate.mock.calls[0];
+    const [orgId, header, uso, etapas] = proc.createTemplate.mock.calls[0];
     expect(orgId).toBe('org');
-    expect(header).toMatchObject({ trigger_type: 'EVENTO', trigger_event_key: 'purchase_order.approved', owner_user_id: 'u-ana', name: 'Processo: Pedido de compra aprovado' });
+    expect(header).toMatchObject({ trigger_type: 'EVENTO', trigger_event_key: 'purchase_order.approved', name: 'Processo: Pedido de compra aprovado' });
+    expect(uso).toMatchObject({ ativo: true, owner_user_id: 'u-ana' });
     expect(etapas).toHaveLength(1);
     expect(etapas[0].name).toBe('Conferir pedido');
     await waitFor(() => expect(p2p.getSnapshot).toHaveBeenCalledTimes(2));
@@ -141,10 +149,32 @@ describe('P2PFlowBoard — editor de gatilhos', () => {
     fireEvent.click(screen.getAllByTitle(`Editar "${TEMPLATE.name}"`)[0]);
     await waitFor(() => expect(screen.getByText(/Editar modelo · v1/)).toBeTruthy());
     expect(resolveWriteOrg).not.toHaveBeenCalled();
-    expect(proc.getTemplateSteps).toHaveBeenCalledWith('tpl');
-    expect(proc.listTemplates).toHaveBeenCalledWith('org');
+    expect(proc.openTemplate).toHaveBeenCalledWith(TEMPLATE, 'org');
     // o formulário é preenchido num efeito ao abrir — espera o efeito, não só o título (que vem da prop)
     await waitFor(() => expect((screen.getByPlaceholderText('Nome da etapa') as HTMLInputElement).value).toBe('Conferência Fiscal'));
+  });
+
+  /** Escolhe, pelo "Novo gatilho", a transição Recebimento → Fiscal, cujo evento é o do modelo do cadastro. */
+  const escolherRecebimento = async () => {
+    montar();
+    const c = await canvas();
+    fireEvent.click(screen.getAllByRole('button', { name: /Novo gatilho/ })[0]);
+    fireEvent.click(within(c.querySelector('[data-edge-label="recebimento->fiscal"]') as HTMLElement).getByRole('button', { name: 'Escolher esta transição' }));
+  };
+
+  it('já existe modelo para o evento e a organização não usa: abre ele, marcado para usar, em vez de criar repetido', async () => {
+    proc.listTemplateUses.mockResolvedValue([]);
+    await escolherRecebimento();
+    expect(await screen.findByText(/Editar modelo · v1/)).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: 'Usar este modelo nesta organização' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByText('Novo template de processo')).toBeNull();
+  });
+
+  it('sem acesso total e sem modelo para ligar: diz o motivo e não abre formulário', async () => {
+    sessao.email = 'gestor@x';
+    await escolherRecebimento();
+    expect(await screen.findByText(/só o acesso total cria, edita ou apaga/)).toBeTruthy();
+    expect(screen.queryByText('Novo template de processo')).toBeNull();
   });
 
   it('a seção Condições lista as etapas condicionadas dos modelos ativos ao abrir', async () => {

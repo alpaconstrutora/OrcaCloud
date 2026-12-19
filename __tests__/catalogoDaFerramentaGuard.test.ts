@@ -37,4 +37,12 @@ describe('catálogo da ferramenta: um cadastro só', () => {
     const codigo = readFileSync(arquivo, 'utf8');
     expect(codigo).not.toMatch(/organization_?id|useOrgWriteTarget|forEachTargetOrg|useOrgContext/i);
   });
+
+  // Modelo de processo: o cadastro é um só, mas o USO (dono, responsáveis, valor mínimo) é de cada organização, e os dois
+  // moram nos mesmos arquivos. A trava olha as consultas: nenhuma a `process_templates` ou às etapas escolhe organização.
+  it.each(['services/processService.ts', 'services/processMotor.ts', 'services/processFlowShared.ts'])('%s: o modelo de processo não tem organização', (arquivo) => {
+    const consultas = readFileSync(arquivo, 'utf8').match(/\.from\('process_template(?:s|_steps)'\)[\s\S]*?;/g) ?? [];
+    expect(consultas.length).toBeGreaterThan(0);
+    for (const c of consultas) expect(c).not.toMatch(/organization_?id/i);
+  });
 });

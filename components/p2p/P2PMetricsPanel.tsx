@@ -213,7 +213,7 @@ export function P2PMetricsPanel({
                         const variasOrgs = new Set(aresta.templates!.map(x => x.organizationId)).size > 1;
                         const org = variasOrgs ? nomeDaOrg?.(t.organizationId) : undefined;
                         return (
-                          <li key={t.id} className="px-3 py-1.5 flex items-center gap-2">
+                          <li key={`${t.id}-${t.organizationId}`} className="px-3 py-1.5 flex items-center gap-2">
                             <span className="min-w-0 flex-1">
                               <span className="block text-sm text-gray-700 truncate" title={t.name}>{t.name}</span>
                               {org && <span className="block text-xs text-gray-400 truncate">{org}</span>}

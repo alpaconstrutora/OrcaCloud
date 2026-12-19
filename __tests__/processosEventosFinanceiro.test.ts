@@ -253,7 +253,8 @@ describe('motor: idempotência por título e INSERT sem as colunas novas', () =>
     beforeEach(() => { zerar(); });
 
     it('instância viva do mesmo modelo para o mesmo título → não nasce outra', async () => {
-        db.process_templates = [{ id: 'tpl1', organization_id: 'org1', trigger_type: 'EVENTO', trigger_event_key: 'payable.settled', status: 'ATIVO' }];
+        db.process_templates = [{ id: 'tpl1', trigger_type: 'EVENTO', trigger_event_key: 'payable.settled', status: 'ATIVO' }];
+        db.process_template_org_settings = [{ organization_id: 'org1', process_template_id: 'tpl1', ativo: true }];
         db.process_instances = [{ id: 'i-viva', process_template_id: 'tpl1', internal_transaction_id: 't-pagar', status: 'EM_ANDAMENTO' }];
         const start = vi.spyOn(processService, 'startInstance').mockResolvedValue({} as never);
         await processService.triggerEvent('org1', 'payable.settled', { title: 'x', internalTransactionId: 't-pagar' });
@@ -264,7 +265,7 @@ describe('motor: idempotência por título e INSERT sem as colunas novas', () =>
     });
 
     it('startInstance só manda internal_transaction_id/boleto_id quando há valor', async () => {
-        db.process_templates = [{ id: 'tpl1', organization_id: 'org1', version: 1, criticality: 'MEDIA' }];
+        db.process_templates = [{ id: 'tpl1', version: 1, criticality: 'MEDIA' }];
         db.process_template_steps = [{ id: 'ts1', process_template_id: 'tpl1', name: 'Etapa', order_index: 0, step_type: 'TAREFA' }];
         await processService.startInstance({ organizationId: 'org1', templateId: 'tpl1', title: 'P2P', purchaseOrderId: 'po1' }).catch(() => {});
         await processService.startInstance({ organizationId: 'org1', templateId: 'tpl1', title: 'Fin', internalTransactionId: 't1', boletoId: 'b1' }).catch(() => {});

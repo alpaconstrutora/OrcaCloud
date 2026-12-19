@@ -44,7 +44,7 @@ import { p2pFlowService } from '../services/p2pFlowService';
 const ONTEM = new Date(Date.now() - 86_400_000).toISOString();
 const AMANHA = new Date(Date.now() + 86_400_000).toISOString();
 
-const templateRecebido = { id: 't1', name: 'Aprovação de pagamento de fornecedor', trigger_event_key: 'purchase_order.received', organization_id: 'org1' };
+const templateRecebido = { id: 't1', name: 'Aprovação de pagamento de fornecedor', trigger_event_key: 'purchase_order.received' };
 const instancia = (id: string, stepId: string) => ({
     id, title: `Pedido ${id} — Recebido`, status: 'AGUARDANDO_APROVACAO', started_at: ONTEM, due_at: null,
     current_step_id: stepId, process_templates: templateRecebido,
@@ -59,6 +59,7 @@ describe('p2pFlowService — costura orquestrada pelo motor de Processos', () =>
 
     it('template ativo → a transição Recebimento → Nota Fiscal é orquestrada (aresta e nó), Estoque segue auto, e o Recebimento resume as instâncias', async () => {
         dados.process_templates = [templateRecebido];
+        dados.process_template_org_settings = [{ organization_id: 'org1', process_template_id: 't1' }];
         dados.process_instances = [instancia('i1', 's1'), instancia('i2', 's2')];
         dados.process_instance_steps = [
             { id: 's1', name: 'Conferência Fiscal', due_at: ONTEM },   // atrasada
@@ -106,6 +107,7 @@ describe('p2pFlowService — costura orquestrada pelo motor de Processos', () =>
 
     it('getStageProcesses lista as instâncias do nó com etapa atual e atraso; nó sem evento devolve []', async () => {
         dados.process_templates = [templateRecebido];
+        dados.process_template_org_settings = [{ organization_id: 'org1', process_template_id: 't1' }];
         dados.process_instances = [instancia('i1', 's1')];
         dados.process_instance_steps = [{ id: 's1', name: 'Conferência Fiscal', due_at: ONTEM }];
 

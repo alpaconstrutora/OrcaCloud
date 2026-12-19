@@ -14,7 +14,9 @@ import { usePersistedState } from '../ui/TableUtils';
 import { useStore } from '../../store/useStore';
 import { useOrgWriteTarget } from '../../hooks/useOrgContext';
 import { useToast } from '../../hooks/useToast';
-import TemplateEditorModal, { type ModeloEmEdicao } from '../processos/TemplateEditorModal';
+import TemplateEditorModal from '../processos/TemplateEditorModal';
+import type { ModeloEmEdicao } from '../../types/process';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import { SEAM_CFG } from '../p2p/p2pSeam';
 import { P2PCanvas, type P2PSelecao } from '../p2p/P2PCanvas';
 import { P2PLibrary } from '../p2p/P2PLibrary';
@@ -335,6 +337,7 @@ export const ProcessFlowBoard: React.FC<Props> = ({ config, activeOrganizationId
   const organizacoes = useStore(s => s.organizations);
   const nomeDaOrg = useCallback((id: string) => organizacoes?.find(o => o.id === id)?.name, [organizacoes]);
   const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
+  const semEditar = useMotivoSemEditarCatalogo();
   const { showToast, localToast } = useToast();
 
   const load = useCallback(async () => {
@@ -371,9 +374,10 @@ export const ProcessFlowBoard: React.FC<Props> = ({ config, activeOrganizationId
 
   // ── editor de gatilho ──
   /**
-   * Modelo é por organização: com o topo numa org não pergunta nada; em
-   * "Todas", `resolveWriteOrg('single')` pergunta qual (REGRA #5). Mesmo
-   * caminho de `ProcessosModule.handleNewTemplate`.
+   * O modelo é de todas as organizações; o uso é de uma: com o topo numa org
+   * não pergunta nada; em "Todas", `resolveWriteOrg('single')` pergunta qual
+   * (REGRA #5). Se já existe modelo para o evento e a organização não o usa, é
+   * ele que abre, já marcado para usar, em vez de nascer um repetido.
    */
   const novoGatilhoNaAresta = useCallback(async (edge: FlowEdge) => {
     setModoEscolher(false);
@@ -382,23 +386,33 @@ export const ProcessFlowBoard: React.FC<Props> = ({ config, activeOrganizationId
     const target = await resolveWriteOrg('single');
     if (!target || target.kind !== 'org') return;
     setSelecao({ tipo: 'aresta', id: edge.id });
+    try {
+      const [templates, usos] = await Promise.all([processService.listTemplates(), processService.listTemplateUses(target.orgId)]);
+      const emUso = new Set(usos.filter(u => u.ativo).map(u => u.process_template_id));
+      const pronto = templates.find(t => t.trigger_type === 'EVENTO' && t.trigger_event_key === key && t.status === 'ATIVO' && !emUso.has(t.id));
+      if (pronto) {
+        const editando = await processService.openTemplate(pronto, target.orgId);
+        setEditor({ orgId: target.orgId, editando: { ...editando, uso: { ...editando.uso, ativo: true } } });
+        return;
+      }
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Não foi possível carregar os modelos.', 'error');
+      return;
+    }
+    if (semEditar) { showToast(`Novo modelo de processo. ${semEditar}`, 'error'); return; }
     setEditor({
       orgId: target.orgId,
       inicial: { trigger_type: 'EVENTO', trigger_event_key: key, name: `Processo: ${PROCESS_EVENT_LABEL[key]}` },
     });
-  }, [resolveWriteOrg]);
+  }, [resolveWriteOrg, semEditar, showToast]);
 
-  /** A org do modelo é a dele — não se pergunta (o modelo já existe lá). */
+  /** A org é a do uso que está no desenho — não se pergunta. */
   const editarTemplate = useCallback(async (tpl: FlowTemplateAtivo, edge: FlowEdge) => {
     setSelecao({ tipo: 'aresta', id: edge.id });
     try {
-      const [templates, steps] = await Promise.all([
-        processService.listTemplates(tpl.organizationId),
-        processService.getTemplateSteps(tpl.id),
-      ]);
-      const template = templates.find(t => t.id === tpl.id);
+      const template = (await processService.listTemplates()).find(t => t.id === tpl.id);
       if (!template) { showToast('Modelo não encontrado — atualize o quadro.', 'error'); return; }
-      setEditor({ orgId: tpl.organizationId, editando: { template, steps } });
+      setEditor({ orgId: tpl.organizationId, editando: await processService.openTemplate(template, tpl.organizationId) });
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Não foi possível abrir o modelo.', 'error');
     }

@@ -104,10 +104,11 @@ describe('startInstance copia o escalonamento do template', () => {
     it('etapa da instância nasce com escalation_user_id/after_hours do template', async () => {
         db.process_templates = [{ id: 'tpl', organization_id: 'org', version: 1, criticality: 'MEDIA', department_id: null }];
         db.process_template_steps = [
-            { id: 'a', process_template_id: 'tpl', name: 'a', step_type: 'manual', order_index: 0, sla_hours: 24, escalation_user_id: 'diretor', escalation_after_hours: 12, condition: null },
+            { id: 'a', process_template_id: 'tpl', name: 'a', step_type: 'manual', order_index: 0, sla_hours: 24, condition: null },
             { id: 'b', process_template_id: 'tpl', name: 'b', step_type: 'manual', order_index: 1, condition: null },
         ];
         db.process_instances = [];
+        db.process_template_step_org_settings = [{ organization_id: 'org', template_step_id: 'a', escalation_user_id: 'diretor', escalation_after_hours: 12 }];
         await processService.startInstance({ organizationId: 'org', templateId: 'tpl', title: 'T' });
         const [a, b] = db.process_instance_steps;
         expect(a).toMatchObject({ escalation_user_id: 'diretor', escalation_after_hours: 12 });

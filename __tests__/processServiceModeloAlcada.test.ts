@@ -48,6 +48,15 @@ function query(tabela: string) {
         in: (c: string, vs: unknown[]) => { filtros.push(r => vs.includes(r[c])); return q; },
         update: (p: Linha) => { pendingUpdate = p; return q; },
         delete: () => { pendingDelete = true; return q; },
+        // A chave do conflito é sempre a das tabelas de uso: organização + modelo, ou organização + etapa.
+        upsert: (p: Linha | Linha[], o: { onConflict: string }) => {
+            const chave = o.onConflict.split(',');
+            for (const nova of Array.isArray(p) ? p : [p]) {
+                const velha = (db[tabela] ??= []).find(r => chave.every(c => r[c] === nova[c]));
+                if (velha) Object.assign(velha, nova); else db[tabela].push({ ...nova });
+            }
+            return { then: (res: (v: unknown) => void) => res({ data: null, error: null }) };
+        },
         insert: (p: Linha | Linha[]) => {
             const arr = (Array.isArray(p) ? p : [p]).map(r => ({ id: `${tabela}-${++seq}`, ...r }));
             pendingInsert = arr;
@@ -79,11 +88,10 @@ import { processService, problemaDoModelo } from '../services/processService';
 import { rpcAlcadaFake } from './fixtures/alcadaRpcFake';
 
 const ORG = 'org-do-processo';
-const TEMPLATE = { id: 'tpl', organization_id: ORG, version: 3, criticality: 'MEDIA', department_id: null, trigger_type: 'MANUAL', owner_user_id: null };
+const TEMPLATE = { id: 'tpl', version: 3, criticality: 'MEDIA', trigger_type: 'MANUAL' };
 const etapaModelo = (id: string, order_index: number, extra: Linha = {}) => ({
     id, process_template_id: 'tpl', name: id, step_type: 'manual', order_index, requires_document: false,
-    default_responsible_type: null, default_responsible_id: null, sla_hours: null, condition: null,
-    escalation_user_id: null, escalation_after_hours: null, ...extra,
+    sla_hours: null, condition: null, ...extra,
 });
 const pedido = (total: number) => ({ id: 'po1', items: [{ code: 'a', description: 'x', unit: 'un', quantity: 1, unitPrice: total, total }] });
 const etapasDaInstancia = () => (db.process_instance_steps ?? []).slice().sort((a, b) => (a.order_index as number) - (b.order_index as number));
@@ -109,10 +117,10 @@ describe('editar modelo', () => {
         db.process_template_steps = [etapaModelo('a', 0), etapaModelo('b', 1), etapaModelo('c', 2)];
 
         await processService.updateTemplate('tpl',
-            { name: 'Pagamento', category: 'Financeiro', trigger_type: 'EVENTO', trigger_event_key: 'purchase_order.received', owner_user_id: 'u-dono' },
+            { name: 'Pagamento', category: 'Financeiro', trigger_type: 'EVENTO', trigger_event_key: 'purchase_order.received' },
             [
                 { id: 'a', name: 'Conferir NF', step_type: 'document', requires_document: true, sla_hours: 10 },
-                { name: 'Nova etapa', step_type: 'manual', requires_document: false },
+                { id: 'nova', name: 'Nova etapa', step_type: 'manual', requires_document: false },
                 { id: 'c', name: 'c', step_type: 'manual', requires_document: false },
             ]);
 
@@ -120,30 +128,62 @@ describe('editar modelo', () => {
         expect(etapas.map(e => e.name)).toEqual(['Conferir NF', 'Nova etapa', 'c']);
         expect(etapas.map(e => e.order_index)).toEqual([0, 1, 2]);
         expect(etapas[0]).toMatchObject({ id: 'a', step_type: 'document', sla_hours: 10 });
-        expect(etapas[1].process_template_id).toBe('tpl');
+        expect(etapas[1]).toMatchObject({ id: 'nova', process_template_id: 'tpl' });
         expect(db.process_template_steps.some(e => e.id === 'b')).toBe(false);
         expect(db.process_templates[0]).toMatchObject({
-            version: 4, owner_user_id: 'u-dono', trigger_type: 'EVENTO', trigger_event_key: 'purchase_order.received', name: 'Pagamento',
+            version: 4, trigger_type: 'EVENTO', trigger_event_key: 'purchase_order.received', name: 'Pagamento',
         });
     });
 
-    it('modelo automático sem dono é recusado e nada é gravado', async () => {
+    it('modelo automático sem evento é recusado e nada é gravado', async () => {
         db.process_template_steps = [etapaModelo('a', 0)];
         await expect(processService.updateTemplate('tpl',
-            { name: 'X', trigger_type: 'EVENTO', trigger_event_key: 'nfe.linked', owner_user_id: null },
+            { name: 'X', trigger_type: 'EVENTO', trigger_event_key: null },
             [{ id: 'a', name: 'mudou', step_type: 'manual', requires_document: false }],
-        )).rejects.toThrow(/dono/);
+        )).rejects.toThrow(/evento/);
         expect(db.process_template_steps[0].name).toBe('a');
         expect(db.process_templates[0].version).toBe(3);
     });
 
-    it('problemaDoModelo: automático exige evento e dono; manual não exige dono', () => {
-        const etapa = [{ name: 'e', step_type: 'manual' as const, requires_document: false }];
-        expect(problemaDoModelo({ name: 'X', trigger_type: 'EVENTO', owner_user_id: 'u' }, etapa)).toMatch(/evento/);
-        expect(problemaDoModelo({ name: 'X', trigger_type: 'EVENTO', trigger_event_key: 'nfe.linked' }, etapa)).toMatch(/dono/);
-        expect(problemaDoModelo({ name: 'X', trigger_type: 'MANUAL' }, etapa)).toBeNull();
-        expect(problemaDoModelo({ name: ' ', trigger_type: 'MANUAL' }, etapa)).toMatch(/nome/);
-        expect(problemaDoModelo({ name: 'X', trigger_type: 'MANUAL' }, [])).toMatch(/etapa/);
+    it('problemaDoModelo: automático em uso exige evento e dono; sem uso ou manual não exige dono', () => {
+        const usa = { ativo: true };
+        const etapa = [{ id: 'e', name: 'e', step_type: 'manual' as const, requires_document: false }];
+        expect(problemaDoModelo({ name: 'X', trigger_type: 'EVENTO' }, { ativo: true, owner_user_id: 'u' }, etapa)).toMatch(/evento/);
+        expect(problemaDoModelo({ name: 'X', trigger_type: 'EVENTO', trigger_event_key: 'nfe.linked' }, usa, etapa)).toMatch(/dono/);
+        expect(problemaDoModelo({ name: 'X', trigger_type: 'EVENTO', trigger_event_key: 'nfe.linked' }, { ativo: false }, etapa)).toBeNull();
+        expect(problemaDoModelo({ name: 'X', trigger_type: 'MANUAL' }, usa, etapa)).toBeNull();
+        expect(problemaDoModelo({ name: ' ', trigger_type: 'MANUAL' }, usa, etapa)).toMatch(/nome/);
+        expect(problemaDoModelo({ name: 'X', trigger_type: 'MANUAL' }, usa, [])).toMatch(/etapa/);
+    });
+
+    it('o uso é por organização: gravar numa não mexe na outra, e tirar o responsável apaga a linha', async () => {
+        db.process_template_steps = [etapaModelo('a', 0), etapaModelo('b', 1)];
+        db.process_template_org_settings = [{ organization_id: 'outra', process_template_id: 'tpl', ativo: true, owner_user_id: 'u-outra' }];
+        db.process_template_step_org_settings = [{ organization_id: 'outra', template_step_id: 'a', default_responsible_type: 'USER', default_responsible_id: 'u-outra' }];
+        const passo = (id: string, extra = {}) => ({ id, name: id, step_type: 'manual' as const, requires_document: false, ...extra });
+
+        await processService.saveTemplateUse(ORG, 'tpl', { ativo: true, owner_user_id: 'u-dono', trigger_min_amount: 500 },
+            [passo('a', { default_responsible_type: 'USER', default_responsible_id: 'u-ana' }), passo('b')]);
+        const aberto = await processService.openTemplate({ ...TEMPLATE, id: 'tpl' } as never, ORG);
+        expect(aberto.uso).toMatchObject({ ativo: true, owner_user_id: 'u-dono', trigger_min_amount: 500 });
+        expect(aberto.usoDasEtapas.map(u => [u.template_step_id, u.default_responsible_id])).toEqual([['a', 'u-ana']]);
+
+        await processService.saveTemplateUse(ORG, 'tpl', { ativo: false }, [passo('a'), passo('b')]);
+        expect(db.process_template_step_org_settings).toEqual([expect.objectContaining({ organization_id: 'outra', default_responsible_id: 'u-outra' })]);
+        expect(db.process_template_org_settings).toEqual([
+            expect.objectContaining({ organization_id: 'outra', ativo: true, owner_user_id: 'u-outra' }),
+            expect.objectContaining({ organization_id: ORG, ativo: false, owner_user_id: null }),
+        ]);
+        expect(db.process_templates[0].version).toBe(3); // mexer no uso não sobe a versão do modelo
+    });
+
+    it('criar: o modelo nasce sem organização e em uso só na que o criou', async () => {
+        const criado = await processService.createTemplate(ORG, { name: 'Novo', trigger_type: 'MANUAL' }, { ativo: true },
+            [{ id: 'n1', name: 'Passo', step_type: 'manual', requires_document: false }]);
+        expect(db.process_templates.find(t => t.id === criado.id)).not.toHaveProperty('organization_id');
+        expect(db.process_template_org_settings).toEqual([expect.objectContaining({ organization_id: ORG, process_template_id: criado.id, ativo: true })]);
+        expect((await processService.listTemplatesInUse(ORG)).map(t => t.name)).toEqual(['Novo']);
+        expect(await processService.listTemplatesInUse('outra')).toEqual([]);
     });
 
     it('editar o modelo não muda o prazo de processo em curso (SLA é cópia)', async () => {

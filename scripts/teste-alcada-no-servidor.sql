@@ -329,9 +329,9 @@ BEGIN
     PERFORM pg_temp.da(v, 'ok:APROVADO', 'recriado com o MESMO favorecido e valor: continua aprovado (sync)');
 
     -- ── 9. processo e contrato não levam aprovação para outra organização ───
-    SELECT pt.id INTO tpl FROM public.process_templates pt WHERE pt.organization_id = org_a ORDER BY pt.id LIMIT 1;
+    SELECT pt.id INTO tpl FROM public.process_templates pt ORDER BY pt.id LIMIT 1;
     IF tpl IS NULL THEN
-        INSERT INTO public.process_templates (organization_id, name) VALUES (org_a, 'TESTE ALCADA modelo') RETURNING id INTO tpl;
+        INSERT INTO public.process_templates (name) VALUES ('TESTE ALCADA modelo') RETURNING id INTO tpl;
     END IF;
     INSERT INTO public.process_instances (organization_id, process_template_id, template_version, title)
     VALUES (org_a, tpl, 1, 'TESTE ALCADA processo') RETURNING id INTO inst;

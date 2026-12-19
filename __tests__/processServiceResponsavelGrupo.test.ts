@@ -75,10 +75,14 @@ beforeEach(() => {
 
 describe('startInstance copia o responsável do template', () => {
     it('pessoa vira responsible_user_id; grupo fica em responsible_type/ref sem pessoa', async () => {
-        db.process_templates = [{ id: 'tpl', organization_id: 'org', version: 1, criticality: 'MEDIA', department_id: null }];
+        db.process_templates = [{ id: 'tpl', version: 1, criticality: 'MEDIA' }];
         db.process_template_steps = [
-            { id: 'a', process_template_id: 'tpl', name: 'Financeiro confere', step_type: 'manual', order_index: 0, default_responsible_type: 'DEPARTMENT', default_responsible_id: 'dep-fin', condition: null },
-            { id: 'b', process_template_id: 'tpl', name: 'Diretor aprova', step_type: 'manual', order_index: 1, default_responsible_type: 'USER', default_responsible_id: 'u-dir', condition: null },
+            { id: 'a', process_template_id: 'tpl', name: 'Financeiro confere', step_type: 'manual', order_index: 0, condition: null },
+            { id: 'b', process_template_id: 'tpl', name: 'Diretor aprova', step_type: 'manual', order_index: 1, condition: null },
+        ];
+        db.process_template_step_org_settings = [
+            { organization_id: 'org', template_step_id: 'a', default_responsible_type: 'DEPARTMENT', default_responsible_id: 'dep-fin' },
+            { organization_id: 'org', template_step_id: 'b', default_responsible_type: 'USER', default_responsible_id: 'u-dir' },
         ];
         db.process_instances = [];
         db.process_instance_steps = [];

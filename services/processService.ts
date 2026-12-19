@@ -8,7 +8,8 @@ import type {
     ProcessInstanceWithSteps, ProcessComment, ProcessInstanceStatus, PendingStepItem,
     ProcessPriority, ProcessCriticality, ProcessEventKey, ProcessStepBottleneck,
     ProcessConditionContext, ProcessAssignableMember, ProcessGroup,
-    ProcessTemplateHeader, ProcessTemplateStepDraft,
+    ProcessTemplateHeader, ProcessTemplateStepDraft, ProcessTemplateUse, ProcessTemplateUseDraft,
+    ProcessTemplateStepUse, ModeloEmEdicao,
 } from '../types/process';
 
 // ============================================================
@@ -35,17 +36,18 @@ import type {
  * O que impede gravar um modelo. Modelo AUTOMÁTICO (EVENTO) precisa de evento e
  * de dono: é o dono que recebe o aviso quando uma etapa vence sem responsável
  * nem escalado. Medido em 04/10/2026: os 24 modelos automáticos não tinham dono,
- * e o primeiro processo real venceu sem ninguém saber.
+ * e o primeiro processo real venceu sem ninguém saber. O dono é de cada
+ * organização: só é cobrado de quem usa o modelo.
  */
-export function problemaDoModelo(h: ProcessTemplateHeader, etapas: ProcessTemplateStepDraft[]): string | null {
+export function problemaDoModelo(h: ProcessTemplateHeader, uso: ProcessTemplateUseDraft, etapas: ProcessTemplateStepDraft[]): string | null {
     if (!h.name.trim()) return 'Informe o nome do modelo.';
     if (etapas.length === 0) return 'O modelo precisa de pelo menos uma etapa.';
     const semNome = etapas.findIndex(e => !e.name.trim());
     if (semNome >= 0) return `Etapa ${semNome + 1}: informe o nome.`;
     if (h.trigger_type === 'EVENTO') {
         if (!h.trigger_event_key) return 'Modelo automático: escolha o evento que dispara o processo.';
-        if (!h.owner_user_id) return 'Modelo automático: escolha o dono. Ele recebe o aviso quando uma etapa vence sem responsável.';
-        if (h.trigger_min_amount != null && (!Number.isFinite(h.trigger_min_amount) || h.trigger_min_amount <= 0)) {
+        if (uso.ativo && !uso.owner_user_id) return 'Modelo automático: escolha o dono. Ele recebe o aviso quando uma etapa vence sem responsável.';
+        if (uso.trigger_min_amount != null && (!Number.isFinite(uso.trigger_min_amount) || uso.trigger_min_amount <= 0)) {
             return 'Valor mínimo: informe um valor maior que zero, ou deixe vazio para todo evento abrir processo.';
         }
     }
@@ -62,11 +64,19 @@ const linhaDaEtapa = (e: ProcessTemplateStepDraft, order_index: number) => ({
     can_skip: false,
     condition: e.condition ?? null,
     sla_hours: e.sla_hours ?? null,
-    default_responsible_type: e.default_responsible_type ?? null,
-    default_responsible_id: e.default_responsible_id ?? null,
-    escalation_user_id: e.escalation_user_id ?? null,
-    escalation_after_hours: e.escalation_user_id ? (e.escalation_after_hours ?? 0) : null,
 });
+
+/** Cabeçalho do modelo como vai para o banco. */
+const linhaDoModelo = (h: ProcessTemplateHeader) => ({
+    name: h.name.trim(),
+    category: h.category?.trim() || null,
+    trigger_type: h.trigger_type,
+    trigger_event_key: h.trigger_type === 'EVENTO' ? (h.trigger_event_key ?? null) : null,
+});
+
+/** O nome do modelo é único no cadastro: diz isso em vez do erro do banco. */
+const erroDoModelo = (acao: string, e: { code?: string; message: string }) =>
+    new Error(e.code === '23505' ? 'Já existe um modelo com este nome.' : `${acao}: ${e.message}`);
 
 
 
@@ -94,19 +104,52 @@ export const processService = {
 
     // ── Templates ────────────────────────────────────────────
 
-    async listTemplates(organizationId: string | null): Promise<ProcessTemplate[]> {
-        let q = supabase
+    /** O cadastro de modelos: um só, para todas as organizações. */
+    async listTemplates(): Promise<ProcessTemplate[]> {
+        const { data, error } = await supabase
             .from('process_templates')
             .select('*')
             .neq('status', 'ARQUIVADO')
             .order('name');
-        if (organizationId) q = q.eq('organization_id', organizationId);
-        const { data, error } = await q;
         if (error) {
             console.error('[processService] listTemplates:', error);
             throw new Error(`Erro ao carregar templates: ${error.message}`);
         }
         return (data ?? []) as ProcessTemplate[];
+    },
+
+    /** Quem usa quais modelos: uma organização, ou todas as do usuário (null). */
+    async listTemplateUses(organizationId: string | null): Promise<ProcessTemplateUse[]> {
+        let q = supabase
+            .from('process_template_org_settings')
+            .select('organization_id, process_template_id, ativo, owner_user_id, trigger_min_amount');
+        if (organizationId) q = q.eq('organization_id', organizationId);
+        const { data, error } = await q;
+        if (error) throw new Error(`Erro ao carregar o uso dos modelos: ${error.message}`);
+        return (data ?? []) as ProcessTemplateUse[];
+    },
+
+    /** Modelos que a organização usa: os que ela pode iniciar à mão. */
+    async listTemplatesInUse(organizationId: string): Promise<ProcessTemplate[]> {
+        const [templates, usos] = await Promise.all([this.listTemplates(), this.listTemplateUses(organizationId)]);
+        const ativos = new Set(usos.filter(u => u.ativo).map(u => u.process_template_id));
+        return templates.filter(t => ativos.has(t.id));
+    },
+
+    /** Tudo que o editor precisa: etapas do modelo e o uso pela organização. */
+    async openTemplate(template: ProcessTemplate, organizationId: string): Promise<ModeloEmEdicao> {
+        const [steps, usos] = await Promise.all([this.getTemplateSteps(template.id), this.listTemplateUses(organizationId)]);
+        const { data, error } = await supabase
+            .from('process_template_step_org_settings')
+            .select('*')
+            .eq('organization_id', organizationId)
+            .in('template_step_id', steps.map(s => s.id));
+        if (error) throw new Error(`Erro ao carregar os responsáveis das etapas: ${error.message}`);
+        return {
+            template, steps, organizationId,
+            uso: usos.find(u => u.process_template_id === template.id) ?? null,
+            usoDasEtapas: (data ?? []) as ProcessTemplateStepUse[],
+        };
     },
 
     async getTemplateSteps(templateId: string): Promise<ProcessTemplateStep[]> {
@@ -122,46 +165,82 @@ export const processService = {
         return (data ?? []) as ProcessTemplateStep[];
     },
 
+    /** Cria o modelo (só o acesso total) e já o põe em uso, ou não, na organização escolhida. */
     async createTemplate(
         organizationId: string,
         header: ProcessTemplateHeader,
+        uso: ProcessTemplateUseDraft,
         steps: ProcessTemplateStepDraft[],
     ): Promise<ProcessTemplate> {
-        const problema = problemaDoModelo(header, steps);
+        const problema = problemaDoModelo(header, uso, steps);
         if (problema) throw new Error(problema);
         const { data: created, error } = await supabase
             .from('process_templates')
-            .insert({
-                organization_id: organizationId,
-                name: header.name.trim(),
-                category: header.category?.trim() || null,
-                owner_user_id: header.owner_user_id || null,
-                trigger_type: header.trigger_type,
-                trigger_event_key: header.trigger_type === 'EVENTO' ? header.trigger_event_key : null,
-                // Valor mínimo só faz sentido em modelo automático; manual não tem evento com valor.
-                trigger_min_amount: header.trigger_type === 'EVENTO' ? (header.trigger_min_amount ?? null) : null,
-                criticality: 'MEDIA',
-                status: 'ATIVO',
-            })
+            .insert({ ...linhaDoModelo(header), criticality: 'MEDIA', status: 'ATIVO' })
             .select()
             .single();
         if (error) {
             console.error('[processService] createTemplate:', error);
-            throw new Error(`Erro ao criar template: ${error.message}`);
+            throw erroDoModelo('Erro ao criar template', error);
         }
-
-        const rows = steps.map((s, idx) => ({ ...linhaDaEtapa(s, idx), process_template_id: created.id }));
-        const { error: stepsErr } = await supabase.from('process_template_steps').insert(rows);
-        if (stepsErr) {
-            console.error('[processService] createTemplate (steps):', stepsErr);
-            throw new Error(`Erro ao criar etapas do template: ${stepsErr.message}`);
+        try {
+            const rows = steps.map((s, idx) => ({ id: s.id, ...linhaDaEtapa(s, idx), process_template_id: created.id }));
+            const { error: stepsErr } = await supabase.from('process_template_steps').insert(rows);
+            if (stepsErr) throw new Error(`Erro ao criar etapas do template: ${stepsErr.message}`);
+            await this.saveTemplateUse(organizationId, created.id, uso, steps);
+        } catch (e) {
+            // Sem isto ficaria um modelo pela metade, e salvar de novo acusaria nome repetido.
+            console.error('[processService] createTemplate (etapas/uso):', e);
+            await supabase.from('process_templates').delete().eq('id', created.id);
+            throw e;
         }
         return created as ProcessTemplate;
     },
 
+    /** Grava o que é da organização: usa ou não, dono, valor mínimo e, por etapa, responsável e escalado. */
+    async saveTemplateUse(
+        organizationId: string,
+        templateId: string,
+        uso: ProcessTemplateUseDraft,
+        steps: ProcessTemplateStepDraft[],
+    ): Promise<void> {
+        const updated_at = new Date().toISOString();
+        const { error } = await supabase.from('process_template_org_settings').upsert({
+            organization_id: organizationId,
+            process_template_id: templateId,
+            ativo: uso.ativo,
+            owner_user_id: uso.owner_user_id || null,
+            trigger_min_amount: uso.trigger_min_amount ?? null,
+            updated_at,
+        }, { onConflict: 'organization_id,process_template_id' });
+        if (error) throw new Error(`Erro ao salvar o uso do modelo: ${error.message}`);
+
+        const comResponsavel = steps.filter(s => s.default_responsible_id || s.escalation_user_id);
+        if (comResponsavel.length > 0) {
+            const { error: upErr } = await supabase.from('process_template_step_org_settings').upsert(comResponsavel.map(s => ({
+                organization_id: organizationId,
+                template_step_id: s.id,
+                default_responsible_type: s.default_responsible_id ? (s.default_responsible_type ?? null) : null,
+                default_responsible_id: s.default_responsible_id ?? null,
+                escalation_user_id: s.escalation_user_id ?? null,
+                escalation_after_hours: s.escalation_user_id ? (s.escalation_after_hours ?? 0) : null,
+                updated_at,
+            })), { onConflict: 'organization_id,template_step_id' });
+            if (upErr) throw new Error(`Erro ao salvar os responsáveis das etapas: ${upErr.message}`);
+        }
+        const semResponsavel = steps.filter(s => !comResponsavel.includes(s)).map(s => s.id);
+        if (semResponsavel.length > 0) {
+            const { error: delErr } = await supabase.from('process_template_step_org_settings').delete()
+                .eq('organization_id', organizationId)
+                .in('template_step_id', semResponsavel);
+            if (delErr) throw new Error(`Erro ao limpar os responsáveis das etapas: ${delErr.message}`);
+        }
+    },
+
     /**
-     * Edita o modelo: cabeçalho, etapas existentes (por `id`), etapas novas e
-     * etapas removidas; sobe a versão. Processo em curso NÃO muda — a etapa da
+     * Edita o modelo (só o acesso total; vale para todas as organizações):
+     * cabeçalho, etapas existentes (por `id`), etapas novas e etapas removidas;
+     * sobe a versão. Processo em curso NÃO muda — a etapa da
      * instância é cópia (nome, tipo, condição, responsável, escalado e, desde
      * 04/10/2026, o SLA), e a FK para a etapa do modelo é ON DELETE SET NULL.
      * A versão sobe por último: ela só muda se as etapas gravaram.
@@ -171,7 +250,7 @@ export const processService = {
         header: ProcessTemplateHeader,
         steps: ProcessTemplateStepDraft[],
     ): Promise<void> {
-        const problema = problemaDoModelo(header, steps);
+        const problema = problemaDoModelo(header, { ativo: false }, steps);
         if (problema) throw new Error(problema);
 
         const { data: atual, error: fErr } = await supabase
@@ -182,7 +261,7 @@ export const processService = {
         if (fErr) throw new Error(`Erro ao carregar modelo: ${fErr.message}`);
         const existentes = await this.getTemplateSteps(templateId);
 
-        const mantidas = new Set(steps.map(s => s.id).filter((id): id is string => !!id));
+        const mantidas = new Set(steps.map(s => s.id));
         const removidas = existentes.filter(e => !mantidas.has(e.id)).map(e => e.id);
         if (removidas.length > 0) {
             const { error } = await supabase.from('process_template_steps').delete().in('id', removidas);
@@ -190,14 +269,14 @@ export const processService = {
         }
 
         const conhecidas = new Set(existentes.map(e => e.id));
-        const novas: ReturnType<typeof linhaDaEtapa>[] = [];
+        const novas: (ReturnType<typeof linhaDaEtapa> & { id: string })[] = [];
         for (const [idx, s] of steps.entries()) {
             const linha = linhaDaEtapa(s, idx);
-            if (s.id && conhecidas.has(s.id)) {
+            if (conhecidas.has(s.id)) {
                 const { error } = await supabase.from('process_template_steps').update(linha).eq('id', s.id);
                 if (error) throw new Error(`Erro ao atualizar a etapa ${idx + 1}: ${error.message}`);
             } else {
-                novas.push(linha);
+                novas.push({ id: s.id, ...linha });
             }
         }
         if (novas.length > 0) {
@@ -209,18 +288,12 @@ export const processService = {
         const { error: hErr } = await supabase
             .from('process_templates')
             .update({
-                name: header.name.trim(),
-                category: header.category?.trim() || null,
-                owner_user_id: header.owner_user_id || null,
-                trigger_type: header.trigger_type,
-                trigger_event_key: header.trigger_type === 'EVENTO' ? header.trigger_event_key : null,
-                // Valor mínimo só faz sentido em modelo automático; manual não tem evento com valor.
-                trigger_min_amount: header.trigger_type === 'EVENTO' ? (header.trigger_min_amount ?? null) : null,
+                ...linhaDoModelo(header),
                 version: Number((atual as { version: number }).version ?? 1) + 1,
                 updated_at: new Date().toISOString(),
             })
             .eq('id', templateId);
-        if (hErr) throw new Error(`Erro ao salvar modelo: ${hErr.message}`);
+        if (hErr) throw erroDoModelo('Erro ao salvar modelo', hErr);
     },
 
     async archiveTemplate(id: string): Promise<void> {

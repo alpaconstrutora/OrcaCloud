@@ -16,6 +16,20 @@ const ARQUIVOS = [
   'components/blueprint/TabelaDeModelosDeEsquadria.tsx',
   'components/blueprint/TelaModelosDeComponentes.tsx',
   'components/blueprint/useVariacoesDoCatalogo.ts',
+  'services/blueprintUsoDoAmbienteService.ts',
+  'services/blueprintKitService.ts',
+  'services/blueprintTabelaService.ts',
+  'services/blueprintViewTemplateService.ts',
+  'services/blueprintParameterDefinitionService.ts',
+  'services/blueprintRuleSetService.ts',
+  'hooks/useUsosDoAmbiente.ts',
+  'components/blueprint/GerenciarUsosDoAmbiente.tsx',
+  'components/blueprint/MenuVista.tsx',
+  'components/blueprint/PainelKitsDeInsercao.tsx',
+  'components/blueprint/PainelParametros.tsx',
+  'components/blueprint/TelaParametros.tsx',
+  'components/blueprint/TelaTabelas.tsx',
+  'components/regulatoryMap/LegislacaoDoMapa.tsx',
 ];
 
 describe('catálogo da ferramenta: um cadastro só', () => {

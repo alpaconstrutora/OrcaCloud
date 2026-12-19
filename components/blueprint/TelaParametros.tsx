@@ -1,6 +1,6 @@
 /**
- * DEFINIÇÕES DE PARÂMETRO (20/09/2026, backlog P2 — P2.5): a tela in-flow onde a
- * organização vê, edita e exclui as definições de parâmetro personalizado
+ * DEFINIÇÕES DE PARÂMETRO (20/09/2026, backlog P2 — P2.5): a tela in-flow onde o
+ * acesso total vê, edita e exclui as definições de parâmetro personalizado
  * (E1.2) e as fórmulas (E1.3) — até aqui só nasciam inline no painel da peça,
  * e "recriar com o mesmo nome" era o único jeito de mudar uma fórmula.
  *
@@ -11,6 +11,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { EyeOff, Pencil, Sigma } from 'lucide-react';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import ActionIconButton from '../ui/ActionIconButton';
 import { useConfirm } from '../ui/confirm';
@@ -24,8 +25,6 @@ interface Props {
   carregando: boolean;
   /** Quantas peças do desenho carregam cada chave (`usosPorChave`). */
   usos: ReadonlyMap<string, number>;
-  nomeDaOrg: (id: string) => string;
-  mostrarOrg: boolean;
   onEditar: (id: string, patch: Partial<Pick<DefinicaoDeParametro, 'nome' | 'familia' | 'unidade' | 'opcoes' | 'compartilhado' | 'formula'>>) => Promise<void>;
   onExcluir: (id: string) => Promise<void>;
 }
@@ -40,7 +39,6 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'formula', label: 'Fórmula', width: 260 },
   { key: 'compartilhado', label: 'Sai nas saídas', width: 120 },
   { key: 'usos', label: 'No desenho', width: 100, align: 'right' },
-  { key: 'org', label: 'Organização', width: 170 },
 ];
 
 interface Rascunho {
@@ -62,13 +60,14 @@ export function usosPorChave(model: { walls: { parametros?: Record<string, unkno
   return m;
 }
 
-export default function TelaParametros({ definicoes, carregando, usos, nomeDaOrg, mostrarOrg, onEditar, onExcluir }: Props) {
+export default function TelaParametros({ definicoes, carregando, usos, onEditar, onExcluir }: Props) {
   const confirmar = useConfirm();
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const colunas = mostrarOrg ? COLUNAS : COLUNAS.filter((c) => c.key !== 'org');
+  const semEditar = useMotivoSemEditarCatalogo();
+  const dica = (acao: string) => (semEditar ? `${acao}. ${semEditar}` : acao);
   const erroDaFormula = useMemo(() => (rascunho?.formula.trim() ? erroDeSintaxe(rascunho.formula) : null), [rascunho?.formula]);
   const privadas = definicoes.filter((d) => !d.compartilhado).length;
 
@@ -111,7 +110,7 @@ export default function TelaParametros({ definicoes, carregando, usos, nomeDaOrg
     const n = usos.get(d.chave) ?? 0;
     const ok = await confirmar({
       title: `Excluir a definição "${d.nome}"`,
-      message: (n > 0 ? `${n} peça(s) do desenho carregam a chave "${d.chave}" e CONTINUAM com o valor — o painel passa a mostrá-lo como "sem definição". ` : '') + 'O campo some do painel de todas as peças da organização.',
+      message: (n > 0 ? `${n} peça(s) do desenho carregam a chave "${d.chave}" e CONTINUAM com o valor — o painel passa a mostrá-lo como "sem definição". ` : '') + 'O campo some do painel de todas as peças, em todas as organizações.',
       confirmLabel: 'Excluir',
       variant: 'danger',
     });
@@ -174,7 +173,7 @@ export default function TelaParametros({ definicoes, carregando, usos, nomeDaOrg
       )}
 
       <StandardTable<DefinicaoDeParametro>
-        columns={colunas}
+        columns={COLUNAS}
         storageKey="blueprint:definicoes-de-parametro"
         rows={definicoes}
         rowKey={(d) => d.id}
@@ -185,8 +184,8 @@ export default function TelaParametros({ definicoes, carregando, usos, nomeDaOrg
           width: 90,
           render: (d) => (
             <span className="flex items-center gap-1">
-              <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} title={`Editar ${d.nome}`} onClick={() => abrir(d)} />
-              <ActionIconButton kind="delete" title={`Excluir ${d.nome}`} onClick={() => void excluir(d)} />
+              <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} disabled={!!semEditar} title={dica(`Editar ${d.nome}`)} onClick={() => abrir(d)} />
+              <ActionIconButton kind="delete" disabled={!!semEditar} title={dica(`Excluir ${d.nome}`)} onClick={() => void excluir(d)} />
             </span>
           ),
         }}
@@ -208,8 +207,6 @@ export default function TelaParametros({ definicoes, carregando, usos, nomeDaOrg
               const n = usos.get(d.chave) ?? 0;
               return <span className={`text-sm ${n > 0 ? 'text-gray-800' : 'text-gray-400'}`} data-testid={`usos-${d.chave}`}>{n > 0 ? n : '—'}</span>;
             }
-            case 'org':
-              return <span className="text-xs text-gray-600">{nomeDaOrg(d.organizationId)}</span>;
             default:
               return null;
           }

@@ -4,7 +4,7 @@
  * com o estado (violada / conforme / não avaliada), agrupável por fonte e
  * filtrável por estado; clique leva ao elemento — e **Regras** — as que valem
  * nesta planta: a semente, as leis do lugar (F5: IT 08 em MG, código de Cambuí
- * em Cambuí) e os conjuntos da organização cujo "Vale para" bate. Só leitura
+ * em Cambuí) e os conjuntos cadastrados cujo "Vale para" bate. Só leitura
  * (F5b, 16/12/2026): criar e excluir regra mora em Mapa Regulatório ›
  * Legislação — o atalho leva até lá.
  *
@@ -41,8 +41,8 @@ import { usePersistedState } from '../ui/TableUtils';
 
 interface Props {
   resultados: ResultadoDeRegra[];
-  /** Os conjuntos de regras da organização; a tela mostra os que valem no lugar da planta. */
-  conjuntosDaOrganizacao: readonly { nome: string; municipio: string | null; regras: readonly Regra[] }[];
+  /** Os conjuntos de regras cadastrados; a tela mostra os que valem no lugar da planta. */
+  conjuntosCadastrados: readonly { nome: string; municipio: string | null; regras: readonly Regra[] }[];
   /** F5 (16/12/2026): o lugar da planta — as leis transcritas que valem nele entram na lista. `null` = cidade não definida. */
   lugar?: LugarDaPlanta | null;
   /** Nome do pavimento por id, para a coluna. */
@@ -104,7 +104,7 @@ function Estado({ estado, severidade }: { estado: EstadoDaRegra; severidade: Sev
   );
 }
 
-export default function TelaLegislacao({ resultados, conjuntosDaOrganizacao, lugar = null, nomeDoPavimento, onSelecionar, onEditarNoMapaRegulatorio, carregando = false, avisoDePersistencia = null, conferencia = null, onAbrirPrograma }: Props) {
+export default function TelaLegislacao({ resultados, conjuntosCadastrados, lugar = null, nomeDoPavimento, onSelecionar, onEditarNoMapaRegulatorio, carregando = false, avisoDePersistencia = null, conferencia = null, onAbrirPrograma }: Props) {
   const [aba, setAba] = usePersistedState<Aba>('blueprint:legislacao:aba', 'resultados');
   const [filtro, setFiltro] = useState<FiltroDeEstado>('TODOS');
   const [fonte, setFonte] = useState<string>('');
@@ -120,12 +120,12 @@ export default function TelaLegislacao({ resultados, conjuntosDaOrganizacao, lug
     () => [
       ...REGRAS_SEMENTE.map((r) => ({ ...r, valePara: 'Brasil' })),
       ...leis.flatMap((l) => l.regras.map((r) => ({ ...r, valePara: l.valePara ? textoDoValePara(l.valePara) : 'Brasil' }))),
-      ...conjuntosDaOrganizacao.flatMap((c) => {
+      ...conjuntosCadastrados.flatMap((c) => {
         const v = valeParaDoTexto(c.municipio);
         return v !== undefined && valeNoLugar(v, lugar) ? c.regras.map((r) => ({ ...r, valePara: v ? textoDoValePara(v) : 'Todas as plantas' })) : [];
       }),
     ],
-    [leis, conjuntosDaOrganizacao, lugar],
+    [leis, conjuntosCadastrados, lugar],
   );
   const abas: TabsBarItem[] = [
     { id: 'resultados', label: 'Resultados', badge: resultados.length },

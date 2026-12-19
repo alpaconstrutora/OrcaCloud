@@ -86,8 +86,8 @@ export function primeirasLinhasDoRotulo(
  * O comando vai só às etiquetas de ORIGEM; a propagação limpa as cópias. `ambientes` conta todas (as cópias também
  * voltam) — é o número que a confirmação mostra.
  */
-export function comandosParaExcluirUso(model: BlueprintModel, usoDoCatalogo: string): { comandos: Command[]; ambientes: number } {
-  const todas = model.labels.filter((l) => l.usoDoCatalogo === usoDoCatalogo);
+export function comandosParaExcluirUso(model: BlueprintModel, ...ids: string[]): { comandos: Command[]; ambientes: number } {
+  const todas = model.labels.filter((l) => l.usoDoCatalogo != null && ids.includes(l.usoDoCatalogo));
   if (todas.length === 0) return { comandos: [], ambientes: 0 };
   const vinculados = new Set(model.levels.filter((l) => l.tipoDeId !== undefined).map((l) => l.id));
   const copias = copiasDeInstancia(model);

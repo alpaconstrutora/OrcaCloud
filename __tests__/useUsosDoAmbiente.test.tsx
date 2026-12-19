@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * O catálogo de usos da organização DO ESTUDO na tela (06/12/2026): carrega, resolve, grava e apaga — e sem a
+ * O catálogo de usos de ambiente na tela (06/12/2026): carrega, resolve, grava e apaga — e sem a
  * tabela (ou com erro de leitura) cai nos 13 usos do app, com o erro à vista.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -43,17 +43,17 @@ beforeEach(() => {
 });
 
 describe('useUsosDoAmbiente', () => {
-  it('carrega os usos da organização do estudo e resolve os criados', async () => {
+  it('carrega os usos e resolve os criados', async () => {
     servico.listar.mockResolvedValue([HOME]);
-    const { result } = renderHook(() => useUsosDoAmbiente('org_1'));
+    const { result } = renderHook(() => useUsosDoAmbiente());
     await waitFor(() => expect(result.current.carregando).toBe(false));
-    expect(servico.listar).toHaveBeenCalledWith('org_1');
+    expect(servico.listar).toHaveBeenCalledWith();
     expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office');
   });
 
   it('leitura com erro: os 13 usos do app valem e o erro fica à vista', async () => {
     servico.listar.mockRejectedValue(new Error('relation does not exist'));
-    const { result } = renderHook(() => useUsosDoAmbiente('org_1'));
+    const { result } = renderHook(() => useUsosDoAmbiente());
     await waitFor(() => expect(result.current.carregando).toBe(false));
     expect(result.current.catalogo.opcoes).toHaveLength(13);
     expect(result.current.erro).toMatch(/relation does not exist/);
@@ -63,7 +63,7 @@ describe('useUsosDoAmbiente', () => {
 
   it('enquanto carrega, também não acusa "uso excluído"', () => {
     servico.listar.mockReturnValue(new Promise(() => undefined));
-    const { result } = renderHook(() => useUsosDoAmbiente('org_1'));
+    const { result } = renderHook(() => useUsosDoAmbiente());
     expect(result.current.carregando).toBe(true);
     expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').excluido).toBe(false);
   });
@@ -72,12 +72,12 @@ describe('useUsosDoAmbiente', () => {
     servico.listar.mockResolvedValue([]);
     servico.salvar.mockResolvedValue(HOME);
     servico.excluir.mockResolvedValue(undefined);
-    const { result } = renderHook(() => useUsosDoAmbiente('org_1'));
+    const { result } = renderHook(() => useUsosDoAmbiente());
     await waitFor(() => expect(result.current.carregando).toBe(false));
     await act(async () => {
       await result.current.salvar({ base: 'ESCRITORIO', rotulo: 'Home office', cor: '#fde68a', padrao: false, oculto: false });
     });
-    expect(servico.salvar).toHaveBeenCalledWith('org_1', expect.objectContaining({ rotulo: 'Home office' }));
+    expect(servico.salvar).toHaveBeenCalledWith(expect.objectContaining({ rotulo: 'Home office' }));
     expect(result.current.catalogo.opcoes.map((o) => o.rotulo)).toContain('Home office');
     await act(async () => {
       await result.current.excluir('u1');
@@ -95,7 +95,7 @@ describe('useUsosDoAmbiente · desfazer a exclusão', () => {
   const montar = async () => {
     servico.listar.mockResolvedValue([HOME]);
     servico.excluir.mockResolvedValue(undefined);
-    const r = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente('org_1', ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
+    const r = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente(ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
     await waitFor(() => expect(r.result.current.carregando).toBe(false));
     // Excluir: o lote tira o uso dos ambientes (o desenho deixa de apontar para ele), depois a linha sai do banco.
     r.rerender({ ids: new Set(), acao: acao('EDITAR') });
@@ -110,7 +110,7 @@ describe('useUsosDoAmbiente · desfazer a exclusão', () => {
     const { result, rerender } = await montar();
     expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').excluido).toBe(true);
     rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
-    await waitFor(() => expect(servico.restaurar).toHaveBeenCalledWith('org_1', HOME));
+    await waitFor(() => expect(servico.restaurar).toHaveBeenCalledWith(HOME));
     await waitFor(() => expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office'));
     expect(servico.restaurar).toHaveBeenCalledTimes(1);
   });
@@ -118,7 +118,7 @@ describe('useUsosDoAmbiente · desfazer a exclusão', () => {
   it('não recria sozinho: o desenho que ainda aponta para o uso na hora de excluir não conta como Ctrl+Z', async () => {
     servico.listar.mockResolvedValue([HOME]);
     servico.excluir.mockResolvedValue(undefined);
-    const { result, rerender } = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente('org_1', ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
+    const { result, rerender } = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente(ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
     await waitFor(() => expect(result.current.carregando).toBe(false));
     await act(async () => {
       await result.current.excluir('u1');
@@ -129,7 +129,7 @@ describe('useUsosDoAmbiente · desfazer a exclusão', () => {
   });
 
   it('recriar falhou (o nome já foi usado de novo): aviso à vista, sem tentar outra vez', async () => {
-    servico.restaurar.mockRejectedValue(new Error('Já existe um uso com o nome "Home office" nesta organização'));
+    servico.restaurar.mockRejectedValue(new Error('Já existe um uso com o nome "Home office"'));
     const { result, rerender } = await montar();
     rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
     await waitFor(() => expect(result.current.aviso).toMatch(/Home office/));
@@ -157,7 +157,7 @@ describe('useUsosDoAmbiente · Ctrl+Z antes de o banco terminar de apagar', () =
     let terminar!: () => void;
     servico.excluir.mockReturnValue(new Promise<void>((r) => (terminar = r)));
     servico.restaurar.mockResolvedValue(HOME);
-    const { result, rerender } = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente('org_1', ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
+    const { result, rerender } = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente(ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
     await waitFor(() => expect(result.current.carregando).toBe(false));
     rerender({ ids: new Set(), acao: acao('EDITAR') }); // o lote tirou o uso dos ambientes
     let excluindo!: Promise<void>;
@@ -171,7 +171,7 @@ describe('useUsosDoAmbiente · Ctrl+Z antes de o banco terminar de apagar', () =
       terminar();
       await excluindo;
     });
-    await waitFor(() => expect(servico.restaurar).toHaveBeenCalledWith('org_1', HOME));
+    await waitFor(() => expect(servico.restaurar).toHaveBeenCalledWith(HOME));
     await waitFor(() => expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office'));
   });
 });
@@ -182,7 +182,7 @@ describe('useUsosDoAmbiente · só o histórico recria ou reapaga', () => {
     servico.listar.mockResolvedValue([HOME]);
     servico.excluir.mockResolvedValue(undefined);
     servico.restaurar.mockResolvedValue(HOME);
-    const r = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente('org_1', ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
+    const r = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente(ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
     await waitFor(() => expect(r.result.current.carregando).toBe(false));
     r.rerender({ ids: new Set(), acao: acao('EDITAR') });
     await act(async () => {
@@ -239,7 +239,7 @@ describe('useUsosDoAmbiente · só o histórico recria ou reapaga', () => {
     expect(servico.restaurar).not.toHaveBeenCalled();
   });
 
-  it('depois do Ctrl+Z, reclassificar os cômodos à mão NÃO apaga o uso da organização', async () => {
+  it('depois do Ctrl+Z, reclassificar os cômodos à mão NÃO apaga o uso', async () => {
     const { result, rerender } = await montar();
     rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
     await waitFor(() => expect(servico.restaurar).toHaveBeenCalledTimes(1));
@@ -259,7 +259,7 @@ describe('useUsosDoAmbiente · Ctrl+Y antes de o Ctrl+Z terminar de recriar', ()
     servico.excluir.mockResolvedValue(undefined);
     let terminar!: () => void;
     servico.restaurar.mockReturnValue(new Promise((r) => (terminar = () => r(HOME))));
-    const r = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente('org_1', ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
+    const r = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente(ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
     await waitFor(() => expect(r.result.current.carregando).toBe(false));
     r.rerender({ ids: new Set(), acao: acao('EDITAR') });
     await act(async () => {

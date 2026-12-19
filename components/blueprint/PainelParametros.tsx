@@ -1,7 +1,7 @@
 /**
  * PARÂMETROS PERSONALIZADOS da peça selecionada (18/09/2026, E1.2).
  *
- * Um campo por DEFINIÇÃO da organização que se aplica à família (ou a todas);
+ * Um campo por DEFINIÇÃO que se aplica à família (ou a todas);
  * o valor gravado vai para `parametros` da peça pelo comando `SetParametros`
  * (um Ctrl+Z por campo). Valor cuja definição sumiu aparece como "sem
  * definição", legível e apagável — o desenho publicado é o que vale, não o
@@ -13,7 +13,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ListPlus, X } from 'lucide-react';
-import { forEachTargetOrg, useOrgContext, useOrgWriteTarget } from '../../hooks/useOrgContext';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import {
   chaveDeParametroDoNome,
   listParameterDefinitions,
@@ -58,8 +58,8 @@ interface Props {
 }
 
 export default function PainelParametros({ familia, pecaId, parametros, onSet, variaveis, definicoes: definicoesDeFora, onDefinicoesMudaram }: Props) {
-  const { orgId } = useOrgContext();
-  const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
+  const semEditar = useMotivoSemEditarCatalogo();
+  const dica = (acao: string) => (semEditar ? `${acao}. ${semEditar}` : acao);
   const [definicoesLocais, setDefinicoesLocais] = useState<DefinicaoDeParametro[]>([]);
   const definicoes = definicoesDeFora ?? definicoesLocais;
   const setDefinicoes = setDefinicoesLocais;
@@ -75,14 +75,14 @@ export default function PainelParametros({ familia, pecaId, parametros, onSet, v
       onDefinicoesMudaram?.();
       return;
     }
-    listParameterDefinitions(orgId)
+    listParameterDefinitions()
       .then((lista) => {
         if (vivo.current) setDefinicoes(lista);
       })
       .catch(() => {
         if (vivo.current) setDefinicoes([]);
       });
-  }, [orgId, definicoesDeFora, onDefinicoesMudaram]);
+  }, [definicoesDeFora, onDefinicoesMudaram]);
   useEffect(() => {
     if (!definicoesDeFora) carregar();
   }, [carregar, definicoesDeFora]);
@@ -102,13 +102,12 @@ export default function PainelParametros({ familia, pecaId, parametros, onSet, v
   const [mostrarVariaveis, setMostrarVariaveis] = useState(false);
   const erroDaFormula = nova?.formula.trim() ? erroDeSintaxe(nova.formula) : null;
   const [aviso, setAviso] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
   async function salvarDefinicao() {
     if (!nova || !nova.nome.trim() || erroDaFormula) return;
     const chave = chaveDeParametroDoNome(nova.nome);
-    const target = await resolveWriteOrg('all-allowed');
-    if (!target) return;
-    const { ok, failed } = await forEachTargetOrg(target, (org) =>
-      saveParameterDefinition(org, {
+    try {
+      await saveParameterDefinition({
         chave,
         nome: nova.nome,
         familia: nova.todas ? null : familia,
@@ -117,9 +116,13 @@ export default function PainelParametros({ familia, pecaId, parametros, onSet, v
         opcoes: nova.opcoes.split(/[;\n]/).map((o) => o.trim()).filter(Boolean),
         compartilhado: true,
         formula: nova.formula,
-      }),
-    );
-    setAviso(failed.length === 0 ? `Definição "${nova.nome.trim()}" salva (chave ${chave}).` : `Salva em ${ok}; ${failed.length} falharam.`);
+      });
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : String(e));
+      return;
+    }
+    setErro(null);
+    setAviso(`Definição "${nova.nome.trim()}" salva (chave ${chave}).`);
     setNova(null);
     carregar();
   }
@@ -131,8 +134,9 @@ export default function PainelParametros({ familia, pecaId, parametros, onSet, v
         <button
           type="button"
           onClick={() => setNova({ nome: '', tipo: 'TEXTO', unidade: '', opcoes: '', todas: false, formula: '' })}
-          title="Cria uma definição de parâmetro da organização — o campo passa a existir em toda peça desta família"
-          className="flex h-7 items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-2 text-[12px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600"
+          disabled={!!semEditar}
+          title={dica('Cria uma definição de parâmetro: o campo passa a existir em toda peça desta família')}
+          className="flex h-7 items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-2 text-[12px] font-medium text-slate-700 transition-all enabled:hover:border-blue-300 enabled:hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ListPlus className="h-3.5 w-3.5" />
           Nova definição
@@ -141,7 +145,7 @@ export default function PainelParametros({ familia, pecaId, parametros, onSet, v
 
       {daFamilia.length === 0 && semDefinicao.length === 0 && !nova && (
         <p className="mt-1.5 text-[11px] text-slate-400">
-          Nenhuma definição para {ROTULO_DA_FAMILIA_COM_PARAMETROS[familia]} nesta organização. Crie uma (fabricante, código, fck…) e ela aparece em toda peça da família.
+          Nenhuma definição para {ROTULO_DA_FAMILIA_COM_PARAMETROS[familia]}.{semEditar ? '' : ' Crie uma (fabricante, código, fck…) e ela aparece em toda peça da família.'}
         </p>
       )}
 
@@ -159,7 +163,7 @@ export default function PainelParametros({ familia, pecaId, parametros, onSet, v
 
       {semDefinicao.length > 0 && (
         <div className="mt-2 space-y-1">
-          <p className="text-[11px] text-slate-400">Sem definição nesta organização (o valor continua na peça):</p>
+          <p className="text-[11px] text-slate-400">Sem definição cadastrada (o valor continua na peça):</p>
           {semDefinicao.map(([k, v]) => (
             <div key={k} className="flex items-center gap-2 text-xs text-slate-600">
               <span className="min-w-0 flex-1 truncate">
@@ -237,8 +241,8 @@ export default function PainelParametros({ familia, pecaId, parametros, onSet, v
           </div>
         </div>
       )}
+      {erro && <p className="mt-1.5 text-[11px] text-red-700">{erro}</p>}
       {aviso && <p className="mt-1.5 text-[11px] text-emerald-700">{aviso}</p>}
-      {orgTargetModal}
     </div>
   );
 }

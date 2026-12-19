@@ -1,7 +1,7 @@
 /**
  * MENU "VISTA" (19/09/2026, roadmap E8.2) — ao lado de Exibir: COLORIR POR
  * (paleta dos ambientes), ESTILO DO 3D (sombreado / linha oculta /
- * transparente) e TEMPLATES DE VISTA (de fábrica + da organização): aplicar
+ * transparente) e TEMPLATES DE VISTA (de fábrica + cadastrados): aplicar
  * de uma vez, salvar a vista atual com nome, remover. Popover no molde de
  * `MenuExibir`: fecha em clique fora e em Esc.
  *
@@ -10,6 +10,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Palette, Save, Trash2 } from 'lucide-react';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import { usePopoverFixo } from '../../hooks/usePopoverFixo';
 import { MODOS_DE_COR, ROTULO_DO_MODO_DE_COR, type ItemDaLegenda, type ModoDeCor } from '../../utils/blueprintPaletas';
 import { FILTROS_DE_FASE, ROTULO_DO_FILTRO_DE_FASE, type FiltroDeFase } from '../../utils/blueprintFases';
@@ -36,6 +37,8 @@ interface Props {
 }
 
 export default function MenuVista({ em3d, configuracaoAtual, templates, carregando = false, indisponivel = null, legenda, onModoDeCor, onEstilo3d, onEstiloPlanta, onFase, resumoDosPisos = [], onAplicar, onSalvar, onRemover }: Props) {
+  const semEditar = useMotivoSemEditarCatalogo();
+  const dica = (acao: string) => (semEditar ? `${acao}. ${semEditar}` : acao);
   const [aberto, setAberto] = useState(false);
   const [nomeNovo, setNomeNovo] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -44,8 +47,8 @@ export default function MenuVista({ em3d, configuracaoAtual, templates, carregan
   const painelRef = useRef<HTMLDivElement>(null);
   // Pela TELA, não pelo pai: no dedo a faixa rola de lado e recortaria o painel (`usePopoverFixo`).
   const posicao = usePopoverFixo(aberto, caixaRef, painelRef);
-  // Enquanto uma gravação está em curso (o modal de organização da REGRA #5
-  // abre FORA desta caixa), o clique fora não fecha o popover — senão o erro
+  // Enquanto uma gravação está em curso (a resposta do banco
+  // ainda não chegou), o clique fora não fecha o popover — senão o erro
   // ou o "salvo" chegariam a um menu já fechado.
   const ocupadoRef = useRef(false);
   ocupadoRef.current = ocupado;
@@ -96,7 +99,7 @@ export default function MenuVista({ em3d, configuracaoAtual, templates, carregan
         onClick={() => setAberto((v) => !v)}
         aria-expanded={aberto}
         aria-haspopup="dialog"
-        title="Colorir por, estilo do 3D e templates de vista da organização"
+        title="Colorir por, estilo do 3D e templates de vista"
         data-testid="menu-vista"
         className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium pointer-coarse:min-h-8 transition-colors ${aberto ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}
       >
@@ -159,7 +162,7 @@ export default function MenuVista({ em3d, configuracaoAtual, templates, carregan
 
           <div className="my-2 h-px bg-slate-100" />
           <p className="mb-1 text-[11px] font-medium text-slate-500">Templates de vista</p>
-          {indisponivel && <p className="mb-1 text-[11px] text-amber-800">Templates da organização sem persistência: {indisponivel}</p>}
+          {indisponivel && <p className="mb-1 text-[11px] text-amber-800">Templates cadastrados sem persistência: {indisponivel}</p>}
           <ul className="max-h-44 space-y-0.5 overflow-auto" data-testid="templates-de-vista">
             {templates.map((t) => {
               const ehAtivo = ativo?.id === t.id;
@@ -173,7 +176,7 @@ export default function MenuVista({ em3d, configuracaoAtual, templates, carregan
                   </button>
                   {!ehAtivo && mudancas.length > 0 && <span className="text-[10px] text-slate-400">{mudancas.length} mudança(s)</span>}
                   {!t.deFabrica && (
-                    <button type="button" onClick={() => void onRemover(t.id)} className="rounded p-0.5 text-slate-400 hover:text-red-700" aria-label={`Remover template ${t.nome}`} title="Remover da organização">
+                    <button type="button" disabled={!!semEditar} onClick={() => void onRemover(t.id)} className="rounded p-0.5 text-slate-400 enabled:hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-40" aria-label={`Remover template ${t.nome}`} title={dica('Remover para todas as organizações')}>
                       <Trash2 className="h-3 w-3" />
                     </button>
                   )}
@@ -183,7 +186,7 @@ export default function MenuVista({ em3d, configuracaoAtual, templates, carregan
             {carregando && <li className="px-1.5 py-1 text-[11px] text-slate-400">carregando…</li>}
           </ul>
           {nomeNovo === null ? (
-            <button type="button" onClick={() => { setNomeNovo(''); setErro(null); }} className="mt-2 inline-flex h-7 w-full items-center justify-center gap-1 rounded-[6px] border border-slate-300 bg-white px-2 text-xs text-slate-700 hover:bg-slate-50" data-testid="salvar-vista-como">
+            <button type="button" disabled={!!semEditar} title={semEditar ?? undefined} onClick={() => { setNomeNovo(''); setErro(null); }} className="mt-2 inline-flex h-7 w-full items-center justify-center gap-1 rounded-[6px] border border-slate-300 bg-white px-2 text-xs text-slate-700 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50" data-testid="salvar-vista-como">
               <Save className="h-3.5 w-3.5" /> Salvar vista atual como template…
             </button>
           ) : (

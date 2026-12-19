@@ -155,7 +155,7 @@ vi.mock('../../services/blueprintParameterDefinitionService', async () => {
   };
 });
 // P2.5: editar e excluir definições, observáveis.
-const updateParameterDefinition = vi.fn(async (id: string, patch: Record<string, unknown>) => ({ id, organizationId: 'org_1', chave: 'custo_interno', nome: 'Custo interno', familia: null, tipo: 'NUMERO', unidade: 'R$', opcoes: [], compartilhado: true, formula: '', active: true, ...patch }));
+const updateParameterDefinition = vi.fn(async (id: string, patch: Record<string, unknown>) => ({ id, chave: 'custo_interno', nome: 'Custo interno', familia: null, tipo: 'NUMERO', unidade: 'R$', opcoes: [], compartilhado: true, formula: '', active: true, ...patch }));
 const deleteParameterDefinition = vi.fn(async () => {});
 
 // Programa de necessidades (E4.1): `get` controlável; `save` observável (gravação com respiro).
@@ -221,7 +221,7 @@ vi.mock('../../services/blueprintMaterialService', async () => {
 
 // Templates de vista (E8.2): lista controlável; gravação registrada.
 const listViewTemplates = vi.fn(async () => [] as unknown[]);
-const createViewTemplate = vi.fn(async (org: string, nome: string, config: unknown) => ({ id: 'vt_novo', organizationId: org, nome, config, active: true }));
+const createViewTemplate = vi.fn(async (nome: string, config: unknown) => ({ id: 'vt_novo', nome, config, active: true }));
 const listApiTokens = vi.fn(async () => [] as unknown[]);
 const createApiToken = vi.fn();
 vi.mock('../../services/blueprintApiTokenService', () => ({
@@ -328,11 +328,11 @@ vi.mock('../../services/blueprintStudyPermissionService', () => ({
 
 // TABELAS PERSONALIZADAS (P2.16): o catálogo da organização, no dublê.
 const listTabelas = vi.fn(async () => [] as unknown[]);
-const createTabela = vi.fn(async (org: string, d: Record<string, unknown>) => ({ ...d, id: 'tab_novo', organizationId: org, active: true }));
+const createTabela = vi.fn(async (d: Record<string, unknown>) => ({ ...d, id: 'tab_novo', active: true }));
 vi.mock('../../services/blueprintTabelaService', () => ({
   blueprintTabelaService: {
     list: (...a: unknown[]) => listTabelas(...(a as [])),
-    create: (...a: unknown[]) => createTabela(...(a as [string, Record<string, unknown>])),
+    create: (...a: unknown[]) => createTabela(...(a as [Record<string, unknown>])),
     update: vi.fn(async (id: string, d: Record<string, unknown>) => ({ ...d, id, organizationId: 'org_1', active: true })),
     remove: vi.fn(async () => {}),
   },
@@ -341,7 +341,7 @@ vi.mock('../../services/blueprintTabelaService', () => ({
 vi.mock('../../services/blueprintViewTemplateService', () => ({
   blueprintViewTemplateService: {
     list: (...a: unknown[]) => listViewTemplates(...(a as [])),
-    create: (...a: unknown[]) => createViewTemplate(...(a as [string, string, unknown])),
+    create: (...a: unknown[]) => createViewTemplate(...(a as [string, unknown])),
     update: vi.fn(async () => ({})),
     remove: vi.fn(async () => {}),
   },
@@ -1223,9 +1223,9 @@ describe('BlueprintEditor · quantitativos', () => {
 
   it('parâmetros personalizados (E1.2): o pilar mostra os campos das definições da família, grava ao sair do campo (Desfazer acende) e a nova definição deriva a chave', async () => {
     listParameterDefinitions.mockResolvedValue([
-      { id: 'pd_1', organizationId: 'org_1', chave: 'fck_mpa', nome: 'fck', familia: 'structural', tipo: 'NUMERO', unidade: 'MPa', opcoes: [], compartilhado: true, formula: '', active: true },
-      { id: 'pd_2', organizationId: 'org_1', chave: 'fabricante', nome: 'Fabricante', familia: null, tipo: 'TEXTO', unidade: '', opcoes: [], compartilhado: true, formula: '', active: true },
-      { id: 'pd_3', organizationId: 'org_1', chave: 'largura_folha', nome: 'Largura da folha', familia: 'opening', tipo: 'NUMERO', unidade: 'cm', opcoes: [], compartilhado: true, formula: '', active: true },
+      { id: 'pd_1', chave: 'fck_mpa', nome: 'fck', familia: 'structural', tipo: 'NUMERO', unidade: 'MPa', opcoes: [], compartilhado: true, formula: '', active: true },
+      { id: 'pd_2', chave: 'fabricante', nome: 'Fabricante', familia: null, tipo: 'TEXTO', unidade: '', opcoes: [], compartilhado: true, formula: '', active: true },
+      { id: 'pd_3', chave: 'largura_folha', nome: 'Largura da folha', familia: 'opening', tipo: 'NUMERO', unidade: 'cm', opcoes: [], compartilhado: true, formula: '', active: true },
     ]);
     const k = await import('../../utils/blueprintKernel');
     const nivel = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });
@@ -1258,9 +1258,9 @@ describe('BlueprintEditor · quantitativos', () => {
 
   it('fórmulas (E1.3): a definição com fórmula aparece calculada a partir da geometria e dos parâmetros; fórmula quebrada mostra o erro; a nova definição valida a sintaxe', async () => {
     listParameterDefinitions.mockResolvedValue([
-      { id: 'pd_1', organizationId: 'org_1', chave: 'custo_m3', nome: 'Custo do concreto', familia: 'structural', tipo: 'NUMERO', unidade: 'R$/m³', opcoes: [], compartilhado: true, formula: '', active: true },
-      { id: 'pd_2', organizationId: 'org_1', chave: 'custo', nome: 'Custo da peça', familia: 'structural', tipo: 'NUMERO', unidade: 'R$', opcoes: [], compartilhado: true, formula: 'arred(volume * custo_m3, 2)', active: true },
-      { id: 'pd_3', organizationId: 'org_1', chave: 'quebrada', nome: 'Quebrada', familia: 'structural', tipo: 'NUMERO', unidade: '', opcoes: [], compartilhado: true, formula: 'volume / zero', active: true },
+      { id: 'pd_1', chave: 'custo_m3', nome: 'Custo do concreto', familia: 'structural', tipo: 'NUMERO', unidade: 'R$/m³', opcoes: [], compartilhado: true, formula: '', active: true },
+      { id: 'pd_2', chave: 'custo', nome: 'Custo da peça', familia: 'structural', tipo: 'NUMERO', unidade: 'R$', opcoes: [], compartilhado: true, formula: 'arred(volume * custo_m3, 2)', active: true },
+      { id: 'pd_3', chave: 'quebrada', nome: 'Quebrada', familia: 'structural', tipo: 'NUMERO', unidade: '', opcoes: [], compartilhado: true, formula: 'volume / zero', active: true },
     ]);
     const k = await import('../../utils/blueprintKernel');
     const nivel = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });
@@ -1366,8 +1366,8 @@ describe('BlueprintEditor · quantitativos', () => {
 
   it('ficha do elemento (E1.5): recolhida sob o painel do pilar, expande com geometria, tipo e o parâmetro calculado; a escada ganha o seletor de tipo', async () => {
     listParameterDefinitions.mockResolvedValue([
-      { id: 'pd_1', organizationId: 'org_1', chave: 'custo_m3', nome: 'Custo do concreto', familia: 'structural', tipo: 'NUMERO', unidade: 'R$/m³', opcoes: [], compartilhado: true, formula: '', active: true },
-      { id: 'pd_2', organizationId: 'org_1', chave: 'custo', nome: 'Custo da peça', familia: 'structural', tipo: 'NUMERO', unidade: 'R$', opcoes: [], compartilhado: true, formula: 'arred(volume * custo_m3, 2)', active: true },
+      { id: 'pd_1', chave: 'custo_m3', nome: 'Custo do concreto', familia: 'structural', tipo: 'NUMERO', unidade: 'R$/m³', opcoes: [], compartilhado: true, formula: '', active: true },
+      { id: 'pd_2', chave: 'custo', nome: 'Custo da peça', familia: 'structural', tipo: 'NUMERO', unidade: 'R$', opcoes: [], compartilhado: true, formula: 'arred(volume * custo_m3, 2)', active: true },
     ]);
     const k = await import('../../utils/blueprintKernel');
     const nivel = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });
@@ -3489,7 +3489,7 @@ describe('BlueprintEditor · quantitativos', () => {
   }, 60000);
 
   it('vista (E8.2): "Colorir por tipo" pinta e mostra a legenda; aplicar um template de fábrica liga/desliga as camadas e o estilo 3D; salvar a vista atual grava pelo serviço; o template da organização aparece na lista', async () => {
-    listViewTemplates.mockResolvedValue([{ id: 'vt_1', organization_id: 'org_1', nome: 'Minha vista', config: { planta: { medidas: true }, modoDeCor: 'UNIDADE', vista3d: {}, estilo3d: 'TRANSPARENTE' }, active: true }].map((r) => ({ id: r.id, organizationId: r.organization_id, nome: r.nome, config: r.config, active: r.active })));
+    listViewTemplates.mockResolvedValue([{ id: 'vt_1', nome: 'Minha vista', config: { planta: { medidas: true }, modoDeCor: 'UNIDADE', vista3d: {}, estilo3d: 'TRANSPARENTE' }, active: true }].map((r) => ({ id: r.id, organizationId: r.organization_id, nome: r.nome, config: r.config, active: r.active })));
     const { useStore } = await import('../../store/useStore');
     const orgsAntes = useStore.getState().organizations;
     useStore.setState({ organizations: [{ id: 'org_1', name: 'Org de teste', members: [] }] as never });
@@ -3541,9 +3541,8 @@ describe('BlueprintEditor · quantitativos', () => {
     await user.clear(within(screen.getByTestId('painel-da-vista')).getByLabelText('Nome do template de vista'));
     await user.type(within(screen.getByTestId('painel-da-vista')).getByLabelText('Nome do template de vista'), 'Executivo transparente{Enter}');
     await waitFor(() => expect(createViewTemplate).toHaveBeenCalledTimes(1));
-    expect(createViewTemplate.mock.calls[0][0]).toBe('org_1');
-    expect(createViewTemplate.mock.calls[0][1]).toBe('Executivo transparente');
-    expect(createViewTemplate.mock.calls[0][2]).toMatchObject({ planta: { medidas: true, cotas: true, preenchimento: false }, modoDeCor: 'NENHUM', estilo3d: 'TRANSPARENTE' });
+    expect(createViewTemplate.mock.calls[0][0]).toBe('Executivo transparente');
+    expect(createViewTemplate.mock.calls[0][1]).toMatchObject({ planta: { medidas: true, cotas: true, preenchimento: false }, modoDeCor: 'NENHUM', estilo3d: 'TRANSPARENTE' });
     listViewTemplates.mockResolvedValue([]);
     useStore.setState({ organizations: orgsAntes });
   }, 60000);
@@ -7925,8 +7924,8 @@ describe('BlueprintEditor · mover núcleo, vaga e componente (P2.4)', () => {
 describe('BlueprintEditor · definições de parâmetro (P2.5)', () => {
   it('lista com usos; editar valida a fórmula e grava; privada aparece marcada; excluir passa pela confirmação com os usos', async () => {
     listParameterDefinitions.mockResolvedValue([
-      { id: 'd1', organizationId: 'org_1', chave: 'custo_interno', nome: 'Custo interno', familia: null, tipo: 'NUMERO', unidade: 'R$', opcoes: [], compartilhado: true, formula: '', active: true },
-      { id: 'd2', organizationId: 'org_1', chave: 'area_pintura', nome: 'Área de pintura', familia: 'wall', tipo: 'NUMERO', unidade: 'm²', opcoes: [], compartilhado: false, formula: 'comprimento_m * altura_m', active: true },
+      { id: 'd1', chave: 'custo_interno', nome: 'Custo interno', familia: null, tipo: 'NUMERO', unidade: 'R$', opcoes: [], compartilhado: true, formula: '', active: true },
+      { id: 'd2', chave: 'area_pintura', nome: 'Área de pintura', familia: 'wall', tipo: 'NUMERO', unidade: 'm²', opcoes: [], compartilhado: false, formula: 'comprimento_m * altura_m', active: true },
     ]);
     const k = await import('../../utils/blueprintKernel');
     const nivel = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });
@@ -8077,7 +8076,7 @@ describe('BlueprintEditor · planta de forro (P2.14)', () => {
 describe('BlueprintEditor · tabelas personalizadas (P2.16)', () => {
   it('abre a tela, monta a tabela salva com grupos e totais; nova tabela monta ao vivo e grava', async () => {
     listTabelas.mockResolvedValue([
-      { id: 'tab_1', organizationId: 'org_1', active: true, nome: 'Paredes por pavimento', familia: 'wall', colunas: [{ chave: 'comprimento', rotulo: 'Comp. (m)', total: 'SOMA' }, { chave: 'espessura', total: null }], filtro: '', agruparPor: 'pavimento.nome', ordenarPor: 'comprimento', ordem: 'DESC' },
+      { id: 'tab_1', active: true, nome: 'Paredes por pavimento', familia: 'wall', colunas: [{ chave: 'comprimento', rotulo: 'Comp. (m)', total: 'SOMA' }, { chave: 'espessura', total: null }], filtro: '', agruparPor: 'pavimento.nome', ordenarPor: 'comprimento', ordem: 'DESC' },
     ]);
     // Gravar passa por `resolveWriteOrg` (REGRA #5): com UMA organização na loja o alvo não é ambíguo.
     const { useStore } = await import('../../store/useStore');
@@ -8112,7 +8111,7 @@ describe('BlueprintEditor · tabelas personalizadas (P2.16)', () => {
       await user.type(within(form).getByLabelText('Filtro da tabela'), 'comprimento > 5');
       await waitFor(() => expect(within(tela).getByTestId('resumo-da-tabela')).toHaveTextContent(/2 de 4 peça\(s\)/));
       await user.click(within(form).getByTestId('salvar-tabela'));
-      await waitFor(() => expect(createTabela).toHaveBeenCalledWith('org_1', expect.objectContaining({ nome: 'Minhas paredes', familia: 'wall', filtro: 'comprimento > 5', colunas: [{ chave: 'comprimento', total: 'SOMA' }, { chave: 'area', total: null }] })));
+      await waitFor(() => expect(createTabela).toHaveBeenCalledWith(expect.objectContaining({ nome: 'Minhas paredes', familia: 'wall', filtro: 'comprimento > 5', colunas: [{ chave: 'comprimento', total: 'SOMA' }, { chave: 'area', total: null }] })));
       expect(within(tela).getByTestId('aviso-de-tabelas')).toHaveTextContent(/criada/);
     } finally {
       listTabelas.mockResolvedValue([]);

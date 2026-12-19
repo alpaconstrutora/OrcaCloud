@@ -18,7 +18,10 @@ import type { EmpreendimentoDaTela } from '../../components/blueprint/TrazerUnid
 import type { EmpreendimentoTower, EmpreendimentoUnit } from '../../types/empreendimento';
 import { andarComDoisAptos } from '../fixtures/andarComDoisAptos';
 
-/** O catálogo da organização sem banco: as linhas dadas, `salvar`/`excluir` espiões. */
+const permissao = vi.hoisted(() => ({ motivo: null as string | null }));
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => permissao.motivo }));
+
+/** O catálogo sem banco: as linhas dadas, `salvar`/`excluir` espiões. */
 function usosFalsos(linhas: UsoDaOrganizacao[] = []): UsosDoAmbiente & { salvar: ReturnType<typeof vi.fn>; excluir: ReturnType<typeof vi.fn> } {
   return {
     catalogo: catalogoDeUsos(linhas),
@@ -640,7 +643,7 @@ describe('TelaAmbientes · uso na planta, lista ajustável e barra dos marcados 
   });
 });
 
-describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
+describe('TelaAmbientes · usos do cadastro (06/12/2026)', () => {
   beforeEach(() => {
     localStorage.clear();
     Element.prototype.scrollIntoView = vi.fn();
@@ -683,7 +686,7 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
     expect(canvas.props?.rotulosDeAmbiente?.find((r) => r.spaceId === 'shaft')?.linhas).toEqual(['uso excluído']);
   });
 
-  it('Gerenciar usos › Novo uso: cria na organização com a base escolhida e uma cor da paleta', async () => {
+  it('Gerenciar usos › Novo uso: cria com a base escolhida e uma cor da paleta', async () => {
     const user = userEvent.setup();
     const usos = usosFalsos();
     montar({ usos });
@@ -721,7 +724,30 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
     expect(screen.getByTestId('ambientes-do-uso-u1')).toHaveTextContent('1');
   });
 
-  it('excluir um uso criado: confirma, devolve os ambientes do estudo a "a classificar" num lote e apaga da organização', async () => {
+  it('cópia unida (18/12/2026): a etiqueta com o id antigo conta no tipo que ficou', async () => {
+    const user = userEvent.setup();
+    const { m } = cena();
+    const lbl = m.labels.find((l) => l.name === 'Sala')!;
+    const comAntigo = applyCommand(m, { type: 'SetSpaceLabelProps', labelId: lbl.id, uso: 'ESCRITORIO', usoDoCatalogo: 'antigo' }).model;
+    montar({ usos: usosFalsos([{ ...HOME, idsUnidos: ['antigo'] }]), model: comAntigo });
+    await user.click(screen.getByRole('button', { name: 'Gerenciar usos' }));
+    expect(screen.getByTestId('ambientes-do-uso-u1')).toHaveTextContent('1');
+  });
+
+  it('sem acesso total: vê os usos, mas criar, editar e excluir ficam desligados dizendo por quê', async () => {
+    permissao.motivo = 'só o acesso total';
+    const user = userEvent.setup();
+    montar({ usos: usosFalsos([HOME]) });
+    await user.click(screen.getByRole('button', { name: 'Gerenciar usos' }));
+    const novo = screen.getByRole('button', { name: 'Novo uso' });
+    expect(novo).toBeDisabled();
+    expect(novo.parentElement).toHaveAttribute('title', 'só o acesso total');
+    expect(screen.getByRole('button', { name: 'Editar Home office. só o acesso total' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Excluir Home office. só o acesso total' })).toBeDisabled();
+    permissao.motivo = null;
+  });
+
+  it('excluir um uso criado: confirma, devolve os ambientes do estudo a "a classificar" num lote e apaga do cadastro', async () => {
     const user = userEvent.setup();
     const { m } = cena();
     const lbl = m.labels.find((l) => l.name === 'Sala')!;
@@ -736,7 +762,7 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
     expect(usos.excluir).toHaveBeenCalledWith('u1');
   });
 
-  it('excluir: lote recusado (ambiente travado) não apaga o uso da organização', async () => {
+  it('excluir: lote recusado (ambiente travado) não apaga o uso', async () => {
     const user = userEvent.setup();
     const { m } = cena();
     const lbl = m.labels.find((l) => l.name === 'Sala')!;
@@ -921,7 +947,7 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
 describe('TelaAmbientes · catálogo não lido (revisão de 06/12/2026)', () => {
   it('o erro de leitura aparece na tela, e criar uso fica travado dizendo por quê', async () => {
     const user = userEvent.setup();
-    montar({ usos: { ...usosFalsos(), erro: 'Não foi possível ler os usos da organização — valem os usos padrão. (x)' } });
+    montar({ usos: { ...usosFalsos(), erro: 'Não foi possível ler os usos de ambiente — valem os usos padrão. (x)' } });
     expect(screen.getAllByRole('alert').some((a) => /Não foi possível ler os usos/.test(a.textContent ?? ''))).toBe(true);
     await user.click(screen.getByRole('button', { name: /Gerenciar usos/ }));
     const novo = screen.getByRole('button', { name: /Novo uso/ });

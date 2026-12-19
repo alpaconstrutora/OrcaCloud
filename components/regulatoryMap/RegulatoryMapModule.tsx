@@ -6,6 +6,7 @@
 // Regulatório" → "Importar de mapa cadastrado").
 import React from 'react';
 import { Plus, Map, Search, RefreshCw, AlertCircle, MoveHorizontal, ArrowLeft } from 'lucide-react';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import ActionIconButton from '../ui/ActionIconButton';
 import { useConfirm } from '../ui/confirm';
 import { useToast } from '../../hooks/useToast';
@@ -118,6 +119,7 @@ export const RegulatoryMapModule: React.FC<Props> = ({ activeOrganizationId, tab
     const [editing, setEditing] = React.useState<RegulatoryMapWithCity | null>(null);
     const confirm = useConfirm();
     const [subAba, setSubAba] = usePersistedState<SubAbaDoMapaRegulatorio>('regulatoryMap:subAba', 'mapas');
+    const semEditarRegras = useMotivoSemEditarCatalogo();
     const [novaRegraAberta, setNovaRegraAberta] = React.useState(false);
     React.useEffect(() => {
         if (!abrirSubAba) return;
@@ -264,8 +266,9 @@ export const RegulatoryMapModule: React.FC<Props> = ({ activeOrganizationId, tab
                 {subAba === 'legislacao' ? (
                     <button
                         onClick={() => setNovaRegraAberta(true)}
-                        title="Nova regra da organização"
-                        className="flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95 shrink-0"
+                        disabled={!!semEditarRegras}
+                        title={semEditarRegras ?? 'Nova regra'}
+                        className="flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] enabled:hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 font-medium text-[13px] transition-all active:scale-95 shrink-0"
                     >
                         <Plus className="w-[15px] h-[15px]" /> Nova regra
                     </button>
@@ -284,7 +287,7 @@ export const RegulatoryMapModule: React.FC<Props> = ({ activeOrganizationId, tab
             {tabsSlot}
 
             {subAba === 'legislacao' ? (
-                <LegislacaoDoMapa organizationId={orgIdParam ?? null} subAbas={subAbas} novaRegraAberta={novaRegraAberta} onFecharNovaRegra={() => setNovaRegraAberta(false)} />
+                <LegislacaoDoMapa subAbas={subAbas} novaRegraAberta={novaRegraAberta} onFecharNovaRegra={() => setNovaRegraAberta(false)} />
             ) : (<>
 
             {/* mb-3 — §20.1: entre KPIs e a toolbar acoplada o respiro é 12px (mesma

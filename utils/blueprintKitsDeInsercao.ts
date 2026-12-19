@@ -7,7 +7,7 @@
  * lote — um Ctrl+Z desfaz tudo —, giradas com ela.
  *
  * O kit padrão do sistema (placa do equipamento; manômetros e registro da VGA —
- * `blueprintKitsIncendio.ts`) continua valendo; o da organização SOMA a ele.
+ * `blueprintKitsIncendio.ts`) continua valendo; o cadastrado SOMA a ele.
  *
  * A tabela é `blueprint_kits_de_insercao` (`services/blueprintKitService.ts`). O banco
  * não é confiável para o kernel: o item que não vira um `AddTerminal` válido fica de

@@ -18,7 +18,7 @@ const linha = (o: Partial<UsoDaOrganizacao> & Pick<UsoDaOrganizacao, 'id' | 'bas
 });
 
 describe('catalogoDeUsos', () => {
-  it('sem linhas da organização, são os 13 do kernel com o rótulo e a cor de sempre', () => {
+  it('sem linhas no cadastro, são os 13 do kernel com o rótulo e a cor de sempre', () => {
     const c = catalogoDeUsos([]);
     expect(c.opcoes.map((o) => o.uso)).toEqual([...USOS_DO_AMBIENTE]);
     for (const o of c.opcoes) {
@@ -41,6 +41,12 @@ describe('catalogoDeUsos', () => {
     ]);
     expect(c.opcoes.slice(13).map((o) => o.rotulo)).toEqual(['Academia', 'Estúdio', 'Sala de TV']);
     expect(c.opcoes[14]).toMatchObject({ chave: 'a', uso: 'ESCRITORIO', usoDoCatalogo: 'a', criado: true, linhaId: 'a' });
+  });
+
+  it('cópia unida (18/12/2026): o id antigo guardado no desenho resolve para a linha que ficou', () => {
+    const c = catalogoDeUsos([linha({ id: 'el', base: 'OUTRO', rotulo: 'Elevador', idsUnidos: ['el-alpa'] })]);
+    expect(c.opcoes.filter((o) => o.criado)).toHaveLength(1);
+    expect(c.resolver('OUTRO', 'el-alpa')).toEqual({ opcao: expect.objectContaining({ chave: 'el' }), excluido: false });
   });
 
   it('escondido sai dos visíveis (botões e seletor) mas continua nas opções', () => {
@@ -79,7 +85,7 @@ describe('catálogo incompleto (carregando ou leitura com erro) — revisão de 
 describe('opcaoDoUsoDoAmbiente', () => {
   const c = catalogoDeUsos([linha({ id: 'p1', base: 'ESCRITORIO', rotulo: 'Home office', cor: '#111111', padrao: true }), linha({ id: 'el', base: 'OUTRO', rotulo: 'Elevador', cor: '#222222' })]);
 
-  it('uso padrão renomeado pela organização sai com o nome e a cor dela', () => {
+  it('uso padrão renomeado sai com o nome e a cor dela', () => {
     expect(opcaoDoUsoDoAmbiente(c, 'ESCRITORIO', null)).toMatchObject({ rotulo: 'Home office', cor: '#111111' });
   });
   it('uso criado: vem da etiqueta (base + id do catálogo)', () => {

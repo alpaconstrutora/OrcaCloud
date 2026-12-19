@@ -8,7 +8,7 @@
  *
  * Situações que pedem uma escolha, sem conversão em silêncio:
  *   - desenho antigo (tipo sem uso): o tipo aparece "(antigo — escolha o uso)" — "Sala / dormitório" não diz qual;
- *   - uso criado que a organização excluiu: "(uso excluído — escolha o uso)".
+ *   - uso criado que foi excluído: "(uso excluído — escolha o uso)".
  */
 import React from 'react';
 import type { TipoDeAmbiente, UsoDoAmbiente } from '../../utils/blueprintKernel';

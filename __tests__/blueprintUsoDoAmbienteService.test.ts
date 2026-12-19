@@ -1,6 +1,6 @@
 /**
- * Serviço do catálogo de usos da organização (06/12/2026): lê e grava `blueprint_usos_de_ambiente` na
- * organização DO ESTUDO; nome repetido vira mensagem que a pessoa entende.
+ * Serviço do catálogo de usos de ambiente (06/12/2026): lê e grava `blueprint_usos_de_ambiente`, um cadastro só
+ * para todas as organizações (18/12/2026); nome repetido vira mensagem que a pessoa entende.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -35,7 +35,7 @@ vi.mock('../lib/supabase', () => ({
 
 import { blueprintUsoDoAmbienteService as servico } from '../services/blueprintUsoDoAmbienteService';
 
-const LINHA = { id: 'u1', organization_id: 'org_1', base: 'ESCRITORIO', rotulo: 'Home office', cor: '#fde68a', padrao: false, oculto: false, ordem: 0 };
+const LINHA = { id: 'u1', base: 'ESCRITORIO', rotulo: 'Home office', cor: '#fde68a', padrao: false, oculto: false, ordem: 0 };
 
 beforeEach(() => {
   chamadas.length = 0;
@@ -44,33 +44,34 @@ beforeEach(() => {
 });
 
 describe('blueprintUsoDoAmbienteService', () => {
-  it('lista os usos da organização do estudo', async () => {
+  it('lista os usos, sem filtrar organização', async () => {
     resposta = { data: [LINHA], error: null };
-    const r = await servico.listar('org_1');
+    const r = await servico.listar();
     expect(chamadas.find((c) => c.metodo === 'from')!.args).toEqual(['blueprint_usos_de_ambiente']);
-    expect(chamadas.find((c) => c.metodo === 'eq')!.args).toEqual(['organization_id', 'org_1']);
-    expect(r).toEqual([{ id: 'u1', base: 'ESCRITORIO', rotulo: 'Home office', cor: '#fde68a', padrao: false, oculto: false, ordem: 0 }]);
+    expect(chamadas.find((c) => c.metodo === 'eq')).toBeUndefined();
+    expect(r).toEqual([{ id: 'u1', base: 'ESCRITORIO', rotulo: 'Home office', cor: '#fde68a', padrao: false, oculto: false, ordem: 0, idsUnidos: [] }]);
   });
 
-  it('sem id, cria na organização passada, com o rótulo aparado', async () => {
+  it('sem id, cria com o rótulo aparado', async () => {
     resposta = { data: LINHA, error: null };
-    await servico.salvar('org_1', { base: 'ESCRITORIO', rotulo: '  Home office ', cor: '#fde68a', padrao: false, oculto: false });
+    await servico.salvar({ base: 'ESCRITORIO', rotulo: '  Home office ', cor: '#fde68a', padrao: false, oculto: false });
     const ins = chamadas.find((c) => c.metodo === 'insert')!;
-    expect(ins.args[0]).toMatchObject({ organization_id: 'org_1', base: 'ESCRITORIO', rotulo: 'Home office', padrao: false });
+    expect(ins.args[0]).toMatchObject({ base: 'ESCRITORIO', rotulo: 'Home office', padrao: false });
+    expect(ins.args[0]).not.toHaveProperty('organization_id');
   });
 
   it('com id, atualiza só aquela linha (rótulo, cor, escondido) — a base não muda', async () => {
     resposta = { data: LINHA, error: null };
-    await servico.salvar('org_1', { id: 'u1', base: 'SALA', rotulo: 'Escritório', cor: '#fde68a', padrao: false, oculto: true });
+    await servico.salvar({ id: 'u1', base: 'SALA', rotulo: 'Escritório', cor: '#fde68a', padrao: false, oculto: true });
     const upd = chamadas.find((c) => c.metodo === 'update')!;
     expect(upd.args[0]).toEqual(expect.objectContaining({ rotulo: 'Escritório', cor: '#fde68a', oculto: true }));
     expect(upd.args[0]).not.toHaveProperty('base');
     expect(chamadas.filter((c) => c.metodo === 'eq').map((c) => c.args)).toContainEqual(['id', 'u1']);
   });
 
-  it('nome repetido na organização vira mensagem legível', async () => {
+  it('nome repetido vira mensagem legível', async () => {
     resposta = { data: null, error: { message: 'duplicate key value violates unique constraint "uq_blueprint_uso_rotulo"', code: '23505' } };
-    await expect(servico.salvar('org_1', { base: 'SALA', rotulo: 'Sala', cor: '#fde68a', padrao: false, oculto: false })).rejects.toThrow('Já existe um uso com o nome "Sala" nesta organização');
+    await expect(servico.salvar({ base: 'SALA', rotulo: 'Sala', cor: '#fde68a', padrao: false, oculto: false })).rejects.toThrow('Já existe um uso com o nome "Sala"');
   });
 
   it('sobrescrever um uso padrão que outra aba já sobrescreveu: relê a linha e atualiza (revisão de 06/12/2026)', async () => {
@@ -80,10 +81,10 @@ describe('blueprintUsoDoAmbienteService', () => {
       { data: existente, error: null },
       { data: { ...existente, rotulo: 'Estar' }, error: null },
     );
-    const r = await servico.salvar('org_1', { base: 'SALA', rotulo: 'Estar', cor: '#fde68a', padrao: true, oculto: false });
+    const r = await servico.salvar({ base: 'SALA', rotulo: 'Estar', cor: '#fde68a', padrao: true, oculto: false });
     expect(r).toMatchObject({ id: 'p1', rotulo: 'Estar', padrao: true });
     expect(chamadas.filter((c) => c.metodo === 'eq').map((c) => c.args)).toEqual(
-      expect.arrayContaining([['organization_id', 'org_1'], ['base', 'SALA'], ['padrao', true], ['id', 'p1']]),
+      expect.arrayContaining([['base', 'SALA'], ['padrao', true], ['id', 'p1']]),
     );
     expect(chamadas.find((c) => c.metodo === 'update')!.args[0]).toMatchObject({ rotulo: 'Estar' });
   });
@@ -96,6 +97,6 @@ describe('blueprintUsoDoAmbienteService', () => {
 
   it('erro do banco sobe com contexto', async () => {
     resposta = { data: null, error: { message: 'permission denied' } };
-    await expect(servico.listar('org_1')).rejects.toThrow('blueprintUsoDoAmbiente/listar: permission denied');
+    await expect(servico.listar()).rejects.toThrow('blueprintUsoDoAmbiente/listar: permission denied');
   });
 });

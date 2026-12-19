@@ -4,11 +4,12 @@
  * Os "schedules": o usuário escolhe a família, as colunas (as variáveis das
  * fórmulas), um filtro na linguagem das fórmulas, agrupamento, ordenação e
  * totais; a tela monta a tabela sobre o modelo aberto e exporta em .xlsx. A
- * definição é da organização (`blueprint_table_definitions`). Tela em fluxo,
+ * definição é uma só para todas as organizações (`blueprint_table_definitions`). Tela em fluxo,
  * como as demais telas do editor — nunca `fixed inset-0`.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Pencil, Plus, Sprout, Table2 } from 'lucide-react';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import ActionIconButton from '../ui/ActionIconButton';
 import { useConfirm } from '../ui/confirm';
@@ -36,12 +37,10 @@ interface Props {
   tabelas: TabelaSalva[];
   carregando: boolean;
   indisponivel?: boolean;
-  /** As definições de parâmetro da organização — viram colunas possíveis. */
+  /** As definições de parâmetro cadastradas — viram colunas possíveis. */
   definicoesDeParametro: readonly { chave: string; familia: FamiliaComParametros | null; unidade?: string | null }[];
   /** Valores calculados por fórmula, por uid (`parametrosCalculadosDoModelo`). */
   calculados?: Map<string, Record<string, Valor>>;
-  mostrarOrg: boolean;
-  nomeDaOrg: (id: string) => string;
   onCriar: (d: DefinicaoDeTabela) => Promise<void>;
   onAtualizar: (id: string, d: DefinicaoDeTabela) => Promise<void>;
   onExcluir: (id: string) => Promise<void>;
@@ -52,8 +51,10 @@ interface Props {
 
 const NOVA: DefinicaoDeTabela = { nome: '', familia: 'wall', colunas: [{ chave: 'comprimento', total: 'SOMA' }], filtro: '', agruparPor: null, ordenarPor: null, ordem: 'ASC' };
 
-export default function TelaTabelas({ model, tabelas, carregando, indisponivel, definicoesDeParametro, calculados, mostrarOrg, nomeDaOrg, onCriar, onAtualizar, onExcluir, onSemear, onExportar, onSelecionarPeca }: Props) {
+export default function TelaTabelas({ model, tabelas, carregando, indisponivel, definicoesDeParametro, calculados, onCriar, onAtualizar, onExcluir, onSemear, onExportar, onSelecionarPeca }: Props) {
   const confirm = useConfirm();
+  const semEditar = useMotivoSemEditarCatalogo();
+  const dica = (acao: string) => (semEditar ? `${acao}. ${semEditar}` : acao);
   const [ativaId, setAtivaId] = useState<string | null>(null);
   const [rascunho, setRascunho] = useState<DefinicaoDeTabela | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -114,7 +115,7 @@ export default function TelaTabelas({ model, tabelas, carregando, indisponivel, 
     setAviso(null);
   };
   const excluir = async (t: TabelaSalva) => {
-    const ok = await confirm({ title: 'Excluir tabela', message: `Excluir a tabela "${t.nome}" da organização? As peças não mudam — só a definição some.`, confirmLabel: 'Excluir', variant: 'danger' });
+    const ok = await confirm({ title: 'Excluir tabela', message: `Excluir a tabela "${t.nome}"? Ela some para todas as organizações. As peças não mudam — só a definição some.`, confirmLabel: 'Excluir', variant: 'danger' });
     if (!ok) return;
     try {
       await onExcluir(t.id);
@@ -151,7 +152,7 @@ export default function TelaTabelas({ model, tabelas, carregando, indisponivel, 
     <div className="space-y-4" data-testid="tela-tabelas">
       <div className="rounded-[10px] border border-slate-200 bg-white p-4 text-sm text-slate-700" data-testid="como-funcionam-as-tabelas">
         <p>
-          <strong>Tabelas personalizadas</strong> — escolha a família, as colunas (as mesmas variáveis das fórmulas de parâmetro: nativas, do pavimento e os parâmetros da organização), um filtro na linguagem das fórmulas (ex.: <code>tipo == "porta" e largura &gt;= 0.8</code>), o agrupamento e os totais. A definição é da organização; a tabela é montada sobre o desenho aberto e sai em .xlsx.
+          <strong>Tabelas personalizadas</strong> — escolha a família, as colunas (as mesmas variáveis das fórmulas de parâmetro: nativas, do pavimento e os parâmetros cadastrados), um filtro na linguagem das fórmulas (ex.: <code>tipo == "porta" e largura &gt;= 0.8</code>), o agrupamento e os totais. A definição vale para todas as organizações; a tabela é montada sobre o desenho aberto e sai em .xlsx.
         </p>
       </div>
 
@@ -159,14 +160,13 @@ export default function TelaTabelas({ model, tabelas, carregando, indisponivel, 
       {erro && <p className="rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800" data-testid="erro-de-tabelas">{erro}</p>}
       {aviso && <p className="rounded-[6px] border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900" data-testid="aviso-de-tabelas">{aviso}</p>}
 
-      {/* As tabelas da organização. */}
+      {/* As tabelas salvas. */}
       <StandardTable<TabelaSalva>
         columns={[
           { key: 'nome', label: 'Tabela', width: 240 },
           { key: 'familia', label: 'Família', width: 160 },
           { key: 'colunas', label: 'Colunas', width: 320 },
           { key: 'filtro', label: 'Filtro', width: 220 },
-          ...(mostrarOrg ? [{ key: 'org', label: 'Organização', width: 170 }] : []),
         ]}
         storageKey="blueprint:tabelas-personalizadas"
         rows={tabelas}
@@ -185,7 +185,9 @@ export default function TelaTabelas({ model, tabelas, carregando, indisponivel, 
               <button
                 type="button"
                 onClick={() => void onSemear(sementes).catch((e) => setErro(e instanceof Error ? e.message : String(e)))}
-                className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                disabled={!!semEditar}
+                title={semEditar ?? undefined}
+                className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                 data-testid="semear-tabelas"
               >
                 <Sprout className="h-3.5 w-3.5" /> Semear {sementes.length} pronta(s)
@@ -201,8 +203,8 @@ export default function TelaTabelas({ model, tabelas, carregando, indisponivel, 
           width: 90,
           render: (t) => (
             <span className="flex items-center gap-1">
-              <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} title={`Editar ${t.nome}`} onClick={() => editar(t)} />
-              <ActionIconButton kind="delete" title={`Excluir ${t.nome}`} onClick={() => void excluir(t)} />
+              <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} disabled={!!semEditar} title={dica(`Editar ${t.nome}`)} onClick={() => editar(t)} />
+              <ActionIconButton kind="delete" disabled={!!semEditar} title={dica(`Excluir ${t.nome}`)} onClick={() => void excluir(t)} />
             </span>
           ),
         }}
@@ -216,8 +218,6 @@ export default function TelaTabelas({ model, tabelas, carregando, indisponivel, 
               return <span className="text-xs text-gray-600">{t.colunas.map((c) => c.rotulo || c.chave).join(' · ')}</span>;
             case 'filtro':
               return t.filtro ? <code className="text-xs text-slate-600">{t.filtro}</code> : <span className="text-xs text-gray-400">todas as peças</span>;
-            case 'org':
-              return <span className="text-xs text-gray-600">{nomeDaOrg(t.organizationId)}</span>;
             default:
               return null;
           }
@@ -322,7 +322,7 @@ export default function TelaTabelas({ model, tabelas, carregando, indisponivel, 
           </div>
           {problemas.length > 0 && <p className="mt-2 text-xs text-amber-800" data-testid="problemas-da-tabela">{problemas.join(' ')}</p>}
           <div className="mt-3 flex items-center gap-2">
-            <button type="button" onClick={() => void salvar()} disabled={salvando || problemas.length > 0} className="h-8 rounded-[6px] bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50" data-testid="salvar-tabela">
+            <button type="button" onClick={() => void salvar()} disabled={salvando || problemas.length > 0 || !!semEditar} title={semEditar ? `${semEditar}. A tabela montada aqui ainda pode ser exportada` : undefined} className="h-8 rounded-[6px] bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50" data-testid="salvar-tabela">
               {editandoId ? 'Salvar alterações' : 'Criar tabela'}
             </button>
             <button type="button" onClick={() => { setRascunho(null); setEditandoId(null); }} className="h-8 rounded-[6px] border border-slate-300 bg-white px-3 text-xs text-slate-700 hover:bg-slate-50">

@@ -187,4 +187,14 @@ describe('TelaPredioAutomatico › pelo Empreendimento (PE3, 18/11/2026)', () =>
     expect(screen.queryByTestId('editar-produto-do-predio')).toBeNull();
     cleanup();
   });
+
+  it('depois de lançar, o botão leva ao Pré-dimensionar; sem estrutura no desenho, ele não aparece', () => {
+    const onPreDimensionar = vi.fn();
+    tela({ lancado: 'Lançado.', onPreDimensionar });
+    fireEvent.click(screen.getByRole('button', { name: 'Pré-dimensionar' }));
+    expect(onPreDimensionar).toHaveBeenCalledOnce();
+    cleanup();
+    tela({ lancado: 'Lançado.', onPreDimensionar: null });
+    expect(screen.queryByRole('button', { name: 'Pré-dimensionar' })).not.toBeInTheDocument();
+  });
 });

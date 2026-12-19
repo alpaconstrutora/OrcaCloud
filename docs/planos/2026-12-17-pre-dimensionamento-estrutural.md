@@ -337,6 +337,33 @@ Exemplo do segundo, com revestimento de 1,5 kN/m²: o P2 sai 80 × 30 no 2º sub
 
 **Foco de revisão:** andar repetido excluído ou desvinculado; pilar do tipo girado, espelhado ou em grupo; medida mudada à mão depois de aplicar; porta só num andar; tipo com menos andares que um trecho.
 
+## Plano da F4
+
+A capacidade da estaca vem da sondagem, sem valor padrão, uma por tipo de estaca do desenho (Ø e comprimento), em Hipóteses › Fundação.
+
+- [x] **1. Bloco e estacas.** Com a capacidade: a menor quantidade, de 1 a 12, em que (permanente + uso reduzido + peso do bloco) ÷ estacas cabe nela. Onze não, porque o arranjo sai em linha. Altura de bloco rígido: h ≥ (lado do bloco − lado do pilar) ÷ 3; o topo fica e a base desce. Sem a capacidade: situação "Pendente", a quantidade não muda e o bloco acompanha o pilar que cresceu ou andou.
+- [x] **2. Na conta do prédio.** Uma linha por bloco, na mesma tabela, com a mesma caixa que trava. A estaca do desenho mantém a identidade; só o que falta é criado e só o que ele mesmo criou é apagado. Tudo num comando (`EditMany`, sem mudar a versão do kernel).
+- [x] **3. Tela.** Campo da capacidade, aviso do que falta, prévia com blocos e estacas, pilares sem bloco avisados.
+- [x] **4. Prédio automático.** O relatório diz quantas peças não passam com a seção lançada, a carga na fundação e a do pilar mais carregado. Depois de Lançar, o botão "Pré-dimensionar" abre a gaveta. Lançar não muda seção.
+- [x] **5. Conferência no app** com prédios do gerador de 4, 8 e 12 andares.
+
+**O que fica para quem projeta, dito na linha da peça:** dois blocos que cresceriam um sobre o outro (os dois mantêm a quantidade de estacas, "una os dois à mão"); bloco com dois pilares que pede mais estacas; mais de 12 estacas; carga para cima; estacas de medidas diferentes no mesmo bloco. O concreto e o aço do bloco não são verificados.
+
+### Conferência no app (18/12/2026)
+
+| Prédio | Capacidade usada no teste | Estacas | Blocos reprovados | Carga na fundação |
+|---|---|---|---|---|
+| 8 andares e 1 subsolo (98 blocos) | 400 kN | 98 → 192 | 4 | 64.014 kN |
+| 12 andares e 2 subsolos (117 blocos) | 600 kN | 117 → 285 | 4 | 155.795 kN |
+
+As duas capacidades são só para o teste. Aplicar, desfazer com um Ctrl+Z e reabrir: conferidos. No prédio automático de 4 andares: "62 de 124 peças não passam na NBR 6118 com a seção lançada", 19.737 kN na fundação; na gaveta, com as peças já crescidas, 22.011 kN. A diferença é o peso das peças maiores.
+
+A conferência do relatório custa 0,1 s no prédio de 4 andares, 0,3 s no de 8 e 0,9 s no de 12 (limite combinado: 2 s).
+
+**Corrigido na conferência:** dois blocos que cresciam um sobre o outro ficavam com estacas trocadas, e a segunda conta saía diferente da primeira.
+
+**Foco de revisão:** bloco girado; estaca movida à mão depois de aplicar; capacidade trocada depois de aplicar; fundação no próprio pavimento tipo; duas torres no mesmo desenho.
+
 ## Estado
 
 - 18/12/2026: desenho aprovado pelo usuário. F0 em execução.
@@ -346,6 +373,7 @@ Exemplo do segundo, com revestimento de 1,5 kN/m²: o P2 sai 80 × 30 no 2º sub
 - 18/12/2026: F1 escrita e testada. Gabarito do Projeto B comparado (acima); levado ao usuário antes da F2. A comparação mostrou que o importador de IFC punha as peças fora do lugar: corrigido à parte (#1220).
 - 18/12/2026: F1 no `main` (#1221). F2 escrita e conferida no app.
 - 18/12/2026: F2 no `main` (#1224). F3 escrita, conferida no app e enviada para publicação. Próxima: F4.
+- 18/12/2026: F3 no `main` (#1226). F4 escrita, conferida no app e enviada para publicação. Próxima: F5, aço na Armadura e no orçamento.
 
 ## Para quem constrói
 

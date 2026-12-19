@@ -222,6 +222,8 @@ describe('prédio automático — o motor (PA2)', { timeout: 180_000 }, () => {
     expect(plano.resumo.estrutura!.blocos).toBe(plano.resumo.estrutura!.pilares);
     expect(r.structures.filter((s) => s.levelId === terreo.id && s.kind === 'BLOCO_COROAMENTO')).toHaveLength(plano.resumo.estrutura!.pilares);
     expect(plano.pendencias.some((x) => x.grupo === 'VERIFICACAO' && /exige cálculo com a sondagem \(NBR 6122\)/.test(x.texto))).toBe(true);
+    // F4 do pré-dimensionamento: a seção lançada contra a carga, e a carga na fundação.
+    expect(plano.pendencias.filter((x) => x.grupo === 'VERIFICACAO' && /^Estrutura: \d+ de \d+ peças não passam na NBR 6118 .* Chegam [\d.]+ kN à fundação, e o pilar mais carregado leva [\d.]+ kN\./.test(x.texto))).toHaveLength(1);
     // Sem o térreo, o pavimento que assenta no chão fica para o projetista — e a fundação com ele.
     const semTerreo = planejarPredioDoPedido({ ...pedidoDoR4(), hip: { terreo: false } });
     expect(semTerreo.etapas.find((x) => x.id === 'FUNDACOES')!.situacao).toBe('NAO_EXIGIDA');

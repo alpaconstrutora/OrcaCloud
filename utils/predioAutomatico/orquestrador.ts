@@ -38,7 +38,7 @@ import {
   type PlanoDoPredio,
 } from './hipoteses';
 import { lancarReservatorios, montarCobertura, montarTerreo, nomearTerreo, SALA_BOMBAS, SALA_COMUM, SALA_HALL, SALA_MEDICAO, SALA_MEDICAO_E_BOMBAS, uidDaCobertura, type BaseDoPredio, type ContextoDoPredio } from './terreoECobertura';
-import { lancarEstrutura, lancarFundacao, pendenciaDaFundacao } from './estrutura';
+import { lancarEstrutura, lancarFundacao, pendenciaDaEstrutura, pendenciaDaFundacao } from './estrutura';
 import { conferirEletricaDoPredio, entradaConjunta, lancarEletrica } from './eletrica';
 import { lancarClimatizacao, lancarEletrodutosEPrumada, type ClimatizacaoDoPedido } from './climatizacaoERede';
 import { conferirPressaoDaAgua, lancarAguaFria, lancarLoucasEPontos } from './agua';
@@ -960,6 +960,9 @@ export function planejarPredio(desenho: BlueprintModel, entrada: EntradaDoPredio
     decisoes.push(`Energia: a entrada de serviço é a da ${daOutra} — o QGBT desta torre é alimentado do QGBT de lá; os medidores desta torre ficam na sala técnica dela.`);
     pendencias.push({ grupo: 'CONFERIR', texto: `Entrada de energia: a entrada de energia da ${daOutra} alimenta também esta torre (o QGBT dela é filho do de lá)${conjunta ? ` — demanda conjunta de ${conjunta.demandaKva.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kVA${conjunta.categoria ? ` (categoria ${conjunta.categoria})` : ', acima do padrão de baixa tensão: entrada em média tensão com a concessionária'}` : ''}; confira o alimentador entre os dois quadros.` });
   }
+  // Com o prédio pronto: as paredes das plantas são carga.
+  const daEstrutura = estrutura ? pendenciaDaEstrutura(noDesenho, criados) : null;
+  if (daEstrutura) pendencias.push({ grupo: 'VERIFICACAO', texto: daEstrutura });
   return {
     blocoId: b.id,
     comandos,

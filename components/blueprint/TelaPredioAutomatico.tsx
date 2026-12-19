@@ -6,7 +6,7 @@
  * `TelaCasaAutomatica` (as mesmas abas, a barra com as ações e a faixa de estado).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Building2, ChevronDown, ChevronRight, CircleDot, ClipboardList, Flame, MapPin, Play, Settings2, Square, Wand2 } from 'lucide-react';
+import { Building2, ChevronDown, ChevronRight, CircleDot, ClipboardList, Flame, MapPin, Play, Ruler, Settings2, Square, Wand2 } from 'lucide-react';
 
 import Button from '../ui/Button';
 import { SecaoTitulo } from '../ui/SecaoTitulo';
@@ -63,6 +63,8 @@ interface Props {
   onCriarAlternativa: () => Promise<void>;
   /** O que o último "Lançar" fez. */
   lancado: string | null;
+  /** Abre a gaveta Pré-dimensionar no prédio lançado; `null` sem pilares e vigas no desenho. */
+  onPreDimensionar?: (() => void) | null;
 }
 
 type Aba = 'programa' | 'hipoteses' | 'resultado' | 'ppci' | 'compatibilizacao' | 'relatorio';
@@ -262,7 +264,16 @@ export default function TelaPredioAutomatico(props: Props) {
                 {erro ?? predio.erro}
               </p>
             )}
-            {props.lancado && <p className="rounded-[6px] border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{props.lancado}</p>}
+            {props.lancado && (
+              <div className="flex flex-wrap items-center gap-3 rounded-[6px] border border-emerald-200 bg-emerald-50 px-3 py-2">
+                <p className="min-w-0 flex-1 text-sm text-emerald-800">{props.lancado}</p>
+                {props.onPreDimensionar && (
+                  <Button variant="secondary" onClick={props.onPreDimensionar} title="Ajusta as seções e as estacas pela carga do prédio, com prévia antes de gravar">
+                    <Ruler className="h-4 w-4" /> Pré-dimensionar
+                  </Button>
+                )}
+              </div>
+            )}
             {avisoDeLancar && <p className="text-xs text-amber-700">{avisoDeLancar}</p>}
           </div>
         )}

@@ -2,13 +2,14 @@
  * GERENCIAR USOS (06/12/2026): *"posso usar outro nome entao preciso editar o existente e posso ter outros uso como
  * por exemplo, escritório ou home office, então preciso criar novo. Enfim o padrão, criar, editar, excluir"*.
  *
- * O ÚNICO lugar onde se cria, edita e exclui um uso de ambiente (uma operação, um lugar) — os usos valem na
- * ORGANIZAÇÃO do estudo. Os 13 do app se renomeiam, mudam de cor ou se escondem; os criados também se excluem
+ * O ÚNICO lugar onde se cria, edita e exclui um uso de ambiente (uma operação, um lugar) — um cadastro só
+ * para todas as organizações, editado pelo acesso total (18/12/2026, REGRA #5). Os 13 do app se renomeiam, mudam de cor ou se escondem; os criados também se excluem
  * (quem chama devolve os ambientes deste estudo a "a classificar" antes). A base ("se comporta como") é escolhida
  * ao criar e não muda: é dela que tomadas, água, climatização e móveis leem.
  */
 import React, { useState } from 'react';
 import { Pencil, Plus } from 'lucide-react';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import { USOS_DO_AMBIENTE, type UsoDoAmbiente } from '../../utils/blueprintKernel';
 import { FICHA_DO_USO } from '../../utils/blueprintPrograma';
 import { PALETA_DE_USOS, type OpcaoDeUso } from '../../utils/blueprintUsosDaOrganizacao';
@@ -73,7 +74,9 @@ export default function GerenciarUsosDoAmbiente({ aberto, onFechar, usos, contag
   const rotulo = form?.rotulo.trim() ?? '';
   const repetido = form ? usos.catalogo.opcoes.some((o) => o.chave !== form.opcao?.chave && o.rotulo.toLowerCase() === rotulo.toLowerCase()) : false;
   /** Sem o catálogo lido, gravar arriscaria duplicar a sobrescrita de um uso padrão que já existe. */
-  const bloqueio = usos.erro ? 'Os usos da organização não foram lidos — recarregue a página para criar ou editar' : null;
+  const semEditar = useMotivoSemEditarCatalogo();
+  const bloqueio = semEditar ?? (usos.erro ? 'Os usos de ambiente não foram lidos — recarregue a página para criar ou editar' : null);
+  const dica = (acao: string) => (bloqueio ? `${acao}. ${bloqueio}` : acao);
   const motivo = bloqueio ?? (!rotulo ? 'Dê um nome ao uso' : repetido ? `Já existe um uso com o nome "${rotulo}"` : null);
 
   const salvar = async () => {
@@ -105,7 +108,7 @@ export default function GerenciarUsosDoAmbiente({ aberto, onFechar, usos, contag
         <SheetDescription>
           {form
             ? 'O uso segue um dos usos do app ("se comporta como"): é dele que tomadas, pontos de água, climatização e móveis saem.'
-            : 'Valem em todos os estudos desta organização. Os usos do app podem ser renomeados, mudar de cor ou ser escondidos; os criados também podem ser excluídos.'}
+            : 'Valem em todos os estudos, de todas as organizações. Os usos do app podem ser renomeados, mudar de cor ou ser escondidos; os criados também podem ser excluídos.'}
         </SheetDescription>
       </SheetHeader>
       <SheetPanel className="p-6">
@@ -186,8 +189,8 @@ export default function GerenciarUsosDoAmbiente({ aberto, onFechar, usos, contag
               width: 100,
               render: (o) => (
                 <span className="flex items-center gap-1">
-                  <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} title={`Editar ${o.rotulo}`} onClick={() => editar(o)} />
-                  {o.criado && <ActionIconButton kind="delete" title={`Excluir ${o.rotulo}`} onClick={() => onExcluir(o)} />}
+                  <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} disabled={bloqueio != null} title={dica(`Editar ${o.rotulo}`)} onClick={() => editar(o)} />
+                  {o.criado && <ActionIconButton kind="delete" disabled={bloqueio != null} title={dica(`Excluir ${o.rotulo}`)} onClick={() => onExcluir(o)} />}
                 </span>
               ),
             }}

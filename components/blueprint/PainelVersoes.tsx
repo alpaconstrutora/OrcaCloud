@@ -423,7 +423,7 @@ export default function PainelVersoes({
     }
   }
 
-  const { orgId: orgIdDasDefinicoes } = useOrgContext();
+  const { orgId: orgIdDasPranchas } = useOrgContext();
   /** CONJUNTO DE PRANCHAS (E8.3): templates de fábrica + da organização; o escolhido vira o template em edição. */
   const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
   const [templatesDePranchaDaOrg, setTemplatesDePranchaDaOrg] = useState<TemplateDePranchaSalvo[]>([]);
@@ -433,7 +433,7 @@ export default function PainelVersoes({
   const [gerandoConjunto, setGerandoConjunto] = useState(false);
   const recarregarTemplatesDePrancha = useCallback(() => {
     blueprintSheetTemplateService
-      .list(orgIdDasDefinicoes)
+      .list(orgIdDasPranchas)
       .then((lista) => {
         setTemplatesDePranchaDaOrg(lista);
         setTemplatesDePranchaIndisponiveis(null);
@@ -443,7 +443,7 @@ export default function PainelVersoes({
         setTemplatesDePranchaDaOrg([]);
         setTemplatesDePranchaIndisponiveis(e instanceof Error ? e.message : String(e));
       });
-  }, [orgIdDasDefinicoes]);
+  }, [orgIdDasPranchas]);
   useEffect(() => {
     recarregarTemplatesDePrancha();
   }, [recarregarTemplatesDePrancha]);
@@ -451,13 +451,13 @@ export default function PainelVersoes({
   const [definicoesComFormula, setDefinicoesComFormula] = useState<{ chave: string; formula: string; familia: import('../../utils/blueprintKernel').FamiliaComParametros | null }[]>([]);
   useEffect(() => {
     let vivo = true;
-    listParameterDefinitions(orgIdDasDefinicoes)
+    listParameterDefinitions()
       .then((ds) => vivo && setDefinicoesComFormula(ds.filter((d) => d.formula.trim() !== '').map((d) => ({ chave: d.chave, formula: d.formula, familia: d.familia }))))
       .catch(() => vivo && setDefinicoesComFormula([]));
     return () => {
       vivo = false;
     };
-  }, [orgIdDasDefinicoes]);
+  }, []);
 
   // Preferências da planta elétrica: o padrão da PRANCHA do estudo (estudo > empresa > padrão) — a organização é a
   // DO ESTUDO (REGRA #5). Falha de leitura = padrão (a prancha nunca sai em branco).

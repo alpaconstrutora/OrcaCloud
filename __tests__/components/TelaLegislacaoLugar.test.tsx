@@ -2,7 +2,7 @@
 /**
  * F5 do gerador de escadas (16/12/2026): a tela Legislação diz o LUGAR da planta e as leis que valem nele — a IT 08 em
  * Minas, o código de Cambuí em Cambuí. Sem cidade, diz que a lei do estado e a do município não foram avaliadas (nunca
- * supõe MG). A aba Regras lista a semente, as leis do lugar e as da organização.
+ * supõe MG). A aba Regras lista a semente, as leis do lugar e as cadastradas.
  */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -12,7 +12,7 @@ import { LEGISLACAO, REGRAS_SEMENTE, type LugarDaPlanta, type Regra } from '../.
 
 type Conjunto = { nome: string; municipio: string | null; regras: Regra[] };
 function montar(lugar: LugarDaPlanta | null, conjuntos: Conjunto[] = [], onEditar = vi.fn()) {
-  render(<TelaLegislacao resultados={[]} conjuntosDaOrganizacao={conjuntos} lugar={lugar} nomeDoPavimento={() => '—'} onSelecionar={vi.fn()} onEditarNoMapaRegulatorio={onEditar} />);
+  render(<TelaLegislacao resultados={[]} conjuntosCadastrados={conjuntos} lugar={lugar} nomeDoPavimento={() => '—'} onSelecionar={vi.fn()} onEditarNoMapaRegulatorio={onEditar} />);
 }
 const regra = (id: string, nome: string): Regra => ({ id, nome, escopo: 'AMBIENTE', expressao: 'area >= 9', severidade: 'ERRO', fonte: 'Lei (teste)' });
 const regrasDe = (id: string) => LEGISLACAO.find((l) => l.id === id)!.regras.length;
@@ -34,11 +34,11 @@ describe('TelaLegislacao · o lugar da planta', () => {
     expect(lugar).not.toHaveTextContent('Cambuí');
   });
 
-  it('aba Regras só leitura: as da organização que valem aqui, com o Vale para, e o atalho para o Mapa Regulatório', () => {
+  it('aba Regras só leitura: as cadastradas que valem aqui, com o Vale para, e o atalho para o Mapa Regulatório', () => {
     const editar = vi.fn();
     montar({ cidade: 'Cambuí', uf: 'MG' }, [
-      { nome: 'Regras da organização — MG', municipio: 'MG', regras: [regra('org-mg', 'Regra de MG')] },
-      { nome: 'Regras da organização — SP', municipio: 'SP', regras: [regra('org-sp', 'Regra de SP')] },
+      { nome: 'Regras cadastradas — MG', municipio: 'MG', regras: [regra('org-mg', 'Regra de MG')] },
+      { nome: 'Regras cadastradas — SP', municipio: 'SP', regras: [regra('org-sp', 'Regra de SP')] },
     ], editar);
     fireEvent.click(screen.getByRole('tab', { name: /Regras/ }));
     const linhaMG = screen.getAllByRole('row').find((r) => /Regra de MG/.test(r.textContent ?? ''))!;

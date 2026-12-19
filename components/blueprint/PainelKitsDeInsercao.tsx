@@ -1,6 +1,6 @@
 /**
  * KITS DE INSERÇÃO (F2 do backlog de incêndio pós-roadmap, 01/10/2026) — o cadastro
- * da organização, na aba Incêndio.
+ * (um só para todas as organizações), na aba Incêndio.
  *
  * Um kit é "quando eu inserir ESTA peça, entram junto ESTAS outras": o projetista
  * monta o arranjo uma vez no desenho (o hidrante, o extintor ao lado), seleciona,
@@ -9,28 +9,27 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import type { BlueprintModel, DisciplinaDeRede, TipoDePontoEletrico, TipoDePontoHidraulico } from '../../utils/blueprintKernel';
 import { ROTULO_DO_PONTO_HIDRAULICO } from '../../utils/blueprintHidraulica';
 import { ROTULO_DA_DISCIPLINA, ROTULO_DO_PONTO_ELETRICO } from '../../utils/blueprintRede';
 import { kitDaSelecao, type KitDeInsercao } from '../../utils/blueprintKitsDeInsercao';
-import { apagarKit, listarKits, salvarKit, type KitDaOrganizacao } from '../../services/blueprintKitService';
+import { apagarKit, listarKits, salvarKit, type KitSalvo } from '../../services/blueprintKitService';
 
 const rotuloDoTipo = (tipo: string) =>
   ROTULO_DO_PONTO_HIDRAULICO[tipo as TipoDePontoHidraulico] ?? ROTULO_DO_PONTO_ELETRICO[tipo as TipoDePontoEletrico] ?? tipo;
 
 export default function PainelKitsDeInsercao({
-  organizationId,
   model,
   selecionados,
   onKits,
 }: {
-  organizationId: string;
   model: BlueprintModel;
   /** Na ordem da seleção: a PRIMEIRA peça selecionada é a principal. */
   selecionados: readonly string[];
   onKits: (kits: KitDeInsercao[]) => void;
 }) {
-  const [kits, setKits] = useState<KitDaOrganizacao[]>([]);
+  const [kits, setKits] = useState<KitSalvo[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -42,7 +41,7 @@ export default function PainelKitsDeInsercao({
   const recarregar = useCallback(async () => {
     setCarregando(true);
     try {
-      const lista = await listarKits(organizationId);
+      const lista = await listarKits();
       setKits(lista);
       entregar.current(lista);
       setErro(null);
@@ -51,7 +50,7 @@ export default function PainelKitsDeInsercao({
     } finally {
       setCarregando(false);
     }
-  }, [organizationId]);
+  }, []);
 
   useEffect(() => {
     void recarregar();
@@ -64,7 +63,10 @@ export default function PainelKitsDeInsercao({
   const principal = pecas[0] ?? null;
   const kit = principal ? kitDaSelecao(model, principal.id, pecas.slice(1).map((t) => t.id), nome) : null;
   const repetido = kit && kits.some((k) => k.disciplina === kit.disciplina && k.tipo === kit.tipo && k.nome === kit.nome);
-  const motivo = ocupado
+  const semEditar = useMotivoSemEditarCatalogo();
+  const motivo = semEditar
+    ? semEditar
+    : ocupado
     ? 'Aguarde a gravação anterior'
     : !principal
       ? 'Selecione no desenho a peça principal e, depois, as que entram junto com ela'
@@ -80,7 +82,7 @@ export default function PainelKitsDeInsercao({
     if (motivo || !kit) return;
     setOcupado(true);
     try {
-      await salvarKit(organizationId, kit);
+      await salvarKit(kit);
       setNome('');
       await recarregar();
     } catch (e) {
@@ -93,7 +95,7 @@ export default function PainelKitsDeInsercao({
   async function remover(id: string) {
     setOcupado(true);
     try {
-      await apagarKit(id, organizationId);
+      await apagarKit(id);
       await recarregar();
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'falha ao apagar o kit');
@@ -112,7 +114,7 @@ export default function PainelKitsDeInsercao({
       {carregando ? (
         <p className="text-xs text-slate-500">Carregando…</p>
       ) : kits.length === 0 ? (
-        <p className="text-xs text-slate-500">Nenhum kit cadastrado nesta organização.</p>
+        <p className="text-xs text-slate-500">Nenhum kit cadastrado.</p>
       ) : (
         <ul className="space-y-1.5">
           {kits.map((k) => (
@@ -126,10 +128,10 @@ export default function PainelKitsDeInsercao({
               <button
                 type="button"
                 onClick={() => void remover(k.id)}
-                disabled={ocupado}
-                title={ocupado ? 'Aguarde a gravação anterior' : undefined}
+                disabled={ocupado || !!semEditar}
+                title={semEditar ?? (ocupado ? 'Aguarde a gravação anterior' : undefined)}
                 aria-label={`Remover o kit ${k.nome}`}
-                className="shrink-0 rounded p-1 pointer-coarse:p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                className="shrink-0 rounded p-1 pointer-coarse:p-2 text-slate-400 enabled:hover:bg-red-50 enabled:hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Trash2 className="h-3 w-3" />
               </button>

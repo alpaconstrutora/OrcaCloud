@@ -12,7 +12,7 @@
  * uma fórmula serve para montar uma tabela — e a tabela nunca inventa um
  * número que a peça não tenha.
  *
- * A DEFINIÇÃO é da organização (`blueprint_table_definitions`, JSONB
+ * A DEFINIÇÃO é da ferramenta (`blueprint_table_definitions`, JSONB
  * sanitizado aqui); a TABELA é derivação pura sobre o modelo aberto. Nada
  * entra no payload nem no hash.
  */
@@ -57,7 +57,6 @@ export interface DefinicaoDeTabela {
 
 export interface TabelaSalva extends DefinicaoDeTabela {
   id: string;
-  organizationId: string;
   active: boolean;
 }
 
@@ -128,7 +127,7 @@ export interface ColunaDisponivel {
 
 /**
  * O que se pode pôr na tabela desta família: as nativas, as do pavimento e as
- * chaves de parâmetro (definidas na organização ou gravadas em alguma peça do
+ * chaves de parâmetro (definidas no cadastro ou gravadas em alguma peça do
  * modelo aberto).
  */
 export function colunasDisponiveis(model: BlueprintModel, familia: FamiliaComParametros, definicoes: readonly { chave: string; familia: FamiliaComParametros | null; unidade?: string | null }[] = []): ColunaDisponivel[] {
@@ -356,7 +355,7 @@ export const SEMENTES_DE_TABELAS: DefinicaoDeTabela[] = [
   },
 ];
 
-/** As sementes que a organização ainda não tem (pelo nome). */
+/** As sementes que o cadastro ainda não tem (pelo nome). */
 export function faltamSementesDeTabela(existentes: readonly { nome: string }[]): DefinicaoDeTabela[] {
   const nomes = new Set(existentes.map((e) => e.nome.trim().toLowerCase()));
   return SEMENTES_DE_TABELAS.filter((s) => !nomes.has(s.nome.toLowerCase()));

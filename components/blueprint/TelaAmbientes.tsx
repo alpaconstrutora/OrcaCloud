@@ -262,7 +262,7 @@ const SEM_UNIDADE = 'Área comum / sem unidade';
 const A_CLASSIFICAR = ROTULO_A_CLASSIFICAR;
 
 const m2 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-/** O uso da linha no catálogo da organização: a opção, ou excluído (uso criado que a organização apagou). */
+/** O uso da linha no catálogo: a opção, ou excluído (uso criado que foi apagado). */
 const usoDaLinha = (cat: CatalogoDeUsos, l: LinhaDoAmbiente) => cat.resolver(l.uso, l.usoDoCatalogo ?? null);
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -520,11 +520,11 @@ export default function TelaAmbientes({
     const n = new Map<string, number>();
     for (const lbl of model.labels) {
       if (!lbl.uso) continue;
-      const chave = lbl.usoDoCatalogo ?? lbl.uso;
+      const chave = catalogo.resolver(lbl.uso, lbl.usoDoCatalogo ?? null).opcao?.chave ?? lbl.usoDoCatalogo ?? lbl.uso;
       n.set(chave, (n.get(chave) ?? 0) + 1);
     }
     return n;
-  }, [model.labels]);
+  }, [model.labels, catalogo]);
   const detalhe = detalheId ? (linhas.find((l) => l.id === detalheId) ?? null) : null;
 
   /** Toda edição passa por aqui: o erro do kernel aparece acima da tabela, e devolve se aplicou. */
@@ -663,17 +663,17 @@ export default function TelaAmbientes({
 
   /**
    * Excluir um uso CRIADO (decisão do usuário: os ambientes voltam a "a classificar"): confirma dizendo quantos
-   * deste estudo o usam, devolve-os num lote só (um Ctrl+Z) e só então apaga da organização. Lote recusado =
+   * deste estudo o usam, devolve-os num lote só (um Ctrl+Z) e só então apaga do cadastro. Lote recusado =
    * nada apagado. Noutros estudos a etiqueta fica com o id órfão e o seletor pede para escolher de novo.
    */
   const excluirUso = async (o: OpcaoDeUso) => {
     if (!o.linhaId) return;
-    const { comandos, ambientes: n } = comandosParaExcluirUso(model, o.linhaId);
+    const { comandos, ambientes: n } = comandosParaExcluirUso(model, o.linhaId, ...(o.idsUnidos ?? []));
     const ok = await confirmar({
       title: `Excluir o uso "${o.rotulo}"`,
       message:
         (n > 0 ? `${n === 1 ? '1 ambiente deste ramo volta' : `${n} ambientes deste ramo voltam`} a "a classificar". ` : '') +
-        'O uso some de todos os estudos da organização; nos outros ramos e estudos, o ambiente que o usa mostra "uso excluído" e pede para escolher outro.',
+        'O uso some de todos os estudos, de todas as organizações; nos outros ramos e estudos, o ambiente que o usa mostra "uso excluído" e pede para escolher outro.',
       confirmLabel: 'Excluir',
       variant: 'danger',
     });
@@ -683,7 +683,7 @@ export default function TelaAmbientes({
       await usos.excluir(o.linhaId);
       setErroLocal(null);
     } catch (e) {
-      setErroLocal(`Os ambientes voltaram a "a classificar", mas o uso não foi excluído da organização: ${mensagem(e)}`);
+      setErroLocal(`Os ambientes voltaram a "a classificar", mas o uso não foi excluído: ${mensagem(e)}`);
     }
   };
 
@@ -1353,7 +1353,7 @@ export default function TelaAmbientes({
             <BotaoDoRibbon icone={DoorOpen} rotulo="Dividir pelas portas" disabled={motivoDaDivisao != null} ajuda={motivoDaDivisao ?? 'Marque na planta a área comum: os outros cômodos se agrupam pelas portas e passagens, um grupo por unidade'} onClick={abrirDivisao} />
           </GrupoDoRibbon>
           <GrupoDoRibbon rotulo="Usos">
-            <BotaoDoRibbon icone={Settings2} rotulo="Gerenciar" nome="Gerenciar usos" ajuda="Os usos da organização: nome, cor e quais aparecem na fileira" onClick={() => setGerenciando(true)} />
+            <BotaoDoRibbon icone={Settings2} rotulo="Gerenciar" nome="Gerenciar usos" ajuda="Os usos de ambiente: nome, cor e quais aparecem na fileira" onClick={() => setGerenciando(true)} />
           </GrupoDoRibbon>
         </Ribbon>
         {ferramenta != null && (

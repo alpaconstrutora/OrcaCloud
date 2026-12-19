@@ -1,12 +1,13 @@
 /**
- * USOS DA ORGANIZAÇÃO (06/12/2026): *"posso usar outro nome entao preciso editar o existente e posso ter outros
+ * USOS DE AMBIENTE (06/12/2026): *"posso usar outro nome entao preciso editar o existente e posso ter outros
  * uso como por exemplo, escritório ou home office, então preciso criar novo. Enfim o padrão, criar, editar,
- * excluir"*. Decisões do usuário: valem NA ORGANIZAÇÃO (tabela `blueprint_usos_de_ambiente`); excluir devolve os
+ * excluir"*. Decisões do usuário: tabela `blueprint_usos_de_ambiente`, um
+ * cadastro só para todas as organizações (18/12/2026, REGRA #5); excluir devolve os
  * ambientes a "a classificar"; os 13 do kernel se renomeiam, mudam de cor ou se escondem, não se excluem.
  *
  * O kernel continua com os 13 usos (`USOS_DO_AMBIENTE`) — tomadas, água, climatização e móveis leem DELES. Um uso
  * criado é rótulo e cor por cima de um deles (a BASE, "se comporta como"); a etiqueta guarda a base em `uso` e o
- * id do criado em `usoDoCatalogo`. Este módulo junta as linhas da organização ao vocabulário do kernel: a lista
+ * id do criado em `usoDoCatalogo`. Este módulo junta as linhas do cadastro ao vocabulário do kernel: a lista
  * das opções (para botões, seletor, filtro e cores) e a leitura da etiqueta.
  */
 import { USOS_DO_AMBIENTE, type UsoDoAmbiente } from './blueprintKernel';
@@ -19,10 +20,12 @@ export interface UsoDaOrganizacao {
   base: UsoDoAmbiente;
   rotulo: string;
   cor: string;
-  /** true = sobrescreve o uso padrão `base`; false = criado pela organização. */
+  /** true = sobrescreve o uso padrão `base`; false = criado. */
   padrao: boolean;
   oculto: boolean;
   ordem: number;
+  /** Ids que viraram este (a cópia de outra organização, 18/12/2026): a etiqueta antiga os guarda e segue valendo. */
+  idsUnidos?: readonly string[];
 }
 
 /** Uma opção de uso na tela: o que gravar (`uso` + `usoDoCatalogo`) e como mostrar. */
@@ -35,8 +38,10 @@ export interface OpcaoDeUso {
   cor: string;
   oculto: boolean;
   criado: boolean;
-  /** A linha da organização por trás (sobrescrita ou criado); `null` = padrão do app, sem linha. */
+  /** A linha do cadastro por trás (sobrescrita ou criado); `null` = padrão do app, sem linha. */
   linhaId: string | null;
+  /** Os ids antigos que apontam para ela (`UsoDaOrganizacao.idsUnidos`). */
+  idsUnidos?: readonly string[];
 }
 
 export interface CatalogoDeUsos {
@@ -45,8 +50,8 @@ export interface CatalogoDeUsos {
   /** As que aparecem nos botões e no seletor (sem as escondidas). */
   visiveis: OpcaoDeUso[];
   /**
-   * O uso de uma etiqueta. `excluido` = a etiqueta aponta para um uso criado que a organização apagou (noutro
-   * estudo, ou noutra organização): conta como a classificar e o seletor pede para escolher de novo.
+   * O uso de uma etiqueta. `excluido` = a etiqueta aponta para um uso criado que foi apagado (noutro
+   * estudo): conta como a classificar e o seletor pede para escolher de novo.
    */
   resolver(uso: UsoDoAmbiente | null, usoDoCatalogo: string | null): { opcao: OpcaoDeUso | null; excluido: boolean };
 }
@@ -57,7 +62,7 @@ const COMPARAR = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base'
 export const PALETA_DE_USOS = ['#fde68a', '#fbcfe8', '#c7d2fe', '#bae6fd', '#a7f3d0', '#fecaca', '#f5d0fe', '#d9f99d', '#fed7aa', '#e9d5ff'] as const;
 
 /**
- * `completo: false` = as linhas da organização ainda não chegaram (carregando) ou não puderam ser lidas: um id de uso
+ * `completo: false` = as linhas do cadastro ainda não chegaram (carregando) ou não puderam ser lidas: um id de uso
  * criado que não está aqui pode existir, então a etiqueta segue o uso de BASE em vez de virar "uso excluído" — senão
  * a tela acusaria todos os usos criados de apagados a cada carregamento (revisão de 06/12/2026).
  */
@@ -79,9 +84,9 @@ export function catalogoDeUsos(linhas: readonly UsoDaOrganizacao[], { completo =
   const criados: OpcaoDeUso[] = linhas
     .filter((l) => !l.padrao)
     .sort((a, b) => a.ordem - b.ordem || COMPARAR.compare(a.rotulo, b.rotulo))
-    .map((l) => ({ chave: l.id, uso: l.base, usoDoCatalogo: l.id, rotulo: l.rotulo, cor: l.cor, oculto: l.oculto, criado: true, linhaId: l.id }));
+    .map((l) => ({ chave: l.id, uso: l.base, usoDoCatalogo: l.id, rotulo: l.rotulo, cor: l.cor, oculto: l.oculto, criado: true, linhaId: l.id, idsUnidos: l.idsUnidos ?? [] }));
   const opcoes = [...padroes, ...criados];
-  const porChave = new Map(opcoes.map((o) => [o.chave, o]));
+  const porChave = new Map(opcoes.flatMap((o) => [o.chave, ...(o.idsUnidos ?? [])].map((id) => [id, o] as const)));
   return {
     opcoes,
     visiveis: opcoes.filter((o) => !o.oculto),
@@ -97,7 +102,7 @@ export function catalogoDeUsos(linhas: readonly UsoDaOrganizacao[], { completo =
   };
 }
 
-/** O catálogo sem nada da organização — enquanto carrega, sem organização, ou se a leitura falhar. */
+/** O catálogo só com os usos do app — enquanto carrega ou se a leitura falhar. */
 export const CATALOGO_PADRAO: CatalogoDeUsos = catalogoDeUsos([]);
 
 /**

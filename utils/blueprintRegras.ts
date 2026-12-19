@@ -347,7 +347,7 @@ export function valeNoLugar(valePara: ValePara, lugar: LugarDaPlanta | null): bo
 }
 
 /**
- * O "Vale para" de um conjunto da organização, guardado no texto `municipio` de `blueprint_rule_sets`: vazio = todas as
+ * O "Vale para" de um conjunto cadastrado, guardado no texto `municipio` de `blueprint_rule_sets`: vazio = todas as
  * plantas; "MG" = o estado; "Cambuí/MG" = o município. Uma cidade sem UF não tem como ser conferida: vale como vazio
  * seria mentira, então fica `undefined` (não vale em lugar nenhum) — a tela só grava as três formas.
  */
@@ -381,11 +381,11 @@ export function lugarDaPlanta(
   return null;
 }
 
-/** O conjunto onde a regra da organização mora, um por "Vale para" (F5b): "Regras da organização" (todas as plantas),
- * "Regras da organização — MG", "Regras da organização — Cambuí/MG". */
-export const NOME_DO_CONJUNTO_DA_ORG = 'Regras da organização';
-export function nomeDoConjuntoDaOrg(v: ValePara): string {
-  return v ? `${NOME_DO_CONJUNTO_DA_ORG} — ${textoDoValePara(v)}` : NOME_DO_CONJUNTO_DA_ORG;
+/** O conjunto onde a regra cadastrada mora, um por "Vale para" (F5b): "Regras cadastradas" (todas as plantas),
+ * "Regras cadastradas — MG", "Regras cadastradas — Cambuí/MG". Um cadastro para todas as organizações (18/12/2026). */
+export const NOME_DO_CONJUNTO = 'Regras cadastradas';
+export function nomeDoConjunto(v: ValePara): string {
+  return v ? `${NOME_DO_CONJUNTO} — ${textoDoValePara(v)}` : NOME_DO_CONJUNTO;
 }
 
 /** As leis transcritas que valem neste lugar. */

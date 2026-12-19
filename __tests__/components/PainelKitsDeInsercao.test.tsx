@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * INCÊNDIO F2 (01/10/2026): os kits de inserção da organização — lista, salvar a
+ * INCÊNDIO F2 (01/10/2026): os kits de inserção — lista, salvar a
  * seleção como kit (o botão desligado dizendo por quê) e apagar.
  */
 import React from 'react';
@@ -18,9 +18,12 @@ vi.mock('../../services/blueprintKitService', () => ({
   apagarKit: (...a: unknown[]) => apagarKit(...a),
 }));
 
+const permissao = vi.hoisted(() => ({ motivo: null as string | null }));
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => permissao.motivo }));
+
 import PainelKitsDeInsercao from '../../components/blueprint/PainelKitsDeInsercao';
 
-const KIT = { id: 'k1', organizationId: 'org', nome: 'Hidrante + extintor', disciplina: 'INCENDIO', tipo: 'HIDRANTE_SIMPLES', itens: [{ disciplina: 'INCENDIO', tipo: 'EXTINTOR', dx: 600, dy: 0, cotaMm: 1600, props: {} }], active: true };
+const KIT = { id: 'k1', nome: 'Hidrante + extintor', disciplina: 'INCENDIO', tipo: 'HIDRANTE_SIMPLES', itens: [{ disciplina: 'INCENDIO', tipo: 'EXTINTOR', dx: 600, dy: 0, cotaMm: 1600, props: {} }], active: true };
 
 function desenho() {
   const m0 = applyCommand(emptyModel(), { type: 'AddLevel', name: 'T', elevationMm: 0, defaultHeightMm: 2800 }).model;
@@ -37,27 +40,27 @@ beforeEach(() => {
 });
 
 describe('PainelKitsDeInsercao (F2)', () => {
-  it('lista os kits da organização e os entrega ao editor', async () => {
+  it('lista os kits e os entrega ao editor', async () => {
     const onKits = vi.fn();
     const { m } = desenho();
-    render(<PainelKitsDeInsercao organizationId="org" model={m} selecionados={[]} onKits={onKits} />);
+    render(<PainelKitsDeInsercao model={m} selecionados={[]} onKits={onKits} />);
     expect(await screen.findByText('Hidrante + extintor')).toBeInTheDocument();
     expect(screen.getByText(/Ao inserir Hidrante simples \(Incêndio\): \+ EXTINTOR/)).toBeInTheDocument();
     expect(onKits).toHaveBeenCalledWith([KIT]);
-    expect(listarKits).toHaveBeenCalledWith('org');
+    expect(listarKits).toHaveBeenCalledWith();
   });
 
   it('salvar fica desligado dizendo por quê; com a seleção e o nome, grava o arranjo medido a partir da principal', async () => {
     const user = userEvent.setup();
     const { m, ids } = desenho();
-    const { rerender } = render(<PainelKitsDeInsercao organizationId="org" model={m} selecionados={[]} onKits={vi.fn()} />);
+    const { rerender } = render(<PainelKitsDeInsercao model={m} selecionados={[]} onKits={vi.fn()} />);
     await screen.findByText('Hidrante + extintor');
     const salvar = () => screen.getByRole('button', { name: 'Salvar kit' });
     expect(salvar()).toBeDisabled();
     expect(salvar()).toHaveAttribute('title', 'Selecione no desenho a peça principal e, depois, as que entram junto com ela');
-    rerender(<PainelKitsDeInsercao organizationId="org" model={m} selecionados={[ids[0]]} onKits={vi.fn()} />);
+    rerender(<PainelKitsDeInsercao model={m} selecionados={[ids[0]]} onKits={vi.fn()} />);
     expect(salvar()).toHaveAttribute('title', 'Selecione também as peças que entram junto (no mesmo pavimento da principal)');
-    rerender(<PainelKitsDeInsercao organizationId="org" model={m} selecionados={ids} onKits={vi.fn()} />);
+    rerender(<PainelKitsDeInsercao model={m} selecionados={ids} onKits={vi.fn()} />);
     expect(salvar()).toHaveAttribute('title', 'Dê um nome ao kit');
     await user.type(screen.getByLabelText('Nome do kit'), 'Hidrante + extintor');
     expect(salvar()).toHaveAttribute('title', 'Já existe um kit com esse nome para essa peça');
@@ -65,7 +68,7 @@ describe('PainelKitsDeInsercao (F2)', () => {
     expect(salvar()).toBeEnabled();
     await user.click(salvar());
     await waitFor(() => expect(salvarKit).toHaveBeenCalled());
-    expect(salvarKit).toHaveBeenCalledWith('org', {
+    expect(salvarKit).toHaveBeenCalledWith({
       nome: 'Hidrante + extintor 2',
       disciplina: 'INCENDIO',
       tipo: 'HIDRANTE_SIMPLES',
@@ -74,11 +77,22 @@ describe('PainelKitsDeInsercao (F2)', () => {
     expect(listarKits).toHaveBeenCalledTimes(2);
   });
 
-  it('apaga o kit da organização', async () => {
+  it('sem acesso total: não salva nem apaga, e os botões dizem por quê', async () => {
+    permissao.motivo = 'só o acesso total';
+    const { m, ids } = desenho();
+    render(<PainelKitsDeInsercao model={m} selecionados={ids} onKits={vi.fn()} />);
+    const apagar = await screen.findByRole('button', { name: 'Remover o kit Hidrante + extintor' });
+    expect(apagar).toBeDisabled();
+    expect(apagar).toHaveAttribute('title', 'só o acesso total');
+    expect(screen.getByRole('button', { name: 'Salvar kit' })).toHaveAttribute('title', 'só o acesso total');
+    permissao.motivo = null;
+  });
+
+  it('apaga o kit', async () => {
     const user = userEvent.setup();
     const { m } = desenho();
-    render(<PainelKitsDeInsercao organizationId="org" model={m} selecionados={[]} onKits={vi.fn()} />);
+    render(<PainelKitsDeInsercao model={m} selecionados={[]} onKits={vi.fn()} />);
     await user.click(await screen.findByRole('button', { name: 'Remover o kit Hidrante + extintor' }));
-    await waitFor(() => expect(apagarKit).toHaveBeenCalledWith('k1', 'org'));
+    await waitFor(() => expect(apagarKit).toHaveBeenCalledWith('k1'));
   });
 });

@@ -4,7 +4,9 @@
 // payload canônico; aqui só o significado da chave (nome, tipo, unidade,
 // opções, se sai no IFC/planilha). Ver o cabeçalho da migration.
 //
-// REGRA #5: `organizationId` nulo = "Todas"; o `.eq()` só entra com org.
+// ─── CATÁLOGO DA FERRAMENTA (REGRA #5, 18/12/2026) ─────────────────────────────
+// Um cadastro só, para todas as organizações. Todos leem; o banco só deixa o acesso
+// total gravar (`useMotivoSemEditarCatalogo` na tela).
 
 import { supabase } from '../lib/supabase';
 import type { FamiliaComParametros } from '../utils/blueprintKernel';
@@ -13,7 +15,6 @@ export type TipoDeParametro = 'NUMERO' | 'TEXTO' | 'BOOLEANO' | 'LISTA';
 
 export interface DefinicaoDeParametro {
   id: string;
-  organizationId: string;
   chave: string;
   nome: string;
   /** `null` = todas as famílias. */
@@ -29,12 +30,11 @@ export interface DefinicaoDeParametro {
 
 export type DadosDaDefinicao = Pick<DefinicaoDeParametro, 'chave' | 'nome' | 'familia' | 'tipo' | 'unidade' | 'opcoes' | 'compartilhado'> & { formula?: string };
 
-const COLS = 'id, organization_id, chave, nome, familia, tipo, unidade, opcoes, compartilhado, formula, active';
+const COLS = 'id, chave, nome, familia, tipo, unidade, opcoes, compartilhado, formula, active';
 
 function mapear(row: Record<string, unknown>): DefinicaoDeParametro {
   return {
     id: row.id as string,
-    organizationId: row.organization_id as string,
     chave: row.chave as string,
     nome: row.nome as string,
     familia: (row.familia as FamiliaComParametros | null) ?? null,
@@ -51,20 +51,17 @@ function fail(contexto: string, error: { message: string } | null): never {
   throw new Error(`blueprintParameterDefinition/${contexto}: ${error?.message ?? 'erro desconhecido'}`);
 }
 
-export async function listParameterDefinitions(organizationId: string | null): Promise<DefinicaoDeParametro[]> {
-  let query = supabase.from('blueprint_parameter_definitions').select(COLS).eq('active', true).order('nome');
-  if (organizationId) query = query.eq('organization_id', organizationId);
-  const { data, error } = await query;
+export async function listParameterDefinitions(): Promise<DefinicaoDeParametro[]> {
+  const { data, error } = await supabase.from('blueprint_parameter_definitions').select(COLS).eq('active', true).order('nome');
   if (error) fail('list', error);
   return (data ?? []).map((r) => mapear(r as Record<string, unknown>));
 }
 
-export async function saveParameterDefinition(organizationId: string, d: DadosDaDefinicao): Promise<DefinicaoDeParametro> {
+export async function saveParameterDefinition(d: DadosDaDefinicao): Promise<DefinicaoDeParametro> {
   const { data, error } = await supabase
     .from('blueprint_parameter_definitions')
     .upsert(
       {
-        organization_id: organizationId,
         chave: d.chave,
         nome: d.nome.trim(),
         familia: d.familia,
@@ -76,7 +73,7 @@ export async function saveParameterDefinition(organizationId: string, d: DadosDa
         active: true,
         updated_at: new Date().toISOString(),
       },
-      { onConflict: 'organization_id,chave' },
+      { onConflict: 'chave' },
     )
     .select(COLS)
     .single();

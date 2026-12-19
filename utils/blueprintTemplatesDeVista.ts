@@ -76,7 +76,6 @@ export const CONFIGURACAO_PADRAO: ConfiguracaoDeVista = {
 
 export interface TemplateDeVista {
   id: string;
-  organizationId: string;
   nome: string;
   config: ConfiguracaoDeVista;
   active: boolean;
@@ -157,14 +156,14 @@ export function mesmaConfiguracao(a: ConfiguracaoDeVista, b: ConfiguracaoDeVista
   return diferencas(a, b).length === 0;
 }
 
-/** Templates de fábrica — sempre disponíveis, antes dos da organização. */
+/** Templates de fábrica — sempre disponíveis, antes dos cadastrados. */
 export const TEMPLATES_DE_FABRICA: readonly TemplateDeVista[] = [
-  { id: 'fab:apresentacao', organizationId: '', nome: 'Apresentação', deFabrica: true, active: true, config: { ...CONFIGURACAO_PADRAO, planta: { ...CONFIGURACAO_PADRAO.planta, medidas: false, cotas: false, camadas: false, circuitos: false, mobiliario: true, grade: false }, modoDeCor: 'TIPO_DE_AMBIENTE', vista3d: { ...CONFIGURACAO_PADRAO.vista3d, laje: true, arestas: false }, estilo3d: 'SOMBREADO' } },
-  { id: 'fab:executivo', organizationId: '', nome: 'Executivo (cotas)', deFabrica: true, active: true, config: { ...CONFIGURACAO_PADRAO, planta: { ...CONFIGURACAO_PADRAO.planta, medidas: true, cotas: true, cotaInterna: true, camadas: true, preenchimento: false, grade: true }, modoDeCor: 'NENHUM', estilo3d: 'LINHA_OCULTA' } },
-  { id: 'fab:instalacoes', organizationId: '', nome: 'Instalações', deFabrica: true, active: true, config: { ...CONFIGURACAO_PADRAO, planta: { ...CONFIGURACAO_PADRAO.planta, circuitos: true, preenchimento: false, rotulos: true }, modoDeCor: 'NENHUM', vista3d: { ...CONFIGURACAO_PADRAO.vista3d, laje: false }, estilo3d: 'TRANSPARENTE', disciplinas: { ...ESTADOS_PADRAO, CONSTRUCAO: 'ATENUADA', LOUCAS: 'ATENUADA', MOBILIARIO: 'OCULTA', ESTRUTURA: 'ATENUADA', TERRENO: 'OCULTA' } } },
-  { id: 'fab:comercial', organizationId: '', nome: 'Comercial (unidades)', deFabrica: true, active: true, config: { ...CONFIGURACAO_PADRAO, planta: { ...CONFIGURACAO_PADRAO.planta, grade: false, medidas: false, cotas: false }, modoDeCor: 'UNIDADE', vista3d: { ...CONFIGURACAO_PADRAO.vista3d, laje: true }, estilo3d: 'SOMBREADO' } },
+  { id: 'fab:apresentacao', nome: 'Apresentação', deFabrica: true, active: true, config: { ...CONFIGURACAO_PADRAO, planta: { ...CONFIGURACAO_PADRAO.planta, medidas: false, cotas: false, camadas: false, circuitos: false, mobiliario: true, grade: false }, modoDeCor: 'TIPO_DE_AMBIENTE', vista3d: { ...CONFIGURACAO_PADRAO.vista3d, laje: true, arestas: false }, estilo3d: 'SOMBREADO' } },
+  { id: 'fab:executivo', nome: 'Executivo (cotas)', deFabrica: true, active: true, config: { ...CONFIGURACAO_PADRAO, planta: { ...CONFIGURACAO_PADRAO.planta, medidas: true, cotas: true, cotaInterna: true, camadas: true, preenchimento: false, grade: true }, modoDeCor: 'NENHUM', estilo3d: 'LINHA_OCULTA' } },
+  { id: 'fab:instalacoes', nome: 'Instalações', deFabrica: true, active: true, config: { ...CONFIGURACAO_PADRAO, planta: { ...CONFIGURACAO_PADRAO.planta, circuitos: true, preenchimento: false, rotulos: true }, modoDeCor: 'NENHUM', vista3d: { ...CONFIGURACAO_PADRAO.vista3d, laje: false }, estilo3d: 'TRANSPARENTE', disciplinas: { ...ESTADOS_PADRAO, CONSTRUCAO: 'ATENUADA', LOUCAS: 'ATENUADA', MOBILIARIO: 'OCULTA', ESTRUTURA: 'ATENUADA', TERRENO: 'OCULTA' } } },
+  { id: 'fab:comercial', nome: 'Comercial (unidades)', deFabrica: true, active: true, config: { ...CONFIGURACAO_PADRAO, planta: { ...CONFIGURACAO_PADRAO.planta, grade: false, medidas: false, cotas: false }, modoDeCor: 'UNIDADE', vista3d: { ...CONFIGURACAO_PADRAO.vista3d, laje: true }, estilo3d: 'SOMBREADO' } },
   // E8.4: a planta de venda — sem grade, sem medida, sem cota, sem circuito; pisos por material e mobiliário.
-  { id: 'fab:humanizada', organizationId: '', nome: 'Humanizada (venda)', deFabrica: true, active: true, config: { ...CONFIGURACAO_PADRAO, planta: { ...CONFIGURACAO_PADRAO.planta, grade: false, medidas: false, cotas: false, cotaInterna: false, camadas: false, circuitos: false, preenchimento: true, rotulos: true }, modoDeCor: 'NENHUM', vista3d: { ...CONFIGURACAO_PADRAO.vista3d, laje: true }, estilo3d: 'SOMBREADO', estiloPlanta: 'HUMANIZADA' } },
+  { id: 'fab:humanizada', nome: 'Humanizada (venda)', deFabrica: true, active: true, config: { ...CONFIGURACAO_PADRAO, planta: { ...CONFIGURACAO_PADRAO.planta, grade: false, medidas: false, cotas: false, cotaInterna: false, camadas: false, circuitos: false, preenchimento: true, rotulos: true }, modoDeCor: 'NENHUM', vista3d: { ...CONFIGURACAO_PADRAO.vista3d, laje: true }, estilo3d: 'SOMBREADO', estiloPlanta: 'HUMANIZADA' } },
 ];
 
 /** Erros antes de gravar; vazio = pode. */

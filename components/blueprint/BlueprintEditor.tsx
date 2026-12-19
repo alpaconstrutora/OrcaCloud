@@ -1359,7 +1359,7 @@ const ROTULO_DA_TAREFA = {
   // INCÊNDIO E10 (01/10/2026): o gerador de PPCI — todos os motores num lote, com o relatório.
   incendioPpci: 'Gerador de PPCI',
   // INCÊNDIO F2 (01/10/2026): a peça principal + N peças com deslocamento, da organização.
-  kitsDeInsercao: 'Kits de inserção da organização',
+  kitsDeInsercao: 'Kits de inserção',
   // Matriz (18/09/2026, roadmap E0.1): N cópias da seleção a k·passo — a
   // fileira de pilares, a bateria de banheiros. Um lote, um Ctrl+Z.
   matriz: 'Matriz — repetir a seleção',
@@ -1960,18 +1960,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const preferenciasEletricas = usePreferenciasEletricas({ organizationId: study.organization_id, studyId: study.id });
   // Migra UMA vez as escolhas de exibição guardadas neste navegador para as preferências do usuário.
   useMigracaoDaExibicaoDaPlanta();
-  // F2 (incêndio pós-roadmap): os kits de inserção da organização DO ESTUDO (REGRA #5 — a planta é
-  // dela). Falha ao carregar = sem kit da organização (o kit padrão continua); o painel mostra o erro.
-  const [kitsDaOrg, setKitsDaOrg] = useState<KitDeInsercao[]>([]);
+  // F2 (incêndio pós-roadmap): os kits de inserção cadastrados. Falha ao carregar = sem eles (o kit
+  // padrão continua); o painel mostra o erro.
+  const [kitsSalvos, setKitsSalvos] = useState<KitDeInsercao[]>([]);
   useEffect(() => {
     let vivo = true;
-    listarKits(study.organization_id)
-      .then((l) => vivo && setKitsDaOrg(l))
-      .catch(() => vivo && setKitsDaOrg([]));
+    listarKits()
+      .then((l) => vivo && setKitsSalvos(l))
+      .catch(() => vivo && setKitsSalvos([]));
     return () => {
       vivo = false;
     };
-  }, [study.organization_id]);
+  }, []);
   const hipotesesEletricas = eletricaDoEstudo.hipoteses;
   const setHipotesesEletricas = eletricaDoEstudo.setHipoteses;
   /**
@@ -1982,14 +1982,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const armaduraDoEstudo = useBlueprintArmadura(study.id, study.organization_id);
   /** PROGRAMA DE NECESSIDADES (E4.1): do estudo, fora do payload. */
   const programaDoEstudo = useBlueprintPrograma(study.id, study.organization_id);
-  // OS USOS DE AMBIENTE DA ORGANIZAÇÃO (06/12/2026) — do ESTUDO, como o programa: a etiqueta guarda o id do uso
-  // criado, e ele só se lê no catálogo onde nasceu.
+  // OS USOS DE AMBIENTE (06/12/2026): um cadastro só para todas as organizações; a etiqueta guarda o id do uso criado.
   // 07/12/2026: os usos criados que o desenho cita — o Ctrl+Z de uma exclusão recria o uso que voltou a ser citado.
   const usosCriadosNoDesenho = useMemo(
     () => new Set((editor.model.labels ?? []).flatMap((l) => (l.usoDoCatalogo ? [l.usoDoCatalogo] : []))),
     [editor.model.labels],
   );
-  const usosDoAmbiente = useUsosDoAmbiente(study.organization_id, usosCriadosNoDesenho, editor.ultimaAcaoDoHistorico);
+  const usosDoAmbiente = useUsosDoAmbiente(usosCriadosNoDesenho, editor.ultimaAcaoDoHistorico);
   /** ESTUDO DE MASSA (M2): o produto — tipologias, mix, padrão, hipóteses do pavimento. Do estudo. */
   const produtoDoEstudo = useBlueprintProduto(study.id, study.organization_id);
   /** ENTORNO (M5b): os vizinhos por divisa são do ESTUDO (antes: chave global do navegador). */
@@ -2679,7 +2678,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const [estiloPlanta, setEstiloPlanta] = usePreferenciaDaPlanta<EstiloDaPlanta>('estiloPlanta');
   /** FASES DE REFORMA (E10.2): o filtro da vista (tudo / antes / depois / só demolição). */
   const [filtroDeFase, setFiltroDeFase] = usePersistedState<FiltroDeFase>('blueprint:filtroDeFase', 'TUDO');
-  /** TEMPLATES DE VISTA da organização (E8.2), além dos de fábrica. */
+  /** TEMPLATES DE VISTA cadastrados (E8.2), além dos de fábrica. */
   const [templatesDaOrg, setTemplatesDaOrg] = useState<TemplateDeVista[]>([]);
   const [templatesIndisponiveis, setTemplatesIndisponiveis] = useState<string | null>(null);
   const [templatesCarregando, setTemplatesCarregando] = useState(false);
@@ -3395,23 +3394,23 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     return mapa;
   }, [editor.model.openings]);
   /**
-   * As DEFINIÇÕES de parâmetro da organização (E1.5): carregadas uma vez aqui
+   * As DEFINIÇÕES de parâmetro (E1.5): carregadas uma vez aqui
    * e entregues ao painel de parâmetros e à ficha. Falhar = lista vazia.
    */
   const [definicoesDeParametro, setDefinicoesDeParametro] = useState<DefinicaoDeParametro[]>([]);
   const recarregarDefinicoes = useCallback(() => {
-    listParameterDefinitions(orgId)
+    listParameterDefinitions()
       .then(setDefinicoesDeParametro)
       .catch(() => setDefinicoesDeParametro([]));
-  }, [orgId]);
-  /** TABELAS PERSONALIZADAS (P2.16): as da organização; carregadas ao abrir a tela. */
+  }, []);
+  /** TABELAS PERSONALIZADAS (P2.16): carregadas ao abrir a tela. */
   const [tabelasSalvas, setTabelasSalvas] = useState<TabelaSalva[]>([]);
   const [tabelasCarregando, setTabelasCarregando] = useState(false);
   const [tabelasIndisponiveis, setTabelasIndisponiveis] = useState(false);
   const recarregarTabelas = useCallback(() => {
     setTabelasCarregando(true);
     blueprintTabelaService
-      .list(orgId)
+      .list()
       .then((lista) => {
         setTabelasSalvas(lista);
         setTabelasIndisponiveis(false);
@@ -3421,17 +3420,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         setTabelasIndisponiveis(true);
       })
       .finally(() => setTabelasCarregando(false));
-  }, [orgId]);
+  }, []);
   useEffect(() => {
     recarregarDefinicoes();
   }, [recarregarDefinicoes]);
-  /** CONJUNTOS DE REGRAS da organização (E3.2), somados à semente. */
+  /** CONJUNTOS DE REGRAS cadastrados (E3.2), somados à semente. */
   const [conjuntosDeRegras, setConjuntosDeRegras] = useState<ConjuntoDeRegras[]>([]);
   const [regrasIndisponiveis, setRegrasIndisponiveis] = useState(false);
   const [regrasCarregando, setRegrasCarregando] = useState(true);
   const recarregarRegras = useCallback(() => {
     blueprintRuleSetService
-      .list(orgId)
+      .list()
       .then((c) => {
         setConjuntosDeRegras(c);
         setRegrasIndisponiveis(false);
@@ -3441,7 +3440,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         setRegrasIndisponiveis(true);
       })
       .finally(() => setRegrasCarregando(false));
-  }, [orgId]);
+  }, []);
   useEffect(() => {
     recarregarRegras();
   }, [recarregarRegras]);
@@ -3532,7 +3531,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   }, [empreendimentoVinculado, zona.empreendimentoId, empreendimentoSugerido, empreendimentos]);
   /**
    * F5 do gerador de escadas (16/12/2026): a LEI DO LUGAR. A planta de Cambuí vale o código de Cambuí; a de Minas, a
-   * IT 08; os conjuntos da organização, pelo "Vale para". Uma lista só para a tela Legislação, o painel da escada, o
+   * IT 08; os conjuntos cadastrados, pelo "Vale para". Uma lista só para a tela Legislação, o painel da escada, o
    * gerador de escadas, a casa e o prédio automáticos. Sem lugar: só a semente (a tela diz o que não foi avaliado).
    */
   const lugar = useMemo(() => lugarDaPlanta(zona.cidade, dadosDaFicha), [zona.cidade, dadosDaFicha]);
@@ -4393,7 +4392,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const recarregarTemplates = useCallback(() => {
     setTemplatesCarregando(true);
     blueprintViewTemplateService
-      .list(orgId)
+      .list()
       .then((lista) => {
         setTemplatesDaOrg(lista);
         setTemplatesIndisponiveis(null);
@@ -4404,7 +4403,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         setTemplatesIndisponiveis(e instanceof Error ? e.message : String(e));
       })
       .finally(() => setTemplatesCarregando(false));
-  }, [orgId]);
+  }, []);
   useEffect(() => {
     recarregarTemplates();
   }, [recarregarTemplates]);
@@ -6856,7 +6855,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const aproveitamento = useMemo(() => aproveitamentoDoEstudo(editor.model, terreno, massa), [editor.model, terreno, massa]);
 
   /**
-   * VERIFICAR LEGISLAÇÃO (E3.2): semente + regras da organização avaliadas
+   * VERIFICAR LEGISLAÇÃO (E3.2): semente + regras cadastradas avaliadas
    * contra o desenho, mais a NBR 5410 adaptada das conferências do ambiente.
    */
   /**
@@ -8989,10 +8988,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       };
       // F1 (incêndio pós-roadmap): a peça de incêndio entra com o KIT dela num lote só — a placa do
       // equipamento e, na VGA, os manômetros e o registro de bloqueio. Um Ctrl+Z desfaz tudo.
-      // F2: e com os kits da organização da peça, de qualquer disciplina.
+      // F2: e com os kits cadastrados da peça, de qualquer disciplina.
       let lote: Command[] = [comando];
-      if (disciplina === 'INCENDIO' || kitsDaOrg.length > 0) {
-        const kit = kitDaPeca(editor.model, [comando], kitsDaOrg);
+      if (disciplina === 'INCENDIO' || kitsSalvos.length > 0) {
+        const kit = kitDaPeca(editor.model, [comando], kitsSalvos);
         lote = kit.comandos;
         if (kit.aviso) setAvisoColar(kit.aviso);
       }
@@ -9038,8 +9037,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       tipoEletrico: disciplinaDeRede === 'ELETRICA' ? tipoDePontoEletrico : null,
       interruptor: tipoDePontoEletrico === 'INTERRUPTOR' ? tipoDeInterruptor : null,
     }]);
-    // F2 (incêndio pós-roadmap): o kit da organização da peça, no mesmo lote (um Ctrl+Z).
-    const comKit = kitsDaOrg.length > 0 ? kitDaPeca(editor.model, [comando], kitsDaOrg) : null;
+    // F2 (incêndio pós-roadmap): o kit cadastrado da peça, no mesmo lote (um Ctrl+Z).
+    const comKit = kitsSalvos.length > 0 ? kitDaPeca(editor.model, [comando], kitsSalvos) : null;
     if (comKit?.aviso) setAvisoColar(comKit.aviso);
     const criados = comKit && comKit.comandos.length > 1 ? editor.runBatch(comKit.comandos) : editor.run(comando);
     // O difusor/grelha (P2.2) nasce com a medida da peça, como as caixas hidráulicas.
@@ -10390,10 +10389,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       onFase={setFiltroDeFase}
       onAplicar={aplicarConfiguracaoDeVista}
       onSalvar={async (nome) => {
-        const alvo = await resolverOrgDeEscrita('all-allowed');
-        if (!alvo) throw new Error('Escolha a organização em que o template será gravado.');
-        const { failed } = await forEachTargetOrg(alvo, (org) => blueprintViewTemplateService.create(org, nome, configuracaoDeVista));
-        if (failed.length) throw new Error(failed.map((f) => (f.error instanceof Error ? f.error.message : String(f.error))).join('; '));
+        await blueprintViewTemplateService.create(nome, configuracaoDeVista);
         recarregarTemplates();
       }}
       onRemover={async (id) => {
@@ -14984,7 +14980,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         <div className="space-y-6 pb-20 animate-in fade-in duration-300" data-tela="parametros">
           {cabecalhoDaTela(
             'Definições de parâmetro',
-            'Os parâmetros personalizados da organização (E1.2) e as fórmulas (E1.3): editar nome, família, unidade, opções e fórmula, marcar o que sai no IFC e na planilha, excluir. A chave não muda — é o que a peça carrega.',
+            'Os parâmetros personalizados, os mesmos para todas as organizações (E1.2), e as fórmulas (E1.3): editar nome, família, unidade, opções e fórmula, marcar o que sai no IFC e na planilha, excluir. A chave não muda — é o que a peça carrega.',
             Sigma,
             'Gerenciar',
           )}
@@ -14993,8 +14989,6 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               definicoes={definicoesDeParametro}
               carregando={false}
               usos={usosDeParametros}
-              mostrarOrg={!orgId}
-              nomeDaOrg={(id) => organizacoesDaLoja.find((o) => o.id === id)?.name ?? id.slice(0, 8)}
               onEditar={async (id, patch) => {
                 const d = await updateParameterDefinition(id, patch);
                 setDefinicoesDeParametro((lista) => lista.map((x) => (x.id === id ? d : x)));
@@ -15011,7 +15005,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         <div className="space-y-6 pb-20 animate-in fade-in duration-300" data-tela="tabelas">
           {cabecalhoDaTela(
             'Tabelas personalizadas',
-            'Os quadros do projeto do seu jeito: família, colunas (as variáveis das fórmulas), filtro, agrupamento e totais. A definição fica na organização; a tabela é montada sobre este desenho e sai em .xlsx.',
+            'Os quadros do projeto do seu jeito: família, colunas (as variáveis das fórmulas), filtro, agrupamento e totais. A definição vale para todas as organizações; a tabela é montada sobre este desenho e sai em .xlsx.',
             Table2,
             'Analisar',
           )}
@@ -15023,13 +15017,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               indisponivel={tabelasIndisponiveis}
               definicoesDeParametro={definicoesDeParametro}
               calculados={definicoesDeParametro.length ? parametrosCalculadosDoModelo(editor.model, definicoesDeParametro) : undefined}
-              mostrarOrg={!orgId}
-              nomeDaOrg={(id) => organizacoesDaLoja.find((o) => o.id === id)?.name ?? id.slice(0, 8)}
               onCriar={async (d) => {
-                const alvo = await resolverOrgDeEscrita('all-allowed');
-                if (!alvo) throw new Error('Escolha a organização em que a tabela será gravada.');
-                const { failed } = await forEachTargetOrg(alvo, (org) => blueprintTabelaService.create(org, d));
-                if (failed.length) throw new Error(failed.map((f) => (f.error instanceof Error ? f.error.message : String(f.error))).join('; '));
+                await blueprintTabelaService.create(d);
                 recarregarTabelas();
               }}
               onAtualizar={async (id, d) => {
@@ -15041,11 +15030,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 setTabelasSalvas((lista) => lista.filter((x) => x.id !== id));
               }}
               onSemear={async (lista) => {
-                const alvo = await resolverOrgDeEscrita('all-allowed');
-                if (!alvo) return;
-                await forEachTargetOrg(alvo, async (org) => {
-                  for (const d of lista) await blueprintTabelaService.create(org, d);
-                });
+                for (const d of lista) await blueprintTabelaService.create(d);
                 recarregarTabelas();
               }}
               onExportar={(nome, linhas) => baixarArtefatos([artefatoDeTabelaXlsx(nome, linhas)])}
@@ -15451,14 +15436,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         <div className="space-y-6 pb-20 animate-in fade-in duration-300" data-tela="legislacao">
           {cabecalhoDaTela(
             'Verificar legislação',
-            'Cada regra do código de obras, das normas e da organização avaliada contra o desenho: violada, conforme ou não avaliada (falta dado). Clique numa linha para ir ao elemento. A NBR 5410 entra como fonte, com as conferências do painel do ambiente.',
+            'Cada regra do código de obras, das normas e das cadastradas avaliada contra o desenho: violada, conforme ou não avaliada (falta dado). Clique numa linha para ir ao elemento. A NBR 5410 entra como fonte, com as conferências do painel do ambiente.',
             Scale,
             'Analisar',
           )}
           <div>
             <TelaLegislacao
               resultados={resultadosDeRegras}
-              conjuntosDaOrganizacao={conjuntosDeRegras}
+              conjuntosCadastrados={conjuntosDeRegras}
               lugar={lugar}
               nomeDoPavimento={(id) => (id ? editor.model.levels.find((l) => l.id === id)?.name ?? '—' : '—')}
               onSelecionar={(id) => {
@@ -16748,14 +16733,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 ajuda="Ocupação, altura para incêndio, área e carga de incêndio da edificação, e as medidas de segurança que o Corpo de Bombeiros exige (preset MG, em rascunho até o texto das ITs ser conferido)"
               />
             </GrupoDoRibbon>
-            {/* INCÊNDIO F2 (01/10/2026): os kits de inserção da organização. */}
+            {/* INCÊNDIO F2 (01/10/2026): os kits de inserção. */}
             <GrupoDoRibbon rotulo="Kits">
               <BotaoDoRibbon
                 icone={Boxes}
                 rotulo="Kits de inserção"
                 ativo={tarefaAberta === 'kitsDeInsercao'}
                 onClick={() => alternarTarefa('kitsDeInsercao')}
-                ajuda="Salve um arranjo do desenho (o hidrante com o extintor ao lado, por exemplo) como kit da organização: inserir a peça principal traz as outras no mesmo lote, giradas com ela"
+                ajuda="Salve um arranjo do desenho (o hidrante com o extintor ao lado, por exemplo) como kit: inserir a peça principal traz as outras no mesmo lote, giradas com ela"
               />
             </GrupoDoRibbon>
             {/* INCÊNDIO E10 (01/10/2026): o gerador de PPCI — todos os motores num lote. */}
@@ -17225,7 +17210,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     contagem={errosDeLegislacao || undefined}
                     ativo={telaAberta === 'legislacao'}
                     onClick={() => alternarTela('legislacao')}
-                    ajuda="Verificar legislação: código de obras (semente), NBR 9050/5410, zona e regras da organização — violada, conforme ou não avaliada"
+                    ajuda="Verificar legislação: código de obras (semente), NBR 9050/5410, zona e regras cadastradas — violada, conforme ou não avaliada"
                   />
                 )}
                 {relatorioVisivel('quantitativos') && !emVista && (
@@ -17774,7 +17759,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   if (telaAberta !== 'parametros') recarregarDefinicoes();
                   alternarTela('parametros');
                 }}
-                ajuda="Definições de parâmetro personalizado e fórmulas da organização: editar, marcar o que sai nas saídas, excluir; usos no desenho"
+                ajuda="Definições de parâmetro personalizado e fórmulas: editar, marcar o que sai nas saídas, excluir; usos no desenho"
               />
             </GrupoDoRibbon>
           </>
@@ -19250,7 +19235,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         </div>
       )}
 
-      {/* O Ctrl+Z trouxe de volta ambientes de um uso da organização que não deu para recriar (07/12/2026): o
+      {/* O Ctrl+Z trouxe de volta ambientes de um uso que não deu para recriar (07/12/2026): o
           aviso aparecia só na tela Ambientes — quem desfaz no editor não via. */}
       {usosDoAmbiente.aviso && (
         <div role="status" className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
@@ -21596,7 +21581,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           )}
 
           {tarefaAberta === 'kitsDeInsercao' && (
-            <PainelKitsDeInsercao organizationId={study.organization_id} model={editor.model} selecionados={editor.selectedIds} onKits={setKitsDaOrg} />
+            <PainelKitsDeInsercao model={editor.model} selecionados={editor.selectedIds} onKits={setKitsSalvos} />
           )}
 
           {tarefaAberta === 'memoriaisIncendio' && previaDosMemoriaisIncendio && (

@@ -4,8 +4,7 @@ import { blueprintUsoDoAmbienteService, type UsoParaSalvar } from '../services/b
 import { catalogoDeUsos, type CatalogoDeUsos, type UsoDaOrganizacao } from '../utils/blueprintUsosDaOrganizacao';
 
 /**
- * OS USOS DE AMBIENTE DA ORGANIZAÇÃO (06/12/2026) — do ESTUDO (`study.organization_id`): a etiqueta guarda o id
- * de um uso criado, e ele só se lê no catálogo onde nasceu. Sem a tabela, ou com a leitura falhando, valem os 13
+ * OS USOS DE AMBIENTE (06/12/2026) — um cadastro só para todas as organizações (18/12/2026). Sem a tabela, ou com a leitura falhando, valem os 13
  * usos do app (o desenho continua classificável) e o erro fica à vista.
  */
 export interface UsosDoAmbiente {
@@ -34,10 +33,9 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * "uso excluído — escolha o uso"), nem o Ctrl+Z que só desfaz o "apagar o colado".
  * O Ctrl+Y (REFAZER) que tira do desenho um uso que ESTE hook recriou apaga a linha de novo (o lote da exclusão
  * voltou). Qualquer edição depois do Ctrl+Z encerra isso: não há mais o que refazer, e reclassificar os cômodos à
- * mão nunca apaga um uso da organização.
+ * mão nunca apaga um uso do cadastro.
  */
 export function useUsosDoAmbiente(
-  organizationId: string | null,
   idsNoDesenho?: ReadonlySet<string>,
   ultimaAcao?: AcaoDoHistorico | null,
 ): UsosDoAmbiente {
@@ -58,15 +56,10 @@ export function useUsosDoAmbiente(
   const recriados = useRef(new Map<string, { linha: UsoDaOrganizacao; recriou: Promise<boolean> }>());
 
   useEffect(() => {
-    if (!organizationId) {
-      setLinhas([]);
-      setCarregando(false);
-      return;
-    }
     let vivo = true;
     setCarregando(true);
     blueprintUsoDoAmbienteService
-      .listar(organizationId)
+      .listar()
       .then((r) => {
         if (!vivo) return;
         setLinhas(r);
@@ -75,7 +68,7 @@ export function useUsosDoAmbiente(
       .catch((e: unknown) => {
         if (!vivo) return;
         setLinhas([]);
-        setErro(`Não foi possível ler os usos da organização — valem os usos padrão. (${mensagem(e)})`);
+        setErro(`Não foi possível ler os usos de ambiente — valem os usos padrão. (${mensagem(e)})`);
       })
       .finally(() => {
         if (vivo) setCarregando(false);
@@ -83,16 +76,15 @@ export function useUsosDoAmbiente(
     return () => {
       vivo = false;
     };
-  }, [organizationId]);
+  }, []);
 
   const salvar = useCallback(
     async (u: UsoParaSalvar) => {
-      if (!organizationId) throw new Error('Estudo sem organização: não há onde guardar o uso.');
-      const salvo = await blueprintUsoDoAmbienteService.salvar(organizationId, u);
+      const salvo = await blueprintUsoDoAmbienteService.salvar(u);
       setLinhas((atual) => [...atual.filter((l) => l.id !== salvo.id), salvo]);
       return salvo;
     },
-    [organizationId],
+    [],
   );
 
   const excluir = useCallback(
@@ -116,7 +108,7 @@ export function useUsosDoAmbiente(
   );
 
   useEffect(() => {
-    if (!idsNoDesenho || !organizationId) return;
+    if (!idsNoDesenho) return;
     const tipo = ultimaAcao?.tipo;
     const agora: PassoDoHistorico | null = ultimaAcao ? { passo: ultimaAcao.passo, geracao: ultimaAcao.geracao } : null;
     // Edição depois do Ctrl+Z: o Ctrl+Y não refaz mais a exclusão.
@@ -135,7 +127,7 @@ export function useUsosDoAmbiente(
       // Voltou ao desenho pelo Ctrl+Z. Uma tentativa só — falhando, o aviso explica.
       excluidos.current.delete(id);
       const recriou = e.apagou
-        .then((apagou) => (apagou ? blueprintUsoDoAmbienteService.restaurar(organizationId, e.linha) : null))
+        .then((apagou) => (apagou ? blueprintUsoDoAmbienteService.restaurar(e.linha) : null))
         .then((salvo) => {
           if (!salvo) return false;
           setLinhas((atual) => [...atual.filter((l) => l.id !== salvo.id), salvo]);
@@ -166,7 +158,7 @@ export function useUsosDoAmbiente(
         setAviso(`O Ctrl+Y refez a exclusão do uso "${linha.rotulo}", mas não foi possível apagá-lo de novo: ${mensagem(err)}. Ele continua na lista de usos.`);
       });
     }
-  }, [idsNoDesenho, organizationId, versaoDosExcluidos, ultimaAcao]);
+  }, [idsNoDesenho, versaoDosExcluidos, ultimaAcao]);
 
   // Sem o catálogo lido (carregando ou erro), o id desconhecido segue a base — não "uso excluído".
   const completo = !carregando && !erro;

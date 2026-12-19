@@ -5,19 +5,20 @@
  * Regulatório; deve valer para todas as plantas de Cambuí; o mesmo para os bombeiros, para todas as plantas de Minas").
  * Uma linha por lei, com ONDE vale:
  * - as transcritas no app (`REGRAS_SEMENTE` e `LEGISLACAO`): só leitura — a fonte é o texto em `docs/normas/`;
- * - os conjuntos da organização (`blueprint_rule_sets`): um por "Vale para" (`nomeDoConjuntoDaOrg`), gravado no texto
+ * - os conjuntos cadastrados (`blueprint_rule_sets`, um cadastro só para todas as organizações): um por "Vale para" (`nomeDoConjunto`), gravado no texto
  *   `municipio` ("" = todas as plantas, "MG", "Cambuí/MG").
  *
- * Criar e excluir regra da organização mora AQUI (uma operação, um lugar); o editor mostra as que valem na planta, só
+ * Criar e excluir regra cadastrada mora AQUI (uma operação, um lugar); o editor mostra as que valem na planta, só
  * leitura, com atalho para cá.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import { blueprintRuleSetService, type ConjuntoDeRegras } from '../../services/blueprintRuleSetService';
 import {
   ESCOPOS_DA_REGRA,
   LEGISLACAO,
-  nomeDoConjuntoDaOrg,
+  nomeDoConjunto,
   problemasDaRegra,
   REGRAS_SEMENTE,
   ROTULO_DO_ESCOPO,
@@ -36,8 +37,6 @@ import { useConfirm } from '../ui/confirm';
 import CitySearchSelect, { type CitySearchValue } from './CitySearchSelect';
 
 interface Props {
-  /** A organização do topo; `null` = "Todas" (lista o que a RLS deixa; não grava). */
-  organizationId: string | null;
   /** As sub-abas (Mapas · Legislação), na faixa de cima da tabela. */
   subAbas: React.ReactNode;
   /** O botão "Nova regra" mora no cabeçalho do módulo (linha de botões); a gaveta, aqui. */
@@ -45,7 +44,7 @@ interface Props {
   onFecharNovaRegra: () => void;
 }
 
-type Origem = 'TRANSCRITA' | 'ORGANIZACAO';
+type Origem = 'TRANSCRITA' | 'CADASTRADA';
 interface LinhaDaLei {
   id: string;
   nome: string;
@@ -69,16 +68,16 @@ const COLUNAS_DA_LEI: StandardTableColumn[] = [
   { key: 'expressao', label: 'Conforme se', width: 240, sortable: false },
   { key: 'severidade', label: 'Severidade', width: 100 },
 ];
-const ROTULO_DA_ORIGEM: Record<Origem, string> = { TRANSCRITA: 'Transcrita no app', ORGANIZACAO: 'Da organização' };
+const ROTULO_DA_ORIGEM: Record<Origem, string> = { TRANSCRITA: 'Transcrita no app', CADASTRADA: 'Cadastrada' };
 
-/** O "Vale para" de um conjunto da organização, para ler. Texto sem UF não vale em lugar nenhum — a tela diz. */
+/** O "Vale para" de um conjunto cadastrado, para ler. Texto sem UF não vale em lugar nenhum — a tela diz. */
 function valeParaDoConjunto(c: ConjuntoDeRegras): string {
   const v = valeParaDoTexto(c.municipio);
   if (v === undefined) return `${c.municipio} (sem UF: não vale)`;
   return v ? textoDoValePara(v) : 'Todas as plantas';
 }
 
-export default function LegislacaoDoMapa({ organizationId, subAbas, novaRegraAberta, onFecharNovaRegra }: Props) {
+export default function LegislacaoDoMapa({ subAbas, novaRegraAberta, onFecharNovaRegra }: Props) {
   const [conjuntos, setConjuntos] = useState<ConjuntoDeRegras[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -87,7 +86,7 @@ export default function LegislacaoDoMapa({ organizationId, subAbas, novaRegraAbe
   const carregar = useCallback(() => {
     setCarregando(true);
     blueprintRuleSetService
-      .list(organizationId)
+      .list()
       .then((c) => {
         setConjuntos(c);
         setErro(null);
@@ -97,14 +96,14 @@ export default function LegislacaoDoMapa({ organizationId, subAbas, novaRegraAbe
         setErro(e instanceof Error ? e.message : String(e));
       })
       .finally(() => setCarregando(false));
-  }, [organizationId]);
+  }, []);
   useEffect(() => carregar(), [carregar]);
 
   const linhas = useMemo<LinhaDaLei[]>(
     () => [
       { id: 'semente', nome: 'Regras-base do app (código genérico, NBR 9050, zona urbanística)', valePara: 'Brasil', origem: 'TRANSCRITA', regras: REGRAS_SEMENTE, conjunto: null },
       ...LEGISLACAO.map((l): LinhaDaLei => ({ id: l.id, nome: l.nome, valePara: l.valePara ? textoDoValePara(l.valePara) : 'Brasil', origem: 'TRANSCRITA', regras: l.regras, conjunto: null })),
-      ...conjuntos.map((c): LinhaDaLei => ({ id: `org:${c.id}`, nome: c.nome, valePara: valeParaDoConjunto(c), origem: 'ORGANIZACAO', regras: c.regras, conjunto: c })),
+      ...conjuntos.map((c): LinhaDaLei => ({ id: `org:${c.id}`, nome: c.nome, valePara: valeParaDoConjunto(c), origem: 'CADASTRADA', regras: c.regras, conjunto: c })),
     ],
     [conjuntos],
   );
@@ -116,7 +115,7 @@ export default function LegislacaoDoMapa({ organizationId, subAbas, novaRegraAbe
 
   return (
     <>
-      {erro && <p className="mb-2 text-xs text-red-700">Regras da organização indisponíveis: {erro}</p>}
+      {erro && <p className="mb-2 text-xs text-red-700">Regras cadastradas indisponíveis: {erro}</p>}
       <StandardTable<LinhaDaLei>
         columns={COLUNAS}
         storageKey="regulatoryMap:legislacao"
@@ -144,13 +143,14 @@ export default function LegislacaoDoMapa({ organizationId, subAbas, novaRegraAbe
         }}
         empty={{ title: 'Nenhuma lei' }}
       />
-      {novaRegraAberta && <GavetaDaNovaRegra organizationId={organizationId} conjuntos={conjuntos} onFechar={onFecharNovaRegra} onGravado={carregar} />}
+      {novaRegraAberta && <GavetaDaNovaRegra conjuntos={conjuntos} onFechar={onFecharNovaRegra} onGravado={carregar} />}
     </>
   );
 }
 
 function RegrasDaLei({ linha, onVoltar, onGravado }: { linha: LinhaDaLei; onVoltar: () => void; onGravado: () => void }) {
   const confirmar = useConfirm();
+  const semEditar = useMotivoSemEditarCatalogo();
   const [erro, setErro] = useState<string | null>(null);
   const c = linha.conjunto;
   const excluir = async (r: Regra) => {
@@ -158,7 +158,7 @@ function RegrasDaLei({ linha, onVoltar, onGravado }: { linha: LinhaDaLei; onVolt
     const ok = await confirmar({ title: `Excluir a regra "${r.nome}"?`, message: 'A regra deixa de ser avaliada nas plantas onde o conjunto vale.', variant: 'danger', confirmLabel: 'Excluir' });
     if (!ok) return;
     try {
-      await blueprintRuleSetService.save(c.organizationId, c.nome, c.regras.filter((x) => x.id !== r.id), { municipio: c.municipio, leiReferencia: c.leiReferencia });
+      await blueprintRuleSetService.save(c.nome, c.regras.filter((x) => x.id !== r.id), { municipio: c.municipio, leiReferencia: c.leiReferencia });
       onGravado();
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
@@ -212,7 +212,7 @@ function RegrasDaLei({ linha, onVoltar, onGravado }: { linha: LinhaDaLei; onVolt
           c
             ? {
                 render: (r) => (
-                  <button type="button" onClick={() => void excluir(r)} aria-label={`Excluir a regra ${r.nome}`} title="Excluir a regra" className="rounded-md p-1 pointer-coarse:p-2 text-slate-400 hover:bg-red-50 hover:text-red-700">
+                  <button type="button" onClick={() => void excluir(r)} disabled={!!semEditar} aria-label={`Excluir a regra ${r.nome}`} title={semEditar ?? 'Excluir a regra'} className="rounded-md p-1 pointer-coarse:p-2 text-slate-400 enabled:hover:bg-red-50 enabled:hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-40">
                     <Trash2 className="h-4 w-4" />
                   </button>
                 ),
@@ -227,7 +227,7 @@ function RegrasDaLei({ linha, onVoltar, onGravado }: { linha: LinhaDaLei; onVolt
 
 type TipoDoValePara = 'TODAS' | 'ESTADO' | 'CIDADE';
 
-function GavetaDaNovaRegra({ organizationId, conjuntos, onFechar, onGravado }: { organizationId: string | null; conjuntos: ConjuntoDeRegras[]; onFechar: () => void; onGravado: () => void }) {
+function GavetaDaNovaRegra({ conjuntos, onFechar, onGravado }: { conjuntos: ConjuntoDeRegras[]; onFechar: () => void; onGravado: () => void }) {
   const [nova, setNova] = useState<Regra>({ id: '', nome: '', escopo: 'AMBIENTE', quando: '', expressao: '', severidade: 'ERRO', fonte: '' });
   const [tipo, setTipo] = useState<TipoDoValePara>('TODAS');
   const [uf, setUf] = useState('');
@@ -243,17 +243,17 @@ function GavetaDaNovaRegra({ organizationId, conjuntos, onFechar, onGravado }: {
     ...(valePara === undefined ? [tipo === 'ESTADO' ? 'Escolha o estado.' : 'Escolha a cidade.'] : []),
   ];
   // Botão desligado sempre diz por quê.
-  const motivo = !organizationId ? 'Escolha uma organização no topo para gravar regras.' : problemas.length > 0 ? problemas.join(' ') : null;
+  const motivo = problemas.length > 0 ? problemas.join(' ') : null;
 
   const salvar = async () => {
-    if (!organizationId || problemas.length > 0 || valePara === undefined) return;
+    if (problemas.length > 0 || valePara === undefined) return;
     setSalvando(true);
     setErro(null);
     try {
-      const nome = nomeDoConjuntoDaOrg(valePara);
-      const atual = conjuntos.find((c) => c.organizationId === organizationId && c.nome === nome);
-      const regra: Regra = { ...nova, id: `org-${Date.now().toString(36)}`, quando: nova.quando?.trim() || null, nome: nova.nome.trim(), fonte: nova.fonte.trim(), artigo: nova.artigo?.trim() || undefined };
-      await blueprintRuleSetService.save(organizationId, nome, [...(atual?.regras ?? []), regra], { municipio: textoDoValePara(valePara) || null, leiReferencia: atual?.leiReferencia ?? null });
+      const nome = nomeDoConjunto(valePara);
+      const atual = conjuntos.find((c) => c.nome === nome);
+      const regra: Regra = { ...nova, id: `cad-${Date.now().toString(36)}`, quando: nova.quando?.trim() || null, nome: nova.nome.trim(), fonte: nova.fonte.trim(), artigo: nova.artigo?.trim() || undefined };
+      await blueprintRuleSetService.save(nome, [...(atual?.regras ?? []), regra], { municipio: textoDoValePara(valePara) || null, leiReferencia: atual?.leiReferencia ?? null });
       onGravado();
       onFechar();
     } catch (e) {
@@ -274,7 +274,7 @@ function GavetaDaNovaRegra({ organizationId, conjuntos, onFechar, onGravado }: {
   return (
     <Sheet open onClose={onFechar} size="lg">
       <SheetHeader onClose={onFechar}>
-        <SheetTitle>Nova regra da organização</SheetTitle>
+        <SheetTitle>Nova regra</SheetTitle>
       </SheetHeader>
       <SheetPanel className="space-y-4 px-6 py-4">
         <fieldset className="space-y-2">
@@ -342,13 +342,13 @@ function GavetaDaNovaRegra({ organizationId, conjuntos, onFechar, onGravado }: {
           <button
             type="button"
             onClick={() => void salvar()}
-            disabled={!organizationId || problemas.length > 0 || salvando}
+            disabled={problemas.length > 0 || salvando}
             title={motivo ?? undefined}
             className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white enabled:hover:bg-blue-700 disabled:bg-slate-300"
           >
             <Plus className="h-4 w-4" /> {salvando ? 'Salvando…' : 'Adicionar regra'}
           </button>
-          {motivo && <span className={`text-xs ${organizationId ? 'text-amber-700' : 'text-gray-600'}`}>{motivo}</span>}
+          {motivo && <span className="text-xs text-amber-700">{motivo}</span>}
           {erro && <span className="text-xs text-red-700">{erro}</span>}
         </div>
       </SheetPanel>

@@ -1,16 +1,17 @@
 // services/blueprintRuleSetService.ts
 //
-// Conjuntos de regras de legislação da organização (E3.2). Espelha
-// `blueprintElementTypeService`: configuração mutável, JSONB validado pelo
-// motor (`problemasDaRegra`) na tela, nunca pelo banco; REGRA OBRIGATÓRIA #5 —
-// `organizationId` nulo = "Todas", lista o que a RLS deixar; gravar exige org.
+// Conjuntos de regras de legislação cadastrados (E3.2). Espelha `blueprintElementTypeService`:
+// configuração mutável, JSONB validado pelo motor (`problemasDaRegra`) na tela, nunca pelo banco.
+//
+// ─── CATÁLOGO DA FERRAMENTA (REGRA #5, 18/12/2026) ─────────────────────────────
+// Um cadastro só, para todas as organizações. Todos leem; o banco só deixa o acesso
+// total gravar (`useMotivoSemEditarCatalogo` na tela).
 
 import { supabase } from '../lib/supabase';
 import type { Regra } from '../utils/blueprintRegras';
 
 export interface ConjuntoDeRegras {
   id: string;
-  organizationId: string;
   nome: string;
   municipio: string | null;
   leiReferencia: string | null;
@@ -19,12 +20,11 @@ export interface ConjuntoDeRegras {
   updatedAt: string;
 }
 
-const COLS = 'id, organization_id, nome, municipio, lei_referencia, regras, active, updated_at';
+const COLS = 'id, nome, municipio, lei_referencia, regras, active, updated_at';
 
 function mapear(row: Record<string, unknown>): ConjuntoDeRegras {
   return {
     id: row.id as string,
-    organizationId: row.organization_id as string,
     nome: row.nome as string,
     municipio: (row.municipio as string | null) ?? null,
     leiReferencia: (row.lei_referencia as string | null) ?? null,
@@ -39,21 +39,18 @@ function fail(contexto: string, error: { message: string } | null): never {
 }
 
 export const blueprintRuleSetService = {
-  async list(organizationId: string | null): Promise<ConjuntoDeRegras[]> {
-    let query = supabase.from('blueprint_rule_sets').select(COLS).eq('active', true).order('nome');
-    if (organizationId) query = query.eq('organization_id', organizationId);
-    const { data, error } = await query;
+  async list(): Promise<ConjuntoDeRegras[]> {
+    const { data, error } = await supabase.from('blueprint_rule_sets').select(COLS).eq('active', true).order('nome');
     if (error) fail('list', error);
     return (data ?? []).map((r) => mapear(r as Record<string, unknown>));
   },
 
-  /** Cria ou substitui (mesma organização e nome) um conjunto com as regras dadas. */
-  async save(organizationId: string, nome: string, regras: Regra[], extras: { municipio?: string | null; leiReferencia?: string | null } = {}): Promise<ConjuntoDeRegras> {
+  /** Cria ou substitui (mesmo nome) um conjunto com as regras dadas. */
+  async save(nome: string, regras: Regra[], extras: { municipio?: string | null; leiReferencia?: string | null } = {}): Promise<ConjuntoDeRegras> {
     const { data, error } = await supabase
       .from('blueprint_rule_sets')
       .upsert(
         {
-          organization_id: organizationId,
           nome: nome.trim(),
           regras,
           municipio: extras.municipio ?? null,
@@ -61,7 +58,7 @@ export const blueprintRuleSetService = {
           active: true,
           updated_at: new Date().toISOString(),
         },
-        { onConflict: 'organization_id,nome' },
+        { onConflict: 'nome' },
       )
       .select(COLS)
       .single();

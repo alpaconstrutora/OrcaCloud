@@ -25,7 +25,7 @@ const item = (code: string, unit: string, price = 10): SinapiItem => ({ code, de
 const comp = (codigo: string, unidade: string, medirEm: ComposicaoDaCamada['medirEm']): ComposicaoDaCamada => ({ codigo, descricao: codigo, unidade, medirEm });
 function tipo(familia: 'ESTRUTURA' | 'TELHADO', nome: string, camadas: CamadaParede[], composicoes: (ComposicaoDaCamada | null)[]): TipoDoCatalogo {
   const extra = familia === 'ESTRUTURA' ? { kind: 'LAJE' } : {};
-  return { id: `t-${familia}`, organizationId: 'o1', familia, nome, propriedades: { familia, ...extra, camadas: camadas.map((c) => ({ ...c })), composicoesDasCamadas: composicoes } as never, active: true };
+  return { id: `t-${familia}`, familia, nome, propriedades: { familia, ...extra, camadas: camadas.map((c) => ({ ...c })), composicoesDasCamadas: composicoes } as never, active: true };
 }
 const itens = new Map([['C-CONC', item('C-CONC', 'M3')], ['C-TELHA', item('C-TELHA', 'M2')], ['C-RUFO', item('C-RUFO', 'M')]]);
 const TIPOS = [

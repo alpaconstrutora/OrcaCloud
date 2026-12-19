@@ -268,7 +268,6 @@ describe('painel de camadas · o cálculo automático', () => {
 function modeloDeParede(nome: string, camadas: CamadaParede[], grupo?: string): TipoDeElemento {
   return {
     id: `t_${nome}`,
-    organizationId: 'org_1',
     familia: 'PAREDE',
     nome,
     propriedades: { familia: 'PAREDE', funcaoDaParede: 'EXTERNA', camadas, ...(grupo ? { grupo } : {}) },

@@ -5,7 +5,7 @@
  * É o bloco de tipos de `PainelCamadasParede`, generalizado: um `<select>` que
  * APLICA (copia as propriedades do tipo para a peça, num comando só) e um botão
  * que SALVA a peça atual como tipo, com o nome digitado inline — nunca
- * `window.prompt` (§14 do guia). O catálogo é da organização
+ * `window.prompt` (§14 do guia). O catálogo é um só, da ferramenta
  * (`blueprintElementTypeService`); a peça continua carregando os valores
  * copiados, e "N peças com esta assinatura" é o vínculo que existe.
  *
@@ -14,7 +14,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BookmarkPlus } from 'lucide-react';
-import { forEachTargetOrg, useOrgContext, useOrgWriteTarget } from '../../hooks/useOrgContext';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import { useAbrirModelo } from './abrirModeloContexto';
 import { listElementTypes, saveElementType, type TipoDeElemento } from '../../services/blueprintElementTypeService';
 import {
@@ -52,8 +52,7 @@ interface Props {
 
 export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssinatura, nomeDoItem = 'tipo', filtrar, modeloDaPeca, lote }: Props) {
   const Item = nomeDoItem === 'modelo' ? 'Modelo' : 'Tipo';
-  const { orgId } = useOrgContext();
-  const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
+  const semEditar = useMotivoSemEditarCatalogo();
   const [todos, setTodos] = useState<TipoDeElemento[]>([]);
   /** null = carregando; o motivo do lote não pode dizer "não está no cadastro" antes de o cadastro chegar. */
   const [carregado, setCarregado] = useState<'ok' | 'falhou' | null>(null);
@@ -69,7 +68,7 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
   }, []);
 
   const carregar = useCallback(() => {
-    listElementTypes(orgId, familia)
+    listElementTypes(familia)
       .then((lista) => {
         if (!vivo.current) return;
         setTodos(lista);
@@ -80,7 +79,7 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
         setTodos([]);
         setCarregado('falhou');
       });
-  }, [orgId, familia]);
+  }, [familia]);
   useEffect(() => {
     carregar();
   }, [carregar]);
@@ -110,12 +109,12 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
   async function salvar(nome: string) {
     if (!nome.trim()) return;
     setNomeDoTipo(null);
-    const target = await resolveWriteOrg('all-allowed');
-    if (!target) return;
-    const { ok, failed } = await forEachTargetOrg(target, (org) => saveElementType(org, nome.trim(), atual));
-    setAviso(
-      failed.length === 0 ? (ok > 1 ? `${Item} salvo em ${ok} organizações.` : `${Item} salvo.`) : `Salvo em ${ok}; ${failed.length} falharam.`,
-    );
+    try {
+      await saveElementType(nome.trim(), atual);
+      setAviso(`${Item} salvo.`);
+    } catch (e) {
+      setAviso(`Não foi possível salvar: ${e instanceof Error ? e.message : String(e)}`);
+    }
     carregar();
   }
 
@@ -133,7 +132,7 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
           }}
           disabled={tipos.length === 0}
           aria-label={`Aplicar um ${nomeDoItem} de ${rotuloFamilia} salvo`}
-          title={tipos.length === 0 ? `Nenhum ${nomeDoItem} salvo ainda nesta organização` : `Copia as propriedades do ${nomeDoItem} para esta peça`}
+          title={tipos.length === 0 ? `Nenhum ${nomeDoItem} salvo ainda` : `Copia as propriedades do ${nomeDoItem} para esta peça`}
           className="h-8 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-400 enabled:hover:border-gray-400"
         >
           <option value="">{tipos.length === 0 ? `Nenhum ${nomeDoItem} salvo` : tipoAtual ? `Trocar de ${nomeDoItem}…` : `Aplicar ${nomeDoItem}…`}</option>
@@ -146,8 +145,9 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
         <button
           type="button"
           onClick={() => setNomeDoTipo(nomeSugeridoDoTipo(atual))}
-          title={`Guarda estas propriedades como ${nomeDoItem} de ${rotuloFamilia}, para reaplicar em outras peças`}
-          className="flex h-8 shrink-0 items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95"
+          disabled={!!semEditar}
+          title={semEditar ?? `Guarda estas propriedades como ${nomeDoItem} de ${rotuloFamilia}, para reaplicar em outras peças`}
+          className="flex h-8 shrink-0 items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <BookmarkPlus className="h-3.5 w-3.5" />
           Salvar {nomeDoItem}
@@ -231,7 +231,6 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
         </div>
       )}
       {aviso && <p className="mt-1.5 text-[11px] text-emerald-700">{aviso}</p>}
-      {orgTargetModal}
     </div>
   );
 }

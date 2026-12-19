@@ -108,11 +108,13 @@ vi.mock('../../services/blueprintService', () => ({
 // O painel de Orçamento vive numa aba do editor e consulta o de-para ao montar.
 // O catálogo de tipos de elemento (E1.1) é controlável: o seletor aplica o que
 // o dublê devolve, e "salvar" grava pelo dublê.
+// O catálogo é da ferramenta: só o acesso total edita. Aqui, a conta tem acesso.
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
 const listElementTypes = vi.fn(async () => [] as unknown[]);
 // CATÁLOGO (P2.3): a lista completa e as ações, em memória.
-const catalogoDeTipos: { id: string; organizationId: string; familia: string; nome: string; propriedades: Record<string, unknown>; active: boolean; createdAt: string; updatedAt: string }[] = [];
-const upsertElementTypes = vi.fn(async (_org: string, lista: { nome: string; propriedades: Record<string, unknown> }[]) => {
-  for (const t of lista) catalogoDeTipos.push({ id: `tp_${catalogoDeTipos.length + 1}`, organizationId: _org, familia: String(t.propriedades.familia), nome: t.nome, propriedades: t.propriedades, active: true, createdAt: '', updatedAt: '' });
+const catalogoDeTipos: { id: string; familia: string; nome: string; propriedades: Record<string, unknown>; active: boolean; createdAt: string; updatedAt: string }[] = [];
+const upsertElementTypes = vi.fn(async (lista: { nome: string; propriedades: Record<string, unknown> }[]) => {
+  for (const t of lista) catalogoDeTipos.push({ id: `tp_${catalogoDeTipos.length + 1}`, familia: String(t.propriedades.familia), nome: t.nome, propriedades: t.propriedades, active: true, createdAt: '', updatedAt: '' });
   return lista.length;
 });
 // Os usos de ambiente da organização (06/12/2026): sem banco no teste — o catálogo vazio vale os 13 do app.
@@ -137,7 +139,7 @@ vi.mock('../../services/blueprintElementTypeService', () => ({
     t.active = active;
     return { ...t };
   }),
-  upsertElementTypes: (...a: unknown[]) => upsertElementTypes(...(a as [string, { nome: string; propriedades: Record<string, unknown> }[]])),
+  upsertElementTypes: (...a: unknown[]) => upsertElementTypes(...(a as [{ nome: string; propriedades: Record<string, unknown> }[]])),
 }));
 
 // Definições de parâmetro (E1.2): controláveis, como os tipos de elemento.
@@ -1213,9 +1215,7 @@ describe('BlueprintEditor · quantitativos', () => {
     await user.click(within(screen.getByTestId('seletor-de-tipo-estrutura')).getByRole('button', { name: /salvar modelo/i }));
     const nome = screen.getByLabelText(/Nome do modelo de estrutura/) as HTMLInputElement;
     expect(nome.value).toBe('Pilar 30×30 · 2,80 m');
-    // A gravação passa por `resolveWriteOrg` (REGRA #5), que sem organização no
-    // topo abre o modal de escolha — fora do alcance deste teste; o caminho de
-    // gravar é o do `SeletorDeTipo`, o mesmo de guarda-corpo, muro e vaga.
+    // Gravar é o caminho do `SeletorDeTipo`, o mesmo de guarda-corpo, muro e vaga.
     await user.keyboard('{Escape}');
     expect(screen.queryByLabelText(/Nome do modelo de estrutura/)).toBeNull();
     listElementTypes.mockResolvedValue([]);
@@ -3355,7 +3355,7 @@ describe('BlueprintEditor · quantitativos', () => {
     // Revisão: voltar ao editor e abrir Gerenciar › Modelos depois NÃO reabre o último modelo editado.
     await user.click(within(document.querySelector('[data-tela="modelos"]') as HTMLElement).getByRole('button', { name: /^voltar ao editor$/i }));
     await abrirAba(/^gerenciar$/i, false);
-    await user.click(within(screen.getByRole('group', { name: 'Bibliotecas da organização' })).getByRole('button', { name: /^Modelos/ }));
+    await user.click(within(screen.getByRole('group', { name: 'Bibliotecas' })).getByRole('button', { name: /^Modelos/ }));
     expect(await screen.findByTestId('tela-modelos-de-componentes')).toBeInTheDocument();
     expect(screen.queryByTestId('modelo-de-parede')).toBeNull();
     catalogoDeTipos.splice(catalogoDeTipos.findIndex((x) => x.id === 'tp_par'), 1);
@@ -7832,10 +7832,10 @@ describe('BlueprintEditor · catálogo de tipos (P2.3)', () => {
       expect(document.querySelector('[data-tela="tipos"]')).toHaveTextContent('Planta Inteligente · Gerenciar');
       expect(document.querySelector('[data-tela="tipos"]')?.className).not.toMatch(/fixed|inset-0/);
       expect(tela).toHaveTextContent(/Nenhum tipo ainda/);
-      // Semear: uma organização na loja → sem modal; o dublê recebe a org e só as sementes de ponto.
+      // Semear: o cadastro é um só (sem pergunta de organização); o dublê recebe só as sementes de ponto.
       await user.click(within(tela).getByTestId('semear-tipos'));
-      await waitFor(() => expect(upsertElementTypes).toHaveBeenCalledWith('org_1', expect.arrayContaining([expect.objectContaining({ nome: 'TUG 100 VA a 30 cm' })])));
-      const semeadas = (upsertElementTypes.mock.calls[0][1] as { propriedades: { familia: string } }[]).map((x) => x.propriedades.familia);
+      await waitFor(() => expect(upsertElementTypes).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ nome: 'TUG 100 VA a 30 cm' })])));
+      const semeadas = (upsertElementTypes.mock.calls[0][0] as { propriedades: { familia: string } }[]).map((x) => x.propriedades.familia);
       expect(new Set(semeadas)).toEqual(new Set(['TERMINAL']));
       await waitFor(() => expect(within(tela).getByText('TUG 100 VA a 30 cm')).toBeInTheDocument());
       expect(within(tela).getByTestId('aviso-do-catalogo')).toHaveTextContent(new RegExp(`${semeadas.length} tipo\\(s\\) padrão criados`));
@@ -8887,7 +8887,7 @@ describe('BlueprintEditor · estender parede até a face', () => {
     await montar();
     const user = userEvent.setup();
     await abrirAba(/^gerenciar$/i, false);
-    const grupo = screen.getByRole('group', { name: 'Bibliotecas da organização' });
+    const grupo = screen.getByRole('group', { name: 'Bibliotecas' });
     const ordem = within(grupo).getAllByRole('button').map((b) => (b.textContent ?? '').replace(/\d+$/, '').trim());
     expect(ordem).toEqual(['Modelos', 'Materiais', 'Tipos de ponto', 'Parâmetros']);
     // Nada de menu ▾ aqui: são quatro, cabem à vista (§19.5: nada escondido em overflow).
@@ -8902,7 +8902,7 @@ describe('BlueprintEditor · estender parede até a face', () => {
     await montar();
     const user = userEvent.setup();
     await abrirAba(/^gerenciar$/i, false);
-    await user.click(within(screen.getByRole('group', { name: 'Bibliotecas da organização' })).getByRole('button', { name: /^Modelos/ }));
+    await user.click(within(screen.getByRole('group', { name: 'Bibliotecas' })).getByRole('button', { name: /^Modelos/ }));
     expect(await screen.findByTestId('tela-modelos-de-componentes')).toBeInTheDocument();
   }, 60000);
 

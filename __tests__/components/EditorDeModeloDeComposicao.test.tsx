@@ -124,7 +124,6 @@ describe('EditorDeModeloDeComposicao', () => {
   it('editar um modelo: abre com as camadas dele e grava em "atualizar", não em "criar"', async () => {
     const parede: TipoDoCatalogo = {
       id: 'p1',
-      organizationId: 'o1',
       familia: 'PAREDE',
       nome: 'Interna 9',
       propriedades: { familia: 'PAREDE', funcaoDaParede: 'INTERNA', camadas: [{ espessuraMm: 90, itemCode: '', descricao: 'Bloco 9', funcao: 'VEDACAO' }] },
@@ -169,7 +168,6 @@ describe('EditorDeModeloDeComposicao', () => {
   it('C3: editar abre com a composição gravada; tirar a composição grava o modelo sem o campo', async () => {
     const parede: TipoDoCatalogo = {
       id: 'p2',
-      organizationId: 'o1',
       familia: 'PAREDE',
       nome: 'Interna 14',
       propriedades: {

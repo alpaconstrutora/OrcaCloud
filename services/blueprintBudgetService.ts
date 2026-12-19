@@ -341,11 +341,11 @@ export async function preverLancamentos(
   const quant = computeQuantities(model, policy, snapshot.kernel_version);
 
   const mapeamentos = await listMappings(snapshot.organization_id);
-  // C4/C4b (materiais-em-composicoes): os modelos de parede, piso, forro e revestimento da organização, com a composição
+  // C4/C4b (materiais-em-composicoes): os modelos de parede, piso, forro e revestimento, com a composição
   // de cada camada. Sem eles o orçamento segue sem as camadas por composição — dito no console.
   let tiposComCamadas: TipoDoCatalogo[] = [];
   try {
-    tiposComCamadas = (await Promise.all(FAMILIAS_NO_ENVIO.map((f) => listElementTypes(snapshot.organization_id, f)))).flat();
+    tiposComCamadas = (await Promise.all(FAMILIAS_NO_ENVIO.map((f) => listElementTypes(f)))).flat();
   } catch (e) {
     console.warn('[camadas do modelo] orçamento sem as composições das camadas (modelos indisponíveis):', e);
   }

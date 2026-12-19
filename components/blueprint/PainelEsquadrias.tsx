@@ -5,7 +5,7 @@ import type { QuantidadePorEsquadria } from '../../utils/blueprintKernel/quantit
 import { cmParaMm, mmParaCm, textoEmCm } from '../../utils/blueprintMedidaCm';
 import { TOLERANCIA_PADRAO_MM, type Unificacao } from '../../utils/blueprintUnificarEsquadrias';
 import DatabasePickerModal from '../DatabasePickerModal';
-import { useOrgContext, useOrgWriteTarget, forEachTargetOrg } from '../../hooks/useOrgContext';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import { listOpeningTypes, saveOpeningType, type TipoDeEsquadria } from '../../services/blueprintOpeningTypeService';
 import { sinapiService } from '../../services/sinapiService';
 import { sugerirItens } from '../../utils/blueprintItemPorMedida';
@@ -107,17 +107,15 @@ export default function PainelEsquadrias({
   const [escolhendoItemDe, setEscolhendoItemDe] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
-  // ⚠️ REGRA #5: `orgId` do CONTEXTO; `null` ("Todas") não bloqueia a leitura.
-  const { orgId } = useOrgContext();
-  const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
+  const semEditar = useMotivoSemEditarCatalogo();
   const [tipos, setTipos] = useState<TipoDeEsquadria[]>([]);
 
   const carregar = useCallback(() => {
-    listOpeningTypes(orgId)
+    listOpeningTypes()
       .then(setTipos)
       // Catálogo indisponível não derruba a tela: o nome se digita sem ele.
       .catch(() => setTipos([]));
-  }, [orgId]);
+  }, []);
   useEffect(() => carregar(), [carregar]);
 
   /** O que a linha mostra: o rascunho, se houver; senão o que está no desenho. */
@@ -279,21 +277,19 @@ export default function PainelEsquadrias({
     setAviso(`${pecas} esquadria(s) de ${mudancas.length} tipo(s) atualizadas. Desfazer reverte tudo de uma vez.`);
   }
 
-  /** Guarda no catálogo da organização os tipos nomeados — para a próxima planta. */
+  /** Guarda no catálogo os tipos nomeados — para a próxima planta. */
   async function salvarNoCatalogo() {
     const nomeados = grupos.filter((g) => valorDe(g).nome.trim() !== '');
     if (nomeados.length === 0) {
       setAviso('Nomeie ao menos um tipo antes de salvar no catálogo.');
       return;
     }
-    const target = await resolveWriteOrg('all-allowed');
-    if (!target) return;
     let ok = 0;
     let falhas = 0;
     for (const g of nomeados) {
       const v = valorDe(g);
-      const r = await forEachTargetOrg(target, (org) =>
-        saveOpeningType(org, {
+      try {
+        await saveOpeningType({
           nome: v.nome.trim(),
           kind: g.tipo,
           widthMm: Math.round(g.larguraM * 1000),
@@ -311,10 +307,11 @@ export default function PainelEsquadrias({
           vidro: null,
           // F8: as folhas são parte da assinatura, então o grupo inteiro tem as mesmas — lê da 1ª abertura.
           configuracao: configuracaoDe?.(g.openingIds[0]) ?? null,
-        }),
-      );
-      ok += r.ok;
-      falhas += r.failed.length;
+        });
+        ok += 1;
+      } catch {
+        falhas += 1;
+      }
     }
     setAviso(falhas === 0 ? `${ok} tipo(s) salvos no catálogo.` : `${ok} salvos; ${falhas} falharam.`);
     carregar();
@@ -375,8 +372,9 @@ export default function PainelEsquadrias({
         <button
           type="button"
           onClick={salvarNoCatalogo}
-          title="Guarda os tipos nomeados no catálogo da organização, para a próxima planta"
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          disabled={!!semEditar}
+          title={semEditar ?? 'Guarda os tipos nomeados no catálogo, para a próxima planta'}
+          className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           data-testid="salvar-tipos-catalogo"
         >
           <BookMarked className="h-3.5 w-3.5" />
@@ -534,7 +532,7 @@ export default function PainelEsquadrias({
 
       {tipos.length > 0 && (
         <p className="mt-2 text-[11px] text-slate-400">
-          {tipos.length} tipo(s) no catálogo da organização. O painel da esquadria selecionada aplica um deles com as
+          {tipos.length} tipo(s) no catálogo. O painel da esquadria selecionada aplica um deles com as
           medidas dele — aqui o nome e o item entram sem mexer na geometria.
         </p>
       )}
@@ -551,7 +549,6 @@ export default function PainelEsquadrias({
         }}
       />
 
-      {orgTargetModal}
     </div>
   );
 }

@@ -166,7 +166,7 @@ export default function PainelSelecaoMultipla({
           aria-label="Modelo das paredes selecionadas"
           title={
             modelosDeParede.length === 0
-              ? 'Nenhum modelo de parede nesta organização — crie em Gerenciar › Modelos › Paredes'
+              ? 'Nenhum modelo de parede no cadastro (Gerenciar › Modelos › Paredes)'
               : `Aplica o modelo às ${paredes.length} paredes de uma vez (um Ctrl+Z desfaz), com a face externa para fora do ambiente`
           }
           className="mt-2 h-9 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-500 enabled:hover:border-gray-400"

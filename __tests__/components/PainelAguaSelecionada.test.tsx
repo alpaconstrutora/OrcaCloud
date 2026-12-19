@@ -133,14 +133,10 @@ describe('PainelAguaSelecionada · camadas da cobertura (E1.2)', () => {
 
 // MODELO DE COBERTURA (13/12/2026, plano modelos-de-parede-e-composicoes §4): o seletor aplica o modelo e grava o NOME
 // na água — "Modelo X" abaixo do select, como guarda-corpo, muro e vaga.
-vi.mock('../../hooks/useOrgContext', () => ({
-  useOrgContext: () => ({ orgId: 'org_1' }),
-  useOrgWriteTarget: () => ({ resolveWriteOrg: vi.fn(), orgTargetModal: null }),
-  forEachTargetOrg: vi.fn(),
-}));
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
 vi.mock('../../services/blueprintElementTypeService', () => ({
   listElementTypes: vi.fn(async () => [
-    { id: 'tl_1', organizationId: 'org_1', familia: 'TELHADO', nome: 'Telha cerâmica', active: true, createdAt: '', updatedAt: '',
+    { id: 'tl_1', familia: 'TELHADO', nome: 'Telha cerâmica', active: true, createdAt: '', updatedAt: '',
       propriedades: { familia: 'TELHADO', inclinacaoPct: 35, baseMm: 0, espessuraMm: 60, camadas: [{ espessuraMm: 60, itemCode: '', descricao: 'Telha', funcao: 'ACABAMENTO' }] } },
   ]),
   saveElementType: vi.fn(),

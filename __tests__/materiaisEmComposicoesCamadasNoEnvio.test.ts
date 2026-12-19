@@ -38,7 +38,6 @@ const comp = (codigo: string, unidade: string, medirEm: ComposicaoDaCamada['medi
 function tipo(composicoes: (ComposicaoDaCamada | null)[], extra: Partial<TipoDoCatalogo> = {}): TipoDoCatalogo {
   return {
     id: 't1',
-    organizationId: 'o1',
     familia: 'PAREDE',
     nome: 'Externa 14',
     propriedades: { familia: 'PAREDE', funcaoDaParede: 'EXTERNA', camadas: MODELO.map((c) => ({ ...c })), composicoesDasCamadas: composicoes },

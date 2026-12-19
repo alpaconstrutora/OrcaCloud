@@ -22,7 +22,7 @@ const variacoes: VariacaoDoCatalogo[] = [
 ];
 
 function tipo(id: string, familia: TipoDoCatalogo['familia'], nome: string, propriedades: TipoDoCatalogo['propriedades']): TipoDoCatalogo {
-  return { id, organizationId: 'org', familia, nome, propriedades, active: true };
+  return { id, familia, nome, propriedades, active: true };
 }
 
 describe('variações do modelo do catálogo', () => {

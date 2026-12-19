@@ -13,10 +13,12 @@ import { ConfirmProvider } from '../../components/ui/confirm';
 import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
 import type { TipoDeEsquadria } from '../../services/blueprintOpeningTypeService';
 
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
+
 const nada = async () => {};
-const tipo = (id: string, nome: string, propriedades: TipoDoCatalogo['propriedades']): TipoDoCatalogo => ({ id, organizationId: 'o1', familia: propriedades.familia, nome, propriedades, active: true });
+const tipo = (id: string, nome: string, propriedades: TipoDoCatalogo['propriedades']): TipoDoCatalogo => ({ id, familia: propriedades.familia, nome, propriedades, active: true });
 const esq = (id: string, nome: string, kind: TipoDeEsquadria['kind']): TipoDeEsquadria => ({
-  id, organizationId: 'o1', nome, kind, widthMm: 800, heightMm: 2100, sillMm: 0, embutida: false, itemCode: '', descricao: '', vidro: null, configuracao: null, grupo: null, active: true, createdAt: '', updatedAt: '',
+  id, nome, kind, widthMm: 800, heightMm: 2100, sillMm: 0, embutida: false, itemCode: '', descricao: '', vidro: null, configuracao: null, grupo: null, active: true, createdAt: '', updatedAt: '',
 });
 
 function montar() {
@@ -25,8 +27,8 @@ function montar() {
       <TelaModelosDeComponentes
         catalogo={{
           tipos: [tipo('g1', 'GC da varanda', { familia: 'GUARDA_CORPO', tipo: 'GUARDA_CORPO', material: 'VIDRO', alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '' }), tipo('e1', 'Pilar P1', { familia: 'ESTRUTURA', kind: 'PILAR', larguraMm: 190, profundidadeMm: 400, alturaMm: 2800, baseMm: 0, circular: false })],
-          carregando: false, indisponivel: null, usos: new Map(), nomeDaOrg: () => 'Org', mostrarOrg: false,
-          onRenomear: nada, onAtivar: nada, onExcluir: nada, onSemear: nada, onCopiar: nada, onCriar: nada,
+          carregando: false, indisponivel: null, usos: new Map(),
+          onRenomear: nada, onAtivar: nada, onExcluir: nada, onSemear: nada, onCriar: nada,
         }}
         esquadrias={{ tipos: [esq('p1', 'P1', 'door'), esq('j1', 'J1', 'window')], usos: new Map(), carregando: false, onGravar: nada, onAtivar: nada, onExcluir: nada, onSemear: nada }}
       />

@@ -16,8 +16,6 @@ import type { DadosDoTipoDeEsquadria, TipoDeEsquadria } from '../services/bluepr
 
 /** O que o editor entrega para gravar. */
 export interface GravacaoDoGrupo {
-  /** A organização do grupo já gravado; null = modelo novo (quem grava resolve onde). */
-  organizationId: string | null;
   /** Uma linha por variação; `id` null = variação nova. */
   linhas: { id: string | null; dados: DadosDoTipoDeEsquadria }[];
   /** Variações gravadas que a pessoa removeu. */
@@ -29,7 +27,7 @@ export interface GravacaoDoGrupo {
 export interface DepsDaGravacao {
   excluir: (id: string) => Promise<unknown>;
   atualizar: (id: string, dados: DadosDoTipoDeEsquadria) => Promise<unknown>;
-  /** Grava as variações novas (quem chama resolve a organização). */
+  /** Grava as variações novas. */
   criar: (lista: DadosDoTipoDeEsquadria[]) => Promise<unknown>;
   /** O desenho aberto, lido depois de gravar; null = nenhum. */
   model: () => BlueprintModel | null;

@@ -15,6 +15,7 @@ import { Pencil, Plus, Power, Sprout } from 'lucide-react';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import ActionIconButton from '../ui/ActionIconButton';
 import { useConfirm } from '../ui/confirm';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import EditorDeModeloDeEsquadria, { type GravacaoDoGrupo } from './EditorDeModeloDeEsquadria';
 import { nomeDoTipoDeAbertura } from '../../utils/blueprintKernel';
 import { chaveDoUsoDeEsquadria, faltamSementesDeEsquadria } from '../../utils/blueprintModelosSemente';
@@ -24,7 +25,7 @@ import type { Material } from '../../utils/blueprintMateriais';
 type Kind = TipoDeEsquadria['kind'];
 
 interface Props {
-  /** Todos os modelos de esquadria da organização (a aba filtra pelos `kinds`; o nome é único entre todos). */
+  /** Todos os modelos de esquadria (a aba filtra pelos `kinds`; o nome é único entre todos). */
   tipos: TipoDeEsquadria[];
   kinds: readonly Kind[];
   /** Aberturas do desenho aberto por `chaveDoUsoDeEsquadria(kind, nome)`. */
@@ -65,6 +66,9 @@ export function medidasDaEsquadria(t: Pick<TipoDeEsquadria, 'widthMm' | 'heightM
 
 export default function TabelaDeModelosDeEsquadria({ tipos, kinds, usos, carregando, indisponivel = null, onGravar, onAtivar, onExcluir, onSemear, materiais = [], abrirNoEditor = null, onAbriuNoEditor }: Props) {
   const confirmar = useConfirm();
+  const semEditar = useMotivoSemEditarCatalogo();
+  /** A ação do botão da linha e, sem permissão, o motivo. */
+  const dica = (acao: string) => (semEditar ? `${acao}. ${semEditar}` : acao);
   /** O editor aberto: `inicial` null = modelo novo. */
   const [editor, setEditor] = useState<{ inicial: TipoDeEsquadria | null } | null>(null);
   useEffect(() => {
@@ -103,7 +107,7 @@ export default function TabelaDeModelosDeEsquadria({ tipos, kinds, usos, carrega
     const n = usosDe(t);
     const ok = await confirmar({
       title: `Excluir o modelo "${t.nome}"`,
-      message: (n > 0 ? `${n} peça(s) do desenho levam este nome e CONTINUAM como estão — o modelo é molde. ` : '') + 'O modelo some do cadastro de toda a organização.',
+      message: (n > 0 ? `${n} peça(s) do desenho levam este nome e CONTINUAM como estão — o modelo é molde. ` : '') + 'O modelo some do cadastro de todas as organizações.',
       confirmLabel: 'Excluir',
       variant: 'danger',
     });
@@ -126,16 +130,16 @@ export default function TabelaDeModelosDeEsquadria({ tipos, kinds, usos, carrega
         empty={{ title: 'Nenhum modelo ainda', subtitle: 'Crie um modelo novo, salve pelo painel de uma peça ou semeie os padrões.' }}
         toolbarRight={
           <div className="flex items-center gap-2">
-            <button type="button" disabled={ocupado} onClick={() => setEditor({ inicial: null })} className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50" title="Cria um modelo de esquadria">
+            <button type="button" disabled={ocupado || !!semEditar} onClick={() => setEditor({ inicial: null })} className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50" title={semEditar ?? 'Cria um modelo de esquadria'}>
               <Plus className="h-4 w-4" /> Novo modelo
             </button>
             <button
               type="button"
-              disabled={ocupado || sementes.length === 0}
+              disabled={ocupado || !!semEditar || sementes.length === 0}
               onClick={() => void rodar(() => onSemear(sementes), `${sementes.length} modelo(s) padrão criados.`)}
               className="inline-flex h-9 items-center gap-1 rounded-[6px] border border-slate-300 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               data-testid="semear-esquadrias"
-              title={sementes.length === 0 ? 'Todos os modelos padrão já existem' : `Cria ${sementes.length} modelo(s) padrão que ainda não existem: ${sementes.map((s) => s.nome).join(', ')}`}
+              title={semEditar ?? (sementes.length === 0 ? 'Todos os modelos padrão já existem' : `Cria ${sementes.length} modelo(s) padrão que ainda não existem: ${sementes.map((s) => s.nome).join(', ')}`)}
             >
               <Sprout className="h-4 w-4" /> Semear padrões{sementes.length > 0 ? ` (${sementes.length})` : ''}
             </button>
@@ -161,9 +165,9 @@ export default function TabelaDeModelosDeEsquadria({ tipos, kinds, usos, carrega
           width: 130,
           render: (t) => (
             <span className="flex items-center gap-1">
-              <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} title={`Editar ${t.nome}`} onClick={() => setEditor({ inicial: t })} />
-              <ActionIconButton kind="edit" icon={<Power className="h-4 w-4" />} title={t.active ? `Desativar ${t.nome} (some do seletor)` : `Reativar ${t.nome}`} onClick={() => void rodar(() => onAtivar(t.id, !t.active))} />
-              <ActionIconButton kind="delete" title={`Excluir ${t.nome}`} onClick={() => void excluir(t)} />
+              <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} disabled={!!semEditar} title={dica(`Editar ${t.nome}`)} onClick={() => setEditor({ inicial: t })} />
+              <ActionIconButton kind="edit" icon={<Power className="h-4 w-4" />} disabled={!!semEditar} title={dica(t.active ? `Desativar ${t.nome} (some do seletor)` : `Reativar ${t.nome}`)} onClick={() => void rodar(() => onAtivar(t.id, !t.active))} />
+              <ActionIconButton kind="delete" disabled={!!semEditar} title={dica(`Excluir ${t.nome}`)} onClick={() => void excluir(t)} />
             </span>
           ),
         }}

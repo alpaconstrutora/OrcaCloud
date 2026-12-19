@@ -15,8 +15,10 @@ import { ConfirmProvider } from '../../components/ui/confirm';
 import { SEMENTES_DE_ESQUADRIA, faltamSementesDeEsquadria } from '../../utils/blueprintModelosSemente';
 import type { TipoDeEsquadria } from '../../services/blueprintOpeningTypeService';
 
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
+
 const esq = (id: string, nome: string, kind: TipoDeEsquadria['kind'], widthMm: number, heightMm: number, sillMm = 0, grupo: string | null = null): TipoDeEsquadria => ({
-  id, organizationId: 'o1', nome, kind, widthMm, heightMm, sillMm, embutida: false, itemCode: '', descricao: '', vidro: null, configuracao: null, grupo, active: true, createdAt: '', updatedAt: '',
+  id, nome, kind, widthMm, heightMm, sillMm, embutida: false, itemCode: '', descricao: '', vidro: null, configuracao: null, grupo, active: true, createdAt: '', updatedAt: '',
 });
 const TIPOS = [
   esq('p1', 'P1', 'door', 800, 2100),

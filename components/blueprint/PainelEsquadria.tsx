@@ -15,7 +15,7 @@ import {
 import { textoEmCm } from '../../utils/blueprintMedidaCm';
 import DatabasePickerModal from '../DatabasePickerModal';
 import { useAbrirModelo } from './abrirModeloContexto';
-import { useOrgContext, useOrgWriteTarget, forEachTargetOrg } from '../../hooks/useOrgContext';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import {
   listOpeningTypes,
   saveOpeningType,
@@ -24,7 +24,7 @@ import {
 
 /**
  * O TIPO da abertura selecionada — nome de projeto, item de catálogo e o
- * catálogo de tipos salvos da organização.
+ * catálogo de tipos salvos.
  *
  * ─── POR QUE ARQUIVO PRÓPRIO ────────────────────────────────────────────────
  *
@@ -107,19 +107,17 @@ function CampoDoVidro({ rotulo, valor, faixa, passo, unidade, onValor, chave }: 
 export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, onAplicarAVarias, onVidro, folhasSlot }: Props) {
   const [escolhendoItem, setEscolhendoItem] = useState(false);
 
-  // ⚠️ REGRA #5: `orgId` do CONTEXTO, e `null` ("Todas") não bloqueia a leitura.
-  const { orgId } = useOrgContext();
-  const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
+  const semEditar = useMotivoSemEditarCatalogo();
   const [tipos, setTipos] = useState<TipoDeEsquadria[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
 
   const carregar = useCallback(() => {
-    listOpeningTypes(orgId)
+    listOpeningTypes()
       .then(setTipos)
       // Falhar em carregar o catálogo não pode derrubar o painel: o tipo se
       // digita à mão sem ele.
       .catch(() => setTipos([]));
-  }, [orgId]);
+  }, []);
 
   useEffect(() => {
     carregar();
@@ -150,10 +148,8 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
 
   async function salvarComoTipo() {
     if (!esq || ehVao) return;
-    const target = await resolveWriteOrg('all-allowed');
-    if (!target) return;
-    const { ok, failed } = await forEachTargetOrg(target, (org) =>
-      saveOpeningType(org, {
+    try {
+      await saveOpeningType({
         nome: esq.nome,
         kind: abertura.kind as TipoDeEsquadria['kind'],
         widthMm: abertura.widthMm,
@@ -164,15 +160,11 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
         descricao: esq.descricao,
         vidro: abertura.vidro ?? null,
         configuracao: abertura.configuracao ?? null,
-      }),
-    );
-    setAviso(
-      failed.length === 0
-        ? ok > 1
-          ? `Tipo ${esq.nome} salvo em ${ok} organizações.`
-          : `Tipo ${esq.nome} salvo.`
-        : `Salvo em ${ok}; ${failed.length} falharam.`,
-    );
+      });
+      setAviso(`Tipo ${esq.nome} salvo.`);
+    } catch (e) {
+      setAviso(`Não foi possível salvar: ${e instanceof Error ? e.message : String(e)}`);
+    }
     carregar();
   }
 
@@ -206,7 +198,7 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
           aria-label="Aplicar um tipo de esquadria salvo"
           title={
             compativeis.length === 0
-              ? `Nenhum tipo de ${nomeDoTipoDeAbertura(abertura.kind).toLowerCase()} salvo nesta organização`
+              ? `Nenhum tipo de ${nomeDoTipoDeAbertura(abertura.kind).toLowerCase()} salvo`
               : 'Aplica nome, item, largura, altura, peitoril, vidro e folhas do tipo — um passo de desfazer'
           }
           className="h-8 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-400 enabled:hover:border-gray-400"
@@ -223,9 +215,9 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
         <button
           type="button"
           onClick={() => void salvarComoTipo()}
-          disabled={!esq}
+          disabled={!esq || !!semEditar}
           title={
-            esq
+            semEditar ? semEditar : esq
               ? `Guarda "${esq.nome}" com estas medidas e este item para reaplicar em outras aberturas`
               : 'Dê um nome ao tipo para poder salvá-lo'
           }
@@ -261,7 +253,7 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
           disabled={compativeis.length === 0}
           title={
             compativeis.length === 0
-              ? `Nenhum tipo de ${nomeDoTipoDeAbertura(abertura.kind).toLowerCase()} salvo: dê um nome a esta e clique em "Salvar tipo"`
+              ? `Nenhum tipo de ${nomeDoTipoDeAbertura(abertura.kind).toLowerCase()} salvo${semEditar ? '' : ': dê um nome a esta e clique em "Salvar tipo"'}`
               : 'Escolhe o modelo e onde aplicar: unidade, pavimento, torre ou projeto todo'
           }
           className="mt-2 inline-flex h-8 items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95 disabled:opacity-40"
@@ -406,7 +398,6 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
         }}
       />
 
-      {orgTargetModal}
     </div>
   );
 }

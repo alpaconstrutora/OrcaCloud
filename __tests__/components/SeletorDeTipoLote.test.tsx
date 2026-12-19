@@ -14,17 +14,13 @@ const LAV = { familia: 'COMPONENTE', tipoId: 'LAVATORIO', familiaDoComponente: '
 vi.mock('../../services/blueprintElementTypeService', () => ({
   // O cadastro chega DEPOIS do botão aparecer ("Carregando o cadastro de modelos…"), como no CI carregado (12/12/2026).
   listElementTypes: vi.fn(async () => (await new Promise((r) => setTimeout(r, 50)), [
-    { id: 'v40', organizationId: 'o1', familia: 'COMPONENTE', nome: 'Vaso R · 40', propriedades: vaso(400), active: true },
-    { id: 'v45', organizationId: 'o1', familia: 'COMPONENTE', nome: 'Vaso R · 45', propriedades: vaso(450), active: true },
-    { id: 'l1', organizationId: 'o1', familia: 'COMPONENTE', nome: 'Lavatório 50', propriedades: LAV, active: true },
+    { id: 'v40', familia: 'COMPONENTE', nome: 'Vaso R · 40', propriedades: vaso(400), active: true },
+    { id: 'v45', familia: 'COMPONENTE', nome: 'Vaso R · 45', propriedades: vaso(450), active: true },
+    { id: 'l1', familia: 'COMPONENTE', nome: 'Lavatório 50', propriedades: LAV, active: true },
   ])),
   saveElementType: vi.fn(),
 }));
-vi.mock('../../hooks/useOrgContext', () => ({
-  useOrgContext: () => ({ orgId: 'o1' }),
-  useOrgWriteTarget: () => ({ resolveWriteOrg: vi.fn(), orgTargetModal: null }),
-  forEachTargetOrg: vi.fn(),
-}));
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
 
 import SeletorDeTipo from '../../components/blueprint/SeletorDeTipo';
 

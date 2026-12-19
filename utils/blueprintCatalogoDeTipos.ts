@@ -34,7 +34,6 @@ import { SEMENTES_DE_COMPOSICAO } from './blueprintSementesDeComposicao';
 /** O mínimo de um tipo para este módulo: o que a tela lista e compara. */
 export interface TipoDoCatalogo {
   id: string;
-  organizationId: string;
   familia: FamiliaDeTipo;
   nome: string;
   propriedades: PropriedadesDoTipo;

@@ -21,12 +21,10 @@ import PainelEsquadria from '../../components/blueprint/PainelEsquadria';
 import type { Opening } from '../../utils/blueprintKernel';
 import type { TipoDeEsquadria } from '../../services/blueprintOpeningTypeService';
 import { saveOpeningType } from '../../services/blueprintOpeningTypeService';
-import { forEachTargetOrg } from '../../hooks/useOrgContext';
 import { AbrirModeloContexto } from '../../components/blueprint/abrirModeloContexto';
 
 const P1: TipoDeEsquadria = {
   id: 't1',
-  organizationId: 'org_1',
   nome: 'P1',
   kind: 'door',
   widthMm: 800,
@@ -48,14 +46,7 @@ vi.mock('../../services/blueprintOpeningTypeService', () => ({
   saveOpeningType: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock('../../hooks/useOrgContext', () => ({
-  useOrgContext: () => ({ orgId: 'org_1' }),
-  useOrgWriteTarget: () => ({
-    resolveWriteOrg: vi.fn().mockResolvedValue({ kind: 'org', orgId: 'org_1' }),
-    orgTargetModal: null,
-  }),
-  forEachTargetOrg: vi.fn().mockResolvedValue({ ok: 1, failed: [] }),
-}));
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
 
 // O DatabasePickerModal fala com o SINAPI; aqui só interessa que ele exista.
 vi.mock('../../components/DatabasePickerModal', () => ({
@@ -230,11 +221,8 @@ describe('PainelEsquadria · 6. vidro e proteção solar', () => {
     const user = userEvent.setup();
     montar({ abertura: porta({ kind: 'window', esquadria: { nome: 'J1', itemCode: '', descricao: '' }, vidro: VIDRO }) });
     await user.click(screen.getByRole('button', { name: /Salvar tipo/ }));
-    // `forEachTargetOrg` é mock e não executa o callback: capturamos e chamamos como o app faria.
-    await waitFor(() => expect(forEachTargetOrg).toHaveBeenCalled());
-    const gravar = vi.mocked(forEachTargetOrg).mock.calls.at(-1)![1] as (org: string) => Promise<unknown>;
-    await gravar('org_1');
-    expect(saveOpeningType).toHaveBeenCalledWith('org_1', expect.objectContaining({ nome: 'J1', vidro: VIDRO }));
+    await waitFor(() => expect(saveOpeningType).toHaveBeenCalled());
+    expect(saveOpeningType).toHaveBeenCalledWith(expect.objectContaining({ nome: 'J1', vidro: VIDRO }));
   });
 
   it('salvar como tipo leva as FOLHAS da abertura (F8, coluna configuracao do catálogo)', async () => {
@@ -242,10 +230,8 @@ describe('PainelEsquadria · 6. vidro e proteção solar', () => {
     const configuracao = { folhas: [{ mecanismo: 'FIXA' as const, larguraPct: 40 }, { mecanismo: 'CORRER' as const, larguraPct: 60 }], bandeira: { alturaMm: 300, mecanismo: 'BASCULANTE' as const } };
     montar({ abertura: porta({ kind: 'window', esquadria: { nome: 'J2', itemCode: '', descricao: '' }, configuracao }) });
     await user.click(screen.getByRole('button', { name: /Salvar tipo/ }));
-    await waitFor(() => expect(forEachTargetOrg).toHaveBeenCalled());
-    const gravar = vi.mocked(forEachTargetOrg).mock.calls.at(-1)![1] as (org: string) => Promise<unknown>;
-    await gravar('org_1');
-    expect(saveOpeningType).toHaveBeenCalledWith('org_1', expect.objectContaining({ nome: 'J2', configuracao }));
+    await waitFor(() => expect(saveOpeningType).toHaveBeenCalled());
+    expect(saveOpeningType).toHaveBeenCalledWith(expect.objectContaining({ nome: 'J2', configuracao }));
   });
 });
 

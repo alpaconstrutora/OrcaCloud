@@ -537,6 +537,22 @@ function esticar(de: number, ate: number, alvo: number, espaco: Espaco | null, l
   return [de - menos, ate + falta - menos];
 }
 
+/**
+ * O trecho que cresceu de `antes` para [de, ate], arredondado a múltiplo de 5 cm: para cima, se couber no espaço; senão,
+ * para baixo, cortando do lado que cresceu. Nunca menor que `antes`.
+ */
+function arredondar([de0, ate0]: readonly [number, number], [de, ate]: readonly [number, number], espaco: Espaco | null): [number, number] {
+  const lado = Math.round(ate - de);
+  if (lado === Math.round(ate0 - de0) || lado % PASSO === 0) return [de, ate];
+  const acima = esticar(de, ate, Math.ceil(lado / PASSO) * PASSO, espaco, 0);
+  if (acima) return acima;
+  const alvo = Math.floor(lado / PASSO) * PASSO;
+  if (alvo < ate0 - de0) return [de0, ate0];
+  const sobra = ate - de - alvo;
+  const doInicio = Math.min(sobra, Math.max(0, de0 - de));
+  return [de + doInicio, ate - (sobra - doInicio)];
+}
+
 // ─── Assinatura ─────────────────────────────────────────────────────────────
 
 /** Muda quando muda algo que o cálculo lê. Serve só para dizer "desatualizado". */
@@ -843,7 +859,8 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
       const local = (p: Point): P2 => ({ x: (p.x - c0.x) * cos + (p.y - c0.y) * sen, y: (p.y - c0.y) * cos - (p.x - c0.x) * sen });
       const m = local(base.centro!);
       const lugar = lugarDe(s);
-      const ret: Ret = { x0: m.x - base.larguraMm / 2, x1: m.x + base.larguraMm / 2, y0: m.y - base.profundidadeMm / 2, y1: m.y + base.profundidadeMm / 2 };
+      const antes: Ret = { x0: m.x - base.larguraMm / 2, x1: m.x + base.larguraMm / 2, y0: m.y - base.profundidadeMm / 2, y1: m.y + base.profundidadeMm / 2 };
+      const ret = { ...antes };
       // O de baixo cobre o de cima, até onde houver espaço.
       for (const id of emCima.get(s.id) ?? []) {
         const acima = porId.get(id)!;
@@ -856,6 +873,8 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
         ret.y0 = Math.min(ret.y0, limitar(Math.min(...cantos.map((k) => k.y)), lugar.y));
         ret.y1 = Math.max(ret.y1, limitar(Math.max(...cantos.map((k) => k.y)), lugar.y));
       }
+      [ret.x0, ret.x1] = arredondar([antes.x0, antes.x1], [ret.x0, ret.x1], lugar.x);
+      [ret.y0, ret.y1] = arredondar([antes.y0, antes.y1], [ret.y0, ret.y1], lugar.y);
       const w0 = Math.round(ret.x1 - ret.x0);
       const h0 = Math.round(ret.y1 - ret.y0);
       // Cresce no lado maior; no quadrado, ao longo da parede que houver (ou nas duas direções).

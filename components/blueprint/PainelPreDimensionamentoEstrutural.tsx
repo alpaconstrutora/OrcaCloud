@@ -363,7 +363,7 @@ export default function PainelPreDimensionamentoEstrutural({
             case 'peca':
               return <span className="block truncate text-sm font-normal text-gray-700" title={`${nomeDoTipoEstrutural(p.kind)} ${nomeDaPeca(p)}`}>{nomeDaPeca(p)}</span>;
             case 'pavimento':
-              return <span className="block truncate text-sm font-normal text-gray-700" title={pavimento(p)}>{pavimento(p)}</span>;
+              return <span className="line-clamp-2 text-sm font-normal text-gray-700" title={pavimento(p)}>{pavimento(p)}</span>;
             case 'carga':
               return <span className="text-sm font-normal tabular-nums text-gray-600">{textoDaCarga(p)}</span>;
             case 'secao': {

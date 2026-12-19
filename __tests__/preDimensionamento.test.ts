@@ -154,6 +154,19 @@ describe('o prédio', () => {
     expect(Math.min(p.larguraMm, p.profundidadeMm)).toBeGreaterThan(190);
   });
 
+  it('porta só no andar de baixo: o pilar que cobre o de cima até ela fica em múltiplo de 5 cm', () => {
+    const semPorta = predio(10, 6000, 6000);
+    const portas = semPorta.walls.filter((w) => w.levelId === semPorta.levels[0].id && ((w.a.x === 0 && w.a.y === 0) || (w.b.x === 0 && w.b.y === 0))).map((w): Command => {
+      const noInicio = w.a.x === 0 && w.a.y === 0;
+      return { type: 'AddOpening', wallId: w.id, kind: 'DOOR', offsetMm: noInicio ? 333 : 6000 - 333 - 800, widthMm: 800, heightMm: 2100, sillMm: 0 } as Command;
+    });
+    const m = applyBatch(semPorta, portas).model;
+    const r = preDimensionar(m, OPC);
+    const doP1 = peca(r, m, 'P1').proposta;
+    expect(Math.max(doP1.centro!.x + doP1.larguraMm / 2, doP1.centro!.y + doP1.profundidadeMm / 2)).toBeLessThanOrEqual(284);
+    for (const p of r.pecas) if (p.kind === 'PILAR') for (const lado of [p.proposta.larguraMm, p.proposta.profundidadeMm]) expect(lado === 190 || lado % 50 === 0, `${lado}`).toBe(true);
+  });
+
   it('pilar solto, sem parede, também cresce', () => {
     const { m: m0, ids } = pavimentos(10);
     const m = applyBatch(m0, ids.flatMap((lv) => mesa(lv, 6000, 6000))).model;

@@ -27,7 +27,7 @@ import { avaliarCondicao } from '../utils/processCondition.ts';
 import { valorEfetivoDoItem } from '../utils/pedidoItemValor.ts';
 import type { PurchaseOrderItem } from '../types/supplyChain.ts';
 import type {
-    ProcessTemplate, ProcessTemplateStep, ProcessInstanceStep, ProcessInstanceStatus,
+    ProcessTemplate, ProcessTemplateStep, ProcessTemplateStepUse, ProcessTemplateUse, ProcessInstanceStep, ProcessInstanceStatus,
     ProcessPriority, ProcessEventKey, ProcessConditionContext,
 } from '../types/process.ts';
 
@@ -273,6 +273,15 @@ export function criarMotor(db: ClienteDoBanco) {
                 throw new Error('Template sem etapas configuradas.');
             }
 
+            // Responsável e escalado são da organização que abre o processo, não do modelo (19/12/2026).
+            const { data: usos, error: usoErr } = await db
+                .from('process_template_step_org_settings')
+                .select('template_step_id, default_responsible_type, default_responsible_id, escalation_user_id, escalation_after_hours')
+                .eq('organization_id', opts.organizationId)
+                .in('template_step_id', templateSteps.map(ts => ts.id));
+            if (usoErr) throw new Error(`Erro ao carregar os responsáveis das etapas: ${usoErr.message}`);
+            const usoDaEtapa = new Map((usos as ProcessTemplateStepUse[] ?? []).map(u => [u.template_step_id, u]));
+
             const { data: instance, error } = await db
                 .from('process_instances')
                 .insert({
@@ -284,7 +293,6 @@ export function criarMotor(db: ClienteDoBanco) {
                     priority: opts.priority ?? 'MEDIA',
                     criticality: (template as ProcessTemplate).criticality,
                     requester_user_id: opts.requesterUserId ?? null,
-                    department_id: (template as ProcessTemplate).department_id ?? null,
                     project_id: opts.projectId ?? null,
                     supplier_id: opts.supplierId ?? null,
                     client_id: opts.clientId ?? null,
@@ -309,25 +317,28 @@ export function criarMotor(db: ClienteDoBanco) {
             // mudar o template depois não muda esta instância). Quem escolhe a
             // primeira etapa a rodar é `advanceToNextStep`: assim a 1ª etapa também
             // respeita condição, e o prazo (`due_at`) nasce quando ela começa.
-            const stepRows = templateSteps.map(ts => ({
-                process_instance_id: instance.id,
-                template_step_id: ts.id,
-                name: ts.name,
-                step_type: ts.step_type,
-                order_index: ts.order_index,
-                status: 'PENDENTE',
-                responsible_user_id: ts.default_responsible_type === 'USER' ? ts.default_responsible_id : null,
-                // F3.2: o responsável do template vai junto (pessoa OU grupo). Grupo não
-                // preenche responsible_user_id — um membro assume depois (claimStep).
-                responsible_type: ts.default_responsible_type ?? null,
-                responsible_ref_id: ts.default_responsible_id ?? null,
-                condition: ts.condition ?? null,
-                // F3: escalonamento também é snapshot — mudar o template não muda a instância em curso.
-                escalation_user_id: ts.escalation_user_id ?? null,
-                escalation_after_hours: ts.escalation_after_hours ?? null,
-                // 04/10/2026: o SLA também é cópia — editar o modelo não muda o prazo de processo em curso.
-                sla_hours: ts.sla_hours ?? null,
-            }));
+            const stepRows = templateSteps.map(ts => {
+                const uso = usoDaEtapa.get(ts.id);
+                return {
+                    process_instance_id: instance.id,
+                    template_step_id: ts.id,
+                    name: ts.name,
+                    step_type: ts.step_type,
+                    order_index: ts.order_index,
+                    status: 'PENDENTE',
+                    responsible_user_id: uso?.default_responsible_type === 'USER' ? uso.default_responsible_id : null,
+                    // F3.2: o responsável escolhido vai junto (pessoa OU grupo). Grupo não
+                    // preenche responsible_user_id — um membro assume depois (claimStep).
+                    responsible_type: uso?.default_responsible_type ?? null,
+                    responsible_ref_id: uso?.default_responsible_id ?? null,
+                    condition: ts.condition ?? null,
+                    // F3: escalonamento também é snapshot — mudar o template não muda a instância em curso.
+                    escalation_user_id: uso?.escalation_user_id ?? null,
+                    escalation_after_hours: uso?.escalation_after_hours ?? null,
+                    // 04/10/2026: o SLA também é cópia — editar o modelo não muda o prazo de processo em curso.
+                    sla_hours: ts.sla_hours ?? null,
+                };
+            });
             const { error: stepsErr } = await db
                 .from('process_instance_steps')
                 .insert(stepRows);
@@ -343,7 +354,8 @@ export function criarMotor(db: ClienteDoBanco) {
         },
         /**
          * Dispara todos os templates ATIVOS com trigger_type='EVENTO' cuja
-         * trigger_event_key bate com `eventKey`. Idempotente por (template, PO):
+         * trigger_event_key bate com `eventKey` E que a organização usa
+         * (`process_template_org_settings`): o modelo é de todas, o uso não. Idempotente por (template, PO):
          * não inicia de novo se já existir instância não-terminal para o mesmo
          * pedido — evita duplicar processo quando o status é regravado.
          */
@@ -357,10 +369,9 @@ export function criarMotor(db: ClienteDoBanco) {
                 amount?: number | null;
             },
         ): Promise<void> {
-            const { data: templates, error } = await db
+            const { data: modelos, error } = await db
                 .from('process_templates')
-                .select('id, trigger_min_amount')
-                .eq('organization_id', organizationId)
+                .select('id')
                 .eq('trigger_type', 'EVENTO')
                 .eq('trigger_event_key', eventKey)
                 .eq('status', 'ATIVO');
@@ -368,17 +379,30 @@ export function criarMotor(db: ClienteDoBanco) {
                 console.error('[processService] triggerEvent (templates):', error);
                 return; // best-effort — não derruba o fluxo que disparou o evento
             }
+            const doEvento = (modelos ?? []) as { id: string }[];
+            if (doEvento.length === 0) return;
+            const { data: usos, error: usoErr } = await db
+                .from('process_template_org_settings')
+                .select('process_template_id, trigger_min_amount')
+                .eq('organization_id', organizationId)
+                .eq('ativo', true)
+                .in('process_template_id', doEvento.map(t => t.id));
+            if (usoErr) {
+                console.error('[processService] triggerEvent (uso):', usoErr);
+                return;
+            }
 
             const umaVezPorTitulo = EVENTOS_UMA_VEZ_POR_TITULO.includes(eventKey);
-            for (const template of (templates ?? []) as { id: string; trigger_min_amount: number | null }[]) {
+            for (const uso of (usos ?? []) as Pick<ProcessTemplateUse, 'process_template_id' | 'trigger_min_amount'>[]) {
+                const templateId = uso.process_template_id;
                 try {
                     // Valor mínimo do modelo (16/10/2026): abaixo dele o evento não abre processo.
-                    if (!passaNoValorMinimo(template.trigger_min_amount, ctx.amount)) continue;
+                    if (!passaNoValorMinimo(uso.trigger_min_amount, ctx.amount)) continue;
                     if (ctx.purchaseOrderId) {
                         const { data: existing } = await db
                             .from('process_instances')
                             .select('id')
-                            .eq('process_template_id', template.id)
+                            .eq('process_template_id', templateId)
                             .eq('purchase_order_id', ctx.purchaseOrderId)
                             .not('status', 'in', '(CONCLUIDO,CANCELADO)')
                             .limit(1)
@@ -395,7 +419,7 @@ export function criarMotor(db: ClienteDoBanco) {
                         let q = db
                             .from('process_instances')
                             .select('id')
-                            .eq('process_template_id', template.id)
+                            .eq('process_template_id', templateId)
                             .eq(coluna, valor);
                         // Vencido: uma vez por título, viva ou não (ver EVENTOS_UMA_VEZ_POR_TITULO).
                         if (!umaVezPorTitulo) q = q.not('status', 'in', '(CONCLUIDO,CANCELADO)');
@@ -404,7 +428,7 @@ export function criarMotor(db: ClienteDoBanco) {
                     }
                     await this.startInstance({
                         organizationId,
-                        templateId: template.id,
+                        templateId,
                         title: ctx.title,
                         purchaseOrderId: ctx.purchaseOrderId,
                         supplierId: ctx.supplierId,

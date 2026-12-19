@@ -77,7 +77,7 @@ export interface InstanciaDoMotor {
 }
 
 export interface LeituraDoMotor {
-  /** trigger_event_key → modelos ATIVOS que o escutam. */
+  /** trigger_event_key → modelos ATIVOS que o escutam, um por organização que o usa. */
   templatesAtivos: Map<string, FlowTemplateAtivo[]>;
   /** Instâncias não terminais de modelos com gatilho por evento. */
   instancias: InstanciaDoMotor[];
@@ -88,8 +88,8 @@ export interface LeituraDoMotor {
 export const MOTOR_VAZIO: LeituraDoMotor = { templatesAtivos: new Map(), instancias: [], etapaAtual: new Map() };
 
 /**
- * Duas consultas em paralelo (modelos ATIVOS por evento; instâncias não
- * terminais com o modelo embutido) e uma terceira, só se houver instância,
+ * Três consultas em paralelo (modelos ATIVOS por evento; quais organizações os
+ * usam; instâncias não terminais com o modelo embutido) e uma quarta, só se houver instância,
  * para a etapa atual — `process_instances` ↔ `process_instance_steps` têm DUAS
  * FKs (a etapa aponta para a instância; a instância aponta para a etapa
  * atual), então o embed do PostgREST fica ambíguo e a consulta separada é o
@@ -100,13 +100,17 @@ export const MOTOR_VAZIO: LeituraDoMotor = { templatesAtivos: new Map(), instanc
  */
 export async function lerMotor(organizationId: string | null, projectId?: string): Promise<LeituraDoMotor> {
   try {
-    let tq = supabase
+    const tq = supabase
       .from('process_templates')
-      .select('id, name, trigger_event_key, organization_id')
+      .select('id, name, trigger_event_key')
       .eq('trigger_type', 'EVENTO')
       .eq('status', 'ATIVO')
       .not('trigger_event_key', 'is', null);
-    if (organizationId) tq = tq.eq('organization_id', organizationId);
+    let uq = supabase
+      .from('process_template_org_settings')
+      .select('organization_id, process_template_id')
+      .eq('ativo', true);
+    if (organizationId) uq = uq.eq('organization_id', organizationId);
 
     let iq = supabase
       .from('process_instances')
@@ -117,16 +121,19 @@ export async function lerMotor(organizationId: string | null, projectId?: string
     if (organizationId) iq = iq.eq('organization_id', organizationId);
     if (projectId) iq = iq.eq('project_id', projectId);
 
-    const [t, i] = await Promise.all([tq, iq]);
+    const [t, u, i] = await Promise.all([tq, uq, iq]);
     if (t.error) { console.warn('[fluxo] modelos do motor:', t.error.message); return MOTOR_VAZIO; }
+    if (u.error) { console.warn('[fluxo] uso dos modelos:', u.error.message); return MOTOR_VAZIO; }
     if (i.error) { console.warn('[fluxo] instâncias do motor:', i.error.message); return MOTOR_VAZIO; }
 
     const templatesAtivos = new Map<string, FlowTemplateAtivo[]>();
-    for (const row of (t.data ?? []) as { id: string; name: string; trigger_event_key: string | null; organization_id: string }[]) {
-      if (!row.trigger_event_key) continue;
+    const modelos = new Map(((t.data ?? []) as { id: string; name: string; trigger_event_key: string | null }[]).map(m => [m.id, m]));
+    for (const uso of (u.data ?? []) as { organization_id: string; process_template_id: string }[]) {
+      const row = modelos.get(uso.process_template_id);
+      if (!row?.trigger_event_key) continue;
       templatesAtivos.set(row.trigger_event_key, [
         ...(templatesAtivos.get(row.trigger_event_key) ?? []),
-        { id: row.id, name: row.name, organizationId: row.organization_id, eventKey: row.trigger_event_key as ProcessEventKey },
+        { id: row.id, name: row.name, organizationId: uso.organization_id, eventKey: row.trigger_event_key as ProcessEventKey },
       ]);
     }
 
@@ -171,7 +178,7 @@ export function resumirProcessos(motor: LeituraDoMotor, eventKeys: ProcessEventK
   return {
     ativos: lista.length,
     atrasados: lista.filter(inst => instanciaAtrasada(inst, motor, agora)).length,
-    templates: eventKeys.flatMap(k => motor.templatesAtivos.get(k) ?? []).map(t => t.name),
+    templates: [...new Set(eventKeys.flatMap(k => motor.templatesAtivos.get(k) ?? []).map(t => t.name))],
   };
 }
 

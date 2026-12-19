@@ -244,6 +244,8 @@ listar, filtrar, criar, gravar.
    `useMotivoSemEditarCatalogo()` na tela). Antes de criar tabela com
    `organization_id`, pergunte: o conteúdo seria diferente em outra empresa? Se não,
    é catálogo da ferramenta. Trava: `__tests__/catalogoDaFerramentaGuard.test.ts`.
+   Modelo de processo também é um só (19/12/2026), mas o USO é da organização (usa ou não, dono,
+   valor mínimo, responsáveis): `process_template_org_settings`. Sem linha lá, nada abre sozinho.
    Origem: a mesma janela aparecia 8 vezes em Modelos, uma por organização.
 5. **Empresa/obra selecionada no topo herda** a organização dona dela. O
    rótulo do topo mostra o nível mais específico (empresa → obra → org), então

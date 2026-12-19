@@ -28,6 +28,7 @@ let inserts: { tabela: string; linha: Linha }[];
 function cliente() {
     const query = (tabela: string) => {
         const filtros: [string, unknown][] = [];
+        const listas: [string, unknown[]][] = [];
         let modo: 'select' | 'insert' | 'update' = 'select';
         let payload: Linha | Linha[] = {};
         const resolver = (): Linha[] => {
@@ -36,14 +37,15 @@ function cliente() {
                 for (const l of linhas) { (db[tabela] ??= []).push(l); inserts.push({ tabela, linha: l }); }
                 return linhas;
             }
-            const linhas = (db[tabela] ?? []).filter(l => filtros.every(([c, v]) => l[c] === v));
+            const linhas = (db[tabela] ?? []).filter(l => filtros.every(([c, v]) => l[c] === v) && listas.every(([c, vs]) => vs.includes(l[c])));
             if (modo === 'update') for (const l of linhas) Object.assign(l, payload);
             return linhas;
         };
         const q: Record<string, unknown> = {};
         const chain = () => q;
         Object.assign(q, {
-            select: chain, order: chain, limit: chain, in: chain, not: chain,
+            select: chain, order: chain, limit: chain, not: chain,
+            in: (c: string, vs: unknown[]) => { listas.push([c, vs]); return q; },
             eq: (c: string, v: unknown) => { filtros.push([c, v]); return q; },
             insert: (l: Linha | Linha[]) => { modo = 'insert'; payload = l; return q; },
             update: (l: Linha) => { modo = 'update'; payload = l; return q; },
@@ -60,9 +62,15 @@ beforeEach(() => {
     inserts = [];
     db = {
         process_templates: [
-            { id: 'tpl-fin', organization_id: 'org1', trigger_type: 'EVENTO', trigger_event_key: 'payable.settled', status: 'ATIVO', version: 1, criticality: 'BAIXA' },
-            { id: 'tpl-p2p', organization_id: 'org1', trigger_type: 'EVENTO', trigger_event_key: 'internal_transaction.paid', status: 'ATIVO', version: 1, criticality: 'BAIXA' },
+            { id: 'tpl-fin', trigger_type: 'EVENTO', trigger_event_key: 'payable.settled', status: 'ATIVO', version: 1, criticality: 'BAIXA' },
+            { id: 'tpl-p2p', trigger_type: 'EVENTO', trigger_event_key: 'internal_transaction.paid', status: 'ATIVO', version: 1, criticality: 'BAIXA' },
         ],
+        // O uso é da organização: org1 usa os dois modelos; org2 (um condomínio) não usa nenhum.
+        process_template_org_settings: [
+            { organization_id: 'org1', process_template_id: 'tpl-fin', ativo: true, trigger_min_amount: null },
+            { organization_id: 'org1', process_template_id: 'tpl-p2p', ativo: true, trigger_min_amount: null },
+        ],
+        process_template_step_org_settings: [],
         process_template_steps: [
             { id: 'ts1', process_template_id: 'tpl-fin', name: 'Conferir comprovante', step_type: 'document', order_index: 0, sla_hours: 48 },
             { id: 'ts2', process_template_id: 'tpl-p2p', name: 'Arquivar comprovante', step_type: 'document', order_index: 0, sla_hours: 24 },
@@ -110,6 +118,32 @@ describe('processMotor — sozinho, como nas Edge Functions', () => {
     });
 });
 
+describe('modelo de todas, uso de cada organização (19/12/2026)', () => {
+    it('organização que não usa o modelo não abre processo, mesmo com o modelo no cadastro', async () => {
+        db.internal_transactions[0].organization_id = 'org2';
+        await criarMotor(cliente()).triggerSettlement('t-avulso');
+        expect(inserts.filter(i => i.tabela === 'process_instances')).toHaveLength(0);
+    });
+
+    it('uso desligado também não abre', async () => {
+        db.process_template_org_settings[0].ativo = false;
+        await criarMotor(cliente()).triggerSettlement('t-avulso');
+        expect(inserts.filter(i => i.tabela === 'process_instances')).toHaveLength(0);
+    });
+
+    it('o responsável é o da organização do processo, não o de outra que usa o mesmo modelo', async () => {
+        db.process_template_org_settings.push({ organization_id: 'org2', process_template_id: 'tpl-fin', ativo: true });
+        db.process_template_step_org_settings.push(
+            { organization_id: 'org1', template_step_id: 'ts1', default_responsible_type: 'USER', default_responsible_id: 'u-org1' },
+            { organization_id: 'org2', template_step_id: 'ts1', default_responsible_type: 'USER', default_responsible_id: 'u-org2', escalation_user_id: 'u-chefe2', escalation_after_hours: 4 },
+        );
+        db.internal_transactions[0].organization_id = 'org2';
+        await criarMotor(cliente()).triggerSettlement('t-avulso');
+        expect(db.process_instances[0].organization_id).toBe('org2');
+        expect(db.process_instance_steps[0]).toMatchObject({ responsible_user_id: 'u-org2', escalation_user_id: 'u-chefe2', escalation_after_hours: 4 });
+    });
+});
+
 describe('processService usa o mesmo motor', () => {
     it('os gatilhos do serviço são os do motor (mesmo código, não cópia)', () => {
         const motor = criarMotor(cliente());
@@ -141,7 +175,7 @@ describe('valor mínimo do modelo e evento vencido (16/10/2026, seção H)', () 
     });
 
     it('modelo com mínimo acima do valor do título não abre processo; abaixo do valor, abre', async () => {
-        db.process_templates[0].trigger_min_amount = 1000;
+        db.process_template_org_settings[0].trigger_min_amount = 1000;
         db.internal_transactions[0].amount = 250;
         await criarMotor(cliente()).triggerSettlement('t-avulso');
         expect(inserts.filter(i => i.tabela === 'process_instances')).toHaveLength(0);
@@ -151,7 +185,8 @@ describe('valor mínimo do modelo e evento vencido (16/10/2026, seção H)', () 
     });
 
     it('vencido: abre uma vez por título — mesmo com a instância anterior CONCLUÍDA, não reabre', async () => {
-        db.process_templates.push({ id: 'tpl-venc', organization_id: 'org1', trigger_type: 'EVENTO', trigger_event_key: 'payable.overdue', status: 'ATIVO', version: 1, criticality: 'ALTA' });
+        db.process_template_org_settings.push({ organization_id: 'org1', process_template_id: 'tpl-venc', ativo: true });
+        db.process_templates.push({ id: 'tpl-venc', trigger_type: 'EVENTO', trigger_event_key: 'payable.overdue', status: 'ATIVO', version: 1, criticality: 'ALTA' });
         db.process_template_steps.push({ id: 'ts3', process_template_id: 'tpl-venc', name: 'Apurar o atraso', step_type: 'task', order_index: 0, sla_hours: 24 });
         db.internal_transactions[0].due_date = '2026-10-10';
         const motor = criarMotor(cliente());
@@ -165,7 +200,8 @@ describe('valor mínimo do modelo e evento vencido (16/10/2026, seção H)', () 
     });
 
     it('vencido de título a receber exige CREDIT', async () => {
-        db.process_templates.push({ id: 'tpl-rv', organization_id: 'org1', trigger_type: 'EVENTO', trigger_event_key: 'receivable.overdue', status: 'ATIVO', version: 1, criticality: 'ALTA' });
+        db.process_template_org_settings.push({ organization_id: 'org1', process_template_id: 'tpl-rv', ativo: true });
+        db.process_templates.push({ id: 'tpl-rv', trigger_type: 'EVENTO', trigger_event_key: 'receivable.overdue', status: 'ATIVO', version: 1, criticality: 'ALTA' });
         await criarMotor(cliente()).triggerForFinancialTitle('t-avulso', 'receivable.overdue');
         expect(inserts.filter(i => i.tabela === 'process_instances')).toHaveLength(0);
     });

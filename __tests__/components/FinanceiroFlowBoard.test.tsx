@@ -31,7 +31,7 @@ const fin = vi.hoisted(() => ({
   getStageProcesses: vi.fn(async () => []),
 }));
 const proc = vi.hoisted(() => ({
-  listTemplates: vi.fn(async () => []), getTemplateSteps: vi.fn(async () => []), createTemplate: vi.fn(), updateTemplate: vi.fn(),
+  listTemplateUses: vi.fn(async () => []), listTemplates: vi.fn(async () => []), getTemplateSteps: vi.fn(async () => []), createTemplate: vi.fn(), updateTemplate: vi.fn(),
   listAssignableMembers: vi.fn(async () => []), listGroups: vi.fn(async () => []),
 }));
 const resolveWriteOrg = vi.hoisted(() => vi.fn(async () => ({ kind: 'org', orgId: 'org' })));
@@ -47,7 +47,7 @@ vi.mock('../../services/processService', async () => {
 vi.mock('../../hooks/useOrgContext', () => ({
   useOrgWriteTarget: () => ({ resolveWriteOrg, orgTargetModal: null }),
 }));
-vi.mock('../../store/useStore', () => ({ useStore: (sel: (s: { projects: unknown[] }) => unknown) => sel({ projects: [] }) }));
+vi.mock('../../store/useStore', () => ({ useStore: (sel: (s: unknown) => unknown) => sel({ projects: [], session: { user: { email: 'desenvolvedor@alpaconstrutora.com.br' } } }) }));
 vi.mock('../../services/supplierService', () => ({ supplierService: { listSuppliers: vi.fn(async () => []) } }));
 
 import { FinanceiroFlowBoard } from '../../components/FinanceiroFlowBoard';

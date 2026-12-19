@@ -321,7 +321,7 @@ BEGIN
        AND COALESCE(pj.settings ->> 'classification', 'OBRA') = 'OBRA'
        AND pj.name <> 'Gestão Comercial'
      ORDER BY pj.id LIMIT 1;
-    SELECT pt.id, pt.version INTO tpl, tpl_ver FROM public.process_templates pt WHERE pt.organization_id = org_a ORDER BY pt.id LIMIT 1;
+    SELECT pt.id, pt.version INTO tpl, tpl_ver FROM public.process_templates pt ORDER BY pt.id LIMIT 1;
     SELECT br.study_id, br.id INTO study, branch FROM public.blueprint_branches br
      WHERE br.organization_id = org_a
        AND NOT EXISTS (SELECT 1 FROM public.blueprint_study_permissions bp WHERE bp.study_id = br.study_id AND bp.papel = 'LEITOR')

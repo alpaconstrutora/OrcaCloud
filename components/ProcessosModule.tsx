@@ -8,7 +8,7 @@ import ActionIconButton from './ui/ActionIconButton';
 import { processService } from '../services/processService';
 import { taskService } from '../services/taskService';
 import type {
-    ProcessTemplate, ProcessTemplateStep, ProcessInstance, ProcessInstanceWithSteps,
+    ProcessTemplate, ProcessTemplateStep, ProcessTemplateUse, ModeloEmEdicao, ProcessInstance, ProcessInstanceWithSteps,
     ProcessInstanceStep, PendingStepItem, ProcessComment, ProcessStepType, ProcessStepBottleneck,
 } from '../types/process';
 import { INSTANCE_STATUS_LABEL, PROCESS_EVENT_LABEL } from '../types/process';
@@ -28,10 +28,11 @@ import { useConfirm } from './ui/confirm';
 import { formatDateBR as fmtDate } from './ui/Format';
 import { DocumentPicker } from './ui/DocumentPicker';
 import { useOrgWriteTarget } from '../hooks/useOrgContext';
+import { useMotivoSemEditarCatalogo } from '../hooks/useCatalogoDaFerramenta';
 
 // ─── rótulos ────────────────────────────────────────────────
 
-import TemplateEditorModal, { STEP_TYPE_LABEL, ListaDeMarcacao, type ModeloEmEdicao } from './processos/TemplateEditorModal';
+import TemplateEditorModal, { STEP_TYPE_LABEL, ListaDeMarcacao } from './processos/TemplateEditorModal';
 
 
 // §8 do guia: status é texto colorido simples — sem pílula, fundo ou uppercase.
@@ -55,15 +56,25 @@ const GROUP_TYPE_LABEL: Record<ProcessGroup['type'], string> = { DEPARTMENT: 'De
 
 // ─── iniciar instância ──────────────────────────────────────
 
-function StartInstanceModal({ open, onClose, organizationId, userId, templates, onStarted }: {
+function StartInstanceModal({ open, onClose, organizationId, userId, onStarted }: {
     open: boolean; onClose: () => void; organizationId: string; userId: string;
-    templates: ProcessTemplate[]; onStarted: (id: string) => void;
+    onStarted: (id: string) => void;
 }) {
+    // Só os modelos que ESTA organização usa.
+    const [templates, setTemplates] = useState<ProcessTemplate[] | null>(null);
+    const [erro, setErro] = useState<string | null>(null);
     const [templateId, setTemplateId] = useState('');
     const [title, setTitle] = useState('');
     const [saving, setSaving] = useState(false);
 
-    useEffect(() => { if (open && templates.length > 0 && !templateId) setTemplateId(templates[0].id); }, [open, templates, templateId]);
+    useEffect(() => {
+        if (!open) return;
+        let vivo = true;
+        processService.listTemplatesInUse(organizationId)
+            .then(ts => { if (vivo) { setTemplates(ts); setTemplateId(ts[0]?.id ?? ''); } })
+            .catch(e => { if (vivo) { setTemplates([]); setErro(e instanceof Error ? e.message : String(e)); } });
+        return () => { vivo = false; };
+    }, [open, organizationId]);
 
     if (!open) return null;
 
@@ -88,8 +99,11 @@ function StartInstanceModal({ open, onClose, organizationId, userId, templates, 
                     <label className="text-xs font-semibold text-slate-500">Template</label>
                     <select value={templateId} onChange={e => setTemplateId(e.target.value)}
                         className="mt-1 w-full h-9 px-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400">
-                        {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                        {(templates ?? []).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                     </select>
+                    {erro
+                        ? <p className="mt-1 text-sm text-red-600">{erro}</p>
+                        : templates?.length === 0 && <p className="mt-1 text-sm text-gray-600">Esta organização não usa nenhum modelo. Ligue um na aba Templates.</p>}
                 </div>
                 <div>
                     <label className="text-xs font-semibold text-slate-500">Título da instância</label>
@@ -697,26 +711,32 @@ function ProcessDashboard({ organizationId }: { organizationId: string | null })
 // ─── templates ──────────────────────────────────────────────
 
 function TemplateList({ organizationId, onCreate, onEdit }: {
-    organizationId: string | null; onCreate: () => void; onEdit: (m: ModeloEmEdicao) => void;
+    organizationId: string | null; onCreate: () => void;
+    /** Abre o editor. Em "Todas" quem chama pergunta de qual organização é o uso a ajustar. */
+    onEdit: (t: ProcessTemplate) => Promise<void>;
 }) {
+    const semEditar = useMotivoSemEditarCatalogo();
+    const organizacoes = useStore(s => s.organizations);
     const [templates, setTemplates] = useState<ProcessTemplate[]>([]);
+    const [usos, setUsos] = useState<ProcessTemplateUse[]>([]);
+    const [erro, setErro] = useState<string | null>(null);
     const [steps, setSteps] = useState<Record<string, ProcessTemplateStep[]>>({});
     const [expanded, setExpanded] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
-    // Nome do dono: membros por organização (em "Todas" a lista mistura orgs).
-    const [membrosPorOrg, setMembrosPorOrg] = useState<Record<string, ProcessAssignableMember[]>>({});
+    // Nome do dono, que é um membro da organização aberta.
+    const [membros, setMembros] = useState<ProcessAssignableMember[]>([]);
     const [abrindo, setAbrindo] = useState<string | null>(null);
 
     const reload = useCallback(() => {
         setLoading(true);
-        processService.listTemplates(organizationId)
-            .then(async ts => {
-                setTemplates(ts);
-                const orgs = [...new Set(ts.map(t => t.organization_id).filter(Boolean))];
-                const pares = await Promise.all(orgs.map(async o => [o, await processService.listAssignableMembers(o).catch(() => [])] as const));
-                setMembrosPorOrg(Object.fromEntries(pares));
-            })
-            .catch(() => setTemplates([]))
+        setErro(null);
+        Promise.all([
+            processService.listTemplates(),
+            processService.listTemplateUses(organizationId),
+            organizationId ? processService.listAssignableMembers(organizationId).catch(() => []) : [],
+        ])
+            .then(([ts, us, ms]) => { setTemplates(ts); setUsos(us); setMembros(ms); })
+            .catch(e => { setTemplates([]); setErro(e instanceof Error ? e.message : String(e)); })
             .finally(() => setLoading(false));
     }, [organizationId]);
 
@@ -725,16 +745,30 @@ function TemplateList({ organizationId, onCreate, onEdit }: {
     const editar = async (t: ProcessTemplate) => {
         setAbrindo(t.id);
         try {
-            const s = steps[t.id] ?? await processService.getTemplateSteps(t.id);
-            onEdit({ template: t, steps: s });
+            await onEdit(t);
+        } catch (e) {
+            setErro(e instanceof Error ? e.message : String(e));
         } finally {
             setAbrindo(null);
         }
     };
 
-    const donoDe = (t: ProcessTemplate) => t.owner_user_id
-        ? (membrosPorOrg[t.organization_id]?.find(m => m.userId === t.owner_user_id)?.name ?? 'membro removido')
-        : null;
+    /** A linha de uso: quem usa (em "Todas"), ou o dono na organização aberta. Âmbar = vence sem avisar ninguém em especial. */
+    const usoDe = (t: ProcessTemplate): { texto: string; cor: string } => {
+        const ativos = usos.filter(u => u.process_template_id === t.id && u.ativo);
+        if (!organizationId) {
+            const nomes = ativos.map(u => organizacoes?.find(o => o.id === u.organization_id)?.name ?? 'outra organização').sort();
+            return nomes.length > 0
+                ? { texto: `Em uso em: ${nomes.join(', ')}`, cor: 'text-gray-600' }
+                : { texto: 'Nenhuma organização usa', cor: 'text-gray-600' };
+        }
+        const uso = ativos[0];
+        if (!uso) return { texto: 'Esta organização não usa', cor: 'text-gray-600' };
+        if (uso.owner_user_id) return { texto: `Em uso · Dono: ${membros.find(m => m.userId === uso.owner_user_id)?.name ?? 'membro removido'}`, cor: 'text-gray-600' };
+        return t.trigger_type === 'EVENTO'
+            ? { texto: 'Em uso · Sem dono: atrasos vão para os administradores da organização. Edite e escolha um dono.', cor: 'text-amber-700' }
+            : { texto: 'Em uso · Sem dono', cor: 'text-gray-600' };
+    };
 
     const toggle = async (id: string) => {
         if (expanded === id) { setExpanded(null); return; }
@@ -749,7 +783,8 @@ function TemplateList({ organizationId, onCreate, onEdit }: {
 
     return (
         <div className="p-4 space-y-2">
-            <Button size="sm" onClick={onCreate}><Plus className="w-3.5 h-3.5" /> Novo template</Button>
+            <Button size="sm" onClick={onCreate} disabled={!!semEditar} title={semEditar ?? undefined}><Plus className="w-3.5 h-3.5" /> Novo template</Button>
+            {erro && <p className="text-sm text-red-600">{erro}</p>}
             {templates.map(t => (
                 <div key={t.id} className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
                     <div className="flex items-center gap-2 pr-3">
@@ -764,14 +799,7 @@ function TemplateList({ organizationId, onCreate, onEdit }: {
                                         ? `Automático: ${PROCESS_EVENT_LABEL[t.trigger_event_key as ProcessEventKey] ?? t.trigger_event_key ?? 'evento não definido'}`
                                         : 'Manual'}
                                 </p>
-                                {/* Dono: modelo automático sem dono é o que deixou processo vencer sem aviso (04/10/2026). */}
-                                <p className={`text-xs ${donoDe(t) ? 'text-gray-500' : t.trigger_type === 'EVENTO' ? 'text-amber-700' : 'text-gray-400'}`}>
-                                    {donoDe(t)
-                                        ? `Dono: ${donoDe(t)}`
-                                        : t.trigger_type === 'EVENTO'
-                                            ? 'Sem dono: atrasos vão para os administradores da organização. Edite e escolha um dono.'
-                                            : 'Sem dono'}
-                                </p>
+                                <p className={`text-xs ${usoDe(t).cor}`}>{usoDe(t).texto}</p>
                             </div>
                             <ChevronRight className={`w-4 h-4 text-gray-300 transition-transform ${expanded === t.id ? 'rotate-90' : ''}`} />
                         </button>
@@ -923,10 +951,9 @@ export default function ProcessosModule({ organizationId = '', userId = '', user
     const [modalOrgId, setModalOrgId] = useState<string | undefined>(undefined);
 
     const [tab, setTab] = useState<Tab>('pendente');
-    const [templates, setTemplates] = useState<ProcessTemplate[]>([]);
     const [showStart, setShowStart] = useState(false);
     const [showNewTemplate, setShowNewTemplate] = useState(false);
-    // Edição de modelo (04/10/2026). A org é a DO MODELO — não pergunta nada (REGRA #5).
+    // Edição de modelo (04/10/2026). O modelo é de todas; o uso é da organização aberta (em "Todas", pergunta qual).
     const [modeloEmEdicao, setModeloEmEdicao] = useState<ModeloEmEdicao | null>(null);
     const [openInstanceId, setOpenInstanceId] = useState<string | null>(null);
     const [refreshKey, setRefreshKey] = useState(0);
@@ -959,9 +986,11 @@ export default function ProcessosModule({ organizationId = '', userId = '', user
         setShowNewTemplate(true);
     };
 
-    useEffect(() => {
-        processService.listTemplates(organizationId || null).then(setTemplates).catch(() => {});
-    }, [organizationId, refreshKey]);
+    const handleEditTemplate = async (t: ProcessTemplate) => {
+        const target = await resolveWriteOrg('single');
+        if (!target || target.kind !== 'org') return;
+        setModeloEmEdicao(await processService.openTemplate(t, target.orgId));
+    };
 
     const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
         { id: 'pendente',  label: 'Pendente Comigo',    icon: ClipboardList },
@@ -1007,14 +1036,14 @@ export default function ProcessosModule({ organizationId = '', userId = '', user
                 {tab === 'pendente'  && <PendingList key={refreshKey} organizationId={organizationId} userId={userId} onOpen={setOpenInstanceId} />}
                 {tab === 'processos' && <InstanceList key={refreshKey} organizationId={organizationId} onOpen={setOpenInstanceId} />}
                 {tab === 'dashboard' && <ProcessDashboard key={refreshKey} organizationId={organizationId} />}
-                {tab === 'templates' && <TemplateList key={refreshKey} organizationId={organizationId || null} onCreate={handleNewTemplate} onEdit={setModeloEmEdicao} />}
+                {tab === 'templates' && <TemplateList key={refreshKey} organizationId={organizationId || null} onCreate={handleNewTemplate} onEdit={handleEditTemplate} />}
                 {tab === 'equipes'   && <EquipesTab organizationId={organizationId || null} userId={userId} />}
             </div>
 
             {showStart && modalOrgId && (
                 <StartInstanceModal
                     open={showStart} onClose={() => { setShowStart(false); setModalOrgId(undefined); }} organizationId={modalOrgId} userId={userId}
-                    templates={templates} onStarted={(id) => { setOpenInstanceId(id); setRefreshKey(k => k + 1); }}
+                    onStarted={(id) => { setOpenInstanceId(id); setRefreshKey(k => k + 1); }}
                 />
             )}
             {showNewTemplate && modalOrgId && (
@@ -1026,7 +1055,7 @@ export default function ProcessosModule({ organizationId = '', userId = '', user
             {modeloEmEdicao && (
                 <TemplateEditorModal
                     open={!!modeloEmEdicao} onClose={() => setModeloEmEdicao(null)}
-                    organizationId={modeloEmEdicao.template.organization_id} editando={modeloEmEdicao}
+                    organizationId={modeloEmEdicao.organizationId} editando={modeloEmEdicao}
                     onSaved={() => setRefreshKey(k => k + 1)}
                 />
             )}

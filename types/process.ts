@@ -25,14 +25,15 @@ export const INSTANCE_STATUS_LABEL: Record<ProcessInstanceStatus, string> = {
     CONCLUIDO: 'Concluído', CANCELADO: 'Cancelado',
 };
 
+/**
+ * Modelo de processo: um cadastro só, para todas as organizações (19/12/2026). Só o acesso total altera.
+ * O que é de cada organização (usa ou não, dono, valor mínimo, responsáveis) está em `ProcessTemplateUse`.
+ */
 export interface ProcessTemplate {
     id: string;
-    organization_id: string;
     name: string;
     description?: string | null;
     category?: string | null;
-    department_id?: string | null;
-    owner_user_id?: string | null;
     status: ProcessTemplateStatus;
     version: number;
     criticality: ProcessCriticality;
@@ -40,11 +41,31 @@ export interface ProcessTemplate {
     trigger_type: ProcessTriggerType;
     /** Chave do evento que dispara a instância (ex.: 'purchase_order.received'). Só usada quando trigger_type='EVENTO'. */
     trigger_event_key?: string | null;
-    /** Valor mínimo para o evento abrir processo (16/10/2026). Nulo = todo evento abre. */
-    trigger_min_amount?: number | null;
     created_at: string;
     updated_at: string;
     archived_at?: string | null;
+}
+
+/** Uso de um modelo por uma organização. Sem linha = a organização não usa o modelo, e nenhum evento dela abre processo. */
+export interface ProcessTemplateUse {
+    organization_id: string;
+    process_template_id: string;
+    ativo: boolean;
+    /** Recebe o aviso quando uma etapa vence sem responsável nem escalado. */
+    owner_user_id?: string | null;
+    /** Valor mínimo para o evento abrir processo (16/10/2026). Nulo = todo evento abre. */
+    trigger_min_amount?: number | null;
+}
+
+/** Responsável e escalado de uma etapa do modelo, por organização. Sem linha = a etapa nasce sem responsável. */
+export interface ProcessTemplateStepUse {
+    organization_id: string;
+    template_step_id: string;
+    default_responsible_type?: ProcessResponsibleType | null;
+    default_responsible_id?: string | null;
+    /** F3: quem é avisado quando a etapa vence + `escalation_after_hours`. NULL = sem escalonamento. */
+    escalation_user_id?: string | null;
+    escalation_after_hours?: number | null;
 }
 
 // ── Condição por etapa (Passo 4 do plano 2026-09-28) ──────────────────────
@@ -72,16 +93,11 @@ export interface ProcessTemplateStep {
     step_type: ProcessStepType;
     order_index: number;
     is_required: boolean;
-    default_responsible_type?: ProcessResponsibleType | null;
-    default_responsible_id?: string | null;
     sla_hours?: number | null;
     requires_document: boolean;
     can_skip: boolean;
     /** Só executa quando… (null = sempre). Copiada para a instância ao iniciar. */
     condition?: ProcessCondition | null;
-    /** F3: quem é avisado quando a etapa vence + `escalation_after_hours`. NULL = sem escalonamento. */
-    escalation_user_id?: string | null;
-    escalation_after_hours?: number | null;
     created_at: string;
     updated_at: string;
 }
@@ -273,12 +289,25 @@ export const PROCESS_EVENT_LABEL: Record<ProcessEventKey, string> = {
 /** Cabeçalho do modelo que a tela cria/edita. */
 export type ProcessTemplateHeader = Pick<ProcessTemplate, 'name' | 'trigger_type'> & {
     category?: string | null;
-    owner_user_id?: string | null;
     trigger_event_key?: string | null;
-    /** Só dispara a partir deste valor (modelo automático). Nulo = todo evento. */
-    trigger_min_amount?: number | null;
 };
 
-/** Etapa do modelo como a tela envia ao salvar: com `id` = já existe (atualiza); sem `id` = nova. */
-export type ProcessTemplateStepDraft = Pick<ProcessTemplateStep, 'name' | 'step_type' | 'requires_document'> & Partial<Pick<ProcessTemplateStep,
-    'id' | 'condition' | 'sla_hours' | 'default_responsible_type' | 'default_responsible_id' | 'escalation_user_id' | 'escalation_after_hours'>>;
+/** Uso do modelo pela organização, como a tela envia ao salvar. */
+export type ProcessTemplateUseDraft = Pick<ProcessTemplateUse, 'ativo' | 'owner_user_id' | 'trigger_min_amount'>;
+
+/**
+ * Etapa como a tela envia ao salvar: a parte do modelo e a da organização (responsável e escalado).
+ * O `id` de etapa nova nasce na tela, para o responsável poder apontar para ela.
+ */
+export type ProcessTemplateStepDraft = Pick<ProcessTemplateStep, 'id' | 'name' | 'step_type' | 'requires_document'>
+    & Partial<Pick<ProcessTemplateStep, 'condition' | 'sla_hours'>>
+    & Partial<Pick<ProcessTemplateStepUse, 'default_responsible_type' | 'default_responsible_id' | 'escalation_user_id' | 'escalation_after_hours'>>;
+
+/** Modelo em edição: o modelo, as etapas e o uso pela organização escolhida (nulo = ela não usa). */
+export interface ModeloEmEdicao {
+    template: ProcessTemplate;
+    steps: ProcessTemplateStep[];
+    organizationId: string;
+    uso: ProcessTemplateUseDraft | null;
+    usoDasEtapas: ProcessTemplateStepUse[];
+}

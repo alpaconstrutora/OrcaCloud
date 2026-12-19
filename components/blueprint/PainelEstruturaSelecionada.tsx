@@ -205,11 +205,13 @@ export default function PainelEstruturaSelecionada({
                   ? `Piso da taxa de referência (${armadura.taxaEfetivaKgM3} kg/m³ × volume): o esquema mínimo daria ${armadura.kgEsquema.toFixed(1).replace('.', ',')} kg. Pré-quantitativo, não detalhamento.`
                   : armadura.origem === 'MANUAL'
                     ? `Armadura lançada manualmente, com perda; ${armadura.taxaEfetivaKgM3} kg/m³.`
-                    : `Esquema pelos mínimos da NBR 6118 com perda; ${armadura.taxaEfetivaKgM3} kg/m³. Pré-quantitativo, não detalhamento.`
+                    : armadura.origem === 'CALCULO'
+                      ? `Aço do pré-dimensionamento pela carga da peça, com perda; ${armadura.taxaEfetivaKgM3} kg/m³. Pré-quantitativo, não detalhamento.`
+                      : `Esquema pelos mínimos da NBR 6118 com perda; ${armadura.taxaEfetivaKgM3} kg/m³. Pré-quantitativo, não detalhamento.`
               }
             >
               ≈ {armadura.kg.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg de aço ·{' '}
-              {armadura.descricao} ({armadura.origem === 'TAXA' ? 'taxa de referência' : armadura.origem === 'MANUAL' ? 'manual' : 'mínimos NBR 6118'})
+              {armadura.descricao} ({armadura.origem === 'TAXA' ? 'taxa de referência' : armadura.origem === 'MANUAL' ? 'manual' : armadura.origem === 'CALCULO' ? 'cálculo' : 'mínimos NBR 6118'})
             </p>
           )}
           {armadura && <SecaoArmadaSvg estrutura={estrutura} armadura={armadura} />}

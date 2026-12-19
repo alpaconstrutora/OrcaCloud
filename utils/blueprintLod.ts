@@ -104,7 +104,7 @@ const lodDaAbertura = (o: Opening): Pick<LodDoElemento, 'lod' | 'falta'> => {
  */
 const lodDaEstrutura = (s: Structural, armadura?: ArmaduraDaPeca, manual?: ArmaduraManual | null): Pick<LodDoElemento, 'lod' | 'falta'> => {
   if (!s.rotulo?.trim()) return { lod: 200, falta: ['identificar a peça (rótulo, ex.: P1, V2, L1)'] };
-  if (!armadura || armadura.origem !== 'MANUAL') return { lod: 300, falta: ['declarar a armadura da peça (barras, bitola, estribo) no painel da peça — hoje ela segue o esquema/taxa'] };
+  if (!armadura || armadura.origem !== 'MANUAL') return { lod: 300, falta: ['declarar a armadura da peça (barras, bitola, estribo) no painel da peça — hoje ela segue o cálculo, o esquema ou a taxa'] };
   const falta: string[] = [];
   if (armadura.avisos.length > 0) falta.push(`resolver os avisos da armadura: ${armadura.avisos.join('; ')}`);
   // Viga: a superior (negativos) tem de ser DECLARADA, não a automática de 2 barras. Laje: a malha manual é a armadura inteira.

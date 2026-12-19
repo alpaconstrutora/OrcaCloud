@@ -1042,6 +1042,7 @@ import { conferirNbr5410 } from '../../utils/blueprintNbr5410';
 import { useBlueprintEletrica } from '../../hooks/useBlueprintEletrica';
 import { useBlueprintArmadura } from '../../hooks/useBlueprintArmadura';
 import { usePreDimensionamento } from '../../hooks/usePreDimensionamento';
+import { useAcoDoCalculo } from '../../hooks/useAcoDoCalculo';
 import { PRE_DIMENSIONAMENTO_PADRAO, assinaturaDoPreDimensionamento, type PreDimensionamentoGuardado } from '../../utils/preDimensionamento';
 import { previaDoPreDimensionamento, textoDaSecaoPorAndar } from '../../utils/preDimensionamentoDaTela';
 import PainelPreDimensionamentoEstrutural from './PainelPreDimensionamentoEstrutural';
@@ -4447,9 +4448,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     return mapa;
   }, [quant]);
   /** O aço de cada peça e por família — a mesma conta do orçamento e da planilha. */
+  const acoDoCalculo = useAcoDoCalculo(editor.model, hipotesesDeArmadura);
   const armadura = useMemo(
-    () => armaduraDoModelo(editor.model, quant, hipotesesDeArmadura),
-    [editor.model, quant, hipotesesDeArmadura],
+    () => armaduraDoModelo(editor.model, quant, hipotesesDeArmadura, acoDoCalculo.aco),
+    [editor.model, quant, hipotesesDeArmadura, acoDoCalculo.aco],
   );
   const armaduraPorId = useMemo(() => new Map(armadura.pecas.map((p) => [p.structuralId, p])), [armadura]);
 
@@ -12360,18 +12362,26 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const [avisoDePredim, setAvisoDePredim] = useState<{ ok: boolean; texto: string } | null>(null);
   const faltaParaPredim =
     editor.model.structures.some((s) => s.kind === 'PILAR') && editor.model.structures.some((s) => s.kind === 'VIGA') ? null : 'Lance os pilares e as vigas antes';
-  const motivoDeNaoAplicarPredim = !predim.emDia ? 'Aguarde o cálculo' : predim.erro ? 'O cálculo falhou' : predim.resultado?.comandos.length ? null : 'As seções do desenho já atendem';
+  // Sem seção a mudar, Aplicar ainda serve para o aço passar a vir do cálculo.
+  const predimSoAco = predim.resultado?.comandos.length === 0;
+  const motivoDeNaoAplicarPredim = !predim.emDia ? 'Aguarde o cálculo'
+    : predim.erro ? 'O cálculo falhou'
+      : predimSoAco && predimGuardado.usarAco && predimGuardado.assinatura === predim.resultado?.assinaturaDepois ? 'As seções do desenho já atendem, e o aço já vem do cálculo'
+        : null;
   const aplicarPredim = () => {
     const r = predim.resultado;
     if (!r || motivoDeNaoAplicarPredim) return;
-    const lote = editor.tentarLote(r.comandos);
-    if (!lote.ok) {
+    const lote = predimSoAco ? null : editor.tentarLote(r.comandos);
+    if (lote && !lote.ok) {
       setAvisoDePredim({ ok: false, texto: `Nada mudou: ${lote.erro}` });
       return;
     }
     selecionar([]);
-    gravarPredim({ ...predimGuardado, aplicadas: r.aplicadas, assinatura: r.assinaturaDepois });
-    setAvisoDePredim({ ok: true, texto: `${predimMudam} ${predimMudam === 1 ? 'peça mudou' : 'peças mudaram'}. Ctrl+Z desfaz.` });
+    gravarPredim({ ...predimGuardado, aplicadas: r.aplicadas, assinatura: r.assinaturaDepois, usarAco: true });
+    setAvisoDePredim({
+      ok: true,
+      texto: `${predimSoAco ? '' : `${predimMudam} ${predimMudam === 1 ? 'peça mudou' : 'peças mudaram'}. Ctrl+Z desfaz. `}O aço de pilares, vigas e lajes agora vem do cálculo, na Armadura e no orçamento.`,
+    });
   };
   /**
    * As PEÇAS PREVISTAS que o canvas desenha tracejadas: as da tarefa aberta.
@@ -12479,7 +12489,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   nome: 'peça(s) deste pavimento com a medida nova',
                   lancar: aplicarPredim,
                   Icone: Ruler,
-                  botao: `Aplicar ${predimMudam} no prédio`,
+                  botao: predimSoAco ? 'Usar o aço do cálculo' : `Aplicar ${predimMudam} no prédio`,
                   desligadoPor: predim.emDia ? motivoDeNaoAplicarPredim : 'O desenho mudou: volte à gaveta para refazer a conta',
                 }
               : null;
@@ -15697,7 +15707,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         <div className="space-y-6 pb-20 animate-in fade-in duration-300" data-tela="armadura">
           {cabecalhoDaTela(
             'Armadura',
-            `${armadura.pecas.length} peça(s) · ${armadura.totais.totalKg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg de aço pelo esquema mínimo da NBR 6118 com piso por taxa de referência — pré-quantitativo, não detalhamento. Hipóteses gravadas no estudo; o kg vai ao painel da peça, aos Quantitativos, à planilha e ao orçamento. Lançamento manual por peça fica no painel dela.`,
+            `${armadura.pecas.length} peça(s) · ${armadura.totais.totalKg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg de aço. Nas peças aplicadas pelo Pré-dimensionar, vem do cálculo; nas outras, do esquema mínimo da NBR 6118 com piso por taxa de referência. É pré-quantitativo, não detalhamento. Hipóteses gravadas no estudo; o kg vai ao painel da peça, aos Quantitativos, à planilha e ao orçamento. Lançamento manual por peça fica no painel dela.`,
             Grip,
             'Analisar',
           )}
@@ -15710,6 +15720,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 irAoElemento([id]);
               }}
               carregando={armaduraDoEstudo.carregando}
+              calculando={acoDoCalculo.calculando}
+              erroDoCalculo={acoDoCalculo.erro}
               persistenciaIndisponivel={armaduraDoEstudo.persistenciaIndisponivel}
             />
           </div>
@@ -16233,7 +16245,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 contagem={armadura.pecas.length || undefined}
                 ativo={telaAberta === 'armadura'}
                 onClick={() => alternarTela('armadura')}
-                ajuda="Aço por peça e por família — mínimos da NBR 6118 + taxa de referência; hipóteses do estudo"
+                ajuda="Aço por peça e por família — do pré-dimensionamento, quando aplicado; senão, mínimos da NBR 6118 e taxa de referência"
               />
             </GrupoDoRibbon>
           </>
@@ -17338,7 +17350,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     contagem={armadura.pecas.length || undefined}
                     ativo={telaAberta === 'armadura'}
                     onClick={() => alternarTela('armadura')}
-                    ajuda="Aço por peça e por família — mínimos da NBR 6118 + taxa de referência; hipóteses do estudo"
+                    ajuda="Aço por peça e por família — do pré-dimensionamento, quando aplicado; senão, mínimos da NBR 6118 e taxa de referência"
                   />
                 )}
                 <BotaoDoRibbon
@@ -18013,7 +18025,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                           ligado: mostrarArmadura3d,
                           alternar: () => setMostrarArmadura3d((v) => !v),
                           ajuda:
-                            'As barras do esquema de armadura (mínimos NBR 6118 + taxa) dentro do concreto, que fica translúcido. Pré-quantitativo: sem dobras nem ancoragem.',
+                            'As barras de cada peça, as mesmas da tela Armadura, dentro do concreto, que fica translúcido. Pré-quantitativo: sem dobras nem ancoragem.',
                         },
                         {
                           chave: 'terreno-3d',
@@ -23942,7 +23954,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             </>
           )}
           {tarefaAberta === 'preDimensionar' && (
-            <span className="ml-auto inline-flex" title={motivoDeNaoAplicarPredim ?? 'Muda a seção das peças no prédio todo, num passo só; Ctrl+Z desfaz'}>
+            <span className="ml-auto inline-flex" title={motivoDeNaoAplicarPredim ?? (predimSoAco ? 'As seções já atendem: só o aço da Armadura e do orçamento passa a vir do cálculo' : 'Muda a seção das peças no prédio todo, num passo só; Ctrl+Z desfaz. O aço da Armadura e do orçamento passa a vir do cálculo')}>
               <button
                 type="button"
                 onClick={aplicarPredim}
@@ -23950,7 +23962,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Ruler className="h-4 w-4" />
-                {predimMudam > 0 ? `Aplicar em ${predimMudam} ${predimMudam === 1 ? 'peça' : 'peças'}` : 'Aplicar'}
+                {predimSoAco ? 'Usar o aço do cálculo' : predimMudam > 0 ? `Aplicar em ${predimMudam} ${predimMudam === 1 ? 'peça' : 'peças'}` : 'Aplicar'}
               </button>
             </span>
           )}

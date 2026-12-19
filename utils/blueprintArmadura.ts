@@ -3,7 +3,9 @@ import { secaoTValida } from './blueprintKernel/secaoT';
 import type { QuantidadeEstrutural, Quantitativos } from './blueprintKernel';
 import { getCobrimentoNominalCm } from './structuralMath';
 import { theoreticalLinearWeight } from './rebarEngine';
-import { preDimensionamentoDaColuna, type PreDimensionamentoGuardado } from './preDimensionamento';
+import type { AcoCalculado, AcoDaPeca, AcoDaViga } from './acoDoCalculo';
+import { espacamentoDeEstribo, taxaMinimaDeFlexao } from './concretoArmado';
+import { acoDoPreDimensionamento, preDimensionamentoDaColuna, type PreDimensionamentoGuardado } from './preDimensionamento';
 
 /**
  * ARMADURA ESQUEMÁTICA — o pré-quantitativo de aço da Planta (16/09/2026).
@@ -14,7 +16,9 @@ import { preDimensionamentoDaColuna, type PreDimensionamentoGuardado } from './p
  *
  * ─── O QUE ISTO É, E O QUE NÃO É ───────────────────────────────────────────
  *
- * A Planta não conhece cargas. O que cabe a ela é um PRÉ-QUANTITATIVO: para
+ * Duas contas. Na peça que o pré-dimensionamento aplicou e ninguém editou depois,
+ * as barras vêm do CÁLCULO, sem piso (F5, 18/12/2026, ver `barrasDoCalculo`). Nas
+ * outras não há esforço, e o que cabe é um PRÉ-QUANTITATIVO: para
  * cada peça, o ESQUEMA pelos mínimos da NBR 6118 (barras, bitola, estribos ou
  * malha) e, por cima dele, um PISO empírico por família (taxa de referência,
  * kg/m³). O kg da peça é `max(kg do esquema × (1 + perda), taxa × volume)`, e a
@@ -131,7 +135,7 @@ export function rhoMinDeFlexao(fckMpa: number): number {
 }
 
 export interface CamadaDeArmadura {
-  /** 'longitudinal' | 'superior' | 'estribo' | 'malha' | 'espiral' | 'tirante' */
+  /** 'longitudinal' | 'superior' | 'estribo' | 'malha' | 'espiral' | 'tirante' | 'reforco' | 'reforco-superior' | 'pele' | 'negativo' | 'gancho' */
   papel: string;
   bitolaMm: number;
   aco: 'CA-50' | 'CA-60';
@@ -141,6 +145,8 @@ export interface CamadaDeArmadura {
   comprimentoUnitM: number;
   /** Espaçamento, em cm, quando faz sentido (estribo, malha, espiral). */
   espacamentoCm: number | null;
+  /** Barra ou estribo que não percorre a viga toda: de onde a onde, em m a partir de `pontos[0]`. */
+  trechosM?: [number, number][];
   kg: number;
 }
 
@@ -155,9 +161,9 @@ export interface ArmaduraDaPeca {
   kgEsquema: number;
   /** taxa de referência × volume. */
   kgPiso: number;
-  /** O kg que vale: max(esquema, piso). */
+  /** O kg que vale: max(esquema, piso); no cálculo e no manual, o das barras. */
   kg: number;
-  origem: 'ESQUEMA' | 'TAXA' | 'MANUAL';
+  origem: 'ESQUEMA' | 'TAXA' | 'MANUAL' | 'CALCULO';
   kgCa50: number;
   kgCa60: number;
   taxaEfetivaKgM3: number;
@@ -267,6 +273,7 @@ export const ROTULO_DA_ORIGEM: Record<ArmaduraDaPeca['origem'], string> = {
   ESQUEMA: 'esquema mínimo',
   TAXA: 'taxa de referência',
   MANUAL: 'manual',
+  CALCULO: 'cálculo',
 };
 
 /** A armadura manual de uma peça, ou `null` quando ela segue o automático. */
@@ -274,20 +281,159 @@ export function armaduraManualDe(hip: HipotesesDeArmadura, uid: string): Armadur
   return hip.porPeca?.[uid] ?? null;
 }
 
+/** Os trechos do perfil em que a necessidade passa do que já corre a viga toda. */
+function trechosAcimaDe(perfil: AcoDaViga['perfil'], campo: 'inferior' | 'superior' | 'estribo', limite: number, folgaM: number): { de: number; ate: number; maior: number }[] {
+  const [ini, fim] = [perfil[0].x, perfil[perfil.length - 1].x];
+  const trechos: { de: number; ate: number; maior: number }[] = [];
+  for (const p of perfil) {
+    if (p[campo] <= limite + 1e-9) continue;
+    const ultimo = trechos[trechos.length - 1];
+    const de = Math.max(ini, p.x - folgaM);
+    const ate = Math.min(fim, p.x + folgaM);
+    if (ultimo && de <= ultimo.ate + 0.11) {
+      ultimo.ate = ate;
+      ultimo.maior = Math.max(ultimo.maior, p[campo]);
+    } else trechos.push({ de, ate, maior: p[campo] });
+  }
+  return trechos;
+}
+
+/**
+ * Do aço necessário às barras. A bitola da hipótese é a MENOR usada: sobe quando a quantidade não cabe na seção. Na viga,
+ * o que passa das barras corridas vira reforço só no trecho que precisa, ancorado dos dois lados.
+ */
+function barrasDoCalculo(s: Structural, aco: AcoDaPeca, quant: Pick<QuantidadeEstrutural, 'comprimentoM' | 'areaPlantaM2'>, hip: HipotesesDeArmadura): { camadas: CamadaDeArmadura[]; descricao: string; cobrimentoMm: number } {
+  const bt = hip.bitolaEstriboMm;
+  if (aco.kind === 'PILAR') {
+    const bCm = s.larguraMm / 10;
+    const hCm = s.circular ? bCm : s.profundidadeMm / 10;
+    const c = getCobrimentoNominalCm(hip.caa, 'pilar');
+    const [b, h] = [bCm, hCm].map((l) => Math.max(0, l - 2 * c - 2));
+    // 18.4.2.2: no máximo 2 b ou 40 cm entre eixos; no mínimo, 4 cm livres para a emenda.
+    const maximo = Math.min(40, 2 * Math.min(bCm, hCm));
+    const minimo = s.circular ? 6 : 4 + 2 * [b, h].reduce((t, l) => t + Math.max(0, Math.ceil(l / maximo) - 1), 0);
+    const cabem = (bit: number) => (s.circular ? Math.floor((Math.PI * b) / (bit / 10 + 4)) : 2 * [b, h].reduce((t, l) => t + Math.floor(l / (bit / 10 + 4)), 0));
+    const opcoes = BITOLAS_LONGITUDINAIS_MM.filter((k) => k >= hip.bitolaPilarMm).map((bit) => {
+      const n = Math.max(minimo, Math.ceil(aco.asCm2 / areaDaBarraCm2(bit) - 1e-9));
+      return { bit, n: n + (s.circular ? 0 : n % 2) };
+    });
+    const possiveis = opcoes.filter((k) => k.n <= Math.max(minimo, cabem(k.bit)));
+    // Até 8 barras, a bitola da hipótese. Acima disso, a de menos barras entre as que gastam até 5 % a mais que a mais econômica.
+    const gasto = (k: { bit: number; n: number }) => k.n * areaDaBarraCm2(k.bit);
+    const menor = Math.min(...possiveis.map(gasto));
+    const { bit, n } = possiveis[0] === opcoes[0] && opcoes[0].n <= 8 ? opcoes[0] : possiveis.filter((k) => gasto(k) <= 1.05 * menor).pop() ?? opcoes[opcoes.length - 1];
+    const alturaM = s.alturaMm / 1000;
+    const passo = Math.max(5, Math.floor(Math.min(20, bCm, hCm, 1.2 * bit)));
+    const perimetro = s.circular ? Math.PI * (bCm - 2 * c) : 2 * (bCm + hCm) - 8 * c;
+    const niveis = Math.floor((alturaM * 100) / passo) + 1;
+    // 18.2.4: barra a mais de 20 Øt do canto precisa de um gancho que a segure contra a flambagem.
+    const internas = s.circular ? 0 : (n - 4) / 2;
+    const soltas = Array.from({ length: internas }, (_, i) => Math.min(i + 1, internas - i) * (Math.max(b, h) / (internas + 1))).filter((d) => d > 2 * bt).length;
+    return {
+      cobrimentoMm: c * 10,
+      camadas: [
+        camada('longitudinal', bit, n, alturaM + (40 * bit) / 1000 + (aco.naFundacaoM ?? 0), null),
+        camada('estribo', bt, niveis, (Math.max(0, perimetro) + 2 * ganchoCm(bt)) / 100, passo),
+        ...(soltas ? [camada('gancho', bt, niveis * soltas, (Math.min(bCm, hCm) - 2 * c + 2 * ganchoCm(bt)) / 100, passo)] : []),
+      ],
+      descricao: `${n} Ø ${fmtBitola(bit)} + estribos Ø ${fmtBitola(bt)} c/${passo}${soltas ? ` + ${soltas} ${soltas === 1 ? 'gancho' : 'ganchos'}` : ''}`,
+    };
+  }
+  if (aco.kind === 'VIGA') {
+    const { perfil, dCm } = aco;
+    const bCm = (secaoTValida(s)?.almaLarguraMm ?? s.larguraMm) / 10;
+    const hCm = s.alturaMm / 10;
+    const c = getCobrimentoNominalCm(hip.caa, 'viga');
+    const LM = quant.comprimentoM;
+    const asMin = taxaMinimaDeFlexao(hip.fckMpa) * bCm * hCm;
+    // Até duas camadas, com 2 cm ou uma bitola entre barras.
+    const cabem = (bit: number) => 2 * Math.max(2, Math.floor((bCm - 2 * c - (2 * bt) / 10 + Math.max(2, bit / 10)) / (bit / 10 + Math.max(2, bit / 10))));
+    const camadas: CamadaDeArmadura[] = [];
+    const linha = (papel: 'longitudinal' | 'superior', campo: 'inferior' | 'superior') => {
+      const maior = Math.max(...perfil.map((p) => p[campo]));
+      const total = Math.max(maior, maior > 0 ? asMin : 0);
+      const bit = BITOLAS_LONGITUDINAIS_MM.find((k) => k >= hip.bitolaVigaMm && Math.ceil(total / areaDaBarraCm2(k) - 1e-9) <= cabem(k)) ?? BITOLAS_LONGITUDINAIS_MM[BITOLAS_LONGITUDINAIS_MM.length - 1];
+      const area = areaDaBarraCm2(bit);
+      const corridas = Math.max(2, Math.ceil((maior > 0 ? asMin : 0) / area - 1e-9));
+      camadas.push(camada(papel, bit, corridas, LM + (2 * 30 * bit) / 1000, null));
+      let reforco = 0;
+      for (const t of trechosAcimaDe(perfil, campo, corridas * area, (dCm + bit) / 100)) {
+        const n = Math.ceil((t.maior - corridas * area) / area - 1e-9);
+        reforco = Math.max(reforco, n);
+        camadas.push({ ...camada(papel === 'superior' ? 'reforco-superior' : 'reforco', bit, n, Math.max(t.ate - t.de, (76 * bit) / 1000), null), trechosM: [[t.de, t.ate]] });
+      }
+      return `${corridas} Ø ${fmtBitola(bit)}${reforco ? ` + até ${reforco} de reforço` : ''} ${papel === 'superior' ? 'sup.' : 'inf.'}`;
+    };
+    const textos = [linha('longitudinal', 'inferior'), linha('superior', 'superior')];
+    if (hCm > 60) {
+      // 17.3.5.2.3: 0,10 % da alma em cada face, a no máximo 20 cm.
+      const n = 2 * Math.max(Math.ceil(dCm / 20) - 1, Math.ceil((0.001 * bCm * hCm) / areaDaBarraCm2(6.3)));
+      camadas.push(camada('pele', 6.3, n, LM, null));
+      textos.push(`${n} Ø 6,3 de pele`);
+    }
+    const maior = Math.max(...perfil.map((p) => p.estribo));
+    const ramos = (bit: number) => 2 * areaDaBarraCm2(bit);
+    const bit = [bt, 6.3, 8, 10].find((b) => b >= bt && ramos(b) / maior >= 7) ?? 10;
+    const passo = Math.max(5, espacamentoDeEstribo({ bCm, dCm, fckMpa: hip.fckMpa, vdKn: 0, bitolaMm: bit }).adotadoCm);
+    const perimetroM = (Math.max(0, 2 * (bCm + hCm) - 8 * c) + 2 * ganchoCm(bit)) / 100;
+    const apertados = trechosAcimaDe(perfil, 'estribo', ramos(bit) / passo, 0);
+    const apertadoM = Math.min(LM, apertados.reduce((t, k) => t + k.ate - k.de, 0));
+    camadas.push(camada('estribo', bit, Math.floor(((LM - apertadoM) * 100) / passo) + 1, perimetroM, passo));
+    let menor = passo;
+    for (const t of apertados) {
+      const p = Math.max(5, Math.floor(ramos(bit) / t.maior));
+      menor = Math.min(menor, p);
+      camadas.push({ ...camada('estribo', bit, Math.ceil(((t.ate - t.de) * 100) / p), perimetroM, p), trechosM: [[t.de, t.ate]] });
+    }
+    textos.push(`estribos Ø ${fmtBitola(bit)} c/${passo}${menor < passo ? ` (c/${menor} junto ao apoio)` : ''}`);
+    return { cobrimentoMm: c * 10, camadas, descricao: textos.join(' + ') };
+  }
+  const bit = hip.bitolaLajeMm;
+  const area = areaDaBarraCm2(bit);
+  const hCm = s.alturaMm / 10;
+  const maximo = Math.min(20, 2 * hCm);
+  const passoPara = (as: number) => Math.max(5, Math.floor(Math.min(maximo, (area * 100) / Math.max(1e-6, as))));
+  const passo = passoPara(Math.min(...aco.paineis.flatMap((p) => [p.asX, p.asY])));
+  const base = (area * 100) / passo;
+  // Painéis medidos no desenho podem passar um pouco da área da laje.
+  const cobre = Math.min(1, quant.areaPlantaM2 / Math.max(1e-6, aco.paineis.reduce((t, p) => t + p.lx * p.ly, 0)));
+  const somar = (itens: { as: number; larguraM: number; barraM: number }[]) => {
+    const barras = itens.flatMap(({ as, larguraM, barraM }) => (as > 1e-6 ? [{ n: (as * larguraM * cobre) / area, barraM }] : []));
+    const n = barras.reduce((t, b) => t + b.n, 0);
+    return { n: Math.ceil(n), barraM: n > 0 ? barras.reduce((t, b) => t + b.n * b.barraM, 0) / Math.ceil(n) : 0 };
+  };
+  const reforco = somar(aco.paineis.flatMap((p) => [{ as: p.asX - base, larguraM: p.ly, barraM: p.lx }, { as: p.asY - base, larguraM: p.lx, barraM: p.ly }]));
+  // Em cima do apoio a barra tem dobra nas pontas, do tamanho da espessura.
+  const negativos = somar(aco.negativos.map((n) => ({ as: (area * 100) / passoPara(n.asCm2PorM), larguraM: n.apoioM, barraM: n.alcanceM + (hCm - 4) / 100 })));
+  return {
+    cobrimentoMm: getCobrimentoNominalCm(hip.caa, 'laje') * 10,
+    camadas: [
+      camada('malha', bit, 2, (quant.areaPlantaM2 * 100) / passo, passo),
+      ...(reforco.n ? [camada('reforco', bit, reforco.n, reforco.barraM, null)] : []),
+      ...(negativos.n ? [camada('negativo', bit, negativos.n, negativos.barraM, null)] : []),
+    ],
+    descricao: `malha inferior Ø ${fmtBitola(bit)} c/${passo}${reforco.n ? ` + ${reforco.n} de reforço` : ''}${negativos.n ? ` + ${negativos.n} sobre os apoios` : ''}`,
+  };
+}
+
 /**
  * O esquema de UMA peça. `quant` traz o volume LÍQUIDO (já com sobreposição
  * descontada) — é o que o piso multiplica; a geometria do esquema sai da própria
  * peça (b, h, L), que é a forma antes de qualquer desconto. Com armadura MANUAL
  * (`hip.porPeca[uid]`), os números vêm dela e o automático só serve de régua
- * para os avisos.
+ * para os avisos. Com `calculado` (e sem manual), as barras são as do pré-dimensionamento.
  */
-export function armaduraDaPeca(s: Structural, quant: Pick<QuantidadeEstrutural, 'volumeConcretoM3' | 'comprimentoM' | 'areaPlantaM2'>, hip: HipotesesDeArmadura): ArmaduraDaPeca {
+export function armaduraDaPeca(
+  s: Structural, quant: Pick<QuantidadeEstrutural, 'volumeConcretoM3' | 'comprimentoM' | 'areaPlantaM2'>, hip: HipotesesDeArmadura, calculado?: AcoCalculado,
+): ArmaduraDaPeca {
   const avisos: string[] = [];
   const camadas: CamadaDeArmadura[] = [];
   const fck = Math.max(15, hip.fckMpa);
   const fctmMpa = 0.3 * fck ** (2 / 3);
   const perda = 1 + Math.max(0, hip.perdaPct) / 100;
   const manual = armaduraManualDe(hip, s.uid);
+  const doCalculo = !manual && calculado && 'aco' in calculado ? barrasDoCalculo(s, calculado.aco, quant, hip) : null;
+  if (!manual && calculado && 'reprovada' in calculado) avisos.push(`não passa no pré-dimensionamento, aço estimado: ${calculado.reprovada}`);
   let descricao = '';
   let cobrimentoMm = 0;
   const n1 = (v: number | undefined, padrao: number) => (v != null && Number.isFinite(v) && v >= 1 ? Math.round(v) : padrao);
@@ -296,7 +442,10 @@ export function armaduraDaPeca(s: Structural, quant: Pick<QuantidadeEstrutural, 
     if (asCm2 + 1e-9 < asMinCm2) avisos.push(`${oQue} abaixo do mínimo NBR 6118 (${asCm2.toFixed(2).replace('.', ',')} < ${asMinCm2.toFixed(2).replace('.', ',')} cm²)`);
   };
 
-  if (s.kind === 'PILAR') {
+  if (doCalculo) {
+    camadas.push(...doCalculo.camadas);
+    ({ descricao, cobrimentoMm } = doCalculo);
+  } else if (s.kind === 'PILAR') {
     const bCm = s.larguraMm / 10;
     const hCm = s.circular ? bCm : s.profundidadeMm / 10;
     const c = getCobrimentoNominalCm(hip.caa, 'pilar');
@@ -425,8 +574,8 @@ export function armaduraDaPeca(s: Structural, quant: Pick<QuantidadeEstrutural, 
   const taxa = Math.max(0, taxaDeReferencia(s.kind, hip));
   const volume = Math.max(0, quant.volumeConcretoM3);
   const kgPiso = arredonda(taxa * volume, 2);
-  // Manual: vale o que foi lançado — o piso é régua do esquema automático.
-  const origem: ArmaduraDaPeca['origem'] = manual ? 'MANUAL' : kgPiso > kgEsquema ? 'TAXA' : 'ESQUEMA';
+  // Manual e cálculo: valem as barras — o piso é régua do esquema mínimo.
+  const origem: ArmaduraDaPeca['origem'] = manual ? 'MANUAL' : doCalculo ? 'CALCULO' : kgPiso > kgEsquema ? 'TAXA' : 'ESQUEMA';
   const kg = origem === 'TAXA' ? kgPiso : kgEsquema;
   if (origem === 'TAXA') avisos.unshift(`piso da taxa (${taxa} kg/m³) acima do esquema mínimo (${kgEsquema.toFixed(1).replace('.', ',')} kg)`);
   // A divisão por tipo de aço segue a proporção do esquema — o piso não sabe de bitola.
@@ -464,7 +613,7 @@ export function armaduraDaPeca(s: Structural, quant: Pick<QuantidadeEstrutural, 
 }
 
 /** Estribo e espiral são a armadura TRANSVERSAL; barras, superiores e malha são a longitudinal. */
-const ehTransversalPapel = (papel: string) => papel === 'estribo' || papel === 'espiral';
+const ehTransversalPapel = (papel: string) => papel === 'estribo' || papel === 'espiral' || papel === 'gancho';
 
 const cmTxt = (mm: number) => (mm / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
@@ -480,14 +629,23 @@ export function secaoDaPeca(s: Structural): string {
   return `${cmTxt(s.larguraMm)} × ${cmTxt(s.profundidadeMm)} cm`;
 }
 
-/** A armadura de TODAS as peças do quantitativo, com os totais por família e por aço. */
-export function armaduraDoModelo(model: BlueprintModel, quant: Pick<Quantitativos, 'estruturas'>, hip: HipotesesDeArmadura): ArmaduraQuantificada {
+/** O aço do pré-dimensionamento com estas hipóteses. Vazio quando o estudo não o usa. */
+export const acoDoEstudo = (model: BlueprintModel, hip: Pick<HipotesesDeArmadura, 'fckMpa' | 'caa' | 'preDimensionamento'>): ReadonlyMap<string, AcoCalculado> =>
+  acoDoPreDimensionamento(model, { fckMpa: hip.fckMpa, caa: hip.caa, guardado: hip.preDimensionamento });
+
+/**
+ * A armadura de TODAS as peças do quantitativo, com os totais por família e por aço. O editor passa `calculado` pronto do
+ * worker; os outros deixam calcular aqui.
+ */
+export function armaduraDoModelo(
+  model: BlueprintModel, quant: Pick<Quantitativos, 'estruturas'>, hip: HipotesesDeArmadura, calculado: ReadonlyMap<string, AcoCalculado> = acoDoEstudo(model, hip),
+): ArmaduraQuantificada {
   const porId = new Map((model.structures ?? []).map((s) => [s.id, s]));
   const pecas: ArmaduraDaPeca[] = [];
   for (const q of quant.estruturas) {
     const s = porId.get(q.structuralId);
     if (!s) continue;
-    pecas.push(armaduraDaPeca(s, q, hip));
+    pecas.push(armaduraDaPeca(s, q, hip, calculado.get(s.id)));
   }
   const soma = (f: (p: ArmaduraDaPeca) => boolean, campo: 'kg' | 'volumeConcretoM3' | 'kgCa50' | 'kgCa60') =>
     arredonda(pecas.filter(f).reduce((a, p) => a + p[campo], 0), 3);

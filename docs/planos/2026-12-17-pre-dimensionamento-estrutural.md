@@ -193,7 +193,7 @@ As tolerâncias são proposta minha. Se um gabarito não fechar, a diferença é
 ## Pendências
 
 - [ ] **Normas atualizadas: NBR 6118:2023 e NBR 6120:2019.** O usuário vai procurar (18/12/2026). Quando chegarem: conferir o cálculo contra o texto novo, rever as sobrecargas e trocar a edição citada na tela, que mora num lugar só (`EDICAO_NBR_6118` em `utils/concretoArmado.ts`). Já se sabe, pela apostila da UNESP que segue a edição de 2023, que concreto acima de C40 passa a ter a resistência reduzida por (40/fck)^(1/3). No app isso atinge só o C50 (7 % menos).
-- [ ] `rhoMinDeFlexao` em `utils/blueprintArmadura.ts` usa a mesma reta do defeito 13. Não foi alterada na F0 porque mudaria o aço de orçamentos existentes em C35 e C40 (para menos). Decidir na F5.
+- [x] `rhoMinDeFlexao` em `utils/blueprintArmadura.ts` usa a mesma reta do defeito 13. Decidido na F5: fica como está, porque mudaria o aço de orçamentos existentes em C35 e C40 (para menos). Ela só vale para o esquema mínimo; o aço do cálculo usa a Tabela 17.3.
 
 ## Plano da F0
 
@@ -364,6 +364,54 @@ A conferência do relatório custa 0,1 s no prédio de 4 andares, 0,3 s no de 8 
 
 **Foco de revisão:** bloco girado; estaca movida à mão depois de aplicar; capacidade trocada depois de aplicar; fundação no próprio pavimento tipo; duas torres no mesmo desenho.
 
+## Plano da F5
+
+O aço de pilares, vigas e lajes passa a sair da carga, na tela Armadura, no orçamento, na planilha e no 3D. Nenhum orçamento muda sozinho: só passa a usar o cálculo o estudo em que alguém clicar em Aplicar (ou em "Usar o aço do cálculo", quando as seções já atendem).
+
+- [x] **1. Área de aço** (`utils/acoDoCalculo.ts`). Viga: envoltória de momento e cortante ao longo da peça, com as correções a, b e c de 14.6.6.1. Pilar: pior combinação do trecho, com os mínimos de 17.3.5.3.1. Laje: painéis e faixas sobre os apoios.
+- [x] **2. Barras** (`utils/blueprintArmadura.ts`). Viga com duas barras corridas e reforço só no trecho que precisa, mais a ancoragem; estribo apertado junto ao apoio; armadura de pele acima de 60 cm. Pilar com emenda, ganchos de 18.2.4 e, no pé do prédio, a barra que desce na fundação.
+- [x] **3. Qual aço vale em cada peça.** Manual manda sempre. Depois vem o cálculo, se a seção ainda é a aplicada e a peça passa. Peça editada depois, reprovada, bloco e estaca seguem no esquema mínimo com o piso da taxa. A reprovada diz o motivo.
+- [x] **4. Tela, orçamento, planilha e 3D.** Origem "cálculo" na linha, caixa para ligar e desligar em Hipóteses, conta fora da tela (0,06 s em 4 andares, 1,2 s em 12).
+- [x] **5. Gabarito do Projeto B e conferência no app.**
+
+**Decisões:**
+- O aço do cálculo leva a perda do estudo e não leva o piso da taxa.
+- A bitola da hipótese é a menor usada. No pilar ela sobe quando passaria de 8 barras: fica a de menos barras entre as que gastam até 5 % a mais que a mais econômica.
+- Depois de um Ctrl+Z, a peça cuja seção voltou sai do cálculo. A que não tinha mudado de seção continua nele, porque o aço dela é o do desenho atual.
+
+### Resultado no Projeto B (18/12/2026)
+
+Pranchas com 10 % de perda, bitola de pilar 10 mm, C25.
+
+| | Cálculo | Pranchas | Diferença | Antes da F5 |
+|---|---|---|---|---|
+| Pilares | 1.931 kg | 2.190 kg | −11,8 % | +1,9 % |
+| Vigas | 1.656 kg | 1.770 kg | −6,5 % | +33,1 % |
+
+Dentro da meta de ±20 %. Por pavimento a diferença é maior: pilares do térreo −26 %, do superior +9 %. No térreo, cerca de uma dúzia de pilares tem 8 Ø 12,5 na prancha e 6 Ø 10 no cálculo. A hipótese mais provável é o vento, que esta conta não tem; não foi confirmada. As lajes não foram comparadas, porque a prancha traz só parte delas.
+
+### Efeito nos prédios do gerador
+
+| Prédio | Pilares, kg/m³ (antes → cálculo) | Vigas | Lajes | Aço total |
+|---|---|---|---|---|
+| 4 andares | 128 → 197 | 106 → 97 | 70 → 68 | 15,7 → 15,9 t |
+| 8 andares | 110 → 190 | 97 → 93 | 70 → 69 | 90,4 → 97,6 t |
+| 12 andares | 105 → 197 | 94 → 95 | 70 → 69 | 208,8 → 234,5 t |
+
+As duas colunas usam a mesma seção já aplicada. O pilar quase dobra porque a seção é escolhida com até 2 % de aço (hipótese editável): menos concreto, mais aço. Baixar esse limite dá pilares maiores e com menos aço. As lajes mudam pouco porque muitas do gerador estão reprovadas (vãos de 7 a 11 m sem viga) e seguem pela taxa.
+
+### Conferência no app (18/12/2026)
+
+Prédio de 4 andares: 12.803 kg antes; 15.874 kg depois de aplicar, com 143 das 201 peças pelo cálculo. Desligar e religar a caixa, Ctrl+Z e refazer, estudo aplicado antes da F5 e o botão "Usar o aço do cálculo": conferidos, sem erro no console. As barras em 3D foram vistas numa estrutura de dois andares.
+
+**Corrigido no caminho (defeitos já publicados):**
+- Bloco de fundação sem pilar em cima derrubava a conta do prédio inteiro (#1229, vinha da F4).
+- Fundação desenhada no pavimento tipo: as cópias dos blocos seguravam os pilares de cima, e o do térreo recebia só a carga de um andar (105 kN em vez de 562, num exemplo de 6 andares). Agora a carga segue pelo pilar, e a linha do bloco avisa que o quantitativo conta as cópias (#1230, vinha da F1).
+
+**Visto e não mexido:** no prédio automático, as paredes do térreo da torre não cedem lugar às vigas, e o concreto dessas vigas sai zerado no quantitativo. O aço delas está certo.
+
+**Foco de revisão:** peça girada ou em grupo; laje em L; viga com mais de um vão e balanço; trecho de pilar com a hipótese de andares mudada depois de aplicar.
+
 ## Estado
 
 - 18/12/2026: desenho aprovado pelo usuário. F0 em execução.
@@ -374,6 +422,7 @@ A conferência do relatório custa 0,1 s no prédio de 4 andares, 0,3 s no de 8 
 - 18/12/2026: F1 no `main` (#1221). F2 escrita e conferida no app.
 - 18/12/2026: F2 no `main` (#1224). F3 escrita, conferida no app e enviada para publicação. Próxima: F4.
 - 18/12/2026: F3 no `main` (#1226). F4 escrita, conferida no app e enviada para publicação. Próxima: F5, aço na Armadura e no orçamento.
+- 18/12/2026: F4 no `main` (#1228), com duas correções em seguida (#1229 e #1230). F5 escrita, conferida no app e enviada para publicação. A F6 só começa com pedido.
 
 ## Para quem constrói
 

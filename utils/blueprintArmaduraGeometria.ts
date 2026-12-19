@@ -146,6 +146,9 @@ function anelRetangular(
   ];
 }
 
+/** Da face do estribo ao centro da barra de reforço, deitada sobre a camada corrida com 2 cm livres. */
+export const segundaCamadaMm = (corrida: CamadaDeArmadura | undefined, reforco: CamadaDeArmadura) => (corrida?.bitolaMm ?? 10) + 20 + reforco.bitolaMm / 2;
+
 /** Recorta o segmento a→b ao polígono (anel), devolvendo os trechos internos. */
 export function recortarAoPoligono(a: Point, b: Point, anel: Point[]): [Point, Point][] {
   const ts: number[] = [0, 1];
@@ -255,21 +258,40 @@ export function segmentosDaArmadura(s: Structural, a: ArmaduraDaPeca, hip: Hipot
     const est = camada(a, 'estribo');
     const bt = est?.bitolaMm ?? 5;
     const no = (du: number, dv: number, z: number): Ponto3 => ({ x: pa.x + u.x * du + v.x * dv, y: pa.y + u.y * du + v.y * dv, z });
+    const noVao = (xM: number) => Math.max(0, Math.min(L, xM * 1000));
     const linha = (cam: CamadaDeArmadura | undefined, papel: string, z: number) => {
       if (!cam) return;
       const meia = largura / 2 - c - bt - cam.bitolaMm / 2;
-      for (const dv of posicoesNaLinha(cam.n, Math.max(0, meia))) push(papel, cam.bitolaMm, no(0, dv, z), no(L, dv, z));
+      for (const [de, ate] of cam.trechosM ?? [[0, L / 1000]]) {
+        for (const dv of posicoesNaLinha(cam.n, Math.max(0, meia))) push(papel, cam.bitolaMm, no(noVao(de), dv, z), no(noVao(ate), dv, z));
+      }
     };
     linha(inf, 'longitudinal', z0 + c + bt + (inf?.bitolaMm ?? 10) / 2);
     linha(sup, 'superior', z0 + h - c - bt - (sup?.bitolaMm ?? 10) / 2);
-    if (est && est.espacamentoCm) {
-      const passo = est.espacamentoCm * 10;
-      const mv = largura / 2 - c - bt / 2;
-      const mz = h / 2 - c - bt / 2;
-      for (let du = 50; du <= L - 50 + 1e-6; du += passo) {
+    // O reforço do cálculo vai na segunda camada, só no trecho dele.
+    for (const r of camadas(a, 'reforco')) linha(r, 'longitudinal', z0 + c + bt + segundaCamadaMm(inf, r));
+    for (const r of camadas(a, 'reforco-superior')) linha(r, 'superior', z0 + h - c - bt - segundaCamadaMm(sup, r));
+    const pele = camada(a, 'pele');
+    if (pele) {
+      const porFace = pele.n / 2;
+      for (let i = 1; i <= porFace; i++) linha({ ...pele, n: 2 }, 'longitudinal', z0 + (h * i) / (porFace + 1));
+    }
+    const mv = largura / 2 - c - bt / 2;
+    const mz = h / 2 - c - bt / 2;
+    const estribosEm = (de: number, ate: number, passo: number) => {
+      for (let du = de; du <= ate + 1e-6; du += passo) {
         for (const [qa, qb] of anelRetangular((dv, dz) => no(du, dv, z0 + h / 2 + dz), mv, mz)) push('estribo', bt, qa, qb);
       }
+    };
+    // O espaçamento normal entre os trechos mais apertados, que ficam junto dos apoios.
+    let inicio = 50;
+    const apertados = camadas(a, 'estribo').flatMap((e) => (e.trechosM ?? []).map(([de, ate]) => ({ de: noVao(de), ate: noVao(ate), passo: (e.espacamentoCm ?? 20) * 10 }))).sort((p, q) => p.de - q.de);
+    for (const t of apertados) {
+      if (est?.espacamentoCm) estribosEm(inicio, t.de - 1, est.espacamentoCm * 10);
+      estribosEm(Math.max(50, t.de), Math.min(L - 50, t.ate), t.passo);
+      inicio = t.ate + (est?.espacamentoCm ?? 20) * 10;
     }
+    if (est?.espacamentoCm) estribosEm(inicio, L - 50, est.espacamentoCm * 10);
     return out;
   }
 

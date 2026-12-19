@@ -16,6 +16,7 @@ import {
   tipoDeAco,
   type ArmaduraDaPeca,
   type ArmaduraQuantificada,
+  type CamadaDeArmadura,
   type HipotesesDeArmadura,
 } from '../../utils/blueprintArmadura';
 
@@ -31,9 +32,10 @@ import {
  * muda o painel da peça, os Quantitativos, a planilha e o orçamento — é a
  * mesma conta (`armaduraDoModelo`).
  *
- * Tudo aqui é pré-quantitativo: mínimos da NBR 6118 + taxa de referência. Não
- * dimensiona (não há esforço) nem detalha (não há lista de barras). Dito no
- * topo, para ninguém levar o número para a obra.
+ * Tudo aqui é pré-quantitativo: o aço do pré-dimensionamento nas peças em que ele
+ * foi aplicado (F5, 18/12/2026), e mínimos da NBR 6118 + taxa de referência nas
+ * outras. Não detalha (não há lista de barras). Dito no topo, para ninguém levar o
+ * número para a obra.
  */
 
 const kg = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -69,7 +71,7 @@ const COLUNAS_POR_PECA: StandardTableColumn[] = [
   // (ou espiral) com bitola, quantidade e o comprimento TOTAL em metros.
   { key: 'longitudinal', label: 'Armadura (m)', width: 190, align: 'right' },
   { key: 'transversal', label: 'Estribos (m)', width: 190, align: 'right' },
-  { key: 'esquema', label: 'Esquema (mínimos NBR 6118)', width: 320, sortable: false },
+  { key: 'esquema', label: 'Barras e estribos', width: 320, sortable: false },
 ];
 const COLUNAS_POR_FAMILIA: StandardTableColumn[] = [
   { key: 'nome', label: 'Família', width: 260 },
@@ -87,13 +89,18 @@ interface Props {
   /** Selecionar a peça no desenho a partir da linha. */
   onSelecionarPeca?: (id: string) => void;
   carregando?: boolean;
+  /** O aço do pré-dimensionamento está sendo refeito para o desenho atual. */
+  calculando?: boolean;
+  erroDoCalculo?: string | null;
   persistenciaIndisponivel?: boolean;
 }
 
 const SELECT = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400';
 const INPUT = 'w-16 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 
-export default function TelaArmadura({ hipoteses: h, onHipoteses, armadura, onSelecionarPeca, carregando, persistenciaIndisponivel }: Props) {
+const ehTransversal = (c: CamadaDeArmadura) => c.papel === 'estribo' || c.papel === 'espiral' || c.papel === 'gancho';
+
+export default function TelaArmadura({ hipoteses: h, onHipoteses, armadura, onSelecionarPeca, carregando, calculando, erroDoCalculo, persistenciaIndisponivel }: Props) {
   const set = (campo: Partial<HipotesesDeArmadura>) => onHipoteses({ ...h, ...campo });
   const t = armadura.totais;
   const familias: { nome: string; chave: ReturnType<typeof familiaDaPeca>; kg: number; taxa: number }[] = [
@@ -155,7 +162,7 @@ export default function TelaArmadura({ hipoteses: h, onHipoteses, armadura, onSe
       case 'secao':
         return <span className="text-sm tabular-nums text-gray-700">{p.secao}</span>;
       case 'longitudinal': {
-        const cam = p.camadas.filter((c) => c.papel !== 'estribo' && c.papel !== 'espiral');
+        const cam = p.camadas.filter((c) => !ehTransversal(c));
         const resumo = cam.map((c) => `${c.papel === 'malha' && p.kind === 'LAJE' ? '2 dir.' : c.n} Ø ${bit(c.bitolaMm)}`).join(' + ');
         return (
           <span className="block text-right text-sm tabular-nums text-gray-700">
@@ -167,14 +174,14 @@ export default function TelaArmadura({ hipoteses: h, onHipoteses, armadura, onSe
         );
       }
       case 'transversal': {
-        const cam = p.camadas.find((c) => c.papel === 'estribo' || c.papel === 'espiral');
+        const cam = p.camadas.filter(ehTransversal);
+        const resumo = cam.map((c) => `${c.n} × Ø ${bit(c.bitolaMm)} ${c.papel === 'espiral' ? 'passo' : 'c/'}${c.papel === 'espiral' ? ' ' : ''}${c.espacamentoCm}${c.papel === 'gancho' ? ' (ganchos)' : ''}`).join(' + ');
         return (
           <span className="block text-right text-sm tabular-nums text-gray-700">
-            {cam ? m(p.comprimentoTransversalM) : '—'}
-            {cam && (
-              <span className="block truncate text-[11px] text-gray-400">
-                {cam.n} × Ø {bit(cam.bitolaMm)} {cam.papel === 'espiral' ? 'passo' : 'c/'}
-                {cam.espacamentoCm}
+            {cam.length ? m(p.comprimentoTransversalM) : '—'}
+            {cam.length > 0 && (
+              <span className="block truncate text-[11px] text-gray-400" title={resumo}>
+                {resumo}
               </span>
             )}
           </span>
@@ -184,7 +191,7 @@ export default function TelaArmadura({ hipoteses: h, onHipoteses, armadura, onSe
         return (
           <span
             className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
-              p.origem === 'MANUAL' ? 'bg-blue-50 text-blue-700' : p.origem === 'TAXA' ? 'bg-amber-50 text-amber-800' : 'bg-gray-100 text-gray-600'
+              p.origem === 'MANUAL' ? 'bg-blue-50 text-blue-700' : p.origem === 'CALCULO' ? 'bg-emerald-50 text-emerald-700' : p.origem === 'TAXA' ? 'bg-amber-50 text-amber-800' : 'bg-gray-100 text-gray-600'
             }`}
           >
             {ROTULO_DA_ORIGEM[p.origem]}
@@ -245,15 +252,25 @@ export default function TelaArmadura({ hipoteses: h, onHipoteses, armadura, onSe
   ];
 
   const manuais = Object.keys(h.porPeca ?? {}).length;
+  const calculadas = armadura.pecas.filter((p) => p.origem === 'CALCULO').length;
+  const predim = h.preDimensionamento;
 
   return (
     <div>
       <TabsBar tabs={abas} value={aba} onChange={setAba}>
         <span className="text-xs text-slate-500">
           Total <strong className="tabular-nums text-slate-800">{kg(t.totalKg)} kg</strong> · CA-50 {kg(t.ca50Kg)} · CA-60 {kg(t.ca60Kg)}
+          {calculadas > 0 ? ` · ${calculadas} pelo cálculo` : ''}
           {manuais > 0 ? ` · ${manuais} manual(is)` : ''}
+          {calculando ? ' · calculando o aço…' : ''}
         </span>
       </TabsBar>
+
+      {erroDoCalculo && (
+        <p role="alert" className="mb-3 rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          O cálculo do aço falhou ({erroDoCalculo}). O aço mostrado é o do esquema mínimo e da taxa.
+        </p>
+      )}
 
       {aba === 'pecas' && (
         <StandardTable<ArmaduraDaPeca>
@@ -366,7 +383,12 @@ export default function TelaArmadura({ hipoteses: h, onHipoteses, armadura, onSe
           <p className="font-semibold text-slate-700">Hipóteses da armadura</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             <li>
-              <strong>Esquema pelos mínimos da NBR 6118</strong>, peça a peça: pilar 0,4 % Ac e ≥ 4 barras, estribos a min(20 cm, menor
+              <strong>Cálculo</strong>: pilares, vigas e lajes que o Pré-dimensionar aplicou e ninguém editou depois. O aço sai da carga de
+              cada peça, com a perda e sem o piso da taxa; a bitola abaixo é a menor usada e sobe quando as barras não cabem ou quando o pilar passaria de 8 barras. Só carga
+              vertical, sem vento.
+            </li>
+            <li>
+              <strong>Esquema pelos mínimos da NBR 6118</strong>, nas outras: pilar 0,4 % Ac e ≥ 4 barras, estribos a min(20 cm, menor
               lado, 12 Ø); viga ρmin {(0.15).toLocaleString('pt-BR')} % (sobe acima de fck 30), estribos pela taxa mínima e 0,6 d; laje malha
               inferior nas duas direções; bloco malha inferior + estribos; estaca 0,5 % Ac no trecho armado + espiral. Perda de{' '}
               {h.perdaPct} % sobre o esquema.
@@ -380,10 +402,21 @@ export default function TelaArmadura({ hipoteses: h, onHipoteses, armadura, onSe
               barras CA-50.
             </li>
             <li>
-              <strong>Não dimensiona nem detalha</strong>: sem esforço, sem verificação, sem lista de barras. Negativos de laje e tirantes
-              de bloco não estão no esquema — o piso da taxa cobre. A armadura definitiva é do responsável técnico.
+              <strong>Não detalha</strong>: não há lista de barras. No esquema mínimo não entram os negativos de laje nem os tirantes de
+              bloco — o piso da taxa cobre. A armadura definitiva é do responsável técnico.
             </li>
           </ul>
+          {predim?.usarAco !== undefined && (
+            <label className="mt-2 flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={predim.usarAco}
+                onChange={(e) => set({ preDimensionamento: { ...predim, usarAco: e.target.checked } })}
+                className="h-4 w-4 rounded border-gray-300"
+              />
+              Usar o aço do cálculo nas peças pré-dimensionadas
+            </label>
+          )}
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
             <label className="flex items-center gap-2">
               fck
@@ -456,7 +489,7 @@ export default function TelaArmadura({ hipoteses: h, onHipoteses, armadura, onSe
             {taxaInput('Estaca', 'taxaEstacaKgM3')}
             <button
               type="button"
-              onClick={() => onHipoteses(HIPOTESES_ARMADURA_PADRAO)}
+              onClick={() => onHipoteses({ ...HIPOTESES_ARMADURA_PADRAO, ...(predim ? { preDimensionamento: predim } : {}) })}
               className="rounded-[6px] border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               Voltar ao padrão

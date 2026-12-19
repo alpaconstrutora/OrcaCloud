@@ -1043,7 +1043,7 @@ import { useBlueprintEletrica } from '../../hooks/useBlueprintEletrica';
 import { useBlueprintArmadura } from '../../hooks/useBlueprintArmadura';
 import { usePreDimensionamento } from '../../hooks/usePreDimensionamento';
 import { PRE_DIMENSIONAMENTO_PADRAO, assinaturaDoPreDimensionamento, type PreDimensionamentoGuardado } from '../../utils/preDimensionamento';
-import { previaDoPreDimensionamento } from '../../utils/preDimensionamentoDaTela';
+import { previaDoPreDimensionamento, textoDaSecaoPorAndar } from '../../utils/preDimensionamentoDaTela';
 import PainelPreDimensionamentoEstrutural from './PainelPreDimensionamentoEstrutural';
 import { armaduraDoModelo, armaduraManualDe } from '../../utils/blueprintArmadura';
 import TelaArmadura from './TelaArmadura';
@@ -13315,6 +13315,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         custo={estruturaSel ? custoPorUid.get(estruturaSel.uid) : undefined}
         custoDesatualizado={editor.dirtySincePublish}
         estrutura={grupoSel ? null : estruturaSel}
+        secaoPorAndar={estruturaSel ? textoDaSecaoPorAndar(editor.model, estruturaSel) : null}
         armadura={estruturaSel ? armaduraPorId.get(estruturaSel.id) : undefined}
         armaduraManual={estruturaSel ? armaduraManualDe(hipotesesDeArmadura, estruturaSel.uid) : null}
         onArmaduraManual={(spec) => estruturaSel && gravarArmaduraManual([estruturaSel.uid], spec)}

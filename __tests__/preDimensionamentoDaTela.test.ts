@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, type BlueprintModel, type Command, type ObjectId } from '../utils/blueprintKernel';
 import { PRE_DIMENSIONAMENTO_PADRAO, assinaturaDoPreDimensionamento } from '../utils/preDimensionamento';
-import { ambientesQuePerdemArea, calcularPreDimensionamento, previaDoPreDimensionamento, textoDaSecao } from '../utils/preDimensionamentoDaTela';
+import { ambientesQuePerdemArea, calcularPreDimensionamento, previaDoPreDimensionamento, textoDaSecao, textoDaSecaoPorAndar, textoDosAndares } from '../utils/preDimensionamentoDaTela';
 
 const H = 3000;
 const L = 5000;
@@ -35,7 +35,7 @@ describe('pré-dimensionamento na tela', () => {
     expect(calcularPreDimensionamento({ model: depois, ...HIP, guardado }).comandos).toEqual([]);
   });
 
-  it('a prévia traz só o pavimento aberto, e o andar repetido mostra as peças do tipo', () => {
+  it('a prévia traz só o pavimento aberto', () => {
     const m = predio(2);
     const r = calcularPreDimensionamento({ model: m, ...HIP });
     const terreo = r.pecas.filter((p) => p.muda && p.levelId === m.levels[0].id);
@@ -43,8 +43,29 @@ describe('pré-dimensionamento na tela', () => {
     const previa = previaDoPreDimensionamento(m, r.pecas, m.levels[0].id);
     expect(previa).toHaveLength(terreo.length);
     expect(previa.map((p) => p.rotulo)).toEqual(terreo.map((p) => `${p.rotulo} ${textoDaSecao(p.kind, p.proposta)}`));
-    const comCopia: BlueprintModel = { ...m, levels: [m.levels[0], { ...m.levels[1], tipoDeId: m.levels[0].id }] };
-    expect(previaDoPreDimensionamento(comCopia, r.pecas, m.levels[1].id)).toEqual(previa);
+  });
+
+  it('no andar repetido, a prévia mostra a seção do trecho dele; depois de aplicar, o pilar do tipo conta os andares', () => {
+    const um = predio(1);
+    const tipoDeId = um.levels[0].id;
+    const m = applyBatch(um, Array.from({ length: 11 }, (_, i): Command => ({ type: 'AddLevel', name: `T · ${i + 2}º`, elevationMm: (i + 1) * H, defaultHeightMm: H, tipoDeId }))).model;
+    const r = calcularPreDimensionamento({ model: m, ...HIP });
+    const doP1 = (i: number) => previaDoPreDimensionamento(m, r.pecas, m.levels[i].id).find((p) => p.rotulo?.startsWith('P1 '));
+    const depois = applyCommand(m, r.comandos[0]).model;
+    for (const i of [0, 5, 11]) {
+      const s = depois.structures.find((x) => x.rotulo === 'P1' && x.levelId === m.levels[i].id)!;
+      expect([doP1(i)?.larguraMm ?? 190, doP1(i)?.profundidadeMm ?? 190]).toEqual([s.larguraMm, s.profundidadeMm]);
+    }
+    const tipo = depois.structures.find((x) => x.rotulo === 'P1' && x.levelId === tipoDeId)!;
+    expect(textoDaSecaoPorAndar(depois, tipo)).toMatch(/^19 × \d+ de P0 a T · 4º · 19 × \d+ d/);
+    expect(textoDaSecaoPorAndar(depois, depois.structures.find((x) => x.levelId === m.levels[11].id && x.rotulo === 'P1')!)).toBeNull();
+  });
+
+  it('o nome dos andares não repete o começo comum', () => {
+    expect(textoDosAndares(['Torre · 2º pav', 'Torre · 3º pav', 'Torre · 5º pav'])).toBe('Torre · 2º pav a 5º pav');
+    expect(textoDosAndares(['Tipo', '3º'])).toBe('Tipo a 3º');
+    expect(textoDosAndares(['Andar 0', 'Andar 3'])).toBe('Andar 0 a Andar 3');
+    expect(textoDosAndares(['Térreo'])).toBe('Térreo');
   });
 
   it('o pilar mais largo que a parede toma piso do ambiente; dentro da parede, não toma nada', () => {
@@ -52,7 +73,7 @@ describe('pré-dimensionamento na tela', () => {
     const p1 = m.structures.find((s) => s.rotulo === 'P1')!;
     const peca = (larguraMm: number, profundidadeMm: number, centro: { x: number; y: number }) => {
       const base = { larguraMm: 190, profundidadeMm: 190, alturaMm: H, baseMm: 0, centro: { x: 0, y: 0 } };
-      return { id: p1.id, uid: p1.uid, levelId: p1.levelId, kind: 'PILAR' as const, rotulo: 'P1', andares: 1, carga: 0, atual: base, proposta: { ...base, larguraMm, profundidadeMm, centro }, muda: true, travada: false, situacao: 'PASSA' as const, motivo: '' };
+      return { id: p1.id, uid: p1.uid, levelId: p1.levelId, kind: 'PILAR' as const, rotulo: 'P1', ids: [p1.id], carga: 0, atual: base, proposta: { ...base, larguraMm, profundidadeMm, centro }, muda: true, travada: false, situacao: 'PASSA' as const, motivo: '' };
     };
     expect(ambientesQuePerdemArea(m, [peca(590, 190, { x: 200, y: 0 })])).toEqual([]);
     // 59 × 39 com a face de fora alinhada: entram 40 × 20 cm no ambiente.

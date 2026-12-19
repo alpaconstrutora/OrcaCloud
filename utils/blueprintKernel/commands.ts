@@ -12,6 +12,7 @@ import { KernelError, assertIntegerMm, roundToMm } from './units';
 import { arcoConsistente, discretizarArco } from './arco';
 import { aguasDaExtrusao, MENSAGEM_DO_ERRO_DE_PERFIL, type ErroDoPerfil, type PontoDoPerfil } from './coberturaExtrusao';
 import { faixaDaEstruturaNaParede } from './sobreposicao';
+import { estruturaNoAndar, limparAndaresDosPilares } from './pilarPorAndar';
 import {
   type BlueprintModel,
   type Circuito,
@@ -229,6 +230,7 @@ import {
   type ValorDeParametro,
   type Level,
   type SpaceLabel,
+  type SecaoNoAndar,
   type Structural,
   normalizarVidro,
   type VidroDaAbertura,
@@ -442,7 +444,7 @@ export type Command =
    * pré-dimensionamento muda centenas de peças de uma vez: num prédio de 12 andares, 431 comandos unitários levavam 99 s.
    * `pontos` troca os vértices sem mudar quantos são.
    */
-  | { type: 'SetStructuralSections'; pecas: { structuralId: ObjectId; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; baseMm?: number; pontos?: Point[] }[] }
+  | { type: 'SetStructuralSections'; pecas: { structuralId: ObjectId; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; baseMm?: number; pontos?: Point[]; porAndar?: SecaoNoAndar[] | null }[] }
   /**
    * Troca o tipo de uma peça já lançada — DENTRO da mesma forma geométrica.
    *
@@ -2042,6 +2044,7 @@ function aplicarSemHash(
 
     case 'SetStructuralProps': {
       const s = findStructural(next, command.structuralId);
+      const secaoAntes = chaveDaSecao(s);
       if (command.larguraMm !== undefined) s.larguraMm = command.larguraMm;
       if (command.profundidadeMm !== undefined) s.profundidadeMm = command.profundidadeMm;
       if (command.alturaMm !== undefined) s.alturaMm = command.alturaMm;
@@ -2077,6 +2080,7 @@ function aplicarSemHash(
         if (v) s[k] = v;
         else delete s[k];
       }
+      if (chaveDaSecao(s) !== secaoAntes) delete s.porAndar;
       diff.updated.push(s.id);
       break;
     }
@@ -2085,7 +2089,15 @@ function aplicarSemHash(
       const porId = new Map((next.structures ?? []).map((s) => [s.id, s]));
       for (const p of command.pecas) {
         const s = porId.get(p.structuralId) ?? findStructural(next, p.structuralId);
+        const secaoAntes = chaveDaSecao(s);
         for (const k of ['larguraMm', 'profundidadeMm', 'alturaMm', 'baseMm'] as const) if (p[k] !== undefined) s[k] = p[k];
+        if (p.porAndar?.length) {
+          // Aqui, e não nos invariantes: a limpeza dos andares desvinculados levaria o andar errado em silêncio.
+          const errado = p.porAndar.find((a) => next.levels.find((l) => l.id === a.levelId)?.tipoDeId !== s.levelId);
+          if (errado) throw new KernelError('BAD_STRUCTURAL', `${s.id}: ${errado.levelId} não é cópia do pavimento do pilar`);
+          s.porAndar = p.porAndar.map((a) => ({ ...a }));
+        }
+        else if (p.porAndar !== undefined || chaveDaSecao(s) !== secaoAntes) delete s.porAndar;
         if (p.pontos) {
           if (p.pontos.length !== s.pontos.length) throw new KernelError('BAD_STRUCTURAL_POINTS', `${s.id} tem ${s.pontos.length} vértices, vieram ${p.pontos.length}`);
           const pontos = p.pontos.map((q) => ({ x: assertIntegerMm(roundToMm(q.x), 'pontos.x'), y: assertIntegerMm(roundToMm(q.y), 'pontos.y') }));
@@ -2318,6 +2330,7 @@ function aplicarSemHash(
         );
       }
       s.kind = command.kind;
+      if (s.kind !== 'PILAR') delete s.porAndar;
       diff.updated.push(s.id);
       break;
     }
@@ -5251,6 +5264,7 @@ function aplicarSemHash(
       for (const s of estruturas) {
         s.pontos = s.pontos.map(refletir);
         if (s.rotacaoDeg) s.rotacaoDeg = giroEspelhado(s.rotacaoDeg);
+        if (s.porAndar) s.porAndar = andaresTransformados(s.porAndar, refletir);
         diff.updated.push(s.id);
       }
       for (const a of aguas) {
@@ -5357,6 +5371,7 @@ function aplicarSemHash(
       for (const s of estruturas) {
         s.pontos = s.pontos.map(girar);
         s.rotacaoDeg = somarGiro(s.rotacaoDeg);
+        if (s.porAndar) s.porAndar = andaresTransformados(s.porAndar, girar);
         diff.updated.push(s.id);
       }
       for (const a of aguas) {
@@ -6514,6 +6529,8 @@ function aplicarSemHash(
   // PA5 do prédio (0.107.0): e a re-derivação INTEIRA só quando o comando mexeu na arquitetura ou nas instalações de um
   // tipo (ou em pavimento) — medido no R8: 2,1 s de 3,1 s do kernel iam para re-derivar as 7 cópias a cada ponto
   // elétrico lançado no tipo, sem nada a copiar. O diff é lido ANTES da sincronização, que marca as cópias todas.
+  // SEÇÃO POR ANDAR (0.138.0): andar excluído, desvinculado ou peça copiada para outro pavimento não leva a seção dele.
+  diff.updated.push(...limparAndaresDosPilares(next).filter((id) => !diff.updated.includes(id) && !diff.created.includes(id)));
   const instalacoesDoTipo = tocouInstalacaoDeTipo(model, next, diff, command);
   if (instalacoesDoTipo || tocouArquiteturaDeTipo(model, next, diff, command)) sincronizarPavimentosVinculados(next, diff, { instalacoes: instalacoesDoTipo });
   // Restrição sem alvo ou referência viva some com o comando que os apagou.
@@ -7539,6 +7556,18 @@ function tocouArquiteturaDeTipo(model: BlueprintModel, next: BlueprintModel, dif
   return false;
 }
 
+/** Forma e medida em planta. Mudou por edição = vale em todos os andares: a seção por andar sai. */
+const chaveDaSecao = (s: Structural) => `${s.larguraMm}|${s.profundidadeMm}|${s.circular}|${s.rotacaoDeg}`;
+
+/** Os deslocamentos da seção por andar levados por um espelho ou giro (a parte linear de `T`). */
+function andaresTransformados(andares: readonly SecaoNoAndar[], T: (p: Point) => Point): SecaoNoAndar[] {
+  const o = T({ x: 0, y: 0 });
+  return andares.map((a) => {
+    const p = T({ x: a.dx, y: a.dy });
+    return { ...a, dx: p.x - o.x, dy: p.y - o.y };
+  });
+}
+
 /** Os comandos que mexem em pavimento (criar, remover, vincular) — eles cuidam das instalações do pavimento por si. */
 const COMANDOS_DE_PAVIMENTO = new Set(['AddLevel', 'SetLevelProps', 'RemoveLevel', 'DuplicateLevel']);
 /** Os comandos que CRIAM instalação num pavimento (pelo `levelId`). */
@@ -7758,7 +7787,7 @@ export function sincronizarGrupos(next: BlueprintModel, diff: Diff, copiasAntes:
         const uid = uidDaCopia(i.uid, s.uid);
         esperadas.add(uid);
         const { id: _i, uid: _u, levelId: _l, ...resto } = s;
-        const campos = { ...resto, levelId: i.levelId, pontos: s.pontos.map(T), rotacaoDeg: giroTransformadoDoGrupo(i, s.rotacaoDeg), ...(s.parametros ? { parametros: { ...s.parametros } } : {}) };
+        const campos = { ...resto, levelId: i.levelId, pontos: s.pontos.map(T), rotacaoDeg: giroTransformadoDoGrupo(i, s.rotacaoDeg), ...(s.parametros ? { parametros: { ...s.parametros } } : {}), ...(s.porAndar ? { porAndar: andaresTransformados(s.porAndar, T) } : {}) };
         const existente = estruturaPorUid.get(uid);
         if (existente) {
           for (const k of Object.keys(existente)) if (!['id', 'uid'].includes(k) && !(k in campos)) delete (existente as unknown as Record<string, unknown>)[k];
@@ -8062,9 +8091,12 @@ export function sincronizarPavimentosVinculados(next: BlueprintModel, diff: Diff
       }
       return saida;
     };
+    // SEÇÃO POR ANDAR (0.138.0): o pilar com seção declarada para este andar, e a viga que morre na face dele.
+    const proprias = estruturaNoAndar(next.structures.filter((s) => s.levelId === tipo.id), nivel.id);
     next.structures = sincronizarLista(next.structures, 'str', (s) => {
-      const { id: _i, uid: _u, levelId: _l, ...resto } = s;
-      return { ...resto, pontos: s.pontos.map((p) => ({ ...p })), ...(s.parametros ? { parametros: { ...s.parametros } } : {}) };
+      const { id: _i, uid: _u, levelId: _l, porAndar: _p, ...resto } = s;
+      const daqui = { ...resto, ...proprias.get(s.id) };
+      return { ...daqui, pontos: daqui.pontos.map((p) => ({ ...p })), ...(s.parametros ? { parametros: { ...s.parametros } } : {}) };
     });
     next.roofs = sincronizarLista(next.roofs ?? [], 'agu', (r) => {
       const { id: _i, uid: _u, levelId: _l, ...resto } = r;

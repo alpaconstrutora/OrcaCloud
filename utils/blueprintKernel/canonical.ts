@@ -523,6 +523,10 @@ function projetar(model: BlueprintModel): {
       secaoT: s.secaoT
         ? { mesaAlturaMm: s.secaoT.mesaAlturaMm, almaLarguraMm: s.secaoT.almaLarguraMm }
         : undefined,
+      // SEÇÃO POR ANDAR (0.138.0): só quando declarada; o andar entra pelo índice, como em toda referência a pavimento.
+      porAndar: s.porAndar?.length
+        ? s.porAndar.map((a) => ({ level: nivel(a.levelId), larguraMm: a.larguraMm, profundidadeMm: a.profundidadeMm, dx: a.dx, dy: a.dy })).sort((a, b) => a.level - b.level)
+        : undefined,
     }),
     (x, y) =>
       nivel(x.levelId) - nivel(y.levelId) ||
@@ -1791,6 +1795,8 @@ export interface CanonicalPayload {
     baseMm: number;
     circular: boolean;
     secaoT?: { mesaAlturaMm: number; almaLarguraMm: number };
+    /** Ausente sob kernel < 0.138.0 e no pilar igual em todos os andares. `level`: índice em `levels`. */
+    porAndar?: { level: number; larguraMm: number; profundidadeMm: number; dx: number; dy: number }[];
     rotacaoDeg: number;
     /** CAMADAS DA LAJE (0.91.0). Ausente em payload anterior e em peça sem declaração. */
     camadas?: CamadaCanonica[];
@@ -2477,6 +2483,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...refDeDemolicao(s.demolidaEm),
       ...(s.parametros && Object.keys(s.parametros).length > 0 ? { parametros: { ...s.parametros } } : {}),
       ...(s.secaoT ? { secaoT: s.secaoT } : {}),
+      ...(s.porAndar?.length ? { porAndar: s.porAndar.map(({ level, ...a }) => ({ levelId: levelIds[level], ...a })) } : {}),
     });
   });
 

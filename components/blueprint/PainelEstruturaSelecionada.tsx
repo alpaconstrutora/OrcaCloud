@@ -103,6 +103,8 @@ interface Props {
   onAplicarTipo?: (propriedades: PropriedadesDeEstrutura, nome: string) => void;
   /** Quantas peças do desenho têm a mesma assinatura (esta inclusive). */
   comAMesmaAssinatura?: number;
+  /** A seção de cada andar, quando o pilar do tipo muda de medida subindo (pré-dimensionamento, F3). */
+  secaoPorAndar?: string | null;
   onExcluir: () => void;
   /**
    * A peça é parte de um GRUPO de fundação (bloco + estacas, 16/09/2026): quem
@@ -155,6 +157,7 @@ export default function PainelEstruturaSelecionada({
   comAMesmaAssinatura,
   onTipo,
   onExcluir,
+  secaoPorAndar,
   grupo,
   armadura,
   armaduraManual = null,
@@ -299,6 +302,12 @@ export default function PainelEstruturaSelecionada({
           aoAplicar={(cmValor) => onMedidas({ profundidadeMm: Math.round(cmValor * 10) })}
           ariaLabel={`Profundidade da seção, em centímetros. Agora: ${cm(estrutura.profundidadeMm)}`}
         />
+      ) : null}
+
+      {secaoPorAndar ? (
+        <p className="mt-2 text-xs text-slate-700" title="Mudar a largura ou a profundidade aqui vale em todos os andares">
+          <span className="font-semibold text-slate-500">Por andar (cm):</span> {secaoPorAndar}
+        </p>
       ) : null}
 
       <CampoMedida

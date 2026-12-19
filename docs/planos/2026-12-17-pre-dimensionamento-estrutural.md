@@ -122,12 +122,13 @@ Os limites (19, 80, 70, 2 %, passos) são hipóteses editáveis. Os padrões 19,
 
 ### 4. Seção por trecho de andares
 
-Campo novo e opcional no pilar do pavimento TIPO: uma lista de `{ pavimento (uid da cópia), largura, profundidade, posição do centro }`. A sincronização aplica a seção daquele andar à cópia. A lista fica só no tipo e não é copiada para a cópia; mudar a lista dispara a sincronização. Sem o campo, tudo fica como hoje e o hash dos estudos antigos não muda.
+Campo novo e opcional no pilar do pavimento TIPO: uma lista de `{ pavimento da cópia, largura, profundidade, deslocamento do centro em relação ao do tipo }` (`Structural.porAndar`). A sincronização aplica a seção daquele andar à cópia. A lista fica só no tipo e não é copiada para a cópia; mudar a lista dispara a sincronização. Sem o campo, tudo fica como hoje e o hash dos estudos antigos não muda.
 
 - Na tela lê-se como na prancha: "P1 · 19×60 do 1º ao 4º · 19×40 do 5º ao 8º".
 - A seção só diminui subindo.
 - Vigas e lajes do tipo são iguais em todas as cópias, pelo andar mais carregado.
 - Excluir o pavimento apaga o trecho dele. Desvincular mantém a seção que a cópia mostrava.
+- Mudar a medida do pilar do tipo à mão vale para todos os andares: a lista é apagada.
 - 3D, IFC, quantitativo, orçamento e prancha leem a peça da cópia, então já saem certos.
 
 ### 5. Fundação
@@ -312,6 +313,30 @@ Visto e não mexido: num prédio com todas as instalações, qualquer mudança n
 
 **Foco de revisão:** pilar sem parede (garagem); pilar redondo; viga T importada; laje sem viga em um lado; estudo sem ambientes desenhados.
 
+## Plano da F3
+
+Um trecho tem 4 andares, editável em "Pilar, andares por seção". A sobra menor que meio trecho fica com o último. Cada trecho é dimensionado pelo andar mais carregado dele, e o de baixo cobre o de cima.
+
+- [x] **1. Kernel 0.138.0.** Campo opcional no pilar do tipo; a cópia nasce com a seção do andar dela e a ponta da viga acompanha a face; espelho, giro e grupos levam o deslocamento. Sem o campo, o canônico é o de antes (goldens e marcos idênticos com a string 0.137.0).
+- [x] **2. Cálculo.** 12 andares: três trechos, seção só diminui subindo; rodar duas vezes dá o mesmo; travar um trecho segura a seção dele.
+- [x] **3. Tela.** Uma linha por trecho ("Torre · 2º pav a 5º pav"), prévia com a seção do andar aberto, linha "Por andar (cm)" nas propriedades do pilar.
+- [x] **4. Conferência no app** com prédios do gerador de 8 e de 12 andares.
+
+### Conferência no app (18/12/2026)
+
+| Prédio | Linhas | Mudam | Reprovadas | Pilares que mudam de seção subindo | Conta |
+|---|---|---|---|---|---|
+| 8 andares e 1 subsolo (763 peças) | 265 | 164 | 16 | 39 | 4 s |
+| 12 andares e 2 subsolos (1.424 peças) | 520 | 385 | 25 | 54 | 12 s |
+
+Exemplo do segundo, com revestimento de 1,5 kN/m²: o P2 sai 80 × 30 no 2º subsolo, 65 × 25 do 2º ao 5º, 65 × 19 do 6º ao 9º e 30 × 19 do 10º ao 12º. Aplicar, desfazer com um Ctrl+Z e reabrir: conferidos.
+
+**Corrigido na conferência (vinha da F2):** o pilar que cobre o de cima até uma porta parava no milímetro da porta ("25 × 62,6"). Agora fica em múltiplo de 5 cm.
+
+**Visto e não mexido:** no prédio de 12 andares com todas as instalações, qualquer mudança no desenho trava a tela por uns 40 s no servidor de desenvolvimento. Desenhar uma parede leva 38 s e aplicar o pré-dimensionamento, 40 s; o comando em si leva 0,7 s. O resto é o editor refazendo as verificações de elétrica, climatização e ventilação do prédio inteiro.
+
+**Foco de revisão:** andar repetido excluído ou desvinculado; pilar do tipo girado, espelhado ou em grupo; medida mudada à mão depois de aplicar; porta só num andar; tipo com menos andares que um trecho.
+
 ## Estado
 
 - 18/12/2026: desenho aprovado pelo usuário. F0 em execução.
@@ -319,7 +344,8 @@ Visto e não mexido: num prédio com todas as instalações, qualquer mudança n
 - 18/12/2026: F0 no `main` (#1217). F1 em execução.
 - Não coberto pela F0 (dito aqui para ninguém supor que está): abertura de fissuras, cortante em laje maciça, pilar com momento aplicado e flexão oblíqua (entra na F2), efeitos localizados em pilar-parede, ancoragens.
 - 18/12/2026: F1 escrita e testada. Gabarito do Projeto B comparado (acima); levado ao usuário antes da F2. A comparação mostrou que o importador de IFC punha as peças fora do lugar: corrigido à parte (#1220).
-- 18/12/2026: F1 no `main` (#1221). F2 escrita, conferida no app e enviada para publicação. Próxima: F3.
+- 18/12/2026: F1 no `main` (#1221). F2 escrita e conferida no app.
+- 18/12/2026: F2 no `main` (#1224). F3 escrita, conferida no app e enviada para publicação. Próxima: F4.
 
 ## Para quem constrói
 

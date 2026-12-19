@@ -3,7 +3,7 @@
  * cálculo de `preDimensionamento.ts` mais o resumo, a prévia no desenho e o quanto os pilares avançam nos ambientes.
  * Função pura: roda no Web Worker (`preDimensionamento.worker.ts`) e, sem ele, no fio principal.
  */
-import { aplicarLote, contornoEmPlanta, pointInPolygon, type BlueprintModel, type ObjectId, type Point, type Structural, type StructuralKind } from './blueprintKernel';
+import { aplicarLote, contornoEmPlanta, pilarNoAndar, pointInPolygon, type BlueprintModel, type ObjectId, type Point, type Structural, type StructuralKind } from './blueprintKernel';
 import type { ClasseDeAgressividade } from './blueprintArmadura';
 import type { PecaPrevista } from './blueprintPilaresAutomaticos';
 import {
@@ -68,14 +68,34 @@ const pecaCom = (s: Structural, sec: SecaoDaPeca): PecaPrevista => ({
   circular: s.circular,
 });
 
-/** As peças que mudam no pavimento aberto, para o tracejado do desenho. No andar que repete um tipo, as do tipo. */
+/** As peças que mudam no pavimento aberto, para o tracejado do desenho. No andar que repete um tipo, a seção dali. */
 export function previaDoPreDimensionamento(model: BlueprintModel, pecas: readonly PecaPreDimensionada[], levelId: ObjectId): PecaPrevista[] {
-  const dono = model.levels.find((l) => l.id === levelId)?.tipoDeId ?? levelId;
   const porId = new Map((model.structures ?? []).map((s) => [s.id, s]));
   return pecas.flatMap((p) => {
-    const s = p.muda && p.levelId === dono ? porId.get(p.id) : undefined;
+    const s = p.muda ? p.ids.map((id) => porId.get(id)).find((x) => x?.levelId === levelId) : undefined;
     return s ? [{ ...pecaCom(s, p.proposta), rotulo: `${p.rotulo ?? ''} ${textoDaSecao(p.kind, p.proposta, s.circular)}`.trim() }] : [];
   });
+}
+
+/** "Torre · 2º pav a 5º pav": o primeiro e o último nome, sem repetir o começo comum ("Torre · "). Nomes de baixo para cima. */
+export function textoDosAndares(nomes: readonly string[]): string {
+  const [a, b] = [nomes[0] ?? '', nomes[nomes.length - 1] ?? ''];
+  if (nomes.length < 2 || a === b) return a;
+  const comum = /^.* · /.exec(a)?.[0] ?? '';
+  return `${a} a ${b.startsWith(comum) ? b.slice(comum.length) : b}`;
+}
+
+/** O pilar do tipo que muda de seção subindo, como na prancha: "19 × 60 de 2º pav a 5º pav · 19 × 40 de 6º pav a 8º pav". */
+export function textoDaSecaoPorAndar(model: BlueprintModel, s: Structural): string | null {
+  if (!s.porAndar?.length) return null;
+  const trechos: { secao: string; nomes: string[] }[] = [];
+  for (const l of model.levels.filter((n) => n.id === s.levelId || n.tipoDeId === s.levelId).sort((a, b) => a.elevationMm - b.elevationMm)) {
+    const secao = textoDaSecao('PILAR', pilarNoAndar(s, l.id), s.circular);
+    const ultimo = trechos[trechos.length - 1];
+    if (ultimo?.secao === secao) ultimo.nomes.push(l.name);
+    else trechos.push({ secao, nomes: [l.name] });
+  }
+  return trechos.map((t) => `${t.secao} ${t.nomes.length > 1 ? 'de' : 'em'} ${textoDosAndares(t.nomes)}`).join(' · ');
 }
 
 /** Passo da amostragem da área, mm (ajustado para caber inteiro no pilar). */
@@ -88,11 +108,10 @@ const GRADE = 10;
 export function ambientesQuePerdemArea(model: BlueprintModel, pecas: readonly PecaPreDimensionada[]): AmbienteQuePerdeArea[] {
   const porId = new Map((model.structures ?? []).map((s) => [s.id, s]));
   const perda = new Map<ObjectId, number>();
-  for (const p of pecas) {
-    const s = p.kind === 'PILAR' && p.muda ? porId.get(p.id) : undefined;
+  for (const [p, id] of pecas.flatMap((p) => (p.kind === 'PILAR' && p.muda ? p.ids.map((id) => [p, id] as const) : []))) {
+    const s = porId.get(id);
     if (!s) continue;
-    const contorno = (sec: SecaoDaPeca) => contornoEmPlanta({ ...s, larguraMm: sec.larguraMm, profundidadeMm: sec.profundidadeMm, pontos: [sec.centro ?? s.pontos[0]] });
-    const [antes, depois] = [contorno(p.atual), contorno(p.proposta)];
+    const [antes, depois] = [contornoEmPlanta(s), contornoEmPlanta({ ...s, larguraMm: p.proposta.larguraMm, profundidadeMm: p.proposta.profundidadeMm, pontos: [p.proposta.centro ?? s.pontos[0]] })];
     const xs = [...antes, ...depois].map((k) => k.x);
     const ys = [...antes, ...depois].map((k) => k.y);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];

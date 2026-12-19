@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyBatch, contornoEmPlanta, emptyModel, type BlueprintModel, type Command, type ObjectId } from '../utils/blueprintKernel';
 import {
-  LIMITES_DE_SECAO_PADRAO, PRE_DIMENSIONAMENTO_PADRAO, assinaturaDoPreDimensionamento, paineisDaLaje, preDimensionar, verificarLaje, verificarPilar, verificarViga,
+  LIMITES_DE_SECAO_PADRAO, PRE_DIMENSIONAMENTO_PADRAO, assinaturaDoPreDimensionamento, paineisDaLaje, preDimensionamentoDaColuna, preDimensionar, verificarLaje, verificarPilar, verificarViga,
   type PreDimensionamentoGuardado,
 } from '../utils/preDimensionamento';
 
@@ -29,6 +29,14 @@ const paredes = (lv: ObjectId, L: number, B: number): Command[] => [parede(lv, 0
 function predio(n: number, L: number, B: number, extra: (lv: ObjectId) => Command[] = () => []): BlueprintModel {
   const { m, ids } = pavimentos(n);
   return applyBatch(m, ids.flatMap((lv) => [...paredes(lv, L, B), ...mesa(lv, L, B), ...extra(lv)])).model;
+}
+/** Um tipo e `n - 1` cópias dele. */
+function predioTipo(n: number, L = 6000, B = 6000): BlueprintModel {
+  const { m: m0, ids } = pavimentos(1);
+  return applyBatch(m0, [
+    ...paredes(ids[0], L, B), ...mesa(ids[0], L, B),
+    ...Array.from({ length: n - 1 }, (_, i): Command => ({ type: 'AddLevel', name: `T${i + 1}`, elevationMm: (i + 1) * H, defaultHeightMm: H, tipoDeId: ids[0] })),
+  ]).model;
 }
 const peca = (r: ReturnType<typeof preDimensionar>, m: BlueprintModel, rotulo: string, nivel = 0) => r.pecas.find((p) => p.rotulo === rotulo && p.levelId === m.levels[nivel].id)!;
 
@@ -146,6 +154,19 @@ describe('o prédio', () => {
     expect(Math.min(p.larguraMm, p.profundidadeMm)).toBeGreaterThan(190);
   });
 
+  it('porta só no andar de baixo: o pilar que cobre o de cima até ela fica em múltiplo de 5 cm', () => {
+    const semPorta = predio(10, 6000, 6000);
+    const portas = semPorta.walls.filter((w) => w.levelId === semPorta.levels[0].id && ((w.a.x === 0 && w.a.y === 0) || (w.b.x === 0 && w.b.y === 0))).map((w): Command => {
+      const noInicio = w.a.x === 0 && w.a.y === 0;
+      return { type: 'AddOpening', wallId: w.id, kind: 'DOOR', offsetMm: noInicio ? 333 : 6000 - 333 - 800, widthMm: 800, heightMm: 2100, sillMm: 0 } as Command;
+    });
+    const m = applyBatch(semPorta, portas).model;
+    const r = preDimensionar(m, OPC);
+    const doP1 = peca(r, m, 'P1').proposta;
+    expect(Math.max(doP1.centro!.x + doP1.larguraMm / 2, doP1.centro!.y + doP1.profundidadeMm / 2)).toBeLessThanOrEqual(284);
+    for (const p of r.pecas) if (p.kind === 'PILAR') for (const lado of [p.proposta.larguraMm, p.proposta.profundidadeMm]) expect(lado === 190 || lado % 50 === 0, `${lado}`).toBe(true);
+  });
+
   it('pilar solto, sem parede, também cresce', () => {
     const { m: m0, ids } = pavimentos(10);
     const m = applyBatch(m0, ids.flatMap((lv) => mesa(lv, 6000, 6000))).model;
@@ -212,15 +233,13 @@ describe('regras gerais', () => {
     expect(p.carga).toBeGreaterThan(300);
   });
 
-  it('pavimento tipo: um comando só, na peça do tipo, pelo andar mais carregado', () => {
-    const { m: m0, ids } = pavimentos(1);
-    let m = applyBatch(m0, [...paredes(ids[0], 6000, 6000), ...mesa(ids[0], 6000, 6000)]).model;
-    for (let i = 1; i < 10; i++) m = applyBatch(m, [{ type: 'AddLevel', name: `T${i}`, elevationMm: i * H, defaultHeightMm: H, tipoDeId: ids[0] }]).model;
-    expect(m.levels.filter((l) => l.tipoDeId === ids[0])).toHaveLength(9);
+  it('pavimento tipo com um trecho só: um comando, na peça do tipo, pelo andar mais carregado', () => {
+    const m = predioTipo(10);
+    const OPC = com({ limites: { ...LIMITES_DE_SECAO_PADRAO, andaresPorTrecho: 100 } });
     const r = preDimensionar(m, OPC);
     expect(r.pecas).toHaveLength(9);
     const p = peca(r, m, 'P1');
-    expect([p.andares, p.muda]).toEqual([10, true]);
+    expect([p.ids.length, p.muda]).toEqual([10, true]);
     const depois = applyBatch(m, r.comandos).model;
     const p1 = depois.structures.filter((s) => s.rotulo === 'P1');
     expect(p1).toHaveLength(10);
@@ -236,5 +255,85 @@ describe('regras gerais', () => {
     expect(assinaturaDoPreDimensionamento(m, { ...OPC, guardado: PRE_DIMENSIONAMENTO_PADRAO })).toBe(a);
     expect(assinaturaDoPreDimensionamento(m, { ...OPC, fckMpa: 30, guardado: PRE_DIMENSIONAMENTO_PADRAO })).not.toBe(a);
     expect(assinaturaDoPreDimensionamento(predio(1, 3000, 3100), { ...OPC, guardado: PRE_DIMENSIONAMENTO_PADRAO })).not.toBe(a);
+  });
+});
+
+describe('seção por trecho de andares', () => {
+  const area = (s: { larguraMm: number; profundidadeMm: number }) => s.larguraMm * s.profundidadeMm;
+  const doPilar = (m: BlueprintModel, rotulo: string) => m.levels.map((l) => m.structures.find((s) => s.rotulo === rotulo && s.levelId === l.id)!);
+  const aplicar = (m: BlueprintModel, g: PreDimensionamentoGuardado = PRE_DIMENSIONAMENTO_PADRAO) => {
+    const r = preDimensionar(m, { ...OPC, guardado: g });
+    return { r, m: applyBatch(m, r.comandos).model, g: { ...g, aplicadas: r.aplicadas } };
+  };
+
+  it('12 andares: três trechos de quatro, a seção só diminui subindo e cada um passa no seu', () => {
+    const { r, m } = aplicar(predioTipo(12));
+    const linhas = r.pecas.filter((p) => p.rotulo === 'P1');
+    expect(linhas.map((p) => p.ids.length)).toEqual([4, 4, 4]);
+    expect(r.pecas.filter((p) => p.rotulo === 'V1')).toHaveLength(1);
+    const a = doPilar(m, 'P1').map(area);
+    for (let i = 1; i < 12; i++) expect(a[i]).toBeLessThanOrEqual(a[i - 1]);
+    for (const t of [0, 4, 8]) expect(new Set(a.slice(t, t + 4)).size).toBe(1);
+    expect(a[11]).toBeLessThan(a[0]);
+    expect(linhas.every((p) => p.situacao !== 'REPROVADA')).toBe(true);
+    // A seção de cima cabe dentro da de baixo.
+    const caixa = (i: number) => {
+      const anel = contornoEmPlanta(doPilar(m, 'P1')[i]);
+      return [Math.min(...anel.map((p) => p.x)), Math.max(...anel.map((p) => p.x)), Math.min(...anel.map((p) => p.y)), Math.max(...anel.map((p) => p.y))];
+    };
+    const [baixo, cima] = [caixa(0), caixa(11)];
+    expect(baixo[0] <= cima[0] && baixo[1] >= cima[1] && baixo[2] <= cima[2] && baixo[3] >= cima[3]).toBe(true);
+  });
+
+  it('a viga de cada andar termina na face do pilar daquele andar', () => {
+    const { m } = aplicar(predioTipo(12));
+    for (const i of [0, 11]) {
+      const x1 = Math.max(...contornoEmPlanta(doPilar(m, 'P1')[i]).map((p) => p.x));
+      expect(Math.abs(doPilar(m, 'V1')[i].pontos[0].x - x1)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('rodar duas vezes dá o mesmo, e um comando por peça do tipo', () => {
+    const um = aplicar(predioTipo(12));
+    const pecas = (um.r.comandos[0] as Extract<Command, { type: 'SetStructuralSections' }>).pecas;
+    expect(new Set(pecas.map((p) => p.structuralId)).size).toBe(pecas.length);
+    expect(pecas.every((p) => um.m.structures.find((s) => s.id === p.structuralId)!.levelId === um.m.levels[0].id)).toBe(true);
+    const dois = aplicar(um.m, um.g);
+    expect(dois.r.comandos).toEqual([]);
+    expect(dois.g.aplicadas).toEqual(um.g.aplicadas);
+    expect(preDimensionar(um.m, OPC).comandos).toEqual([]);
+  });
+
+  it('a sobra menor que meio trecho fica com o último; com 5 andares, um trecho só', () => {
+    const tamanhos = (n: number) => preDimensionar(predioTipo(n), OPC).pecas.filter((p) => p.rotulo === 'P1').map((p) => p.ids.length);
+    expect([tamanhos(5), tamanhos(7), tamanhos(9)]).toEqual([[5], [4, 3], [4, 5]]);
+  });
+
+  it('trocar o tamanho do trecho depois de aplicar refaz a conta e volta ao ponto de partida', () => {
+    const quatro = aplicar(predioTipo(12));
+    const limites = { ...LIMITES_DE_SECAO_PADRAO, andaresPorTrecho: 100 };
+    const unico = aplicar(quatro.m, { ...quatro.g, limites });
+    expect(new Set(doPilar(unico.m, 'P1').map(area)).size).toBe(1);
+    expect(unico.m.structures.some((s) => s.porAndar)).toBe(false);
+    const direto = aplicar(predioTipo(12), { ...PRE_DIMENSIONAMENTO_PADRAO, limites });
+    expect(area(doPilar(unico.m, 'P1')[0])).toBe(area(doPilar(direto.m, 'P1')[0]));
+    const devolta = aplicar(unico.m, { ...unico.g, limites: LIMITES_DE_SECAO_PADRAO });
+    expect(doPilar(devolta.m, 'P1').map(area)).toEqual(doPilar(quatro.m, 'P1').map(area));
+  });
+
+  it('trecho travado mantém a seção do desenho e é verificado', () => {
+    const m0 = predioTipo(12);
+    const meio = doPilar(m0, 'P1')[5];
+    const { r, m } = aplicar(m0, { ...PRE_DIMENSIONAMENTO_PADRAO, travadas: [meio.uid] });
+    const a = doPilar(m, 'P1').map(area);
+    expect(a.slice(4, 8)).toEqual([0, 0, 0, 0].map(() => area(meio)));
+    expect(a[0]).toBeGreaterThan(area(meio));
+    expect(r.pecas.filter((p) => p.rotulo === 'P1').map((p) => p.travada)).toEqual([false, true, false]);
+  });
+
+  it('guarda e lê de volta o que aplicou em cada andar', () => {
+    const { g } = aplicar(predioTipo(12));
+    expect(preDimensionamentoDaColuna(JSON.parse(JSON.stringify(g)))).toEqual(g);
+    expect(Object.values(g.aplicadas).some((x) => Object.keys(x.porAndar ?? {}).length === 8)).toBe(true);
   });
 });

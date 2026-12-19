@@ -280,17 +280,18 @@ describe('hipotesesDeArmaduraDaColuna', () => {
       assinatura: 'abc',
     };
     const volta = hipotesesDeArmaduraDaColuna(JSON.parse(JSON.stringify({ ...H, fckMpa: 30, preDimensionamento: guardado })));
-    expect(volta).toEqual({ ...H, fckMpa: 30, preDimensionamento: guardado });
+    // Gravado antes da capacidade da estaca existir: volta com ela vazia.
+    expect(volta).toEqual({ ...H, fckMpa: 30, preDimensionamento: { ...guardado, capacidadeDaEstacaKn: {} } });
 
     const ruim = hipotesesDeArmaduraDaColuna({ preDimensionamento: {
       cargas: { revestimentoKnM2: -1, paredeKnM3: 'x', sobrecargaKnM2: { SALA: 900, COZINHA: 2, INVENTADO: 3 } },
       limites: { taxaMaximaDoPilarPct: 9, pilarLarguraMaxMm: 300 },
-      travadas: ['a', 3, 'a'], aplicadas: { z: { antes: secao }, w: null }, assinatura: 7,
+      travadas: ['a', 3, 'a'], aplicadas: { z: { antes: secao }, w: null }, assinatura: 7, capacidadeDaEstacaKn: { '300x8000': 400, '400x8000': 5, outra: 'x' },
     } }).preDimensionamento!;
     expect(ruim).toEqual({
       cargas: { ...PRE_DIMENSIONAMENTO_PADRAO.cargas, sobrecargaKnM2: { ...PRE_DIMENSIONAMENTO_PADRAO.cargas.sobrecargaKnM2, COZINHA: 2 } },
       limites: { ...PRE_DIMENSIONAMENTO_PADRAO.limites, pilarLarguraMaxMm: 300 },
-      travadas: ['a'], aplicadas: {}, assinatura: null,
+      travadas: ['a'], aplicadas: {}, assinatura: null, capacidadeDaEstacaKn: { '300x8000': 400 },
     });
   });
 });

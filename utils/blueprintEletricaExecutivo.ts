@@ -138,8 +138,12 @@ export function verificacoesEletricas(
  * O que a emissão fica amarrada: o DESENHO (hash canônico do kernel) e as
  * HIPÓTESES. Mudou qualquer um, a emissão não vale mais para o que está na tela.
  */
-export function hashDaBaseEletrica(model: BlueprintModel, hip: HipotesesEletricas): { desenho: string; base: string } {
-  const desenho = snapshotHash(model);
+export function hashDaBaseEletrica(
+  model: BlueprintModel,
+  hip: HipotesesEletricas,
+  /** A assinatura do MESMO `model`, quando quem chama já a tem (o editor). */
+  desenho: string = snapshotHash(model),
+): { desenho: string; base: string } {
   // E5.3: os TEXTOS do memorial não são base de cálculo — ficam fora do hash
   // (editar um texto não invalida emissão; e a chave nova não muda o hash de ninguém).
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

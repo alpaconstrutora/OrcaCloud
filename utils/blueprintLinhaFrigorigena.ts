@@ -1111,9 +1111,29 @@ export function linhasConferidas(model: BlueprintModel, levelId: ObjectId, hip: 
   });
 }
 
-/** O dreno de cada evaporadora: chega a um ponto de dreno? por gravidade ou bomba? C6: com sifão no caminho? */
-export function drenosConferidos(model: BlueprintModel, levelId: ObjectId): { evaporadoraId: ObjectId; nome: string; chega: boolean; comBomba: boolean; comSifao: boolean }[] {
+/** A rede de dreno do desenho e os caminhos já procurados nela: as conferências do dreno perguntam pelos MESMOS pares de pontos. */
+export interface CaminhosDoDreno {
+  arestas: readonly Aresta[];
+  entre: (de: No, para: No) => ReturnType<typeof menorCaminhoEntre>;
+}
+
+/** Para um desenho só: quem faz mais de uma conferência (ou vários pavimentos) cria um e passa a todas. */
+export function caminhosDoDreno(model: BlueprintModel): CaminhosDoDreno {
   const arestas = arestasDe(model, 'DRENO_AC');
+  const feitos = new Map<string, ReturnType<typeof menorCaminhoEntre>>();
+  return {
+    arestas,
+    entre: (de, para) => {
+      const par = `${de}>${para}`;
+      let c = feitos.get(par);
+      if (c === undefined) feitos.set(par, (c = menorCaminhoEntre(de, para, arestas)));
+      return c;
+    },
+  };
+}
+
+/** O dreno de cada evaporadora: chega a um ponto de dreno? por gravidade ou bomba? C6: com sifão no caminho? */
+export function drenosConferidos(model: BlueprintModel, levelId: ObjectId, { arestas, entre }: CaminhosDoDreno = caminhosDoDreno(model)): { evaporadoraId: ObjectId; nome: string; chega: boolean; comBomba: boolean; comSifao: boolean }[] {
   const pontos = (model.terminais ?? []).filter((t) => t.levelId === levelId && t.tipoHidraulico === 'PONTO_DRENO');
   const bombas = (model.terminais ?? []).filter((t) => t.levelId === levelId && t.tipoHidraulico === 'BOMBA_DRENO');
   const sifoes = new Set((model.terminais ?? []).filter((t) => t.levelId === levelId && t.tipoHidraulico === 'SIFAO_DRENO').map((t) => noDe(model, t)));
@@ -1121,9 +1141,9 @@ export function drenosConferidos(model: BlueprintModel, levelId: ObjectId): { ev
     .filter((t) => t.levelId === levelId && !!t.tipoHidraulico && (TIPOS_DE_EVAPORADORA as readonly string[]).includes(t.tipoHidraulico))
     .map((e) => {
       const de = noDe(model, e);
-      const caminhos = pontos.map((p) => menorCaminhoEntre(de, noDe(model, p), arestas)).filter((c): c is NonNullable<typeof c> => !!c);
+      const caminhos = pontos.map((p) => entre(de, noDe(model, p))).filter((c): c is NonNullable<typeof c> => !!c);
       const chega = caminhos.length > 0;
-      const comBomba = bombas.some((b) => !!menorCaminhoEntre(de, noDe(model, b), arestas));
+      const comBomba = bombas.some((b) => !!entre(de, noDe(model, b)));
       const comSifao = caminhos.some((c) => c.arestas.some((i) => sifoes.has(arestas[i].de) || sifoes.has(arestas[i].para)));
       return { evaporadoraId: e.id, nome: e.tipo, chega, comBomba, comSifao };
     });
@@ -1141,15 +1161,14 @@ export interface DrenoPorVazao {
  * (as evaporadoras cujo caminho até o ponto de dreno — ou a bomba — o usa) e o DN
  * que essa vazão pede.
  */
-export function drenosPorVazao(model: BlueprintModel, levelId: ObjectId, hip: HipotesesDaLinha): DrenoPorVazao[] {
-  const arestas = arestasDe(model, 'DRENO_AC');
+export function drenosPorVazao(model: BlueprintModel, levelId: ObjectId, hip: HipotesesDaLinha, { arestas, entre }: CaminhosDoDreno = caminhosDoDreno(model)): DrenoPorVazao[] {
   if (arestas.length === 0) return [];
   const destinos = (model.terminais ?? []).filter((t) => t.levelId === levelId && (t.tipoHidraulico === 'PONTO_DRENO' || t.tipoHidraulico === 'BOMBA_DRENO'));
   const vazao = new Map<ObjectId, number>();
   for (const e of (model.terminais ?? []).filter((t) => t.levelId === levelId && !!t.tipoHidraulico && (TIPOS_DE_EVAPORADORA as readonly string[]).includes(t.tipoHidraulico))) {
     const de = noDe(model, e);
     const caminho = destinos
-      .map((d) => menorCaminhoEntre(de, noDe(model, d), arestas))
+      .map((d) => entre(de, noDe(model, d)))
       .filter((c): c is NonNullable<typeof c> => !!c)
       .sort((a, b) => a.mm - b.mm)[0];
     if (!caminho) continue;

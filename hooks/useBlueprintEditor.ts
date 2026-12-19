@@ -13,7 +13,7 @@
 // ADR-01 do PRD: o renderer não é o modelo. O canvas emite intenção
 // ("adicionar parede daqui até ali"); quem valida e transforma é o kernel.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   KERNEL_VERSION,
   KernelError,
@@ -283,6 +283,8 @@ export interface UseBlueprintEditor {
   /** Devolve o id do snapshot publicado (`null` se não publicou). */
   publish: (notes?: string) => Promise<string | null>;
   publishedHash: string | null;
+  /** A assinatura do desenho de agora (`snapshotHash`); `null` no estudo sem conteúdo. Quem precisar dela usa esta: no prédio grande cada uma custa 0,4 s. */
+  hashDoDesenho: string | null;
   /**
    * Grava AGORA o rascunho que está esperando o debounce do autosave. Toda saída
    * do editor passa por aqui: ao desmontar, o temporizador é cancelado, e a
@@ -613,8 +615,11 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
   // "Há o que publicar": desenho (paredes, divisas) OU o que o estudo SEM desenho tem — unidades e
   // ambientes declarados (Áreas NBR 12721, 14/10/2026). Sem isso, o estudo criado a partir do
   // Empreendimento nunca liberava "Publicar versão" e, portanto, nunca chegava à aprovação.
-  const temConteudo = model.walls.length || model.boundaries.length || (model.unidades ?? []).length || (model.ambientesDeclarados ?? []).length;
-  const hashAtual = temConteudo ? snapshotHash(model) : null;
+  // Uma vez por DESENHO, e não por redesenho da tela (19/12/2026): no prédio de 12 andares cada zoom e cada seleção pagava 0,4 s.
+  const hashDoDesenho = useMemo(() => {
+    const temConteudo = model.walls.length || model.boundaries.length || (model.unidades ?? []).length || (model.ambientesDeclarados ?? []).length;
+    return temConteudo ? snapshotHash(model) : null;
+  }, [model]);
 
   return {
     model,
@@ -653,8 +658,9 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
     publishing,
     publish,
     publishedHash,
+    hashDoDesenho,
     salvarPendente,
-    dirtySincePublish: hashAtual !== null && hashAtual !== publishedHash,
+    dirtySincePublish: hashDoDesenho !== null && hashDoDesenho !== publishedHash,
     aplicarExterno,
   };
 }

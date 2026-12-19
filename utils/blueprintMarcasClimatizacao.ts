@@ -24,7 +24,7 @@
 import type { BlueprintModel, ObjectId, Terminal } from './blueprintKernel';
 import { TIPOS_DE_CLIMATIZACAO } from './blueprintKernel';
 import type { HipotesesClimatizacao } from './blueprintClimatizacao';
-import { drenosConferidos, drenosPorVazao, linhasConferidas } from './blueprintLinhaFrigorigena';
+import { caminhosDoDreno, drenosConferidos, drenosPorVazao, linhasConferidas } from './blueprintLinhaFrigorigena';
 import { analisesDoNivel } from './blueprintVrf';
 import { exaustoresDoNivel, type RedeDeAr } from './blueprintRedeDeAr';
 import type { MarcaDeVerificacao } from './blueprintVerificacaoRede';
@@ -55,6 +55,7 @@ export function marcasDaClimatizacao(model: BlueprintModel, hip: HipotesesClimat
     marcas.push({ chave, tipo, levelId: t.levelId, at: { x: Math.round(t.a.x + (t.b.x - t.a.x) * 0.5), y: Math.round(t.a.y + (t.b.y - t.a.y) * 0.5) }, texto, severidade, alvoId: t.id, disciplina: t.disciplina });
   };
 
+  const caminhos = caminhosDoDreno(model);
   for (const nivel of model.levels.filter((l) => !levelId || l.id === levelId)) {
     // ── A linha do split ──
     for (const l of linhasConferidas(model, nivel.id, hip.linha)) {
@@ -66,10 +67,10 @@ export function marcasDaClimatizacao(model: BlueprintModel, hip: HipotesesClimat
       if (l.pendencias.some((p) => /diâmetros abaixo/.test(p))) naPeca(ev, `clima-linha-fina|${ev.id}`, 'CLIMA_LINHA_FINA', `Ø abaixo da faixa (pede ${l.faixa.liquidoMm}/${l.faixa.succaoMm} mm)`, 'ERRO', 'FRIGORIGENA');
     }
     // ── O dreno ──
-    for (const d of drenosPorVazao(model, nivel.id, hip.linha)) {
+    for (const d of drenosPorVazao(model, nivel.id, hip.linha, caminhos)) {
       if (d.bitolaMm < d.pedeMm) noTrecho(d.trechoId, `clima-dn-dreno|${d.trechoId}`, 'CLIMA_DN_DRENO', `DN ${d.bitolaMm} < ${d.pedeMm} (${m1(d.vazaoLh)} L/h)`, 'ERRO');
     }
-    for (const d of drenosConferidos(model, nivel.id)) {
+    for (const d of drenosConferidos(model, nivel.id, caminhos)) {
       const ev = porId.get(d.evaporadoraId);
       if (!ev) continue;
       if (!d.chega && !d.comBomba) naPeca(ev, `clima-sem-dreno|${ev.id}`, 'CLIMA_SEM_DRENO', 'sem dreno até um ponto de dreno', 'AVISO', 'DRENO_AC');

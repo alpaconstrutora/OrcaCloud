@@ -199,11 +199,9 @@ import {
   rotuloDoTrecho2D,
   simbolosDasConexoes2D,
 } from '../../utils/blueprintIsometrico';
-import { marcasDeVerificacao, type MarcaDeVerificacao } from '../../utils/blueprintVerificacaoRede';
-import type { PressoesDaRede } from '../../utils/blueprintPressaoDaRede';
+import type { MarcaDeVerificacao } from '../../utils/blueprintVerificacaoRede';
 
 /** Referência estável para o padrão (um `[]` literal no parâmetro refaria as marcas a cada render). */
-const SEM_PRESSOES: readonly PressoesDaRede[] = [];
 const SEM_MARCAS: readonly MarcaDeVerificacao[] = [];
 import { useRodaNaoPassiva } from '../../hooks/useRodaNaoPassiva';
 import { useToqueNoDesenho } from '../../hooks/useToqueNoDesenho';
@@ -1203,10 +1201,12 @@ interface Props {
    * paralelos derivam na primeira mudança.
    */
   pontasSoltas?: PontaSoltaCanvas[];
-  /** PRESSÕES da água (E1.3) — as marcas de pressão no desenho. Calculadas por quem tem as hipóteses. */
-  pressoesDaAgua?: readonly PressoesDaRede[];
-  /** Incêndio E2.4: as marcas que só o CÁLCULO dá (velocidade, pressão máxima, hidrante que não atende). */
-  marcasDoCalculo?: readonly MarcaDeVerificacao[];
+  /**
+   * As MARCAS das conferências (rede, incêndio, climatização), do desenho INTEIRO — aqui só se filtra o pavimento e o que
+   * está oculto. Calculadas UMA vez por quem tem as hipóteses do estudo (19/12/2026): o canvas as recalculava sozinho, com
+   * a chuva padrão no lugar da do estudo, e de novo a cada zoom. Precisa de identidade estável (`useMemo`).
+   */
+  marcas?: readonly MarcaDeVerificacao[];
   /**
    * A primeira ponta já escolhida na ferramenta Juntar. Sai preenchida e noutra
    * cor: é o "mudou de cor" que confirma o clique.
@@ -1881,8 +1881,7 @@ export default function BlueprintCanvas({
   vaoEmDestaque = null,
   pecasDestacadas = null,
   pontasSoltas = [],
-  pressoesDaAgua = SEM_PRESSOES,
-  marcasDoCalculo = SEM_MARCAS,
+  marcas = SEM_MARCAS,
   pontaEmJuncao = null,
   onEscolherPontaJuncao,
   onJuntarPontas,
@@ -2430,11 +2429,9 @@ export default function BlueprintCanvas({
   );
   /** As MARCAS da verificação da rede (28/09/2026, E0.1) — ver `blueprintVerificacaoRede`. */
   const marcasDaRede2d = useMemo(
-    () =>
-      [...marcasDeVerificacao(model, levelId ?? null, pressoesDaAgua), ...marcasDoCalculo.filter((m) => !levelId || m.levelId === levelId)]
-        // Marca de peça oculta sai junto (camadas, 04/10/2026).
-        .filter((m) => !ocultos.has(m.alvoId)),
-    [model, levelId, pressoesDaAgua, marcasDoCalculo, ocultos],
+    // Marca de peça oculta sai junto (camadas, 04/10/2026).
+    () => marcas.filter((m) => (!levelId || m.levelId === levelId) && !ocultos.has(m.alvoId)),
+    [marcas, levelId, ocultos],
   );
   /** Incêndio E1.4: H-1, SPK-3… — derivados; o rótulo declarado vence. */
   const numerosDeIncendio = useMemo(() => numeracaoDeIncendio(model), [model]);

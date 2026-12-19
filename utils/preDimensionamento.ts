@@ -1049,6 +1049,9 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
   // ─── A saída ──────────────────────────────────────────────────────────────
   const mudancas = new Map<ObjectId, Extract<Command, { type: 'SetStructuralSections' }>['pecas'][number]>();
   const aplicadas: PreDimensionamentoGuardado['aplicadas'] = {};
+  const repetidos = new Set(descida.pendencias.filter((p) => p.tipo === 'FUNDACAO_REPETIDA').flatMap((p) => p.ids));
+  /** Quantos andares de cima levaram uma cópia deste bloco. */
+  const copiasNoAr = (b: Structural) => model.levels.filter((l) => l.tipoDeId === b.levelId && repetidos.has(porUid.get(uidDaCopia(l.uid, b.uid))?.id ?? '')).length;
   const doDesenho = new Map<ObjectId, string>();
   for (const p of descida.pendencias) {
     if (!['VIGA_EM_BALANCO', 'TRANSICAO', 'ARRANCAMENTO', 'PILAR_SEM_APOIO', 'VIGA_SEM_APOIO', 'LAJE_SEM_APOIO'].includes(p.tipo)) continue;
@@ -1136,11 +1139,13 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     }
     const vizinho = aneis.find((o) => o.f !== f && o.f.bloco.levelId === bloco.levelId && blocosSeSobrepoem(anel, o.anel))?.f.bloco;
     const juntar = f.barradoPor ? `Cresceria sobre o bloco ${f.barradoPor.rotulo ?? 'vizinho'}: una os dois à mão.` : vizinho ? `Sobrepõe o bloco ${vizinho.rotulo ?? 'vizinho'}: una os dois à mão.` : '';
+    const noAr = copiasNoAr(bloco);
+    const repetido = noAr ? `Está no pavimento tipo e se repete em ${noAr} ${noAr === 1 ? 'andar' : 'andares'} de cima, onde não há fundação: o quantitativo conta ${noAr === 1 ? 'essa cópia' : 'essas cópias'}.` : '';
     return {
       id: bloco.id, uid: bloco.uid, levelId: bloco.levelId, kind: bloco.kind, rotulo: bloco.rotulo ?? null, ids: [bloco.id], carga: Math.max(0, proposta.cargaKn),
       atual: noDesenho.secao, proposta: secao, estacas: { diametroMm: estacas[0]?.larguraMm ?? 0, atuais: estacas.length, propostas: proposta.estacas }, muda, travada: travada(bloco),
-      situacao: juntar && proposta.situacao !== 'REPROVADA' ? 'ATENCAO' : proposta.situacao,
-      motivo: [juntar, proposta.motivo].filter(Boolean).join(' '),
+      situacao: (juntar || repetido) && proposta.situacao !== 'REPROVADA' ? 'ATENCAO' : proposta.situacao,
+      motivo: [juntar, proposta.motivo, repetido].filter(Boolean).join(' '),
     };
   });
   const pecas = chefes.map((s): PecaPreDimensionada => {

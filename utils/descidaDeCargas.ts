@@ -62,7 +62,8 @@ export const HIPOTESES_DE_CARGAS_PADRAO: HipotesesDeCargas = {
 
 export type TipoDePendencia =
   | 'AMBIENTE_SEM_USO' | 'PISO_SEM_LAJE' | 'LAJE_SEM_APOIO' | 'VIGA_SEM_APOIO' | 'VIGA_EM_BALANCO' | 'BALDRAME_NO_SOLO'
-  | 'PILAR_SEM_APOIO' | 'TRANSICAO' | 'ARRANCAMENTO' | 'PAREDE_SEM_BALDRAME' | 'PAREDE_SEM_APOIO' | 'CARGA_SEM_APOIO' | 'RESERVATORIO_SEM_VOLUME';
+  | 'PILAR_SEM_APOIO' | 'TRANSICAO' | 'ARRANCAMENTO' | 'PAREDE_SEM_BALDRAME' | 'PAREDE_SEM_APOIO' | 'CARGA_SEM_APOIO' | 'RESERVATORIO_SEM_VOLUME'
+  | 'FUNDACAO_REPETIDA';
 
 export interface PendenciaDeCarga {
   tipo: TipoDePendencia;
@@ -265,7 +266,13 @@ export function descerCargas(model: BlueprintModel, hip: HipotesesDeCargas = HIP
     return { s, base, topo: base + s.alturaMm / 1000, caixa: caixaDe(pts, FOLGA), anel, centro: emMetros(s.pontos[0]) };
   };
   const pilares: Pilar[] = pecas.filter((s) => s.kind === 'PILAR').map((s) => ({ ...peca(s), g: 0, q: 0, pisos: [], entregue: false }));
-  const blocos: Apoio[] = pecas.filter(ehFundacao).map(peca);
+  // O pavimento tipo com fundação leva os blocos para as cópias. Bloco em cima de pilar do andar de baixo não é
+  // fundação: a carga segue pelo pilar.
+  const fundacoesDoDesenho: Apoio[] = pecas.filter(ehFundacao).map(peca);
+  const noAr = fundacoesDoDesenho.filter((b) => pilares.some((p) => p.base < b.topo - ENTRE_ANDARES && p.topo >= b.topo - ABAIXO
+    && naCaixa(b.caixa, p.centro.x, p.centro.y) && pointInPolygon(b.anel, emMm(p.centro.x, p.centro.y))));
+  const blocos = fundacoesDoDesenho.filter((b) => !noAr.some((o) => o === b || (o.s.levelId === b.s.levelId && naCaixa(o.caixa, b.centro.x, b.centro.y))));
+  for (const b of noAr) pendente('FUNDACAO_REPETIDA', b.s.levelId, b.s.id, 'Bloco de fundação em cima de um pilar do andar de baixo: não recebeu carga, e o quantitativo conta esse bloco.');
   const vigas: Viga[] = pecas.filter((s) => s.kind === 'VIGA' || s.kind === 'VIGA_FUNDACAO').flatMap((s) => {
     const a = emMetros(s.pontos[0]);
     const b = emMetros(s.pontos[1]);

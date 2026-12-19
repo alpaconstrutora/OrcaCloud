@@ -150,4 +150,15 @@ describe('EditMany', () => {
     const r = applyCommand(n, { type: 'EditMany', edicoes: [{ type: 'SetOpeningSize', openingId: id.a, widthMm: 900 }] } as Command).model;
     expect(r.openings.filter((o) => o.widthMm === 900)).toHaveLength(2);
   });
+
+  it('fundação: muda, apaga e cria peça no mesmo lote, igual a um comando por vez', () => {
+    const { m, t } = predio();
+    const estaca = (x: number): Command => ({ type: 'AddStructural', levelId: t, kind: 'ESTACA', pontos: [{ x, y: 0 }], larguraMm: 300, profundidadeMm: 300, alturaMm: 8000, baseMm: -9100, circular: true }) as Command;
+    const com = applyBatch(m, [estaca(0), estaca(900)]).model;
+    const [e1, e2] = com.structures.filter((s) => s.kind === 'ESTACA');
+    const edicoes = [{ type: 'SetStructuralSections', pecas: [{ structuralId: e1.id, baseMm: -9200, pontos: [{ x: 50, y: 0 }] }] }, { type: 'DeleteStructural', structuralId: e2.id }, estaca(1800)] as Command[];
+    const n = applyCommand(com, { type: 'EditMany', edicoes } as Command).model;
+    expect(n.structures.filter((s) => s.kind === 'ESTACA').map((s) => [s.uid === e1.uid, s.pontos[0].x, s.baseMm])).toEqual([[true, 50, -9200], [false, 1800, -9100]]);
+    expect(snapshotHash(n)).toBe(snapshotHash(applyBatch(com, edicoes).model));
+  });
 });

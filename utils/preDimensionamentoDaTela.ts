@@ -31,6 +31,8 @@ export interface PreDimensionamentoDaTela extends Pick<ResultadoDoPreDimensionam
   /** Pisos que o pilar mais carregado segura. */
   pisos: number;
   ambientes: AmbienteQuePerdeArea[];
+  /** Pilares que chegam ao pé do prédio sem bloco de fundação. */
+  pilaresSemBloco: number;
   /** A assinatura do desenho depois de aplicar, para saber mais tarde se ele mudou. */
   assinaturaDepois: string;
 }
@@ -45,15 +47,17 @@ export function calcularPreDimensionamento({ model, fckMpa, caa, guardado }: Ped
     fundacaoKn: r.descida.fundacao.g + r.descida.fundacao.q,
     pisos: r.descida.pilares.reduce((n, p) => Math.max(n, p.pisos), 0),
     ambientes: ambientesQuePerdemArea(model, r.pecas),
+    pilaresSemBloco: new Set(r.descida.fundacoes.flatMap((f) => (f.blocoId === null && f.pilarId !== null ? [f.pilarId] : []))).size,
     assinaturaDepois: assinaturaDoPreDimensionamento(depois, { fckMpa, caa, guardado }),
   };
 }
 
 const cm = (mm: number) => (mm / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
-/** A seção como se escreve na prancha, em cm: pilar 19 × 60, viga 14 × 50, laje 10. */
+/** A seção como se escreve na prancha, em cm: pilar 19 × 60, viga 14 × 50, laje 10, bloco 150 × 150 × 60. */
 export function textoDaSecao(kind: StructuralKind, s: SecaoDaPeca, circular = false): string {
   if (kind === 'LAJE') return cm(s.alturaMm);
+  if (kind === 'BLOCO_COROAMENTO') return `${cm(s.larguraMm)} × ${cm(s.profundidadeMm)} × ${cm(s.alturaMm)}`;
   if (kind !== 'PILAR') return `${cm(s.larguraMm)} × ${cm(s.alturaMm)}`;
   if (circular) return `Ø ${cm(s.larguraMm)}`;
   return `${cm(Math.min(s.larguraMm, s.profundidadeMm))} × ${cm(Math.max(s.larguraMm, s.profundidadeMm))}`;
@@ -73,7 +77,12 @@ export function previaDoPreDimensionamento(model: BlueprintModel, pecas: readonl
   const porId = new Map((model.structures ?? []).map((s) => [s.id, s]));
   return pecas.flatMap((p) => {
     const s = p.muda ? p.ids.map((id) => porId.get(id)).find((x) => x?.levelId === levelId) : undefined;
-    return s ? [{ ...pecaCom(s, p.proposta), rotulo: `${p.rotulo ?? ''} ${textoDaSecao(p.kind, p.proposta, s.circular)}`.trim() }] : [];
+    if (!s) return [];
+    const { diametroMm = 0, propostas = [] } = p.estacas ?? {};
+    return [
+      { ...pecaCom(s, p.proposta), rotulo: `${p.rotulo ?? ''} ${textoDaSecao(p.kind, p.proposta, s.circular)}`.trim() },
+      ...propostas.map((at): PecaPrevista => ({ kind: 'ESTACA', pontos: [at], larguraMm: diametroMm, profundidadeMm: diametroMm, rotacaoDeg: 0, circular: true })),
+    ];
   });
 }
 

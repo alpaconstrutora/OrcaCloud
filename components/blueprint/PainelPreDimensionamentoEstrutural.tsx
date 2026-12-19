@@ -14,9 +14,10 @@ import { nomeDoTipoEstrutural, prefixoDeRotulo, USOS_DO_AMBIENTE, type Blueprint
 import { FICHA_DO_USO } from '../../utils/blueprintPrograma';
 import type { HipotesesDeCargas } from '../../utils/descidaDeCargas';
 import {
-  CARGA_MAXIMA, FAIXA_DOS_LIMITES, PRE_DIMENSIONAMENTO_PADRAO,
+  CARGA_MAXIMA, FAIXA_DA_CAPACIDADE, FAIXA_DOS_LIMITES, PRE_DIMENSIONAMENTO_PADRAO,
   type LimitesDeSecao, type PecaPreDimensionada, type PreDimensionamentoGuardado, type SituacaoDaPeca,
 } from '../../utils/preDimensionamento';
+import { tiposDeEstaca } from '../../utils/preDimensionamentoDaFundacao';
 import { textoDaSecao, textoDosAndares, type PreDimensionamentoDaTela } from '../../utils/preDimensionamentoDaTela';
 
 const ROTULO = 'block text-xs font-semibold text-slate-500';
@@ -28,7 +29,8 @@ const BOTAO =
 const SITUACAO: Record<SituacaoDaPeca, { rotulo: string; cor: string; ordem: number }> = {
   REPROVADA: { rotulo: 'Reprovada', cor: 'text-red-600', ordem: 0 },
   ATENCAO: { rotulo: 'Atenção', cor: 'text-amber-700', ordem: 1 },
-  PASSA: { rotulo: 'Passa', cor: 'text-emerald-700', ordem: 2 },
+  PENDENTE: { rotulo: 'Pendente', cor: 'text-gray-700', ordem: 2 },
+  PASSA: { rotulo: 'Passa', cor: 'text-emerald-700', ordem: 3 },
 };
 
 const COLUNAS: StandardTableColumn[] = [
@@ -65,20 +67,25 @@ const AJUDA = [
   'A peça só cresce. O pilar cresce ao longo da parede até a porta, a janela ou o fim dela, e só depois engrossa. O pilar de baixo nunca sai menor que o de cima.',
   'No pavimento tipo, a viga e a laje são iguais em todos os andares. O pilar diminui subindo: a cada tantos andares, o de "Pilar, andares por seção", ele pode mudar de medida. Para uma seção só, use um número maior que o de andares.',
   'Desmarque a caixa de uma peça para manter a seção do desenho. Aplicar muda o prédio inteiro num passo, e Ctrl+Z desfaz.',
-  'A conta é só de carga vertical: não inclui vento, estabilidade do prédio, laje sem viga nem a capacidade das estacas.',
+  'A capacidade da estaca vem da sondagem e não tem valor padrão: informe em Hipóteses, Fundação. Com ela, cada bloco recebe de 1 a 12 estacas, conforme a carga. Sem ela, a quantidade não muda, e o bloco só acompanha o pilar.',
+  'A conta é só de carga vertical: não inclui vento, estabilidade do prédio, laje sem viga nem o aço e a resistência do bloco, que só recebe a altura mínima de bloco rígido.',
 ];
 
 const numero = (v: number, casas = 1) => v.toLocaleString('pt-BR', { maximumFractionDigits: casas });
-const UNIDADE: Partial<Record<PecaPreDimensionada['kind'], string>> = { PILAR: 'kN', LAJE: 'kN/m²' };
-const textoDaCarga = (p: PecaPreDimensionada) => `${numero(p.carga, p.kind === 'PILAR' ? 0 : 1)} ${UNIDADE[p.kind] ?? 'kN/m'}`;
+const UNIDADE: Partial<Record<PecaPreDimensionada['kind'], string>> = { PILAR: 'kN', BLOCO_COROAMENTO: 'kN', LAJE: 'kN/m²' };
+const textoDaCarga = (p: PecaPreDimensionada) => `${numero(p.carga, UNIDADE[p.kind] === 'kN' ? 0 : 1)} ${UNIDADE[p.kind] ?? 'kN/m'}`;
 const nomeDaPeca = (p: PecaPreDimensionada) => p.rotulo ?? `${prefixoDeRotulo(p.kind)} sem nome`;
 
-/** Campo que grava ao sair ou no Enter; texto que não é número, ou fora da faixa, volta ao valor anterior. */
-function CampoNumero({ rotulo, valor, faixa: [min, max], onValor }: { rotulo: string; valor: number; faixa: readonly [number, number]; onValor: (v: number) => void }) {
+/**
+ * Campo que grava ao sair ou no Enter; texto que não é número, ou fora da faixa, volta ao valor anterior. Com `onVazio`,
+ * o campo pode ficar vazio.
+ */
+function CampoNumero({ rotulo, valor, faixa: [min, max], onValor, onVazio }: { rotulo: string; valor: number | null; faixa: readonly [number, number]; onValor: (v: number) => void; onVazio?: () => void }) {
   const [texto, setTexto] = useState<string | null>(null);
   const gravar = () => {
     if (texto === null) return;
     const v = Number(texto.trim().replace(',', '.'));
+    if (texto.trim() === '' && valor !== null) onVazio?.();
     if (texto.trim() !== '' && Number.isFinite(v) && v >= min && v <= max && v !== valor) onValor(v);
     setTexto(null);
   };
@@ -89,7 +96,7 @@ function CampoNumero({ rotulo, valor, faixa: [min, max], onValor }: { rotulo: st
         type="text"
         inputMode="decimal"
         aria-label={rotulo}
-        value={texto ?? numero(valor, 2)}
+        value={texto ?? (valor === null ? '' : numero(valor, 2))}
         onChange={(e) => setTexto(e.target.value)}
         onBlur={gravar}
         onKeyDown={(e) => e.key === 'Enter' && gravar()}
@@ -136,15 +143,22 @@ export default function PainelPreDimensionamentoEstrutural({
   const setCargas = (c: Partial<HipotesesDeCargas>) => onGuardado({ ...guardado, cargas: { ...cargas, ...c } });
   const setLimites = (l: Partial<LimitesDeSecao>) => onGuardado({ ...guardado, limites: { ...limites, ...l } });
 
+  const tipos = useMemo(() => tiposDeEstaca(model.structures ?? []), [model.structures]);
+  const setCapacidade = (tipo: string, v: number | null) => {
+    const { [tipo]: _anterior, ...outras } = guardado.capacidadeDaEstacaKn;
+    onGuardado({ ...guardado, capacidadeDaEstacaKn: v === null ? outras : { ...outras, [tipo]: v } });
+  };
+
   const pavimentos = useMemo(() => new Map(model.levels.map((l) => [l.id, l])), [model.levels]);
   const daPeca = useMemo(() => new Map((model.structures ?? []).map((s) => [s.id, s])), [model.structures]);
   const pecas = useMemo(() => resultado?.pecas ?? [], [resultado]);
   const mudam = pecas.filter((p) => p.muda).length;
   const reprovadas = pecas.filter((p) => p.situacao === 'REPROVADA').length;
+  const pendentes = pecas.filter((p) => p.situacao === 'PENDENTE').length;
   const linhas = useMemo(
     () =>
       pecas
-        .filter((p) => (recorte === 'MUDAM' ? p.muda : recorte === 'PROBLEMA' ? p.situacao !== 'PASSA' : true))
+        .filter((p) => (recorte === 'MUDAM' ? p.muda : recorte === 'PROBLEMA' ? p.situacao === 'REPROVADA' || p.situacao === 'ATENCAO' : true))
         .sort((a, b) => SITUACAO[a.situacao].ordem - SITUACAO[b.situacao].ordem || Number(b.muda) - Number(a.muda)),
     [pecas, recorte],
   );
@@ -157,7 +171,8 @@ export default function PainelPreDimensionamentoEstrutural({
 
   const secao = (p: PecaPreDimensionada) => {
     const circular = daPeca.get(p.id)?.circular;
-    const [de, para] = [textoDaSecao(p.kind, p.atual, circular), textoDaSecao(p.kind, p.proposta, circular)];
+    const estacas = (n?: number) => (n === undefined ? '' : `${n} est. `);
+    const [de, para] = [estacas(p.estacas?.atuais) + textoDaSecao(p.kind, p.atual, circular), estacas(p.estacas?.propostas.length) + textoDaSecao(p.kind, p.proposta, circular)];
     return { de, para: !p.muda ? null : de === para ? `${para} deslocado` : para };
   };
   const andaresDe = (p: PecaPreDimensionada) =>
@@ -173,6 +188,10 @@ export default function PainelPreDimensionamentoEstrutural({
   const ambientes = resultado?.ambientes ?? [];
   const avisos = [
     desatualizado && mudam > 0 ? 'Desatualizado: o desenho ou as hipóteses mudaram depois da última aplicação.' : '',
+    pendentes > 0 ? `Falta a capacidade da estaca em ${pendentes === 1 ? '1 bloco' : `${pendentes} blocos`}. Ela vem da sondagem: informe em Hipóteses, Fundação.` : '',
+    (resultado?.pilaresSemBloco ?? 0) > 0
+      ? `${resultado!.pilaresSemBloco === 1 ? '1 pilar chega' : `${resultado!.pilaresSemBloco} pilares chegam`} ao pé do prédio sem bloco: lance as Fundações automáticas para incluir a fundação.`
+      : '',
     (resultado?.pisos ?? 0) >= 5 ? `Com ${resultado!.pisos} pavimentos, o vento pode exigir pilar-parede no núcleo. Esta conta não inclui o vento.` : '',
     ambientes.length > 0
       ? `Os pilares tomam piso de ${ambientes.length === 1 ? '1 ambiente' : `${ambientes.length} ambientes`}; o maior é ${ambientes[0].nome || 'sem nome'}, ${numero(ambientes[0].perdaM2, 2)} m².`
@@ -274,6 +293,20 @@ export default function PainelPreDimensionamentoEstrutural({
               return <CampoNumero key={chave} rotulo={rotulo} valor={limites[chave] / k} faixa={[min / k, max / k]} onValor={(v) => setLimites({ [chave]: porCm || chave === 'andaresPorTrecho' ? Math.round(v * k) : v })} />;
             })}
           </Grupo>
+          {tipos.length > 0 && (
+            <Grupo titulo="Fundação">
+              {tipos.map((t) => (
+                <CampoNumero
+                  key={t.tipo}
+                  rotulo={`Estaca Ø ${numero(t.diametroMm / 10)} cm, ${numero(t.comprimentoMm / 1000, 2)} m: capacidade (kN)`}
+                  valor={guardado.capacidadeDaEstacaKn[t.tipo] ?? null}
+                  faixa={FAIXA_DA_CAPACIDADE}
+                  onValor={(v) => setCapacidade(t.tipo, v)}
+                  onVazio={() => setCapacidade(t.tipo, null)}
+                />
+              ))}
+            </Grupo>
+          )}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <label className="flex items-center gap-2 text-sm text-gray-700">
               <input type="checkbox" checked={cargas.reduzirSobrecargaNosPilares} onChange={(e) => setCargas({ reduzirSobrecargaNosPilares: e.target.checked })} className="accent-blue-600" />
@@ -345,7 +378,7 @@ export default function PainelPreDimensionamentoEstrutural({
           semRotulo: () => 'Sem valor',
           ordem: (campo) =>
             campo === 'pavimento' ? [...new Map([...pecas].sort((a, b) => cotaDe(a) - cotaDe(b) || b.ids.length - a.ids.length).map((p) => [chaveDosAndares(p), p])).keys()]
-              : campo === 'situacao' ? ['REPROVADA', 'ATENCAO', 'PASSA'] : 'rotulo',
+              : campo === 'situacao' ? ['REPROVADA', 'ATENCAO', 'PENDENTE', 'PASSA'] : 'rotulo',
           rotuloDaContagem: (n) => (n === 1 ? '1 peça' : `${n} peças`),
         }}
         sortValue={(key, p) => {
@@ -353,7 +386,7 @@ export default function PainelPreDimensionamentoEstrutural({
             case 'peca': return nomeDaPeca(p);
             case 'pavimento': return cotaDe(p);
             case 'carga': return p.carga;
-            case 'secao': return p.kind === 'LAJE' ? p.proposta.alturaMm : p.proposta.larguraMm * (p.kind === 'PILAR' ? p.proposta.profundidadeMm : p.proposta.alturaMm);
+            case 'secao': return p.kind === 'LAJE' ? p.proposta.alturaMm : p.proposta.larguraMm * (p.kind === 'PILAR' || p.kind === 'BLOCO_COROAMENTO' ? p.proposta.profundidadeMm : p.proposta.alturaMm);
             case 'situacao': return SITUACAO[p.situacao].ordem;
             default: return p.motivo;
           }
@@ -369,9 +402,9 @@ export default function PainelPreDimensionamentoEstrutural({
             case 'secao': {
               const { de, para } = secao(p);
               return (
-                <span className="whitespace-nowrap text-sm font-normal tabular-nums text-gray-700">
-                  {de}
-                  {para && <> → <span className="text-blue-700">{para}</span></>}
+                <span className={`text-sm font-normal tabular-nums text-gray-700 ${p.estacas ? '' : 'whitespace-nowrap'}`}>
+                  <span className="whitespace-nowrap">{de}</span>
+                  {para && <> → <span className="whitespace-nowrap text-blue-700">{para}</span></>}
                   {p.travada && !para && <span className="text-gray-500"> {existente(p) ? 'existente' : 'travada'}</span>}
                 </span>
               );

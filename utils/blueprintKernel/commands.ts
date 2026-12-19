@@ -1795,7 +1795,10 @@ function resolverLevelUid(model: BlueprintModel, command: Command): Command {
   return { ...resto, levelId: nivel.id } as Command;
 }
 
-/** O que entra em `EditMany`: só edição de propriedade de UMA peça, que não lê o que outra edição do lote mudou. */
+/**
+ * O que entra em `EditMany`: edição de UMA peça, que não lê o que outra edição do lote mudou. Criar e apagar peça
+ * estrutural entram pela fundação do pré-dimensionamento, que troca centenas de estacas de uma vez.
+ */
 const EDICOES_EM_LOTE: ReadonlySet<Command['type']> = new Set([
   'FlipOpening',
   'SetOpeningKind',
@@ -1803,6 +1806,9 @@ const EDICOES_EM_LOTE: ReadonlySet<Command['type']> = new Set([
   'SetOpeningEsquadria',
   'SetOpeningVidro',
   'SetOpeningConfiguracao',
+  'SetStructuralSections',
+  'AddStructural',
+  'DeleteStructural',
 ]);
 
 function aplicarSemHash(

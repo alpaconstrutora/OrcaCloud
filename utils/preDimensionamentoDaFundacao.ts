@@ -53,6 +53,8 @@ export interface EntradaDoBloco {
   concretoKnM3: number;
   /** Fica como está; só é verificado. */
   travado: boolean;
+  /** Acompanha o pilar, sem ganhar estaca. */
+  mesmaQuantidade?: boolean;
 }
 
 export type SituacaoDoBloco = 'PASSA' | 'ATENCAO' | 'REPROVADA' | 'PENDENTE';
@@ -131,14 +133,14 @@ export function dimensionarBloco(e: EntradaDoBloco): BlocoDimensionado {
 
   if (n0 === 0) return sair(e.travado ? comoEsta : montar(0), 'ATENCAO', 'Bloco sem estaca.');
   const atual = e.travado ? comoEsta : montar(n0);
-  if (e.cargaKn < -1) return sair(atual, 'ATENCAO', 'O pilar puxa o bloco para cima: a estaca trabalharia à tração.');
+  if (e.cargaKn < -1) return sair(atual, 'ATENCAO', 'A carga chega para cima: a estaca trabalharia à tração.');
   if (capacidadeKn === null) return sair(atual, 'PENDENTE', 'Falta a capacidade da estaca.');
 
   const cabe = (f: typeof comoEsta) => carga(f.medidas) <= f.estacas.length * capacidadeKn * (1 + 1e-9);
   const passa = (f: typeof comoEsta) => sair(f, 'PASSA', `${kn(carga(f.medidas) / f.estacas.length)} kN por estaca, de ${kn(capacidadeKn)}.`);
   if (cabe(atual)) return passa(atual);
   const pede = Math.ceil(carga(atual.medidas) / capacidadeKn);
-  if (e.travado) return sair(atual, 'REPROVADA', `Pede ${pede} estacas.`);
+  if (e.travado || e.mesmaQuantidade) return sair(atual, 'REPROVADA', `Pede ${pede} estacas.`);
   if (!pilar) return sair(atual, 'REPROVADA', `Pede ${pede} estacas, e ${pilares.length ? `há ${pilares.length} pilares neste bloco` : 'não há pilar sobre o bloco'}: refaça à mão.`);
   let maior = atual;
   for (let n = n0 + 1; n <= QUANTIDADE_MAXIMA_DE_ESTACAS; n++) {

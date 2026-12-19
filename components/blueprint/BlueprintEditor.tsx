@@ -12371,7 +12371,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     }
     selecionar([]);
     gravarPredim({ ...predimGuardado, aplicadas: r.aplicadas, assinatura: r.assinaturaDepois });
-    setAvisoDePredim({ ok: true, texto: `${predimMudam} ${predimMudam === 1 ? 'peça mudou' : 'peças mudaram'} de seção. Ctrl+Z desfaz.` });
+    setAvisoDePredim({ ok: true, texto: `${predimMudam} ${predimMudam === 1 ? 'peça mudou' : 'peças mudaram'}. Ctrl+Z desfaz.` });
   };
   /**
    * As PEÇAS PREVISTAS que o canvas desenha tracejadas: as da tarefa aberta.
@@ -14787,6 +14787,16 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             desatualizada={previaDoPredioVelha}
             prova={provaDoPredio}
             lancado={lancadoPredio}
+            onPreDimensionar={
+              faltaParaPredim
+                ? null
+                : () => {
+                    setTelaAberta(null);
+                    setAvisoDePredim(null);
+                    setDrawerRecolhido(false);
+                    setTarefa('preDimensionar');
+                  }
+            }
             onLancar={async () => {
               const plano = predio.plano;
               if (!plano) return;
@@ -16212,7 +16222,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   setAvisoDePredim(null);
                   alternarTarefa('preDimensionar');
                 }}
-                ajuda={faltaParaPredim ?? 'As cargas descem pelo prédio inteiro e cada pilar, viga e laje recebe a seção que passa na NBR 6118 — prévia antes de gravar, Ctrl+Z desfaz'}
+                ajuda={faltaParaPredim ?? 'As cargas descem pelo prédio inteiro e cada pilar, viga, laje e bloco de fundação recebe a medida que passa na NBR 6118 — prévia antes de gravar, Ctrl+Z desfaz'}
               />
             </GrupoDoRibbon>
             <GrupoDoRibbon rotulo="Análise">

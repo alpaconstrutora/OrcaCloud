@@ -1,5 +1,6 @@
 /** Escolha das seções — só modelos sintéticos (os projetos reais ficam fora do repositório). */
 import { describe, expect, it } from 'vitest';
+import { estacasDoBloco } from '../utils/blueprintGrupoDeFundacao';
 import { applyBatch, contornoEmPlanta, emptyModel, type BlueprintModel, type Command, type ObjectId } from '../utils/blueprintKernel';
 import {
   LIMITES_DE_SECAO_PADRAO, PRE_DIMENSIONAMENTO_PADRAO, assinaturaDoPreDimensionamento, paineisDaLaje, preDimensionamentoDaColuna, preDimensionar, verificarLaje, verificarPilar, verificarViga,
@@ -335,5 +336,137 @@ describe('seção por trecho de andares', () => {
     const { g } = aplicar(predioTipo(12));
     expect(preDimensionamentoDaColuna(JSON.parse(JSON.stringify(g)))).toEqual(g);
     expect(Object.values(g.aplicadas).some((x) => Object.keys(x.porAndar ?? {}).length === 8)).toBe(true);
+  });
+});
+
+describe('fundação pela carga', () => {
+  const ESTACA = { larguraMm: 300, alturaMm: 8000 };
+  const TIPO = '300x8000';
+  /** Um bloco 60 × 60 × 60 com uma estaca sob cada pilar do primeiro pavimento, topo 50 cm abaixo do piso. */
+  const comFundacao = (m: BlueprintModel): BlueprintModel => {
+    const lv = m.levels[0].id;
+    const daqui = m.structures.filter((s) => s.kind === 'PILAR' && s.levelId === lv);
+    return applyBatch(m, daqui.flatMap((p, i): Command[] => [
+      { type: 'AddStructural', levelId: lv, kind: 'BLOCO_COROAMENTO', pontos: [p.pontos[0]], larguraMm: 600, profundidadeMm: 600, alturaMm: 600, baseMm: -1100, rotulo: `B${i + 1}` },
+      { type: 'AddStructural', levelId: lv, kind: 'ESTACA', pontos: [p.pontos[0]], larguraMm: ESTACA.larguraMm, profundidadeMm: ESTACA.larguraMm, alturaMm: ESTACA.alturaMm, baseMm: -9100, circular: true, rotulo: `E${i + 1}` },
+    ])).model;
+  };
+  const aplicar = (m: BlueprintModel, g: PreDimensionamentoGuardado) => {
+    const r = preDimensionar(m, { ...OPC, guardado: g });
+    return { m: applyBatch(m, r.comandos).model, g: { ...g, aplicadas: r.aplicadas }, r };
+  };
+  const com400: PreDimensionamentoGuardado = { ...PRE_DIMENSIONAMENTO_PADRAO, capacidadeDaEstacaKn: { [TIPO]: 400 } };
+  const estacas = (m: BlueprintModel) => m.structures.filter((s) => s.kind === 'ESTACA');
+
+  it('cada bloco leva as estacas que a carga pede, num passo só, e as estacas do desenho mantêm o uid', () => {
+    const m = comFundacao(predio(6, 6000, 6000));
+    const { m: depois, r } = aplicar(m, com400);
+    expect(r.comandos).toHaveLength(1);
+    expect(r.comandos[0].type).toBe('EditMany');
+    const blocos = r.pecas.filter((p) => p.kind === 'BLOCO_COROAMENTO');
+    expect(blocos).toHaveLength(4);
+    for (const b of blocos) {
+      const n = b.estacas!.propostas.length;
+      expect([b.situacao, b.estacas!.atuais]).toEqual(['PASSA', 1]);
+      expect(b.carga / n).toBeLessThanOrEqual(400);
+      expect(n).toBeGreaterThan(1);
+      const noDesenho = depois.structures.find((s) => s.id === b.id)!;
+      const doBloco = estacasDoBloco(depois, noDesenho);
+      expect(doBloco).toHaveLength(n);
+      // O topo do bloco fica; a estaca começa na base dele.
+      expect(noDesenho.baseMm + noDesenho.alturaMm).toBe(-500);
+      expect(new Set(doBloco.map((e) => e.baseMm + e.alturaMm))).toEqual(new Set([noDesenho.baseMm]));
+    }
+    expect(estacas(m).every((e) => estacas(depois).some((x) => x.uid === e.uid))).toBe(true);
+    expect(new Set(estacas(depois).map((e) => e.rotulo)).size).toBe(estacas(depois).length);
+  });
+
+  it('a soma nos blocos é a carga que desce no prédio mais o peso deles', () => {
+    const r = preDimensionar(comFundacao(predio(6, 6000, 6000)), com({ capacidadeDaEstacaKn: { [TIPO]: 400 } }));
+    const blocos = r.pecas.filter((p) => p.kind === 'BLOCO_COROAMENTO');
+    const peso = blocos.reduce((t, b) => t + (b.proposta.larguraMm * b.proposta.profundidadeMm * b.proposta.alturaMm * 25) / 1e9, 0);
+    const desce = r.descida.fundacoes.reduce((t, f) => t + f.g + f.qReduzida, 0);
+    expect(blocos.reduce((t, b) => t + b.carga, 0)).toBeCloseTo(desce + peso, 3);
+  });
+
+  it('rodar duas vezes dá o mesmo, com ou sem o que foi gravado', () => {
+    const um = aplicar(comFundacao(predio(8, 6000, 5000)), com400);
+    const dois = aplicar(um.m, um.g);
+    expect(dois.r.comandos).toEqual([]);
+    expect(dois.g.aplicadas).toEqual(um.g.aplicadas);
+    expect(preDimensionar(um.m, { ...OPC, guardado: com400 }).comandos).toEqual([]);
+  });
+
+  it('estaca que passou a levar mais carga: sobram estacas, e saem as que ele criou; as desenhadas à mão ficam', () => {
+    const um = aplicar(comFundacao(predio(6, 6000, 6000)), com400);
+    const forte = { [TIPO]: 5000 };
+    const dois = aplicar(um.m, { ...um.g, capacidadeDaEstacaKn: forte });
+    expect(estacas(dois.m)).toHaveLength(4);
+    expect(dois.r.pecas.filter((p) => p.kind === 'BLOCO_COROAMENTO').every((b) => b.situacao === 'PASSA')).toBe(true);
+    // Sem o registro do que foi aplicado, o desenho é de quem projeta: não diminui.
+    expect(estacas(aplicar(um.m, { ...com400, capacidadeDaEstacaKn: forte }).m)).toHaveLength(estacas(um.m).length);
+  });
+
+  it('sem a capacidade: pendente, a quantidade fica, e o bloco acompanha o pilar', () => {
+    const m = comFundacao(predio(10, 6000, 6000));
+    const { m: depois, r } = aplicar(m, PRE_DIMENSIONAMENTO_PADRAO);
+    expect(r.comandos[0].type).toBe('SetStructuralSections');
+    expect(estacas(depois)).toHaveLength(4);
+    for (const b of r.pecas.filter((p) => p.kind === 'BLOCO_COROAMENTO')) {
+      expect(b.situacao).toBe('PENDENTE');
+      const bloco = depois.structures.find((s) => s.id === b.id)!;
+      const p = depois.structures.find((s) => s.kind === 'PILAR' && s.levelId === bloco.levelId && s.pontos[0].x === bloco.pontos[0].x && s.pontos[0].y === bloco.pontos[0].y)!;
+      expect(Math.min(bloco.larguraMm - p.larguraMm, bloco.profundidadeMm - p.profundidadeMm)).toBeGreaterThanOrEqual(200);
+    }
+  });
+
+  it('bloco desmarcado não muda e é verificado; a estaca movida à mão depois de aplicar vira o ponto de partida', () => {
+    const m = comFundacao(predio(6, 6000, 6000));
+    const b1 = m.structures.find((s) => s.rotulo === 'B1')!;
+    const r = preDimensionar(m, com({ capacidadeDaEstacaKn: { [TIPO]: 400 }, travadas: [b1.uid] }));
+    expect(r.pecas.find((p) => p.uid === b1.uid)).toMatchObject({ muda: false, travada: true, situacao: 'REPROVADA' });
+    const um = aplicar(m, com400);
+    const uma = estacas(um.m)[0];
+    const movido = applyBatch(um.m, [{ type: 'SetStructuralSections', pecas: [{ structuralId: uma.id, pontos: [{ x: uma.pontos[0].x + 10, y: uma.pontos[0].y }] }] }]).model;
+    const dono = um.r.pecas.find((p) => p.kind === 'BLOCO_COROAMENTO' && p.estacas!.propostas.some((q) => q.x === uma.pontos[0].x && q.y === uma.pontos[0].y))!;
+    expect(preDimensionar(movido, { ...OPC, guardado: um.g }).pecas.find((p) => p.uid === dono.uid)).toMatchObject({ muda: false, situacao: 'PASSA' });
+  });
+
+  it('um bloco não cresce sobre o outro: os dois ficam como estão, reprovados e com o vizinho no motivo', () => {
+    const m = comFundacao(predio(8, 2000, 6000));
+    const g = { ...PRE_DIMENSIONAMENTO_PADRAO, capacidadeDaEstacaKn: { [TIPO]: 50 } };
+    const { m: depois, g: guardado, r } = aplicar(m, g);
+    for (const b of r.pecas.filter((p) => p.kind === 'BLOCO_COROAMENTO')) {
+      expect(b).toMatchObject({ muda: false, situacao: 'REPROVADA' });
+      expect(b.motivo).toMatch(/^Cresceria sobre o bloco B\d: una os dois à mão\. Pede \d+ estacas\.$/);
+    }
+    expect(estacas(depois)).toHaveLength(4);
+    expect(aplicar(depois, guardado).r.comandos).toEqual([]);
+  });
+
+  it('blocos que já se sobrepõem no desenho avisam, e cada estaca é de um bloco só', () => {
+    const m0 = comFundacao(predio(2, 4000, 4000));
+    const [b1, e1] = ['B1', 'E1'].map((r) => m0.structures.find((s) => s.rotulo === r)!);
+    const m = applyBatch(m0, [{ type: 'AddStructural', levelId: b1.levelId, kind: 'BLOCO_COROAMENTO', pontos: [{ x: 250, y: 0 }], larguraMm: 600, profundidadeMm: 600, alturaMm: 600, baseMm: -1100, rotulo: 'B9' }]).model;
+    const r = preDimensionar(m, { ...OPC, guardado: com400 });
+    const linha = (rotulo: string) => r.pecas.find((p) => p.rotulo === rotulo)!;
+    expect(linha('B1')).toMatchObject({ situacao: 'ATENCAO', muda: false, estacas: { atuais: 1 } });
+    expect(linha('B1').motivo).toMatch(/^Sobrepõe o bloco B9/);
+    expect(linha('B9').estacas!.atuais).toBe(0);
+    expect(e1.pontos[0]).toEqual(b1.pontos[0]);
+  });
+
+  it('fundação no pavimento tipo: responde um bloco por pilar, o do tipo', () => {
+    const r = preDimensionar(comFundacao(predioTipo(6)), com({ capacidadeDaEstacaKn: { [TIPO]: 400 } }));
+    expect(r.pecas.filter((p) => p.kind === 'BLOCO_COROAMENTO')).toHaveLength(4);
+  });
+
+  it('guarda e lê de volta a capacidade e as estacas; a assinatura só muda quando há capacidade', () => {
+    const { g } = aplicar(comFundacao(predio(6, 6000, 6000)), com400);
+    expect(preDimensionamentoDaColuna(JSON.parse(JSON.stringify(g)))).toEqual(g);
+    expect(preDimensionamentoDaColuna({ ...g, capacidadeDaEstacaKn: { [TIPO]: -3, x: 'a' } })!.capacidadeDaEstacaKn).toEqual({});
+    const m = predio(1, 4000, 4000);
+    const assinatura = (guardado: PreDimensionamentoGuardado) => assinaturaDoPreDimensionamento(m, { ...OPC, guardado });
+    expect(assinatura(com400)).not.toBe(assinatura(PRE_DIMENSIONAMENTO_PADRAO));
   });
 });

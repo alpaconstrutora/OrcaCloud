@@ -12,11 +12,13 @@
  *   a de um prédio exige cálculo (a hipótese da casa não serve para N pavimentos).
  * - Eixos por último: documentam a malha lançada (a lição da casa — antes dos pilares, eles a ditavam).
  */
-import type { ObjectId } from '../blueprintKernel';
+import type { BlueprintModel, ObjectId } from '../blueprintKernel';
+import { HIPOTESES_ARMADURA_PADRAO } from '../blueprintArmadura';
 import { HIPOTESES_EIXOS_PADRAO, propostaDeEixos } from '../blueprintEixosAutomaticos';
 import { HIPOTESES_FUNDACOES_PADRAO, planejarFundacoes } from '../blueprintFundacoesAutomaticas';
 import { HIPOTESES_PILARES_PADRAO, planejarPilares } from '../blueprintPilaresAutomaticos';
 import { HIPOTESES_LAJES_PADRAO, HIPOTESES_VIGAS_PADRAO, planejarLajes, planejarVigas } from '../blueprintVigasLajesAutomaticas';
+import { PRE_DIMENSIONAMENTO_PADRAO, preDimensionar } from '../preDimensionamento';
 import type { ContextoDoPredio } from './terreoECobertura';
 
 export interface EstruturaLancada {
@@ -87,4 +89,26 @@ export function lancarFundacao(ctx: ContextoDoPredio, levelId: ObjectId): Fundac
 export function pendenciaDaFundacao(pavimentos: number): string {
   const h = HIPOTESES_FUNDACOES_PADRAO;
   return `Fundações: marcadas pelas hipóteses da gaveta (${h.estacasPorBloco} estaca(s) Ø ${h.diametroDaEstacaMm} mm × ${(h.comprimentoDaEstacaMm / 1000).toLocaleString('pt-BR')} m por bloco) — é pré-dimensionamento: a fundação de um prédio de ${pavimentos} pavimentos exige cálculo com a sondagem (NBR 6122).`;
+}
+
+/**
+ * As peças lançadas contra a carga do prédio pronto (F4 do plano 2026-12-17-pre-dimensionamento-estrutural.md): só
+ * confere, com todas travadas. Corrigir leva várias voltas de cálculo, e é da gaveta Pré-dimensionar, depois de lançar.
+ * `criados`: só as peças desta torre.
+ */
+export function pendenciaDaEstrutura(m: BlueprintModel, criados: readonly ObjectId[]): string | null {
+  const desta = new Set(criados);
+  const { fckMpa, caa } = HIPOTESES_ARMADURA_PADRAO;
+  const r = preDimensionar(m, { fckMpa, caa, guardado: { ...PRE_DIMENSIONAMENTO_PADRAO, travadas: m.structures.map((s) => s.uid) } });
+  const pecas = r.pecas.filter((p) => (desta.has(p.id) || desta.has(p.levelId)) && p.kind !== 'BLOCO_COROAMENTO');
+  if (!pecas.length) return null;
+  const kn = (v: number) => `${Math.round(v).toLocaleString('pt-BR')} kN`;
+  const naFundacao = r.descida.fundacoes.filter((f) => [f.blocoId, f.pilarId].some((id) => id !== null && desta.has(id)));
+  const reprovadas = pecas.filter((p) => p.situacao === 'REPROVADA').length;
+  const maior = Math.max(0, ...pecas.filter((p) => p.kind === 'PILAR').map((p) => p.carga));
+  return [
+    reprovadas ? `Estrutura: ${reprovadas} de ${pecas.length} peças não passam na NBR 6118 com a seção lançada, só com a carga vertical.` : `Estrutura: as ${pecas.length} peças passam na NBR 6118 com a seção lançada, só com a carga vertical.`,
+    `Chegam ${kn(naFundacao.reduce((t, f) => t + f.g + f.q, 0))} à fundação, e o pilar mais carregado leva ${kn(maior)}.`,
+    'Depois de lançar, use Pré-dimensionar para ajustar as seções e as estacas.',
+  ].join(' ');
 }

@@ -12,6 +12,8 @@
  * 3. O pilar de baixo nunca sai menor que o de cima.
  * 4. Pavimento tipo: viga e laje do tipo respondem pelas cópias, com o maior esforço entre elas. O pilar é dividido em
  *    TRECHOS de andares (F3), e cada trecho leva a seção do andar mais carregado dele.
+ * 5. O bloco de fundação e as estacas dele respondem à carga que chega ao pé do prédio (F4,
+ *    `preDimensionamentoDaFundacao.ts`).
  *
  * Só carga vertical, sem vento nem estabilidade global. Não substitui o projeto estrutural com responsável técnico.
  */
@@ -25,7 +27,10 @@ import {
   AREA_MINIMA_PILAR_CM2, LADO_MINIMO_ABSOLUTO_PILAR_CM, X_SOBRE_D_MAX, coeficientesDePlacaApoiada, fatorDeFlechaDiferida, flexaoSimples, gamaNDoPilar,
   inerciaEquivalente, inerciaFissurada, moduloSecanteKnCm2, momentoDeFissuracao, momentoResistenteComNormal, momentosDoPilar, taxaMinimaDeFlexao, vrd1, vrd2,
 } from './concretoArmado';
+import { estacasDoBloco } from './blueprintGrupoDeFundacao';
+import { proximoNumeroDoRotulo } from './blueprintPilaresAutomaticos';
 import { HIPOTESES_DE_CARGAS_PADRAO, descerCargas, type CargaNaViga, type DescidaDeCargas, type HipotesesDeCargas } from './descidaDeCargas';
+import { blocosSeSobrepoem, dimensionarBloco, tipoDaEstaca, type BlocoDimensionado, type TipoDeEstaca } from './preDimensionamentoDaFundacao';
 import { getCobrimentoNominalCm } from './structuralMath';
 
 export interface LimitesDeSecao {
@@ -49,7 +54,7 @@ export const LIMITES_DE_SECAO_PADRAO: LimitesDeSecao = {
   permitirReduzir: false,
 };
 
-/** A geometria que o pré-dimensionamento decide. `centro` só no pilar. */
+/** A geometria que o pré-dimensionamento decide. `centro` só no pilar e no bloco. */
 export interface SecaoDaPeca {
   larguraMm: number;
   profundidadeMm: number;
@@ -63,12 +68,16 @@ export interface SecaoAplicada {
   antes: SecaoDaPeca;
   depois: SecaoDaPeca;
   porAndar?: Record<ElementUid, SecaoDaPeca>;
+  /** Bloco: o centro das estacas antes e depois. */
+  estacas?: { antes: Point[]; depois: Point[] };
 }
 
 /** O que fica gravado no estudo. */
 export interface PreDimensionamentoGuardado {
   cargas: HipotesesDeCargas;
   limites: LimitesDeSecao;
+  /** Carga admissível de cada tipo de estaca, kN. Sem valor padrão: sai da sondagem. */
+  capacidadeDaEstacaKn: Record<TipoDeEstaca, number>;
   /** Peças que mantêm a seção do desenho. */
   travadas: ElementUid[];
   aplicadas: Record<ElementUid, SecaoAplicada>;
@@ -79,6 +88,7 @@ export interface PreDimensionamentoGuardado {
 export const PRE_DIMENSIONAMENTO_PADRAO: PreDimensionamentoGuardado = {
   cargas: HIPOTESES_DE_CARGAS_PADRAO,
   limites: LIMITES_DE_SECAO_PADRAO,
+  capacidadeDaEstacaKn: {},
   travadas: [],
   aplicadas: {},
   assinatura: null,
@@ -96,6 +106,8 @@ export const FAIXA_DOS_LIMITES: Record<Exclude<keyof LimitesDeSecao, 'permitirRe
 };
 /** Carga declarada em kN/m² ou kN/m³. */
 export const CARGA_MAXIMA = 100;
+/** Carga admissível de uma estaca, kN. */
+export const FAIXA_DA_CAPACIDADE: readonly [number, number] = [10, 20000];
 
 /**
  * O JSON guardado no estudo, completado com o padrão campo a campo; valor fora da faixa cai no padrão. `null` quando o
@@ -121,11 +133,18 @@ export function preDimensionamentoDaColuna(raw: unknown): PreDimensionamentoGuar
     const antes = ehObjeto(par) ? secao(par.antes) : null;
     const depois = ehObjeto(par) ? secao(par.depois) : null;
     if (!antes || !depois) continue;
+    const centros = (v: unknown): Point[] | null =>
+      Array.isArray(v) && v.every((p) => ehObjeto(p) && Number.isSafeInteger(p.x) && Number.isSafeInteger(p.y)) ? v.map((p) => ({ x: p.x as number, y: p.y as number })) : null;
+    const doBloco = ehObjeto(par) && ehObjeto(par.estacas) ? { antes: centros(par.estacas.antes), depois: centros(par.estacas.depois) } : null;
     const andares = Object.entries(ehObjeto(par) && ehObjeto(par.porAndar) ? par.porAndar : {}).flatMap(([nivel, v]) => {
       const sec = secao(v);
       return sec ? [[nivel, sec] as const] : [];
     });
-    aplicadas[uid] = { antes, depois, ...(andares.length ? { porAndar: Object.fromEntries(andares) } : {}) };
+    aplicadas[uid] = {
+      antes, depois,
+      ...(andares.length ? { porAndar: Object.fromEntries(andares) } : {}),
+      ...(doBloco?.antes && doBloco.depois ? { estacas: { antes: doBloco.antes, depois: doBloco.depois } } : {}),
+    };
   }
   return {
     cargas: {
@@ -148,13 +167,18 @@ export function preDimensionamentoDaColuna(raw: unknown): PreDimensionamentoGuar
       andaresPorTrecho: Math.round(num(l.andaresPorTrecho, L.andaresPorTrecho, FAIXA_DOS_LIMITES.andaresPorTrecho)),
       permitirReduzir: sim(l.permitirReduzir, L.permitirReduzir),
     },
+    capacidadeDaEstacaKn: Object.fromEntries(Object.entries(ehObjeto(raw.capacidadeDaEstacaKn) ? raw.capacidadeDaEstacaKn : {}).filter((c): c is [string, number] => {
+      const v = c[1];
+      return typeof v === 'number' && v >= FAIXA_DA_CAPACIDADE[0] && v <= FAIXA_DA_CAPACIDADE[1];
+    })),
     travadas: Array.isArray(raw.travadas) ? [...new Set(raw.travadas.filter((u): u is string => typeof u === 'string'))] : [],
     aplicadas,
     assinatura: typeof raw.assinatura === 'string' ? raw.assinatura : null,
   };
 }
 
-export type SituacaoDaPeca = 'PASSA' | 'ATENCAO' | 'REPROVADA';
+/** `PENDENTE`: falta um dado que só o usuário tem (a capacidade da estaca). */
+export type SituacaoDaPeca = 'PASSA' | 'ATENCAO' | 'REPROVADA' | 'PENDENTE';
 
 export interface PecaPreDimensionada {
   id: ObjectId;
@@ -164,10 +188,12 @@ export interface PecaPreDimensionada {
   rotulo: string | null;
   /** As peças do desenho que esta representa, de baixo para cima: o tipo e as cópias, ou as de um trecho do pilar. */
   ids: ObjectId[];
-  /** Pilar: kN no pé. Viga: kN/m. Laje: kN/m². */
+  /** Pilar: kN no pé. Bloco: kN nas estacas. Viga: kN/m. Laje: kN/m². */
   carga: number;
   atual: SecaoDaPeca;
   proposta: SecaoDaPeca;
+  /** Só no bloco: as estacas dele, no desenho e na proposta. */
+  estacas?: { diametroMm: number; atuais: number; propostas: Point[] };
   muda: boolean;
   travada: boolean;
   situacao: SituacaoDaPeca;
@@ -556,7 +582,8 @@ function arredondar([de0, ate0]: readonly [number, number], [de, ate]: readonly 
 // ─── Assinatura ─────────────────────────────────────────────────────────────
 
 /** Muda quando muda algo que o cálculo lê. Serve só para dizer "desatualizado". */
-export function assinaturaDoPreDimensionamento(model: BlueprintModel, o: { fckMpa: number; caa: string; guardado: Pick<PreDimensionamentoGuardado, 'cargas' | 'limites' | 'travadas'> }): string {
+export function assinaturaDoPreDimensionamento(model: BlueprintModel, o: { fckMpa: number; caa: string; guardado: Pick<PreDimensionamentoGuardado, 'cargas' | 'limites' | 'travadas' | 'capacidadeDaEstacaKn'> }): string {
+  const capacidades = Object.entries(o.guardado.capacidadeDaEstacaKn).sort(([a], [b]) => (a < b ? -1 : 1));
   const texto = JSON.stringify([
     o.fckMpa, o.caa, o.guardado.cargas, o.guardado.limites, [...o.guardado.travadas].sort(),
     model.levels.map((l) => [l.uid, l.elevationMm, l.defaultHeightMm]),
@@ -567,6 +594,8 @@ export function assinaturaDoPreDimensionamento(model: BlueprintModel, o: { fckMp
     (model.stairs ?? []).map((e) => [e.uid, e.pontos]),
     (model.roofs ?? []).map((r) => [r.uid, r.pontos]),
     (model.terminais ?? []).filter((t) => t.tipoHidraulico === 'RESERVATORIO').map((t) => [t.uid, t.volumeL, t.at]),
+    // Só quando há: a assinatura gravada antes da F4 continua valendo.
+    ...(capacidades.length ? [capacidades] : []),
   ]);
   let h1 = 0x811c9dc5;
   let h2 = 5381;
@@ -656,6 +685,47 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
       }
     }
   }
+  // ─── Fundação ─────────────────────────────────────────────────────────────
+  //
+  // Um bloco por vez, com as estacas e os pilares dele. No andar repetido, quem responde é o bloco do tipo.
+  const copiada = new Set(model.levels.filter((l) => l.tipoDeId !== undefined).map((l) => l.id));
+  const mesmosCentros = (a: readonly Point[], b: readonly Point[]) => {
+    const chave = (pts: readonly Point[]) => pts.map((p) => `${p.x},${p.y}`).sort().join(';');
+    return a.length === b.length && chave(a) === chave(b);
+  };
+  const blocos = todas.filter((s) => s.kind === 'BLOCO_COROAMENTO' && !copiada.has(s.levelId));
+  // Em blocos sobrepostos no desenho, a estaca é do bloco de centro mais perto.
+  const donoDaEstaca = new Map<ObjectId, { bloco: ObjectId; d: number }>();
+  const candidatas = new Map(blocos.map((b) => [b.id, estacasDoBloco(model, b).filter((e) => e.fase !== 'DEMOLIR')]));
+  for (const b of blocos) {
+    for (const e of candidatas.get(b.id)!) {
+      const d = Math.hypot(e.pontos[0].x - b.pontos[0].x, e.pontos[0].y - b.pontos[0].y);
+      if (d < (donoDaEstaca.get(e.id)?.d ?? Infinity)) donoDaEstaca.set(e.id, { bloco: b.id, d });
+    }
+  }
+  const fundacoes = blocos.map((bloco) => {
+    const estacas = candidatas.get(bloco.id)!.filter((e) => donoDaEstaca.get(e.id)!.bloco === bloco.id);
+    const anel = contornoEmPlanta(bloco);
+    const noDesenho = { secao: { ...secaoDe(bloco), centro: { ...bloco.pontos[0] } }, estacas: estacas.map((e) => ({ ...e.pontos[0] })) };
+    const ap = guardado.aplicadas[bloco.uid];
+    const intocado = !travada(bloco) && ap?.estacas && mesmaSecao(ap.depois, noDesenho.secao) && mesmosCentros(ap.estacas.depois, noDesenho.estacas);
+    const sobre = pilares.filter((p) => p.levelId === bloco.levelId && pointInPolygon(anel, p.pontos[0])).map((p) => p.id);
+    // Pilar fora do bloco, mas ainda apoiado nele: o que a descida de cargas achou.
+    const apoiado = sobre.length ? null : descida.fundacoes.find((f) => f.blocoId === bloco.id)?.pilarId;
+    const partida = intocado ? { secao: ap.antes, estacas: ap.estacas!.antes } : noDesenho;
+    const { centro, ...medidas } = partida.secao;
+    return {
+      bloco, estacas, noDesenho, partida,
+      pilares: apoiado ? [apoiado] : sobre,
+      cargaKn: 0,
+      /** O bloco sobre o qual este cresceria. */
+      barradoPor: null as Structural | null,
+      // Começa no mesmo ponto antes e depois de aplicar, para a conta repetida dar o mesmo.
+      proposta: { medidas: { ...medidas, centro: centro! }, estacas: partida.estacas, cargaKn: 0, situacao: 'PENDENTE', motivo: '' } as BlocoDimensionado,
+    };
+  });
+  const secaoDoBloco = ({ medidas: { centro, ...m } }: BlocoDimensionado): SecaoDaPeca => ({ ...m, centro });
+
   const montar = (secoes: Map<ObjectId, SecaoDaPeca>): BlueprintModel => {
     const nova = new Map<ObjectId, Structural>();
     for (const s of chefes) {
@@ -664,6 +734,14 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     }
     const recuos = new Map<string, number>();
     const pontos = new Map<ObjectId, Point[]>();
+    const semEstas = new Set<ObjectId>();
+    const estacasNovas: Structural[] = [];
+    for (const { bloco, estacas, proposta } of fundacoes) {
+      nova.set(bloco.id, comSecao(bloco, secaoDoBloco(proposta)));
+      if (!estacas.length) continue;
+      for (const e of estacas) semEstas.add(e.id);
+      proposta.estacas.forEach((at, i) => estacasNovas.push({ ...estacas[0], id: `${bloco.id}:${i}`, pontos: [at], baseMm: estacas[0].baseMm + proposta.medidas.baseMm - bloco.baseMm }));
+    }
     for (const { viga, i, pilar, ponta } of vinculos) {
       const novo = nova.get(pilar.id);
       const t = novo ? recuoAteAFace(ponta, novo) : null;
@@ -677,11 +755,11 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     }
     return {
       ...model,
-      structures: (model.structures ?? []).map((s) => {
+      structures: (model.structures ?? []).filter((s) => !semEstas.has(s.id)).map((s) => {
         const base = nova.get(s.id) ?? s;
         const pts = pontos.get(s.id);
         return pts ? { ...base, pontos: pts } : base;
-      }),
+      }).concat(estacasNovas),
     };
   };
 
@@ -904,6 +982,51 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     }
   };
 
+  /** Depois dos pilares: o bloco acompanha a seção proposta. */
+  const dimensionarFundacoes = () => {
+    if (!fundacoes.length) return;
+    const chega = new Map(descida.fundacoes.map((f) => [f.blocoId, f.g + f.qReduzida]));
+    const comPilar = new Map(montar(secoes).structures.map((s) => [s.id, s]));
+    /** `nivel`: 0 cresce o que precisar; 1 só acompanha o pilar; 2 fica como está. */
+    const dimensionar = (f: (typeof fundacoes)[number], nivel: number): BlocoDimensionado => {
+      const { bloco, estacas, partida: p } = f;
+      const tipos = new Set(estacas.map(tipoDaEstaca));
+      const capacidadeKn = tipos.size === 1 ? guardado.capacidadeDaEstacaKn[[...tipos][0]] ?? null : null;
+      const r = dimensionarBloco({
+        bloco: comSecao(bloco, p.secao), estacas: p.estacas, diametroMm: estacas[0]?.larguraMm ?? 0, pilares: f.pilares.map((id) => comPilar.get(id)!),
+        cargaKn: f.cargaKn, capacidadeKn, concretoKnM3: guardado.cargas.concretoKnM3, travado: nivel === 2 || travada(bloco) || tipos.size > 1, mesmaQuantidade: nivel === 1,
+      });
+      return tipos.size > 1 ? { ...r, situacao: 'ATENCAO', motivo: 'Estacas de medidas diferentes no mesmo bloco: não verificado.' } : r;
+    };
+    const novas = fundacoes.map((f) => {
+      f.cargaKn = chega.get(f.bloco.id) ?? 0;
+      f.barradoPor = null;
+      const nova = dimensionar(f, 0);
+      return { f, nova, nivel: 0, anel: contornoEmPlanta(comSecao(f.bloco, secaoDoBloco(nova))) };
+    });
+    // Um bloco não cresce sobre outro: os dois mantêm a quantidade de estacas, para quem projeta unir.
+    const parou = (x: (typeof novas)[number]) => x.nivel === 2 || mesmaSecao(secaoDoBloco(x.nova), x.f.partida.secao);
+    for (let barrou = true; barrou; ) {
+      barrou = false;
+      for (const a of novas) {
+        if (parou(a)) continue;
+        const vizinho = novas.find((b) => b !== a && b.f.bloco.levelId === a.f.bloco.levelId && blocosSeSobrepoem(a.anel, b.anel));
+        if (!vizinho) continue;
+        for (const [x, outro] of [[a, vizinho], [vizinho, a]] as const) {
+          if (parou(x)) continue;
+          x.f.barradoPor = outro.f.bloco;
+          x.nova = dimensionar(x.f, ++x.nivel);
+          x.anel = contornoEmPlanta(comSecao(x.f.bloco, secaoDoBloco(x.nova)));
+        }
+        barrou = true;
+      }
+    }
+    for (const { f, nova } of novas) {
+      if (!mesmaSecao(secaoDoBloco(f.proposta), secaoDoBloco(nova)) || !mesmosCentros(f.proposta.estacas, nova.estacas)) mudou = true;
+      f.proposta = nova;
+    }
+  };
+
   // Os pilares só entram com vigas e lajes assentadas: viga ainda baixa é pouco rígida, joga momento demais no pilar, e
   // ele cresceria à toa, porque aqui nada encolhe de uma volta para a outra.
   for (let volta = 0, comPilares = false; volta < MAX_VOLTAS; volta++) {
@@ -913,6 +1036,7 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     if (comPilares || !mudou || volta >= MAX_VOLTAS / 2) {
       comPilares = true;
       dimensionarPilares();
+      dimensionarFundacoes();
     }
     if (!mudou) break;
     desenho = montar(secoes);
@@ -969,6 +1093,53 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     const { centro, ...medidas } = nova;
     mudancas.set(s.id, { structuralId: s.id, ...medidas, ...(centro ? { pontos: [centro] } : {}), ...(porAndar.length || s.porAndar ? { porAndar } : {}) });
   }
+  // Fundação: a estaca que já existe muda de lugar e mantém o uid; só o que falta é criado, e só o que sobra é apagado.
+  const trocaDeEstacas: Command[] = [];
+  let proximaEstaca = proximoNumeroDoRotulo(model, 'E');
+  const aneis = fundacoes.map((f) => ({ f, anel: contornoEmPlanta(comSecao(f.bloco, secaoDoBloco(f.proposta))) }));
+  const dosBlocos = aneis.map(({ f, anel }): PecaPreDimensionada => {
+    const { bloco, estacas, noDesenho, partida: p, proposta } = f;
+    const secao = secaoDoBloco(proposta);
+    const mudaSecao = !mesmaSecao(noDesenho.secao, secao);
+    const muda = mudaSecao || !mesmosCentros(noDesenho.estacas, proposta.estacas);
+    if (mudaSecao) {
+      const { centro, ...medidas } = secao;
+      mudancas.set(bloco.id, { structuralId: bloco.id, ...medidas, pontos: [centro!] });
+    }
+    if (muda && estacas.length) {
+      const desce = secao.baseMm - bloco.baseMm;
+      const livres = [...proposta.estacas];
+      const semLugar = estacas.filter((e) => {
+        const i = livres.findIndex((q) => q.x === e.pontos[0].x && q.y === e.pontos[0].y);
+        if (i >= 0) livres.splice(i, 1);
+        if (i >= 0 && desce) mudancas.set(e.id, { structuralId: e.id, baseMm: e.baseMm + desce });
+        return i < 0;
+      });
+      for (const e of semLugar) {
+        const at = livres.shift();
+        if (at) mudancas.set(e.id, { structuralId: e.id, baseMm: e.baseMm + desce, pontos: [at] });
+        else trocaDeEstacas.push({ type: 'DeleteStructural', structuralId: e.id });
+      }
+      const { levelId, larguraMm, profundidadeMm, alturaMm, baseMm, circular, rotacaoDeg, modelo, itemCode, descricao } = estacas[0];
+      for (const at of livres) {
+        trocaDeEstacas.push({
+          type: 'AddStructural', levelId, kind: 'ESTACA', pontos: [at], larguraMm, profundidadeMm, alturaMm, baseMm: baseMm + desce, circular, rotacaoDeg,
+          rotulo: `E${proximaEstaca++}`, modelo, itemCode, descricao,
+        });
+      }
+    }
+    if (!travada(bloco) && (!mesmaSecao(p.secao, secao) || !mesmosCentros(p.estacas, proposta.estacas))) {
+      aplicadas[bloco.uid] = { antes: p.secao, depois: secao, estacas: { antes: p.estacas, depois: proposta.estacas } };
+    }
+    const vizinho = aneis.find((o) => o.f !== f && o.f.bloco.levelId === bloco.levelId && blocosSeSobrepoem(anel, o.anel))?.f.bloco;
+    const juntar = f.barradoPor ? `Cresceria sobre o bloco ${f.barradoPor.rotulo ?? 'vizinho'}: una os dois à mão.` : vizinho ? `Sobrepõe o bloco ${vizinho.rotulo ?? 'vizinho'}: una os dois à mão.` : '';
+    return {
+      id: bloco.id, uid: bloco.uid, levelId: bloco.levelId, kind: bloco.kind, rotulo: bloco.rotulo ?? null, ids: [bloco.id], carga: Math.max(0, proposta.cargaKn),
+      atual: noDesenho.secao, proposta: secao, estacas: { diametroMm: estacas[0]?.larguraMm ?? 0, atuais: estacas.length, propostas: proposta.estacas }, muda, travada: travada(bloco),
+      situacao: juntar && proposta.situacao !== 'REPROVADA' ? 'ATENCAO' : proposta.situacao,
+      motivo: [juntar, proposta.motivo].filter(Boolean).join(' '),
+    };
+  });
   const pecas = chefes.map((s): PecaPreDimensionada => {
     const grupo = membros.get(s.id)!;
     const proposta = secoes.get(s.id)!;
@@ -994,5 +1165,7 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     if (!antes || !ehViga(s) || !membros.has(s.id)) continue;
     if (s.pontos.some((p, i) => p.x !== antes.pontos[i].x || p.y !== antes.pontos[i].y)) mudancas.set(s.id, { structuralId: s.id, ...mudancas.get(s.id), pontos: s.pontos });
   }
-  return { pecas, comandos: mudancas.size ? [{ type: 'SetStructuralSections', pecas: [...mudancas.values()] }] : [], descida, aplicadas };
+  const secoesNovas: Command[] = mudancas.size ? [{ type: 'SetStructuralSections', pecas: [...mudancas.values()] }] : [];
+  // Um comando só: aplicar estaca por estaca levaria meio minuto num prédio de 12 andares.
+  return { pecas: [...pecas, ...dosBlocos], comandos: trocaDeEstacas.length ? [{ type: 'EditMany', edicoes: [...secoesNovas, ...trocaDeEstacas] }] : secoesNovas, descida, aplicadas };
 }

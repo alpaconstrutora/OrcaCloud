@@ -136,4 +136,51 @@ describe('usePreDimensionamento', () => {
     tela.rerender(<Sonda pedido={b} ativo />);
     await waitFor(() => expect(ler()).toMatchObject({ n: 18, emDia: true }));
   });
+
+  describe('fundação', () => {
+    const comBlocos = (n = 4) => {
+      const m = predio(n);
+      const lv = m.levels[0].id;
+      return applyBatch(m, m.structures.filter((s) => s.kind === 'PILAR' && s.levelId === lv).flatMap((p, i): Command[] => [
+        { type: 'AddStructural', levelId: lv, kind: 'BLOCO_COROAMENTO', pontos: [p.pontos[0]], larguraMm: 600, profundidadeMm: 600, alturaMm: 600, baseMm: -1100, rotulo: `B${i + 1}` },
+        { type: 'AddStructural', levelId: lv, kind: 'ESTACA', pontos: [p.pontos[0]], larguraMm: 300, profundidadeMm: 300, alturaMm: 8000, baseMm: -9100, circular: true, rotulo: `E${i + 1}` },
+      ])).model;
+    };
+
+    it('sem a capacidade: pendente, fora do filtro de problemas, e o aviso diz onde informar', async () => {
+      montar({ model: comBlocos() });
+      expect(screen.getByTestId('predim-avisos')).toHaveTextContent('Falta a capacidade da estaca em 4 blocos. Ela vem da sondagem: informe em Hipóteses, Fundação.');
+      expect(screen.getByText('B1').closest('tr')).toHaveTextContent(/1 est\. 60 × 60 × 60.*Pendente/);
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Peças mostradas' }), 'PROBLEMA');
+      expect(screen.queryByText('B1')).not.toBeInTheDocument();
+    });
+
+    it('um campo por tipo de estaca: começa vazio, grava o valor, recusa fora da faixa e aceita voltar a vazio', async () => {
+      const p = montar({ model: comBlocos() });
+      await userEvent.click(screen.getByRole('button', { name: /Hipóteses/ }));
+      const campo = screen.getByRole('textbox', { name: 'Estaca Ø 30 cm, 8 m: capacidade (kN)' });
+      expect(campo).toHaveValue('');
+      await userEvent.type(campo, '5{Enter}');
+      expect(p.onGuardado).not.toHaveBeenCalled();
+      await userEvent.type(campo, '400{Enter}');
+      expect(ultimo(p).capacidadeDaEstacaKn).toEqual({ '300x8000': 400 });
+    });
+
+    it('com a capacidade, a linha mostra de quantas para quantas estacas; apagar o campo tira a capacidade', async () => {
+      const p = montar({ model: comBlocos(), guardado: { ...PRE_DIMENSIONAMENTO_PADRAO, capacidadeDaEstacaKn: { '300x8000': 150 } } });
+      expect(screen.getByText('B1').closest('tr')).toHaveTextContent(/1 est\. 60 × 60 × 60 → \d est\. \d+ × \d+ × \d+.*Passa.*kN por estaca, de 150/);
+      expect(screen.queryByText(/Falta a capacidade/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /Hipóteses/ }));
+      const campo = screen.getByRole('textbox', { name: 'Estaca Ø 30 cm, 8 m: capacidade (kN)' });
+      expect(campo).toHaveValue('150');
+      await userEvent.clear(campo);
+      await userEvent.tab();
+      expect(ultimo(p).capacidadeDaEstacaKn).toEqual({});
+    });
+
+    it('sem bloco no desenho: diz quantos pilares chegam ao pé e o que lançar', () => {
+      montar();
+      expect(screen.getByTestId('predim-avisos')).toHaveTextContent('4 pilares chegam ao pé do prédio sem bloco: lance as Fundações automáticas para incluir a fundação.');
+    });
+  });
 });

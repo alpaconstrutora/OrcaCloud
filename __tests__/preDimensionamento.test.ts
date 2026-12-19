@@ -456,6 +456,19 @@ describe('fundação pela carga', () => {
     expect(e1.pontos[0]).toEqual(b1.pontos[0]);
   });
 
+  it('bloco sem pilar em cima não derruba a conta; o que só encosta no pilar responde por ele', () => {
+    const m0 = comFundacao(predio(2, 4000, 4000));
+    const b1 = m0.structures.find((s) => s.rotulo === 'B1')!;
+    const bloco = (rotulo: string, x: number, y: number): Command => ({ type: 'AddStructural', levelId: b1.levelId, kind: 'BLOCO_COROAMENTO', pontos: [{ x, y }], larguraMm: 600, profundidadeMm: 600, alturaMm: 600, baseMm: -1100, rotulo });
+    // B1 sai do eixo (o centro do pilar fica fora dele) e B9 fica solto no terreno.
+    const m = applyBatch(m0, [{ type: 'DeleteStructural', structuralId: b1.id }, bloco('B1', b1.pontos[0].x - 350, b1.pontos[0].y), bloco('B9', 20000, 20000)]).model;
+    const r = preDimensionar(m, { ...OPC, guardado: com400 });
+    const linha = (rotulo: string) => r.pecas.find((p) => p.rotulo === rotulo)!;
+    expect(linha('B1').carga).toBeGreaterThan(50);
+    expect(linha('B9')).toMatchObject({ muda: false, estacas: { atuais: 0 } });
+    expect(linha('B9').carga).toBeLessThan(10);
+  });
+
   it('fundação no pavimento tipo: responde um bloco por pilar, o do tipo', () => {
     const r = preDimensionar(comFundacao(predioTipo(6)), com({ capacidadeDaEstacaKn: { [TIPO]: 400 } }));
     expect(r.pecas.filter((p) => p.kind === 'BLOCO_COROAMENTO')).toHaveLength(4);

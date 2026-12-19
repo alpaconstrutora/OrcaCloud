@@ -710,13 +710,11 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     const ap = guardado.aplicadas[bloco.uid];
     const intocado = !travada(bloco) && ap?.estacas && mesmaSecao(ap.depois, noDesenho.secao) && mesmosCentros(ap.estacas.depois, noDesenho.estacas);
     const sobre = pilares.filter((p) => p.levelId === bloco.levelId && pointInPolygon(anel, p.pontos[0])).map((p) => p.id);
-    // Pilar fora do bloco, mas ainda apoiado nele: o que a descida de cargas achou.
-    const apoiado = sobre.length ? null : descida.fundacoes.find((f) => f.blocoId === bloco.id)?.pilarId;
     const partida = intocado ? { secao: ap.antes, estacas: ap.estacas!.antes } : noDesenho;
     const { centro, ...medidas } = partida.secao;
     return {
       bloco, estacas, noDesenho, partida,
-      pilares: apoiado ? [apoiado] : sobre,
+      pilares: sobre,
       cargaKn: 0,
       /** O bloco sobre o qual este cresceria. */
       barradoPor: null as Structural | null,
@@ -799,6 +797,11 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
   const cargas = new Map<ObjectId, number>();
   let desenho = montar(secoes);
   let descida = descerCargas(desenho, guardado.cargas);
+  // Pilar fora do bloco, mas ainda apoiado nele: o que a descida de cargas achou.
+  for (const f of fundacoes) {
+    const apoiado = f.pilares.length ? null : descida.fundacoes.find((c) => c.blocoId === f.bloco.id)?.pilarId;
+    if (apoiado) f.pilares = [apoiado];
+  }
   let mudou = false;
   const guardar = (s: Structural, nova: SecaoDaPeca, v: Veredito) => {
     vereditos.set(s.id, v);

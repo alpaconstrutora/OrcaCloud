@@ -120,7 +120,6 @@ describe('PainelSelecaoMultipla', () => {
 describe('PainelSelecaoMultipla · modelo de parede', () => {
   const modelo = (nome: string) => ({
     id: `t_${nome}`,
-    organizationId: 'org_1',
     familia: 'PAREDE' as const,
     nome,
     propriedades: { familia: 'PAREDE' as const, funcaoDaParede: 'INTERNA' as const, camadas: [{ espessuraMm: 140, itemCode: '', descricao: '', funcao: 'VEDACAO' as const }] },

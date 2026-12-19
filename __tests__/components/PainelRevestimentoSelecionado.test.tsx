@@ -11,15 +11,11 @@ import PainelRevestimentoSelecionado from '../../components/blueprint/PainelReve
 import { point, type TrechoDeRevestimento } from '../../utils/blueprintKernel';
 import type { QuantidadeRevestimento } from '../../utils/blueprintKernel/quantities';
 
-vi.mock('../../hooks/useOrgContext', () => ({
-  useOrgContext: () => ({ orgId: 'org_1' }),
-  useOrgWriteTarget: () => ({ resolveWriteOrg: vi.fn(), orgTargetModal: null }),
-  forEachTargetOrg: vi.fn(),
-}));
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
 const C = (descricao: string, espessuraMm: number) => ({ espessuraMm, itemCode: '', descricao, funcao: 'ACABAMENTO' as const });
 vi.mock('../../services/blueprintElementTypeService', () => ({
   listElementTypes: vi.fn(async () => [
-    { id: 'rv_2', organizationId: 'org_1', familia: 'REVESTIMENTO', nome: 'Barrado 1,50', active: true, createdAt: '', updatedAt: '',
+    { id: 'rv_2', familia: 'REVESTIMENTO', nome: 'Barrado 1,50', active: true, createdAt: '', updatedAt: '',
       propriedades: { familia: 'REVESTIMENTO', camadas: [C('Cerâmica 20x20', 6)], alturaMm: 1500 } },
   ]),
   saveElementType: vi.fn(),

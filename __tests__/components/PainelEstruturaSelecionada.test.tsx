@@ -147,14 +147,10 @@ describe('PainelEstruturaSelecionada · camadas da laje (E1.2)', () => {
 });
 
 // MODELO DE ESTRUTURA (13/12/2026): o seletor grava o NOME do modelo na peça (laje com camadas, pilar com material).
-vi.mock('../../hooks/useOrgContext', () => ({
-  useOrgContext: () => ({ orgId: 'org_1' }),
-  useOrgWriteTarget: () => ({ resolveWriteOrg: vi.fn(), orgTargetModal: null }),
-  forEachTargetOrg: vi.fn(),
-}));
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
 vi.mock('../../services/blueprintElementTypeService', () => ({
   listElementTypes: vi.fn(async () => [
-    { id: 'es_1', organizationId: 'org_1', familia: 'ESTRUTURA', nome: 'Pilar C30 19×19', active: true, createdAt: '', updatedAt: '',
+    { id: 'es_1', familia: 'ESTRUTURA', nome: 'Pilar C30 19×19', active: true, createdAt: '', updatedAt: '',
       propriedades: { familia: 'ESTRUTURA', kind: 'PILAR', larguraMm: 190, profundidadeMm: 190, alturaMm: 3300, baseMm: -500, circular: false, itemCode: 'C30', descricao: 'Concreto C30' } },
   ]),
   saveElementType: vi.fn(),

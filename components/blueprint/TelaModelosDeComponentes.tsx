@@ -84,11 +84,9 @@ interface Props {
   /**
    * "Editar modelo" (14/12/2026, o "Editar tipo" do Revit): abre na família do modelo com o editor dele aberto. Com o
    * cadastro ainda carregando, abre quando o modelo chega — uma vez só (fechado, não reabre). ESQUADRIA = porta ou
-   * janela (o cadastro delas é outro; a aba sai do kind do modelo achado). A peça guarda só o NOME: com o topo em
-   * "Todas" o cadastro traz várias organizações, e o mesmo nome pode existir em mais de uma — vale o da
-   * `organizationId` (a da planta).
+   * janela (o cadastro delas é outro; a aba sai do kind do modelo achado). A peça guarda só o NOME.
    */
-  abrirModelo?: { familia: FamiliaDoModelo; nome: string; organizationId?: string } | null;
+  abrirModelo?: { familia: FamiliaDoModelo; nome: string } | null;
 }
 
 const SEM_MATERIAIS: readonly Material[] = [];
@@ -99,18 +97,12 @@ function abaDaFamilia(familia: FamiliaDoModelo): Aba | undefined {
   return (ABAS_DE_CONSTRUCAO.find((a) => a.familia === familia) ?? ABAS.find((a) => a.familia === familia))?.id;
 }
 
-/** O modelo pedido entre os do cadastro: o da organização pedida, senão o primeiro com o nome. */
-function modeloPedido<T extends { nome: string; organizationId: string }>(lista: readonly T[], pedido: { nome: string; organizationId?: string }, mesmo: (x: T) => boolean = () => true): T | undefined {
-  const candidatos = lista.filter((x) => x.nome === pedido.nome && mesmo(x));
-  return candidatos.find((x) => x.organizationId === pedido.organizationId) ?? candidatos[0];
-}
-
 const abaDaEsquadria = (t: TipoDeEsquadria): Aba => (t.kind === 'window' ? 'janelas' : 'portas');
 
 export default function TelaModelosDeComponentes({ catalogo, esquadrias, materiais = SEM_MATERIAIS, modelosDoCatalogo, composicoes, abaInicial, novoAPartirDe, abrirModelo }: Props) {
   const [aba, setAba] = useState<Aba>(() => {
     if (abrirModelo?.familia === 'ESQUADRIA') {
-      const t = modeloPedido(esquadrias.tipos, abrirModelo);
+      const t = esquadrias.tipos.find((x) => x.nome === abrirModelo.nome);
       return t ? abaDaEsquadria(t) : 'portas';
     }
     return (abrirModelo && abaDaFamilia(abrirModelo.familia)) ?? abaInicial ?? (composicoes ? 'paredes' : 'portas');
@@ -131,7 +123,7 @@ export default function TelaModelosDeComponentes({ catalogo, esquadrias, materia
   useEffect(() => {
     if (!abrirModelo || modeloJaAberto.current) return;
     if (abrirModelo.familia === 'ESQUADRIA') {
-      const e = modeloPedido(esquadrias.tipos, abrirModelo);
+      const e = esquadrias.tipos.find((x) => x.nome === abrirModelo.nome);
       if (!e) return;
       setAba(abaDaEsquadria(e));
       setEsquadriaParaAbrir(e);
@@ -139,7 +131,7 @@ export default function TelaModelosDeComponentes({ catalogo, esquadrias, materia
       return;
     }
     const familia = abrirModelo.familia;
-    const t = modeloPedido(catalogo.tipos, abrirModelo, (x) => x.familia === familia);
+    const t = catalogo.tipos.find((x) => x.nome === abrirModelo.nome && x.familia === familia);
     if (!t) return;
     const deConstrucao = ABAS_DE_CONSTRUCAO.find((a) => a.familia === t.familia);
     if (deConstrucao && composicoes) setEditorDeComposicao({ familia: deConstrucao.familia, inicial: t });

@@ -13,7 +13,9 @@ import TelaCatalogoDeTipos from '../../components/blueprint/TelaCatalogoDeTipos'
 import { ConfirmProvider } from '../../components/ui/confirm';
 import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
 
-const tipo = (id: string, nome: string, propriedades: TipoDoCatalogo['propriedades']): TipoDoCatalogo => ({ id, organizationId: 'o1', familia: propriedades.familia, nome, propriedades, active: true });
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
+
+const tipo = (id: string, nome: string, propriedades: TipoDoCatalogo['propriedades']): TipoDoCatalogo => ({ id, familia: propriedades.familia, nome, propriedades, active: true });
 const TIPOS = [
   tipo('v1', 'Vaga da garagem', { familia: 'VAGA', tipo: 'COMUM', larguraMm: 2400, comprimentoMm: 4800 }),
   tipo('m1', 'Muro do fundo', { familia: 'MURO', tipo: 'ALVENARIA', alturaMm: 2200, espessuraMm: 150 }),
@@ -29,13 +31,10 @@ function montar(onCriar = vi.fn(async () => {}), onSemear = vi.fn(async () => {}
         carregando={false}
         indisponivel={null}
         usos={new Map()}
-        nomeDaOrg={() => 'Org'}
-        mostrarOrg={false}
         onRenomear={async () => {}}
         onAtivar={async () => {}}
         onExcluir={async () => {}}
         onSemear={onSemear}
-        onCopiar={async () => {}}
         onCriar={onCriar}
       />
     </ConfirmProvider>,

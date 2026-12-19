@@ -20,7 +20,7 @@ import { pecasPadrao } from '../../utils/blueprintGuardaCorpoPecas';
 import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
 import type { GravacaoDoCatalogo } from '../../utils/blueprintGravarModeloDoCatalogo';
 
-const tipo = (id: string, nome: string, propriedades: TipoDoCatalogo['propriedades']): TipoDoCatalogo => ({ id, organizationId: 'o1', familia: propriedades.familia, nome, propriedades, active: true });
+const tipo = (id: string, nome: string, propriedades: TipoDoCatalogo['propriedades']): TipoDoCatalogo => ({ id, familia: propriedades.familia, nome, propriedades, active: true });
 
 beforeEach(() => localStorage.clear());
 
@@ -49,7 +49,7 @@ describe('EditorDeModeloDeGuardaCorpo', () => {
     expect(screen.getByLabelText('Vedação')).toHaveValue('VIDRO');
     await user.click(botaoGravar('de-guarda-corpo'));
     const g = onGravar.mock.calls[0][0];
-    expect(g).toMatchObject({ familia: 'GUARDA_CORPO', organizationId: 'o1', criar: [], excluir: [] });
+    expect(g).toMatchObject({ familia: 'GUARDA_CORPO', criar: [], excluir: [] });
     expect(g.atualizar).toEqual([{ id: 'g1', nome: 'GC da varanda', propriedades: { ...ANTIGO.propriedades, grupo: 'GC da varanda' }, antes: { nome: 'GC da varanda', propriedades: ANTIGO.propriedades } }]);
   });
 

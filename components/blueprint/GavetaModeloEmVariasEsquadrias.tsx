@@ -38,7 +38,6 @@ export default function GavetaModeloEmVariasEsquadrias({ abertura, modelos, onAp
   }, [leituras]);
 
   const doTipo = useMemo(() => modelos.filter((t) => t.kind === abertura.kind), [modelos, abertura.kind]);
-  // Pelo id: em "Todas as organizações" dois modelos podem ter o mesmo nome.
   const [modeloId, setModeloId] = useState(() => doTipo.find((t) => t.nome === abertura.esquadria?.nome)?.id ?? '');
   const modelo = doTipo.find((t) => t.id === modeloId);
   const separar = useCallback((alvo: readonly LeituraDaAbertura[]) => (modelo ? separarEsquadrias(model, alvo, modelo) : { prontas: [], comOutra: [], livres: alvo }), [model, modelo]);

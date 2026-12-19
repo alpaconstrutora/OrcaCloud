@@ -15,20 +15,21 @@ import TelaModelosDeComponentes from '../../components/blueprint/TelaModelosDeCo
 import { ConfirmProvider } from '../../components/ui/confirm';
 import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
 
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
+
 const nada = async () => {};
 const VASO: TipoDoCatalogo = {
   id: 'v40',
-  organizationId: 'o1',
   familia: 'COMPONENTE',
   nome: 'Vaso R · 40',
   propriedades: { familia: 'COMPONENTE', tipoId: 'VASO', familiaDoComponente: 'LOUCA', larguraMm: 400, profundidadeMm: 650, alturaMm: 400, grupo: 'Vaso R' },
   active: true,
 };
-const ESCADA: TipoDoCatalogo = { id: 'e1', organizationId: 'o1', familia: 'ESCADA', nome: 'E1 · 120', propriedades: { familia: 'ESCADA', tipo: 'ESCADA', larguraMm: 1200, alvoEspelhoMm: 175, grupo: 'E1' }, active: true };
+const ESCADA: TipoDoCatalogo = { id: 'e1', familia: 'ESCADA', nome: 'E1 · 120', propriedades: { familia: 'ESCADA', tipo: 'ESCADA', larguraMm: 1200, alvoEspelhoMm: 175, grupo: 'E1' }, active: true };
 // 12/12/2026: guarda-corpo, muro e vaga no editor comum — modelos ANTIGOS (sem grupo), como os que já estão no banco.
-const GC: TipoDoCatalogo = { id: 'g1', organizationId: 'o1', familia: 'GUARDA_CORPO', nome: 'GC da varanda', propriedades: { familia: 'GUARDA_CORPO', tipo: 'GUARDA_CORPO', material: 'VIDRO', alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '' }, active: true };
-const MURO: TipoDoCatalogo = { id: 'm1', organizationId: 'o1', familia: 'MURO', nome: 'Muro de divisa', propriedades: { familia: 'MURO', tipo: 'ALVENARIA', alturaMm: 2000, espessuraMm: 150 }, active: true };
-const VAGA: TipoDoCatalogo = { id: 'q1', organizationId: 'o1', familia: 'VAGA', nome: 'Vaga comum', propriedades: { familia: 'VAGA', tipo: 'COMUM', larguraMm: 2500, comprimentoMm: 5000 }, active: true };
+const GC: TipoDoCatalogo = { id: 'g1', familia: 'GUARDA_CORPO', nome: 'GC da varanda', propriedades: { familia: 'GUARDA_CORPO', tipo: 'GUARDA_CORPO', material: 'VIDRO', alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '' }, active: true };
+const MURO: TipoDoCatalogo = { id: 'm1', familia: 'MURO', nome: 'Muro de divisa', propriedades: { familia: 'MURO', tipo: 'ALVENARIA', alturaMm: 2000, espessuraMm: 150 }, active: true };
+const VAGA: TipoDoCatalogo = { id: 'q1', familia: 'VAGA', nome: 'Vaga comum', propriedades: { familia: 'VAGA', tipo: 'COMUM', larguraMm: 2500, comprimentoMm: 5000 }, active: true };
 
 function montar() {
   const usos = vi.fn((familia: string, nome: string) => (familia === 'COMPONENTE' && nome === 'Vaso R · 40' ? 2 : familia === 'GUARDA_CORPO' && nome === 'GC da varanda' ? 3 : 0));
@@ -38,8 +39,8 @@ function montar() {
       <TelaModelosDeComponentes
         catalogo={{
           tipos: [VASO, ESCADA, GC, MURO, VAGA],
-          carregando: false, indisponivel: null, usos: new Map(), nomeDaOrg: () => 'Org', mostrarOrg: false,
-          onRenomear: nada, onAtivar: nada, onExcluir: nada, onSemear: nada, onCopiar: nada, onCriar: nada, onEditarPropriedades: nada,
+          carregando: false, indisponivel: null, usos: new Map(),
+          onRenomear: nada, onAtivar: nada, onExcluir: nada, onSemear: nada, onCriar: nada, onEditarPropriedades: nada,
         }}
         esquadrias={{ tipos: [], usos: new Map(), carregando: false, onGravar: nada, onAtivar: nada, onExcluir: nada, onSemear: nada }}
         modelosDoCatalogo={{ usos, onGravar }}

@@ -195,13 +195,10 @@ export function CorteDaComposicao({ camadas, porCodigo, vertical }: { camadas: r
 export default function EditorDeModeloDeComposicao({ familia, tipos, inicial, copiaDe, usos, materiais, onGravar, onFechar }: Props) {
   const dados = DADOS_DA_FAMILIA_DE_COMPOSICAO[familia];
   const porCodigo = useMemo(() => indicePorCodigo([...materiais]), [materiais]);
-  // A organização do modelo que se edita decide grupo e nomes (pequenos adiados da 3c); modelo novo confere em todas.
-  const orgDoModelo = inicial?.organizationId ?? null;
-  const daOrg = useMemo(() => (orgDoModelo ? tipos.filter((t) => t.organizationId === orgDoModelo) : [...tipos]), [tipos, orgDoModelo]);
   const [inicio] = useState(() => {
     if (!inicial) return { grupo: '', antes: [] as TipoDoCatalogo[] };
     const g = (inicial.propriedades as { grupo?: string }).grupo;
-    const antes = g ? daOrg.filter((t) => t.familia === familia && (t.propriedades as { grupo?: string }).grupo === g) : [inicial];
+    const antes = g ? tipos.filter((t) => t.familia === familia && (t.propriedades as { grupo?: string }).grupo === g) : [inicial];
     return { grupo: g ?? inicial.nome, antes };
   });
   const [grupo, setGrupo] = useState(inicio.grupo);
@@ -275,7 +272,7 @@ export default function EditorDeModeloDeComposicao({ familia, tipos, inicial, co
   };
 
   const variacoes = linhas.map((l) => ({ id: l.id, nome: l.nome, ...(comum.camadaQueVaria !== null ? { espessuraMm: Math.round(numero(l.espessura)) } : {}) }));
-  const motivo = validarGrupoDeComposicao(familia, grupo, comum, variacoes, daOrg, excluidos);
+  const motivo = validarGrupoDeComposicao(familia, grupo, comum, variacoes, tipos, excluidos);
   const atual = variacoes[Math.min(selecionada, variacoes.length - 1)];
   const camadasDaAtual = atual ? camadasDaVariacao(comum, atual) : camadas;
   const resumo = resumoDaComposicao(camadasDaAtual, porCodigo, temEquivalencia);
@@ -313,7 +310,7 @@ export default function EditorDeModeloDeComposicao({ familia, tipos, inicial, co
       if (g.id && antes) atualizar.push({ id: g.id, nome: g.nome, propriedades: g.propriedades, antes: { nome: antes.nome, propriedades: antes.propriedades } });
       else criar.push({ nome: g.nome, propriedades: g.propriedades });
     }
-    return { familia, organizationId: inicial?.organizationId ?? null, criar, atualizar, excluir: excluidos };
+    return { familia, criar, atualizar, excluir: excluidos };
   }
 
   const tabelaDeCamadas = (

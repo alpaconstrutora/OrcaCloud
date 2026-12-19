@@ -404,7 +404,7 @@ function BlocoDoModelo({
           aria-label="Modelo de parede"
           title={
             vazio && !atual
-              ? 'Nenhum modelo de parede nesta organização — crie em Gerenciar › Modelos › Paredes'
+              ? 'Nenhum modelo de parede no cadastro (Gerenciar › Modelos › Paredes)'
               : 'Aplica o modelo: as camadas dele, com a face externa voltada para fora do ambiente'
           }
           className="h-9 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-500 enabled:hover:border-gray-400"
@@ -453,7 +453,7 @@ function BlocoDoModelo({
           type="button"
           onClick={aoAplicarAVarias}
           disabled={vazio}
-          title={vazio ? 'Nenhum modelo de parede nesta organização — crie em Gerenciar › Modelos › Paredes' : 'Aplica um modelo às paredes da unidade, do pavimento, da torre ou do projeto de uma vez'}
+          title={vazio ? 'Nenhum modelo de parede no cadastro (Gerenciar › Modelos › Paredes)' : 'Aplica um modelo às paredes da unidade, do pavimento, da torre ou do projeto de uma vez'}
           className="mt-1.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all enabled:hover:border-blue-300 enabled:hover:text-blue-600 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Layers className="h-[15px] w-[15px]" />

@@ -236,6 +236,14 @@ listar, filtrar, criar, gravar.
 4. **Exceção:** operação que exige organização específica por natureza
    (fechamento contábil, faixa de alçada, chamado de garantia) → modo
    `'single'`, sem a opção "Todas" no modal.
+   **Catálogo da FERRAMENTA não é da organização** (usuário, 18/12/2026): cadastro que
+   existe para uma ferramenta funcionar (modelos de porta, janela, parede, móvel… da
+   Planta Inteligente) é UM só para todas: a tabela nem tem `organization_id`, e nunca
+   entra no `forEachTargetOrg`. Todos leem; só `is_superadmin()` grava (policy no banco e
+   `useMotivoSemEditarCatalogo()` na tela). Antes de criar tabela com
+   `organization_id`, pergunte: o conteúdo seria diferente em outra empresa? Se não,
+   é catálogo da ferramenta. Trava: `__tests__/catalogoDaFerramentaGuard.test.ts`.
+   Origem: a mesma janela aparecia 8 vezes em Modelos, uma por organização.
 5. **Empresa/obra selecionada no topo herda** a organização dona dela. O
    rótulo do topo mostra o nível mais específico (empresa → obra → org), então
    com uma empresa escolhida o usuário TEM contexto: não se pergunta.

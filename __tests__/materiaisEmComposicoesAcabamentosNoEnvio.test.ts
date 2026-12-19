@@ -25,7 +25,7 @@ const REVEST = [ARGAMASSA, CERAMICA];
 const item = (code: string, unit: string, price = 10): SinapiItem => ({ code, description: `Item ${code}`, unit, price, type: SinapiType.COMPOSITION, category: 'x' });
 const comp = (codigo: string, medirEm: ComposicaoDaCamada['medirEm'] = 'AREA'): ComposicaoDaCamada => ({ codigo, descricao: codigo, unidade: 'M2', medirEm });
 function tipo(familia: 'PISO' | 'FORRO' | 'REVESTIMENTO', nome: string, camadas: CamadaParede[], composicoes: (ComposicaoDaCamada | null)[]): TipoDoCatalogo {
-  return { id: `t-${familia}`, organizationId: 'o1', familia, nome, propriedades: { familia, camadas: camadas.map((c) => ({ ...c })), composicoesDasCamadas: composicoes } as never, active: true };
+  return { id: `t-${familia}`, familia, nome, propriedades: { familia, camadas: camadas.map((c) => ({ ...c })), composicoesDasCamadas: composicoes } as never, active: true };
 }
 const itens = new Map([['C-PORC', item('C-PORC', 'M2')], ['C-GESSO', item('C-GESSO', 'M2')], ['C-CER', item('C-CER', 'M2')]]);
 const TIPOS = [

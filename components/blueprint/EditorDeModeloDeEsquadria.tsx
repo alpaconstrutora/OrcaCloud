@@ -27,7 +27,7 @@ export type { GravacaoDoGrupo };
 type Kind = TipoDeEsquadria['kind'];
 
 interface Props {
-  /** Todos os modelos de esquadria da organização (o nome é único entre todos). */
+  /** Todos os modelos de esquadria (o nome é único entre todos). */
   tipos: readonly TipoDeEsquadria[];
   kinds: readonly Kind[];
   /** O modelo clicado para editar; null = novo. */
@@ -161,7 +161,6 @@ export default function EditorDeModeloDeEsquadria({ tipos, kinds, inicial, usos,
   async function gravar() {
     const dados = dadosDasVariacoes(grupo, comum, variacoes);
     await onGravar({
-      organizationId: inicial?.organizationId ?? null,
       linhas: linhas.map((l, i) => ({ id: l.id, dados: dados[i] })),
       excluidos,
       antes: inicio.antes,

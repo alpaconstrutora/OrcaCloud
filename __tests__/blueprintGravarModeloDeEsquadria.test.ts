@@ -10,11 +10,11 @@ import { gravarGrupoDeEsquadria, paresDaGravacao, type DepsDaGravacao, type Grav
 import type { TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
 
 const esq = (id: string, nome: string, widthMm: number, extra: Partial<TipoDeEsquadria> = {}): TipoDeEsquadria => ({
-  id, organizationId: 'o1', nome, kind: 'door', widthMm, heightMm: 2100, sillMm: 0, embutida: false, itemCode: 'ESQ-1', descricao: 'Porta',
+  id, nome, kind: 'door', widthMm, heightMm: 2100, sillMm: 0, embutida: false, itemCode: 'ESQ-1', descricao: 'Porta',
   vidro: null, configuracao: null, grupo: 'P1', active: true, createdAt: '', updatedAt: '', ...extra,
 });
 const dados = (t: TipoDeEsquadria, mudar: Partial<TipoDeEsquadria> = {}) => {
-  const { id: _i, organizationId: _o, active: _a, createdAt: _c, updatedAt: _u, ...d } = { ...t, ...mudar };
+  const { id: _i, active: _a, createdAt: _c, updatedAt: _u, ...d } = { ...t, ...mudar };
   return d;
 };
 
@@ -59,7 +59,6 @@ function deps(model: BlueprintModel | null, resposta = true, recusa: string | nu
 describe('gravar o modelo de esquadria', () => {
   it('grava as exclusões, depois as variações existentes, por fim as novas', async () => {
     const g: GravacaoDoGrupo = {
-      organizationId: 'o1',
       linhas: [{ id: 'b', dados: dados(B) }, { id: null, dados: dados(B, { nome: 'P1 · 90', widthMm: 900 }) }],
       excluidos: ['a'],
       antes: [A, B],
@@ -72,7 +71,6 @@ describe('gravar o modelo de esquadria', () => {
   it('o par antes → depois sai só das variações que já existiam; porta de correr embutida não leva folhas', () => {
     const C = esq('c', 'PC', 2000, { kind: 'sliding', configuracao: { folhas: [{ mecanismo: 'CORRER', larguraPct: 50 }, { mecanismo: 'FIXA', larguraPct: 50 }] } });
     const g: GravacaoDoGrupo = {
-      organizationId: 'o1',
       linhas: [{ id: 'c', dados: dados(C, { embutida: true }) }, { id: null, dados: dados(B) }],
       excluidos: [],
       antes: [C],
@@ -85,7 +83,7 @@ describe('gravar o modelo de esquadria', () => {
 
   it('o desenho usa o modelo: pergunta quantas peças; "Atualizar" aplica num lote e avisa a que não coube', async () => {
     const m = desenho();
-    const g: GravacaoDoGrupo = { organizationId: 'o1', linhas: [{ id: 'a', dados: dados(A, { widthMm: 950, itemCode: 'ESQ-9' }) }], excluidos: [], antes: [A] };
+    const g: GravacaoDoGrupo = { linhas: [{ id: 'a', dados: dados(A, { widthMm: 950, itemCode: 'ESQ-9' }) }], excluidos: [], antes: [A] };
     const { d, aplicados, avisos } = deps(m);
     await gravarGrupoDeEsquadria(g, d);
     expect(d.perguntar).toHaveBeenCalledWith(3, 'P1');
@@ -96,14 +94,14 @@ describe('gravar o modelo de esquadria', () => {
   });
 
   it('o desenho recusou o lote: avisa, com o motivo, que nada mudou no desenho', async () => {
-    const g: GravacaoDoGrupo = { organizationId: 'o1', linhas: [{ id: 'a', dados: dados(A, { itemCode: 'ESQ-9' }) }], excluidos: [], antes: [A] };
+    const g: GravacaoDoGrupo = { linhas: [{ id: 'a', dados: dados(A, { itemCode: 'ESQ-9' }) }], excluidos: [], antes: [A] };
     const { d, avisos } = deps(desenho(), true, 'desenho somente leitura');
     await gravarGrupoDeEsquadria(g, d);
     expect(avisos).toEqual(['O modelo foi gravado, mas o desenho recusou a atualização das peças (desenho somente leitura) — elas ficaram como estavam.']);
   });
 
   it('"Só o modelo" não toca no desenho', async () => {
-    const g: GravacaoDoGrupo = { organizationId: 'o1', linhas: [{ id: 'a', dados: dados(A, { widthMm: 750 }) }], excluidos: [], antes: [A] };
+    const g: GravacaoDoGrupo = { linhas: [{ id: 'a', dados: dados(A, { widthMm: 750 }) }], excluidos: [], antes: [A] };
     const { d, aplicados } = deps(desenho(), false);
     await gravarGrupoDeEsquadria(g, d);
     expect(d.perguntar).toHaveBeenCalled();
@@ -111,7 +109,7 @@ describe('gravar o modelo de esquadria', () => {
   });
 
   it('nenhuma peça usa o modelo (ou não há desenho aberto): não pergunta', async () => {
-    const g: GravacaoDoGrupo = { organizationId: 'o1', linhas: [{ id: 'b', dados: dados(B, { widthMm: 850 }) }], excluidos: [], antes: [B] };
+    const g: GravacaoDoGrupo = { linhas: [{ id: 'b', dados: dados(B, { widthMm: 850 }) }], excluidos: [], antes: [B] };
     const semPecas = deps(desenho());
     await gravarGrupoDeEsquadria(g, semPecas.d);
     expect(semPecas.d.perguntar).not.toHaveBeenCalled();

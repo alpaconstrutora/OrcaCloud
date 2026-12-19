@@ -1,6 +1,6 @@
 // services/blueprintOpeningTypeService.ts
 //
-// Tipos de esquadria — o catálogo de portas e janelas por organização.
+// Tipos de esquadria — o catálogo de portas e janelas da Planta.
 //
 // "P1 — porta de madeira semi-oca 80×210 — item 90843" é o que se repete em
 // toda porta interna de toda planta. Sem um lugar para guardar, o usuário
@@ -15,17 +15,16 @@
 // nenhum. Nasceu espelho do antigo tipo de parede (hoje família PAREDE de
 // `blueprintElementTypeService`), decisão por decisão.
 //
-// ─── REGRA OBRIGATÓRIA #5 ──────────────────────────────────────────────────────
+// ─── CATÁLOGO DA FERRAMENTA (REGRA #5, 18/12/2026) ─────────────────────────────
 //
-// `organizationId` é `string | null`, e `null` significa "Todas as organizações"
-// — não "nenhuma". O `.eq()` só entra quando há org, e a RLS recorta o resto.
+// Um cadastro só, para todas as organizações. Todos leem;
+// o banco só deixa o acesso total gravar (`useMotivoSemEditarCatalogo` na tela).
 
 import { supabase } from '../lib/supabase';
 import { MECANISMOS_DE_FOLHA, MECANISMOS_DA_BANDEIRA, PANOS_DA_FOLHA, PARTES_DA_ESQUADRIA, type ConfiguracaoDaEsquadria, type MateriaisDaEsquadria, type Opening, type PanoDaFolha, type VidroDaAbertura } from '../utils/blueprintKernel';
 
 export interface TipoDeEsquadria {
   id: string;
-  organizationId: string;
   /** "P1", "J3" — como o projeto chama. */
   nome: string;
   /** Vão livre não entra: não há caixilho a catalogar. */
@@ -95,7 +94,7 @@ function colunaDosMateriais(dados: DadosDoTipoDeEsquadria): { materiais?: Materi
 
 /** Colunas nomeadas, nunca `select('*')`. */
 const COLS =
-  'id, organization_id, nome, kind, width_mm, height_mm, sill_mm, embutida, item_code, descricao, vidro, configuracao, materiais, grupo, active, created_at, updated_at';
+  'id, nome, kind, width_mm, height_mm, sill_mm, embutida, item_code, descricao, vidro, configuracao, materiais, grupo, active, created_at, updated_at';
 
 /** O JSONB do catálogo, só com a forma que o kernel aceita; qualquer coisa estranha vira "sem vidro". */
 function vidroDaColuna(raw: unknown): VidroDaAbertura | null {
@@ -134,7 +133,6 @@ function panoDaColuna(raw: unknown): { pano?: PanoDaFolha } {
 function mapear(row: Record<string, unknown>): TipoDeEsquadria {
   return {
     id: row.id as string,
-    organizationId: row.organization_id as string,
     nome: row.nome as string,
     kind: row.kind as TipoDeEsquadria['kind'],
     widthMm: row.width_mm as number,
@@ -157,13 +155,8 @@ function fail(contexto: string, error: { message: string } | null): never {
   throw new Error(`blueprintOpeningType/${contexto}: ${error?.message ?? 'erro desconhecido'}`);
 }
 
-/** `organizationId` nulo = "Todas": lista o que a RLS deixar ver. */
-export async function listOpeningTypes(
-  organizationId: string | null,
-  activeOnly = true,
-): Promise<TipoDeEsquadria[]> {
+export async function listOpeningTypes(activeOnly = true): Promise<TipoDeEsquadria[]> {
   let query = supabase.from('blueprint_opening_types').select(COLS).order('nome');
-  if (organizationId) query = query.eq('organization_id', organizationId);
   if (activeOnly) query = query.eq('active', true);
 
   const { data, error } = await query;
@@ -172,25 +165,17 @@ export async function listOpeningTypes(
 }
 
 /**
- * Cria ou sobrescreve um tipo NUMA organização.
- *
- * `organizationId` é obrigatório aqui, e não opcional como na leitura: gravar
- * exige saber onde. Quem resolve "qual organização" quando o topo está em
- * "Todas" é `useOrgWriteTarget`/`forEachTargetOrg`, na tela.
+ * Cria ou sobrescreve um tipo.
  *
  * Salvar de novo com o mesmo nome SOBRESCREVE em vez de falhar no UNIQUE —
  * "salvar como tipo" repetido é a operação normal de quem está afinando a P1,
  * e um erro de chave duplicada só ensinaria a inventar "P1 v2".
  */
-export async function saveOpeningType(
-  organizationId: string,
-  dados: DadosDoTipoDeEsquadria,
-): Promise<TipoDeEsquadria> {
+export async function saveOpeningType(dados: DadosDoTipoDeEsquadria): Promise<TipoDeEsquadria> {
   const { data, error } = await supabase
     .from('blueprint_opening_types')
     .upsert(
       {
-        organization_id: organizationId,
         nome: dados.nome.trim(),
         kind: dados.kind,
         width_mm: Math.round(dados.widthMm),
@@ -207,7 +192,7 @@ export async function saveOpeningType(
         active: true,
         updated_at: new Date().toISOString(),
       },
-      { onConflict: 'organization_id,nome' },
+      { onConflict: 'nome' },
     )
     .select(COLS)
     .single();

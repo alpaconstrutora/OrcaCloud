@@ -66,10 +66,7 @@ interface Opcoes<C extends ComumDoCatalogo> {
 
 export function useVariacoesDoCatalogo<C extends ComumDoCatalogo>(o: Opcoes<C>) {
   const principal = medidaPrincipal(o.familia);
-  // Topo em "Todas" (pequenos adiados da 3c): o grupo e a unicidade do nome são da organização do modelo que se edita.
-  // Modelo novo ainda não tem organização (ela é escolhida ao gravar): confere em todas — o lado seguro.
-  const orgDoModelo = o.inicial?.organizationId ?? null;
-  const tipos = orgDoModelo ? o.tipos.filter((t) => t.organizationId === orgDoModelo) : o.tipos;
+  const { tipos } = o;
   const [inicio] = useState(() => {
     if (!o.inicial) {
       return { grupo: '', antes: [] as TipoDoCatalogo[], linhas: [{ id: null, nome: '', valores: o.valoresNovos, nomeAutomatico: true, sufixo: null }] as LinhaEditavel[] };
@@ -139,7 +136,7 @@ export function useVariacoesDoCatalogo<C extends ComumDoCatalogo>(o: Opcoes<C>) 
       if (l.id && antes) atualizar.push({ id: l.id, nome: l.nome, propriedades: l.propriedades, antes: { nome: antes.nome, propriedades: antes.propriedades as PropriedadesDoTipo } });
       else criar.push({ nome: l.nome, propriedades: l.propriedades });
     }
-    return { familia: o.familia, organizationId: o.inicial?.organizationId ?? null, criar, atualizar, excluir: excluidos };
+    return { familia: o.familia, criar, atualizar, excluir: excluidos };
   }
 
   return { inicio, grupo, mudarGrupo, comum, setComum, linhas, mudarLinha, medidasEmTodas, adicionar, remover, selecionada, setSelecionada, variacoes, atual, motivo, nomeGravado, gravacao };

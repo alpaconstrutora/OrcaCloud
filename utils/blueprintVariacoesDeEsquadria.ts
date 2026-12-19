@@ -72,7 +72,7 @@ export function validarGrupo(
     if (!nome) return 'Dê um nome a cada variação';
     if (vistos.has(nome)) return `Duas variações com o nome '${nome}'`;
     vistos.add(nome);
-    if (todos.some((t) => t.nome.trim() === nome && !ids.has(t.id))) return `Já existe um modelo '${nome}' na organização`;
+    if (todos.some((t) => t.nome.trim() === nome && !ids.has(t.id))) return `Já existe um modelo '${nome}'`;
     const fora = (mm: number) => !Number.isFinite(mm) || mm < MEDIDA_MIN_MM || mm > MEDIDA_MAX_MM;
     if (fora(v.widthMm)) return `'${nome}': largura entre ${MEDIDA_MIN_MM / 10} e ${MEDIDA_MAX_MM / 10} cm`;
     if (fora(v.heightMm)) return `'${nome}': altura entre ${MEDIDA_MIN_MM / 10} e ${MEDIDA_MAX_MM / 10} cm`;

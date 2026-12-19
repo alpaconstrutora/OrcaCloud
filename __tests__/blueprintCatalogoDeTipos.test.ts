@@ -8,7 +8,7 @@ import { applyBatch, applyCommand, emptyModel, point, type Command } from '../ut
 import { assinaturaDoTipo, camposDaEstrutura, camposDoTerminal, resumoDoTipo, type PropriedadesDeEstrutura, type PropriedadesDeTerminal } from '../utils/blueprintTipos';
 import { SEMENTES_DE_TIPOS, agruparPorFamilia, faltamSementes, paraCopiar, usosDoTipo, usosPorAssinatura, validarNomeDeTipo, type TipoDoCatalogo } from '../utils/blueprintCatalogoDeTipos';
 
-const tipo = (id: string, s: (typeof SEMENTES_DE_TIPOS)[number], extra: Partial<TipoDoCatalogo> = {}): TipoDoCatalogo => ({ id, organizationId: 'org', familia: s.propriedades.familia, nome: s.nome, propriedades: s.propriedades, active: true, ...extra });
+const tipo = (id: string, s: (typeof SEMENTES_DE_TIPOS)[number], extra: Partial<TipoDoCatalogo> = {}): TipoDoCatalogo => ({ id, familia: s.propriedades.familia, nome: s.nome, propriedades: s.propriedades, active: true, ...extra });
 
 describe('catálogo de tipos (P2.3)', () => {
   it('as sementes têm nome único por família, resumo legível, e as de estrutura/terminal aplicam-se a uma peça sem o kernel recusar', () => {

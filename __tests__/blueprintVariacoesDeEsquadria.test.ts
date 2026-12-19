@@ -16,7 +16,7 @@ import {
 import type { TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
 
 const tipo = (id: string, nome: string, widthMm: number, grupo: string | null, heightMm = 2100): TipoDeEsquadria => ({
-  id, organizationId: 'o1', nome, kind: 'door', widthMm, heightMm, sillMm: 0, embutida: false, itemCode: 'ESQ-1', descricao: 'Porta', vidro: null,
+  id, nome, kind: 'door', widthMm, heightMm, sillMm: 0, embutida: false, itemCode: 'ESQ-1', descricao: 'Porta', vidro: null,
   configuracao: { folhas: [{ mecanismo: 'ABRIR', larguraPct: 100 }] }, materiais: {}, grupo, active: true, createdAt: '', updatedAt: '',
 });
 const COMUM: ComumDoGrupo = { kind: 'door', sillMm: 0, embutida: false, itemCode: 'ESQ-2', descricao: 'Porta lisa', vidro: null, configuracao: { folhas: [{ mecanismo: 'ABRIR', larguraPct: 100 }] }, materiais: {} };
@@ -56,7 +56,7 @@ describe('variações de esquadria', () => {
       expect(validarGrupo('P1', COMUM, [], outros)).toBe('O modelo precisa de pelo menos uma variação');
       expect(validarGrupo('P1', COMUM, [V(' ', 800)], outros)).toBe('Dê um nome a cada variação');
       expect(validarGrupo('P1', COMUM, [V('P1 · 90', 900), V('P1 · 90', 900)], outros)).toBe("Duas variações com o nome 'P1 · 90'");
-      expect(validarGrupo('P1', COMUM, [V('J1', 900)], outros)).toBe("Já existe um modelo 'J1' na organização");
+      expect(validarGrupo('P1', COMUM, [V('J1', 900)], outros)).toBe("Já existe um modelo 'J1'");
     });
     it('medida fora do plausível', () => {
       expect(validarGrupo('P1', COMUM, [V('P1 · 20', 200)], outros)).toBe("'P1 · 20': largura entre 30 e 600 cm");

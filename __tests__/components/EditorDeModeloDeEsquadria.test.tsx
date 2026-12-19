@@ -18,7 +18,7 @@ import { ConfirmProvider } from '../../components/ui/confirm';
 import type { TipoDeEsquadria } from '../../services/blueprintOpeningTypeService';
 
 const esq = (id: string, nome: string, widthMm: number, grupo: string | null, kind: TipoDeEsquadria['kind'] = 'door'): TipoDeEsquadria => ({
-  id, organizationId: 'o1', nome, kind, widthMm, heightMm: 2100, sillMm: 0, embutida: false, itemCode: 'ESQ-1', descricao: 'Porta', vidro: null,
+  id, nome, kind, widthMm, heightMm: 2100, sillMm: 0, embutida: false, itemCode: 'ESQ-1', descricao: 'Porta', vidro: null,
   configuracao: null, grupo, active: true, createdAt: '', updatedAt: '',
 });
 const TIPOS = [esq('a', 'P1 · 70', 700, 'P1'), esq('b', 'P1 · 80', 800, 'P1'), esq('j', 'J1', 1200, null, 'window'), esq('l', 'P9', 900, null)];
@@ -54,7 +54,6 @@ describe('EditorDeModeloDeEsquadria', () => {
     ]);
     expect(g.antes.map((t) => t.id)).toEqual(['a', 'b']);
     expect(g.excluidos).toEqual([]);
-    expect(g.organizationId).toBe('o1');
   });
 
   it('"Adicionar variação" sugere a próxima largura e o nome; a prévia passa a ela', async () => {
@@ -77,13 +76,13 @@ describe('EditorDeModeloDeEsquadria', () => {
     expect(onGravar.mock.calls[0][0].linhas.map((l) => [l.id, l.dados.nome, l.dados.grupo])).toEqual([['a', 'PX · 70', 'PX'], ['b', 'PX · 80', 'PX']]);
   });
 
-  it('nome repetido na organização: o Gravar desliga e diz o porquê', async () => {
+  it('nome repetido: o Gravar desliga e diz o porquê', async () => {
     const { user } = montar(TIPOS[0]);
     const nome = screen.getByLabelText('Nome da variação 2');
     await user.clear(nome);
     await user.type(nome, 'J1');
     expect(gravar().disabled).toBe(true);
-    expect(gravar().parentElement!.getAttribute('title')).toBe("Já existe um modelo 'J1' na organização");
+    expect(gravar().parentElement!.getAttribute('title')).toBe("Já existe um modelo 'J1'");
   });
 
   it('modelo sem variações: o grupo nasce com o nome dele, e o nome da peça não muda', async () => {

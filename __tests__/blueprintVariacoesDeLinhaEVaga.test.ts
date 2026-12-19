@@ -25,7 +25,7 @@ const gc: ComumDoGuardaCorpo = { tipo: 'GUARDA_CORPO', material: 'VIDRO', itemCo
 const muro: ComumDoMuro = { tipo: 'MURETA_COM_GRADE', alturaDaMuretaMm: 600 };
 const vaga: ComumDaVaga = { tipo: 'PCD' };
 
-const tipo = (id: string, nome: string, propriedades: TipoDoCatalogo['propriedades']): TipoDoCatalogo => ({ id, organizationId: 'org', familia: propriedades.familia, nome, propriedades, active: true });
+const tipo = (id: string, nome: string, propriedades: TipoDoCatalogo['propriedades']): TipoDoCatalogo => ({ id, familia: propriedades.familia, nome, propriedades, active: true });
 
 describe('propriedades das variações — guarda-corpo, muro e vaga', () => {
   it('guarda-corpo: tipo, vedação, item e peças comuns; altura e espessura de cada variação', () => {

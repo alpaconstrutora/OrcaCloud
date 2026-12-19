@@ -47,8 +47,6 @@ export interface ParDoCatalogo {
 /** O que o editor entrega para gravar. */
 export interface GravacaoDoCatalogo {
   familia: FamiliaComVariacoes;
-  /** A organização do modelo já gravado (a variação nova nasce nela); null/ausente = modelo novo (quem grava pergunta onde). */
-  organizationId?: string | null;
   criar: ModeloDoCatalogo[];
   atualizar: { id: string; nome: string; propriedades: PropriedadesDoTipo; antes: ModeloDoCatalogo }[];
   excluir: string[];
@@ -58,7 +56,7 @@ export interface DepsDaGravacaoDoCatalogo {
   excluir: (id: string) => Promise<unknown>;
   /** Grava as propriedades e o nome (`updateElementTypeProps` + `renameElementType`). */
   atualizar: (id: string, nome: string, propriedades: PropriedadesDoTipo) => Promise<unknown>;
-  /** Grava as variações novas (quem chama resolve a organização). */
+  /** Grava as variações novas . */
   criar: (lista: ModeloDoCatalogo[]) => Promise<unknown>;
   /** O desenho aberto, lido depois de gravar; null = nenhum. */
   model: () => BlueprintModel | null;

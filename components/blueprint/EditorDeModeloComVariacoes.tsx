@@ -72,7 +72,7 @@ export default function EditorDeModeloComVariacoes(p: Props) {
     if (l.id) {
       const ok = await confirmar({
         title: `Remover a variação "${l.nome}"`,
-        message: (l.usos > 0 ? `${l.usos} peça(s) do desenho levam este nome e CONTINUAM como estão. ` : '') + 'A variação sai do cadastro da organização ao gravar.',
+        message: (l.usos > 0 ? `${l.usos} peça(s) do desenho levam este nome e CONTINUAM como estão. ` : '') + 'A variação sai do cadastro ao gravar.',
         confirmLabel: 'Remover',
         variant: 'danger',
       });

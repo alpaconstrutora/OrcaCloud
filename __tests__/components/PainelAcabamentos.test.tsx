@@ -11,15 +11,11 @@ import { describe, expect, it, vi } from 'vitest';
 import PainelAcabamentos, { type AmbienteComAcabamento } from '../../components/blueprint/PainelAcabamentos';
 import type { AcabamentosDoAmbiente } from '../../utils/blueprintKernel';
 
-vi.mock('../../hooks/useOrgContext', () => ({
-  useOrgContext: () => ({ orgId: 'org_1' }),
-  useOrgWriteTarget: () => ({ resolveWriteOrg: vi.fn(), orgTargetModal: null }),
-  forEachTargetOrg: vi.fn(),
-}));
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
 const C = (descricao: string, espessuraMm: number) => ({ espessuraMm, itemCode: '', descricao, funcao: 'ACABAMENTO' as const });
 vi.mock('../../services/blueprintElementTypeService', () => ({
-  listElementTypes: vi.fn(async (_org: string | null, familia: string) => {
-    const t = (id: string, nome: string, propriedades: Record<string, unknown>) => ({ id, organizationId: 'org_1', familia, nome, propriedades, active: true, createdAt: '', updatedAt: '' });
+  listElementTypes: vi.fn(async (familia: string) => {
+    const t = (id: string, nome: string, propriedades: Record<string, unknown>) => ({ id, familia, nome, propriedades, active: true, createdAt: '', updatedAt: '' });
     if (familia === 'PISO') return [t('pi_1', 'Laminado', { familia: 'PISO', camadas: [C('Laminado', 8)] })];
     if (familia === 'REVESTIMENTO') return [t('rv_1', 'Cerâmica até o teto', { familia: 'REVESTIMENTO', camadas: [C('Cerâmica', 8)], alturaMm: null })];
     return [];

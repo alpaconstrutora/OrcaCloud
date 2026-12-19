@@ -1,19 +1,20 @@
 /**
- * CATÁLOGO DE TIPOS (20/09/2026, backlog P2 — P2.3): a tela in-flow onde a
- * organização vê todos os seus tipos de elemento (estrutura, ponto, escada,
- * telhado, componente, piso, forro), renomeia, desativa/reativa, exclui, vê
- * quantas peças do desenho aberto têm cada assinatura, semeia os padrões e
- * copia o catálogo para outra organização.
+ * CATÁLOGO DE TIPOS (20/09/2026, backlog P2 — P2.3): a tela in-flow com todos os
+ * tipos de elemento (estrutura, ponto, escada, telhado, componente, piso, forro):
+ * renomeia, desativa/reativa, exclui, conta as peças do desenho aberto com cada
+ * assinatura e semeia os padrões. O cadastro é um só, da ferramenta (REGRA #5):
+ * todos veem, só o acesso total altera.
  *
  * O tipo é MOLDE (E1.1): a peça carrega o valor copiado. Excluir ou desativar
  * um tipo não mexe em planta nenhuma — a tela diz isso antes.
  */
 import React, { useMemo, useState } from 'react';
-import { BookMarked, Copy, Pencil, Plus, Power, SlidersHorizontal, Sprout } from 'lucide-react';
+import { BookMarked, Pencil, Plus, Power, SlidersHorizontal, Sprout } from 'lucide-react';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from '../ui/sheet';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import ActionIconButton from '../ui/ActionIconButton';
 import { useConfirm } from '../ui/confirm';
+import { useMotivoSemEditarCatalogo } from '../../hooks/useCatalogoDaFerramenta';
 import { ROTULO_DA_FAMILIA_DE_TIPO, resumoDoTipo } from '../../utils/blueprintTipos';
 import { SEMENTES_DE_TIPOS, aplicarCamposAoTipo, camposEditaveisDoTipo, faltamSementes, usosDoTipo, validarNomeDeTipo, type SementeDeTipo, type TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
 import type { FamiliaDeTipo, PropriedadesDoTipo } from '../../utils/blueprintTipos';
@@ -33,18 +34,13 @@ interface Props {
   indisponivel: string | null;
   /** Usos por assinatura no desenho aberto (`usosPorAssinatura`). */
   usos: ReadonlyMap<string, number>;
-  /** Nome da organização por id — a coluna aparece quando o topo está em "Todas". */
-  nomeDaOrg: (id: string) => string;
-  mostrarOrg: boolean;
   onRenomear: (id: string, nome: string) => Promise<void>;
   /** F15 (10/10/2026): grava as propriedades numéricas editadas (capacidade, potência, medidas…). */
   onEditarPropriedades?: (id: string, propriedades: PropriedadesDoTipo) => Promise<void>;
   onAtivar: (id: string, active: boolean) => Promise<void>;
   onExcluir: (id: string) => Promise<void>;
-  /** Grava as sementes que faltam (a organização de destino é resolvida por quem chama — REGRA #5). */
+  /** Grava as sementes que faltam e os materiais que elas citam. */
   onSemear: (lista: SementeDeTipo[]) => Promise<void>;
-  /** Copia os tipos ativos para outra organização (quem chama abre o modal de organização). */
-  onCopiar: (lista: SementeDeTipo[]) => Promise<void>;
   /**
    * Frente 3c: o editor com variações da família (móvel/louça, escada; guarda-corpo, muro e vaga desde 12/12/2026).
    * Presente, "Editar" e "Novo modelo" o abrem — null = novo — no lugar do drawer de propriedades e do "Novo" por padrão.
@@ -59,13 +55,15 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'nome', label: 'Nome', width: 240 },
   { key: 'resumo', label: 'Propriedades', width: 320 },
   { key: 'usos', label: 'No desenho', width: 100, align: 'right' },
-  { key: 'org', label: 'Organização', width: 180 },
   { key: 'status', label: 'Status', width: 90 },
 ];
 
-export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem = 'tipo', onCriar, carregando, indisponivel, usos, nomeDaOrg, mostrarOrg, onRenomear, onEditarPropriedades, onAtivar, onExcluir, onSemear, onCopiar, onAbrirEditor, usoDoTipo }: Props) {
+export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem = 'tipo', onCriar, carregando, indisponivel, usos, onRenomear, onEditarPropriedades, onAtivar, onExcluir, onSemear, onAbrirEditor, usoDoTipo }: Props) {
   const usosDe = (t: TipoDoCatalogo) => (usoDoTipo ? usoDoTipo(t) : usosDoTipo(t, usos));
   const confirmar = useConfirm();
+  const semEditar = useMotivoSemEditarCatalogo();
+  /** A ação do botão da linha e, sem permissão, o motivo. */
+  const dica = (acao: string) => (semEditar ? `${acao}. ${semEditar}` : acao);
   const [editando, setEditando] = useState<{ id: string; nome: string } | null>(null);
   /** F15: o tipo cujas propriedades estão abertas no painel, com os valores digitados. */
   const [propriedades, setPropriedades] = useState<{ tipo: TipoDoCatalogo; valores: Record<string, string>; erro: string | null; base: PropriedadesDoTipo } | null>(null);
@@ -74,19 +72,18 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
   const [ocupado, setOcupado] = useState(false);
   const tipos = useMemo(() => (familias ? todos.filter((t) => familias.includes(t.familia)) : todos), [todos, familias]);
   const daFamilia = (f: FamiliaDeTipo) => !familias || familias.includes(f);
-  const colunas = COLUNAS.filter((c) => (c.key !== 'org' || mostrarOrg) && (c.key !== 'familia' || !familias || familias.length > 1));
+  const colunas = COLUNAS.filter((c) => c.key !== 'familia' || !familias || familias.length > 1);
   const sementes = useMemo(() => faltamSementes(tipos).filter((s) => daFamilia(s.propriedades.familia)), [tipos, familias]); // eslint-disable-line react-hooks/exhaustive-deps
   /** "Novo": de onde parte (padrão ou existente), o nome e as medidas digitadas. */
   const [novo, setNovo] = useState<{ origem: string; nome: string; valores: Record<string, string>; erro: string | null } | null>(null);
   const origens = useMemo(
     () => [
       ...SEMENTES_DE_TIPOS.filter((s) => daFamilia(s.propriedades.familia)).map((s) => ({ chave: `semente:${s.nome}`, rotulo: s.nome, grupo: 'Padrões', propriedades: s.propriedades })),
-      ...tipos.map((t) => ({ chave: `tipo:${t.id}`, rotulo: t.nome, grupo: 'Da organização', propriedades: t.propriedades })),
+      ...tipos.map((t) => ({ chave: `tipo:${t.id}`, rotulo: t.nome, grupo: 'Cadastrados', propriedades: t.propriedades })),
     ],
     [tipos, familias], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const origemDoNovo = novo ? origens.find((o) => o.chave === novo.origem) ?? null : null;
-  const ativos = tipos.filter((t) => t.active);
 
   async function rodar(acao: () => Promise<void>, sucesso?: string) {
     setOcupado(true);
@@ -168,7 +165,7 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
           ? usoDoTipo
             ? `${n} peça(s) do desenho levam este modelo e CONTINUAM como estão — a peça carrega o valor copiado. `
             : `${n} peça(s) do desenho têm esta assinatura e CONTINUAM como estão — o ${nomeDoItem} é molde, a peça carrega o valor. `
-          : '') + `O ${nomeDoItem} some do seletor "aplicar ${nomeDoItem}…" de toda a organização.`,
+          : '') + `O ${nomeDoItem} some do seletor "aplicar ${nomeDoItem}…" de todas as organizações.`,
       confirmLabel: 'Excluir',
       variant: 'danger',
     });
@@ -199,15 +196,12 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
         toolbarRight={
           <div className="flex items-center gap-2">
             {(onCriar || onAbrirEditor) && (
-              <button type="button" disabled={ocupado} onClick={() => (onAbrirEditor ? onAbrirEditor(null) : setNovo({ origem: '', nome: '', valores: {}, erro: null }))} className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50" title={`Cria um ${nomeDoItem} a partir de um padrão ou de um existente`}>
+              <button type="button" disabled={ocupado || !!semEditar} onClick={() => (onAbrirEditor ? onAbrirEditor(null) : setNovo({ origem: '', nome: '', valores: {}, erro: null }))} className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50" title={semEditar ?? `Cria um ${nomeDoItem} a partir de um padrão ou de um existente`}>
                 <Plus className="h-4 w-4" /> Novo {nomeDoItem}
               </button>
             )}
-            <button type="button" disabled={ocupado || sementes.length === 0} onClick={() => void rodar(() => onSemear([...sementes]), `${sementes.length} tipo(s) padrão criados.`)} className="inline-flex h-9 items-center gap-1 rounded-[6px] border border-slate-300 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50" data-testid="semear-tipos" title={sementes.length === 0 ? `Todos os ${nomeDoItem}s padrão já existem` : `Cria ${sementes.length} ${nomeDoItem}(s) padrão que ainda não existem: ${sementes.slice(0, 6).map((x) => x.nome).join(', ')}${sementes.length > 6 ? '…' : ''}`}>
+            <button type="button" disabled={ocupado || !!semEditar || sementes.length === 0} onClick={() => void rodar(() => onSemear([...sementes]), `${sementes.length} tipo(s) padrão criados.`)} className="inline-flex h-9 items-center gap-1 rounded-[6px] border border-slate-300 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50" data-testid="semear-tipos" title={semEditar ?? (sementes.length === 0 ? `Todos os ${nomeDoItem}s padrão já existem` : `Cria ${sementes.length} ${nomeDoItem}(s) padrão que ainda não existem: ${sementes.slice(0, 6).map((x) => x.nome).join(', ')}${sementes.length > 6 ? '…' : ''}`)}>
               <Sprout className="h-4 w-4" /> Semear padrões{sementes.length > 0 ? ` (${sementes.length})` : ''}
-            </button>
-            <button type="button" disabled={ocupado || ativos.length === 0} onClick={() => void rodar(() => onCopiar(ativos.map((t) => ({ nome: t.nome, propriedades: t.propriedades }))))} className="inline-flex h-9 items-center gap-1 rounded-[6px] border border-slate-300 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50" data-testid="copiar-tipos" title="Leva os tipos ativos para outra organização (mesmo nome sobrescreve)">
-              <Copy className="h-4 w-4" /> Copiar para organização…
             </button>
           </div>
         }
@@ -217,15 +211,15 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
           render: (t) => (
             <span className="flex items-center gap-1">
               {/* Frente 3c: com o editor, renomear mora nele (atualiza as peças) — uma operação, um lugar. */}
-              {!onAbrirEditor && <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} title={`Renomear ${t.nome}`} onClick={() => { setEditando({ id: t.id, nome: t.nome }); setErro(null); }} />}
+              {!onAbrirEditor && <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} disabled={!!semEditar} title={dica(`Renomear ${t.nome}`)} onClick={() => { setEditando({ id: t.id, nome: t.nome }); setErro(null); }} />}
               {/* Frente 3c: o editor com variações da família. */}
-              {onAbrirEditor && <ActionIconButton kind="edit" icon={<SlidersHorizontal className="h-4 w-4" />} title={`Editar ${t.nome}`} onClick={() => onAbrirEditor(t)} />}
+              {onAbrirEditor && <ActionIconButton kind="edit" icon={<SlidersHorizontal className="h-4 w-4" />} disabled={!!semEditar} title={dica(`Editar ${t.nome}`)} onClick={() => onAbrirEditor(t)} />}
               {/* Sem propriedade numérica (escada, telhado…) não há o que editar aqui — o botão nem aparece. */}
               {!onAbrirEditor && onEditarPropriedades && camposEditaveisDoTipo(t.propriedades).length > 0 && (
-                <ActionIconButton kind="edit" icon={<SlidersHorizontal className="h-4 w-4" />} title={`Editar propriedades de ${t.nome}`} onClick={() => abrirPropriedades(t)} />
+                <ActionIconButton kind="edit" icon={<SlidersHorizontal className="h-4 w-4" />} disabled={!!semEditar} title={dica(`Editar propriedades de ${t.nome}`)} onClick={() => abrirPropriedades(t)} />
               )}
-              <ActionIconButton kind="edit" icon={<Power className="h-4 w-4" />} title={t.active ? `Desativar ${t.nome} (some do seletor)` : `Reativar ${t.nome}`} onClick={() => void rodar(() => onAtivar(t.id, !t.active))} />
-              <ActionIconButton kind="delete" title={`Excluir ${t.nome}`} onClick={() => void excluir(t)} />
+              <ActionIconButton kind="edit" icon={<Power className="h-4 w-4" />} disabled={!!semEditar} title={dica(t.active ? `Desativar ${t.nome} (some do seletor)` : `Reativar ${t.nome}`)} onClick={() => void rodar(() => onAtivar(t.id, !t.active))} />
+              <ActionIconButton kind="delete" disabled={!!semEditar} title={dica(`Excluir ${t.nome}`)} onClick={() => void excluir(t)} />
             </span>
           ),
         }}
@@ -249,8 +243,6 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
               const n = usosDe(t);
               return <span className={`text-sm ${n > 0 ? 'text-gray-800' : 'text-gray-400'}`} data-testid={`usos-${t.id}`}>{n > 0 ? n : '—'}</span>;
             }
-            case 'org':
-              return <span className="text-xs text-gray-600">{nomeDaOrg(t.organizationId)}</span>;
             case 'status':
               return <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${t.active ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{t.active ? 'ativo' : 'inativo'}</span>;
             default:
@@ -264,7 +256,7 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
         <Sheet open onClose={() => setNovo(null)} size="md">
           <SheetHeader onClose={() => setNovo(null)}>
             <SheetTitle>Novo {nomeDoItem}</SheetTitle>
-            <SheetDescription>Parte de um padrão ou de um {nomeDoItem} da organização: dê o nome e acerte as medidas.</SheetDescription>
+            <SheetDescription>Parte de um padrão ou de um {nomeDoItem} do cadastro: dê o nome e acerte as medidas.</SheetDescription>
           </SheetHeader>
           <SheetPanel className="p-6">
             <div className="space-y-3" data-testid="novo-modelo">
@@ -272,7 +264,7 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
                 <span className="mb-1 block">A partir de</span>
                 <select value={novo.origem} onChange={(e) => escolherOrigem(e.target.value)} aria-label="A partir de" className="h-9 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400">
                   <option value="" disabled>Escolha…</option>
-                  {['Padrões', 'Da organização'].map((g) => {
+                  {['Padrões', 'Cadastrados'].map((g) => {
                     const doGrupo = origens.filter((o) => o.grupo === g);
                     return doGrupo.length === 0 ? null : (
                       <optgroup key={g} label={g}>

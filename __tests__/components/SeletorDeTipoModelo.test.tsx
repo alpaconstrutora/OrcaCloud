@@ -10,14 +10,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 const GC = { familia: 'GUARDA_CORPO', tipo: 'GUARDA_CORPO', material: 'VIDRO', alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '' } as const;
 vi.mock('../../services/blueprintElementTypeService', () => ({
-  listElementTypes: vi.fn(async () => [{ id: 'g1', organizationId: 'o1', familia: 'GUARDA_CORPO', nome: 'GC vidro 1,10', propriedades: GC, active: true }]),
+  listElementTypes: vi.fn(async () => [{ id: 'g1', familia: 'GUARDA_CORPO', nome: 'GC vidro 1,10', propriedades: GC, active: true }]),
   saveElementType: vi.fn(),
 }));
-vi.mock('../../hooks/useOrgContext', () => ({
-  useOrgContext: () => ({ orgId: 'o1' }),
-  useOrgWriteTarget: () => ({ resolveWriteOrg: vi.fn(), orgTargetModal: null }),
-  forEachTargetOrg: vi.fn(),
-}));
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
 
 import SeletorDeTipo from '../../components/blueprint/SeletorDeTipo';
 

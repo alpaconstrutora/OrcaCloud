@@ -15,7 +15,6 @@ import type { GravacaoDoCatalogo } from '../../utils/blueprintGravarModeloDoCata
 
 const VASO: TipoDoCatalogo = {
   id: 'v1',
-  organizationId: 'o1',
   familia: 'COMPONENTE',
   nome: 'Vaso sanitário 40×65',
   propriedades: { familia: 'COMPONENTE', tipoId: 'VASO', familiaDoComponente: 'LOUCA', larguraMm: 400, profundidadeMm: 650, alturaMm: 400 },
@@ -72,20 +71,6 @@ describe('EditorDeModeloDeComponente', () => {
     // Revisão final, I-2: o ponto vai para a peça ao aplicar; o terminal se lança pelo "Lançar ponto" (não ao inserir).
     expect(screen.getByText(/Lançar ponto/)).toBeInTheDocument();
     expect(screen.queryByText(/Ao inserir a peça/)).toBeNull();
-  });
-
-  it('pequenos adiados: com "Todas", editar só junta as variações e só confere o nome na organização do modelo', () => {
-    const p = (larguraMm: number) => ({ familia: 'COMPONENTE' as const, tipoId: 'VASO' as const, familiaDoComponente: 'LOUCA' as const, larguraMm, profundidadeMm: 650, alturaMm: 400, grupo: 'Vaso R' });
-    const daO1: TipoDoCatalogo = { id: 'a', organizationId: 'o1', familia: 'COMPONENTE', nome: 'Vaso R · 40', propriedades: p(400), active: true };
-    const daO2: TipoDoCatalogo = { id: 'b', organizationId: 'o2', familia: 'COMPONENTE', nome: 'Vaso R · 45', propriedades: p(450), active: true };
-    const mesmoNomeNaO2: TipoDoCatalogo = { id: 'c', organizationId: 'o2', familia: 'COMPONENTE', nome: 'Vaso R · 40', propriedades: p(400), active: true };
-    render(
-      <ConfirmProvider>
-        <EditorDeModeloDeComponente tipos={[daO1, daO2, mesmoNomeNaO2]} inicial={daO1} usos={() => 0} onGravar={vi.fn(async () => {})} onFechar={vi.fn()} />
-      </ConfirmProvider>,
-    );
-    expect(screen.queryByLabelText('Nome da variação 2')).toBeNull();
-    expect(gravar().disabled).toBe(false);
   });
 
   it('a prévia desenha a peça em planta com traços', async () => {

@@ -30,14 +30,7 @@ vi.mock('../../services/blueprintOpeningTypeService', () => ({
   saveOpeningType: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock('../../hooks/useOrgContext', () => ({
-  useOrgContext: () => ({ orgId: 'org_1' }),
-  useOrgWriteTarget: () => ({
-    resolveWriteOrg: vi.fn().mockResolvedValue({ kind: 'org', orgId: 'org_1' }),
-    orgTargetModal: null,
-  }),
-  forEachTargetOrg: vi.fn().mockResolvedValue({ ok: 1, failed: [] }),
-}));
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
 
 const buscarNoSinapi = vi.fn();
 vi.mock('../../services/sinapiService', () => ({
@@ -88,12 +81,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('PainelEsquadrias · salvar a embutida no catálogo (revisão de 03/12/2026)', () => {
   it('a linha da porta de correr embutida vira um tipo embutido, não de deslizar', async () => {
-    const { forEachTargetOrg } = await import('../../hooks/useOrgContext');
     const { saveOpeningType } = await import('../../services/blueprintOpeningTypeService');
-    vi.mocked(forEachTargetOrg).mockImplementationOnce(async (_alvo: unknown, fn: (org: string) => Promise<unknown>) => {
-      await fn('org_1');
-      return { ok: 1, failed: [] };
-    });
     render(
       <PainelEsquadrias
         grupos={[grupo({ assinatura: 'sliding|800|2100|PE1||emb', tipo: 'sliding', nome: 'PE1', declarada: true, openingIds: ['e1'] })]}
@@ -104,7 +92,7 @@ describe('PainelEsquadrias · salvar a embutida no catálogo (revisão de 03/12/
     );
     await userEvent.setup().click(screen.getByRole('button', { name: /Salvar no catálogo/ }));
     await waitFor(() => expect(saveOpeningType).toHaveBeenCalled());
-    expect(vi.mocked(saveOpeningType).mock.calls[0][1]).toMatchObject({ kind: 'sliding', embutida: true });
+    expect(vi.mocked(saveOpeningType).mock.calls[0][0]).toMatchObject({ kind: 'sliding', embutida: true });
   });
 });
 

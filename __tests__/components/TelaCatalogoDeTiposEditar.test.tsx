@@ -13,9 +13,10 @@ import TelaCatalogoDeTipos from '../../components/blueprint/TelaCatalogoDeTipos'
 import { ConfirmProvider } from '../../components/ui/confirm';
 import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
 
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
+
 const split = {
   id: 't1',
-  organizationId: 'o1',
   familia: 'TERMINAL',
   nome: 'Split 12.000',
   propriedades: { familia: 'TERMINAL', disciplina: 'FRIGORIGENA', tipo: 'Split 12', tipoHidraulico: 'EVAPORADORA_HI_WALL', capacidadeBtuH: 12000, potenciaW: 1100, larguraMm: 900, profundidadeMm: 220, alturaMm: 300, cotaMm: 2200 },
@@ -33,14 +34,11 @@ function montar(onEditarPropriedades = vi.fn(async () => {})) {
         carregando={false}
         indisponivel={null}
         usos={new Map()}
-        nomeDaOrg={() => 'Org'}
-        mostrarOrg={false}
         onRenomear={async () => {}}
         onEditarPropriedades={onEditarPropriedades}
         onAtivar={async () => {}}
         onExcluir={async () => {}}
         onSemear={async () => {}}
-        onCopiar={async () => {}}
       />
     </ConfirmProvider>,
   );

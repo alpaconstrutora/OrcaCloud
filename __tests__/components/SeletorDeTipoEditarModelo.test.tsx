@@ -11,14 +11,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 const MURO = { familia: 'MURO', tipo: 'ALVENARIA', alturaMm: 2000, espessuraMm: 150 } as const;
 vi.mock('../../services/blueprintElementTypeService', () => ({
-  listElementTypes: vi.fn(async () => [{ id: 'm1', organizationId: 'o1', familia: 'MURO', nome: 'Muro de divisa', propriedades: MURO, active: true }]),
+  listElementTypes: vi.fn(async () => [{ id: 'm1', familia: 'MURO', nome: 'Muro de divisa', propriedades: MURO, active: true }]),
   saveElementType: vi.fn(),
 }));
-vi.mock('../../hooks/useOrgContext', () => ({
-  useOrgContext: () => ({ orgId: 'o1' }),
-  useOrgWriteTarget: () => ({ resolveWriteOrg: vi.fn(), orgTargetModal: null }),
-  forEachTargetOrg: vi.fn(),
-}));
+vi.mock('../../hooks/useCatalogoDaFerramenta', () => ({ useMotivoSemEditarCatalogo: () => null }));
 
 import SeletorDeTipo from '../../components/blueprint/SeletorDeTipo';
 import { AbrirModeloContexto } from '../../components/blueprint/abrirModeloContexto';

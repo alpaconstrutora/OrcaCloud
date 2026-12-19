@@ -646,7 +646,6 @@ export function comandosParaAtualizarComposicoes(
 
 export interface GravacaoDeComposicao {
   familia: FamiliaDeComposicao;
-  organizationId?: string | null;
   criar: ModeloDoCatalogo[];
   atualizar: { id: string; nome: string; propriedades: PropriedadesDoTipo; antes: ModeloDoCatalogo }[];
   excluir: string[];

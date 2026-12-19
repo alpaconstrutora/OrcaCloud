@@ -78,7 +78,7 @@ describe('BlueprintCanvas · o texto da marca por cima das peças', () => {
         escala={0.05}
         dx={0}
         dy={0}
-        marcasDoCalculo={[marca]}
+        marcas={[marca]}
       />,
     );
     const textos = chamadas.map((c, i) => ({ i, c })).filter(({ c }) => c.metodo === 'fillText');

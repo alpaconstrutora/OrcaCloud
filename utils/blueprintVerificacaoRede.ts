@@ -286,6 +286,9 @@ export function marcasDeVerificacao(
   return marcas.filter((m) => !levelId || m.levelId === levelId).sort((a, b) => a.chave.localeCompare(b.chave));
 }
 
+/** As marcas que vêm do cálculo de pressão da água (o último bloco de `marcasDeVerificacao`). */
+export const MARCAS_DA_PRESSAO: ReadonlySet<TipoDeMarca> = new Set<TipoDeMarca>(['PRESSAO_BAIXA', 'PRESSAO_ALTA', 'ANEL_NAO_CALCULADO']);
+
 /** O resumo para a gaveta de uma disciplina: quantas pontas abertas e quais DN fora. */
 export function resumoDaVerificacao(marcas: readonly MarcaDeVerificacao[], disciplinas: readonly DisciplinaDeRede[]): {
   pontasAbertas: number;

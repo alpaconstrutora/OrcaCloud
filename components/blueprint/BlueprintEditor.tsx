@@ -345,7 +345,7 @@ import { dimensionarReservacao } from '../../utils/blueprintReservacao';
 import { useBlueprintHidro } from '../../hooks/useBlueprintHidro';
 import { artefatosDoMemorial } from '../../services/blueprintMemorialHidroService';
 import { comAjusteDePressao, pressoesDoModelo, type HipotesesDePressao } from '../../utils/blueprintPressaoDaRede';
-import { marcasDeVerificacao } from '../../utils/blueprintVerificacaoRede';
+import { MARCAS_DA_PRESSAO, marcasDeVerificacao } from '../../utils/blueprintVerificacaoRede';
 import SeletorDeTipo from './SeletorDeTipo';
 import { propriedadesDoComponente, type PropriedadesDeComponente } from '../../utils/blueprintTipos';
 import { comandosDeMobiliarioComPontos } from '../../utils/blueprintMobiliario';
@@ -6002,7 +6002,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     [editor.model, hipotesesEletricas, executivoEletrico.responsavel],
   );
   /** Desenho (canônico do kernel) + hipóteses: mudou um, a emissão não vale mais. */
-  const hashEletrico = useMemo(() => hashDaBaseEletrica(editor.model, hipotesesEletricas), [editor.model, hipotesesEletricas]);
+  const hashEletrico = useMemo(() => hashDaBaseEletrica(editor.model, hipotesesEletricas, editor.hashDoDesenho ?? undefined), [editor.model, hipotesesEletricas, editor.hashDoDesenho]);
   const emissaoEletricaValida = useMemo<EmissaoExecutiva | null>(() => {
     const row = executivoEletrico.emitidos.find((r) => r.hash_da_base === hashEletrico.base && r.emitido_em);
     if (!row) return null;
@@ -11618,6 +11618,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   /** VERIFICAÇÃO DA REDE (28/09/2026, E0.1 do roadmap hidrossanitário): pontas abertas, DN do esgoto, louça sem ponto. */
   const pressoesDaAgua = useMemo(() => pressoesDoModelo(editor.model, hipPressao), [editor.model, hipPressao]);
   const marcasDaRede = useMemo(() => marcasDeVerificacao(editor.model, null, pressoesDaAgua, hidroDoEstudo.hipoteses.pluvial), [editor.model, pressoesDaAgua, hidroDoEstudo.hipoteses.pluvial]);
+  /** O que o DESENHO marca: a rede, o cálculo de incêndio (com a tarefa aberta) e a climatização. Uma lista só, estável entre redesenhos. */
+  const marcasNoDesenho = useMemo(
+    () => [...marcasDaRede, ...marcasDoCalculoIncendio, ...(coberturaDeIncendio ? marcasDaCobertura(coberturaDeIncendio) : []), ...marcasDaClima],
+    [marcasDaRede, marcasDoCalculoIncendio, coberturaDeIncendio, marcasDaClima],
+  );
+  /** Na tela Ambientes: só as da rede, sem as de pressão — o que ela sempre mostrou. */
+  const marcasNosAmbientes = useMemo(() => marcasDaRede.filter((m) => !MARCAS_DA_PRESSAO.has(m.tipo)), [marcasDaRede]);
   /** AQUECEDOR DE PASSAGEM (29/09/2026, E8.1): vazão simultânea da rede quente, capacidade e pressão na entrada. */
   const hipDoAquecedor = hidroDoEstudo.hipoteses.aquecedor;
   const aquecedoresDimensionados = useMemo(
@@ -15530,6 +15537,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               componentes: componentesDoNivelAtivo,
               anotacoes: anotacoesDoNivelAtivo,
               fundo: fundoNaTela,
+              marcas: marcasNosAmbientes,
               // A mesma visibilidade da planta: camada oculta some, atenuada fica em meio-tom (16/12/2026).
               ocultos: ocultosNoCanvas,
               atenuados: atenuadosDaPlanta,
@@ -19386,11 +19394,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 <BlueprintCanvas
                   onPrimeiroDesenho={marcarPrimeiroDesenho}
                   materiaisPorCodigo={bibliotecaDaAparencia.porCodigo}
-                  pressoesDaAgua={pressoesDaAgua}
+                  marcas={marcasNoDesenho}
                   referenciasEmPlanta={referenciasEmPlanta.length ? referenciasEmPlanta : undefined}
                   mapaDeFundo={mapaDeFundo}
                   parteDaOutraTorre={parteDaOutraTorreNoPavimento}
-                  marcasDoCalculo={[...(coberturaDeIncendio ? [...marcasDoCalculoIncendio, ...marcasDaCobertura(coberturaDeIncendio)] : marcasDoCalculoIncendio), ...marcasDaClima]}
                   encaixesAtivos={encaixesAtivos}
                   mostrarCircuitos={ajusteDaVista ? false : mostrarCircuitos && eletricaAVista}
                   exibicaoEletrica={preferenciasEletricas.tela}

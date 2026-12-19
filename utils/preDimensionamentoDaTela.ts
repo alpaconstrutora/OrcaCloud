@@ -79,8 +79,9 @@ export function previaDoPreDimensionamento(model: BlueprintModel, pecas: readonl
     const s = p.muda ? p.ids.map((id) => porId.get(id)).find((x) => x?.levelId === levelId) : undefined;
     if (!s) return [];
     const { diametroMm = 0, propostas = [] } = p.estacas ?? {};
+    const medida = p.estacas ? `· ${propostas.length} est.` : textoDaSecao(p.kind, p.proposta, s.circular);
     return [
-      { ...pecaCom(s, p.proposta), rotulo: `${p.rotulo ?? ''} ${textoDaSecao(p.kind, p.proposta, s.circular)}`.trim() },
+      { ...pecaCom(s, p.proposta), rotulo: `${p.rotulo ?? ''} ${medida}`.trim() },
       ...propostas.map((at): PecaPrevista => ({ kind: 'ESTACA', pontos: [at], larguraMm: diametroMm, profundidadeMm: diametroMm, rotacaoDeg: 0, circular: true })),
     ];
   });

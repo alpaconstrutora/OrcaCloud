@@ -45,6 +45,20 @@ describe('pré-dimensionamento na tela', () => {
     expect(previa.map((p) => p.rotulo)).toEqual(terreo.map((p) => `${p.rotulo} ${textoDaSecao(p.kind, p.proposta)}`));
   });
 
+  it('fundação: a prévia traz o bloco, com o número de estacas, e cada estaca; e conta os pilares sem bloco', () => {
+    const m0 = predio(4);
+    const lv = m0.levels[0].id;
+    const peca = (kind: 'BLOCO_COROAMENTO' | 'ESTACA', larguraMm: number, alturaMm: number, baseMm: number): Command => ({ type: 'AddStructural', levelId: lv, kind, pontos: [{ x: 0, y: 0 }], larguraMm, profundidadeMm: larguraMm, alturaMm, baseMm, circular: kind === 'ESTACA', rotulo: kind === 'ESTACA' ? 'E1' : 'B1' });
+    const m = applyBatch(m0, [peca('BLOCO_COROAMENTO', 600, 600, -1100), peca('ESTACA', 300, 8000, -9100)]).model;
+    const r = calcularPreDimensionamento({ model: m, ...HIP, guardado: { ...PRE_DIMENSIONAMENTO_PADRAO, capacidadeDaEstacaKn: { '300x8000': 100 } } });
+    expect(r.pilaresSemBloco).toBe(3);
+    const n = r.pecas.find((p) => p.rotulo === 'B1')!.estacas!.propostas.length;
+    expect(n).toBeGreaterThan(1);
+    const previa = previaDoPreDimensionamento(m, r.pecas, lv);
+    expect(previa.filter((p) => p.kind === 'ESTACA').map((p) => [p.larguraMm, p.circular, p.rotulo])).toEqual(Array.from({ length: n }, () => [300, true, undefined]));
+    expect(previa.find((p) => p.kind === 'BLOCO_COROAMENTO')!.rotulo).toBe(`B1 · ${n} est.`);
+  });
+
   it('no andar repetido, a prévia mostra a seção do trecho dele; depois de aplicar, o pilar do tipo conta os andares', () => {
     const um = predio(1);
     const tipoDeId = um.levels[0].id;

@@ -12474,8 +12474,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               }
             : drawerRecolhido && tarefaAberta === 'preDimensionar' && predim.resultado
               ? {
-                  n: pecasPrevistas?.length ?? 0,
-                  nome: 'peça(s) deste pavimento com a seção nova',
+                  // A estaca não leva rótulo: conta no bloco dela.
+                  n: pecasPrevistas?.filter((p) => p.rotulo).length ?? 0,
+                  nome: 'peça(s) deste pavimento com a medida nova',
                   lancar: aplicarPredim,
                   Icone: Ruler,
                   botao: `Aplicar ${predimMudam} no prédio`,

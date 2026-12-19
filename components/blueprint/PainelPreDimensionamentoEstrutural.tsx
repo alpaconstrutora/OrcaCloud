@@ -37,9 +37,9 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'peca', label: 'Peça', sortable: true, width: 80 },
   { key: 'pavimento', label: 'Pavimento', sortable: true, width: 110 },
   { key: 'carga', label: 'Carga', sortable: true, width: 100, align: 'right' },
-  { key: 'secao', label: 'Seção (cm)', sortable: true, width: 150 },
+  { key: 'secao', label: 'Seção (cm)', sortable: true, width: 190 },
   { key: 'situacao', label: 'Situação', sortable: true, width: 100 },
-  { key: 'motivo', label: 'Motivo', sortable: true, width: 250 },
+  { key: 'motivo', label: 'Motivo', sortable: true, width: 210 },
 ];
 
 const CARGAS: { chave: Exclude<keyof HipotesesDeCargas, 'sobrecargaKnM2' | 'reduzirSobrecargaNosPilares'>; rotulo: string }[] = [
@@ -404,7 +404,7 @@ export default function PainelPreDimensionamentoEstrutural({
               return (
                 <span className={`text-sm font-normal tabular-nums text-gray-700 ${p.estacas ? '' : 'whitespace-nowrap'}`}>
                   <span className="whitespace-nowrap">{de}</span>
-                  {para && <> → <span className="whitespace-nowrap text-blue-700">{para}</span></>}
+                  {para && <> <span className="whitespace-nowrap">→ <span className="text-blue-700">{para}</span></span></>}
                   {p.travada && !para && <span className="text-gray-500"> {existente(p) ? 'existente' : 'travada'}</span>}
                 </span>
               );

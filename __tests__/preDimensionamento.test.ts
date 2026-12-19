@@ -470,8 +470,18 @@ describe('fundação pela carga', () => {
   });
 
   it('fundação no pavimento tipo: responde um bloco por pilar, o do tipo', () => {
-    const r = preDimensionar(comFundacao(predioTipo(6)), com({ capacidadeDaEstacaKn: { [TIPO]: 400 } }));
-    expect(r.pecas.filter((p) => p.kind === 'BLOCO_COROAMENTO')).toHaveLength(4);
+    const g = com({ capacidadeDaEstacaKn: { [TIPO]: 400 } });
+    const m = predioTipo(6);
+    const r = preDimensionar(comFundacao(m), g);
+    const blocos = r.pecas.filter((p) => p.kind === 'BLOCO_COROAMENTO');
+    expect(blocos).toHaveLength(4);
+    // Os blocos copiados para cima não seguram os pilares: tudo igual ao do prédio sem fundação, e o bloco leva a prumada.
+    const semFundacao = preDimensionar(m, g);
+    expect(r.pecas.filter((p) => p.kind === 'PILAR')).toEqual(semFundacao.pecas.filter((p) => p.kind === 'PILAR'));
+    const p1 = r.pecas.find((p) => p.rotulo === 'P1')!;
+    expect(p1.proposta.larguraMm).toBeGreaterThan(190);
+    expect(blocos[0].carga).toBeGreaterThan(p1.carga);
+    expect(blocos[0]).toMatchObject({ situacao: 'ATENCAO', motivo: expect.stringMatching(/se repete em 5 andares de cima/) });
   });
 
   it('guarda e lê de volta a capacidade e as estacas; a assinatura só muda quando há capacidade', () => {

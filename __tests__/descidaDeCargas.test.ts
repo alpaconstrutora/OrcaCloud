@@ -206,6 +206,24 @@ describe('pilares, de cima para baixo', () => {
     expect(d.pendencias.map((p) => p.tipo)).toEqual(['PILAR_SEM_APOIO']);
   });
 
+  it('tipo com bloco e estacas: a fundação copiada para cima não segura nada, e a carga chega inteira ao bloco de baixo', () => {
+    const { m: m0, ids } = pavimentos(1);
+    const copias = Array.from({ length: 4 }, (_, i): Command => ({ type: 'AddLevel', name: `T${i + 1}`, elevationMm: (i + 1) * H, defaultHeightMm: H, tipoDeId: ids[0] }));
+    const bloco: Command = { type: 'AddStructural', levelId: ids[0], kind: 'BLOCO_COROAMENTO', pontos: [{ x: 0, y: 0 }], larguraMm: 1500, profundidadeMm: 600, alturaMm: 600, baseMm: -600, rotulo: 'B1' };
+    // Uma das estacas fica sob a viga V1, fora do pilar.
+    const estacas = [-450, 450].map((x, i): Command => ({ type: 'AddStructural', levelId: ids[0], kind: 'ESTACA', pontos: [{ x, y: 0 }], larguraMm: 300, profundidadeMm: 300, alturaMm: 8000, baseMm: -8600, circular: true, rotulo: `E${i + 1}` }));
+    const semBloco = applyBatch(m0, [...mesa(ids[0], 6000, 4000), ...copias]).model;
+    const m = applyBatch(m0, [...mesa(ids[0], 6000, 4000), bloco, ...estacas, ...copias]).model;
+    const a = descerCargas(semBloco);
+    const d = descerCargas(m);
+    conferirSoma(d);
+    expect(tot(carga(m, d, 'P1'))).toBeCloseTo(tot(carga(semBloco, a, 'P1')), 1);
+    const f = d.fundacoes.filter((x) => x.blocoId !== null);
+    expect(f.map((x) => x.blocoId)).toEqual([m.structures.find((s) => s.rotulo === 'B1' && s.levelId === ids[0])!.id]);
+    expect(tot(f[0])).toBeCloseTo(tot(carga(m, d, 'P1')), 1);
+    expect(d.pendencias.filter((p) => p.tipo === 'FUNDACAO_REPETIDA')).toHaveLength(4);
+  });
+
   it('a sobrecarga reduz piso a piso: 4º piso 20 %, 5º 40 %, do 6º em diante 60 %', () => {
     expect(sobrecargaReduzida([10, 10, 10])).toBe(30);
     expect(sobrecargaReduzida([10, 10, 10, 10, 10, 10, 10])).toBeCloseTo(30 + 8 + 6 + 4 + 4, 6);

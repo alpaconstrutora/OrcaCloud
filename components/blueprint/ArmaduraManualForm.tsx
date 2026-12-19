@@ -38,10 +38,12 @@ export function manualAPartirDoEsquema(a: ArmaduraDaPeca): ArmaduraManual {
       espacamentoTransversalCm: trans?.espacamentoCm ?? 20,
     };
   }
+  // O lançamento manual não tem reforço por trecho: parte da seção mais armada.
+  const reforco = (papel: string) => Math.max(0, ...a.camadas.filter((c) => c.papel === papel).map((c) => c.n));
   return {
-    nLongitudinal: long?.n ?? 4,
+    nLongitudinal: (long?.n ?? 4) + reforco('reforco'),
     bitolaLongitudinalMm: long?.bitolaMm ?? 10,
-    ...(sup ? { nSuperior: sup.n, bitolaSuperiorMm: sup.bitolaMm } : {}),
+    ...(sup ? { nSuperior: sup.n + reforco('reforco-superior'), bitolaSuperiorMm: sup.bitolaMm } : {}),
     bitolaTransversalMm: trans?.bitolaMm ?? 5,
     espacamentoTransversalCm: trans?.espacamentoCm ?? 15,
   };

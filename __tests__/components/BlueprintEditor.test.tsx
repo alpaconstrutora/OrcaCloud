@@ -7072,7 +7072,7 @@ describe('BlueprintEditor · armadura esquemática', () => {
     expect(within(tela).getAllByRole('row').some((r) => /Vigas/.test(r.textContent ?? ''))).toBe(true);
     // Hipóteses: taxa do pilar → 0 faz valer o esquema mínimo (12 Ø 12,5 + estribos).
     await user.click(within(tela).getByRole('tab', { name: /hipóteses/i }));
-    expect(tela).toHaveTextContent(/Não dimensiona nem detalha/);
+    expect(tela).toHaveTextContent(/Não detalha/);
     const taxaPilar = within(tela).getByRole('spinbutton', { name: /taxa de referência — pilar/i });
     await user.clear(taxaPilar);
     await user.type(taxaPilar, '0');

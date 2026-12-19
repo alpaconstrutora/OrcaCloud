@@ -1033,7 +1033,9 @@ export function medir(quant: Quantitativos, medidaId: string, filtro: string[], 
               ? 'taxa de referência × volume de concreto'
               : p.origem === 'MANUAL'
                 ? `armadura lançada manualmente (${p.descricao}) × (1 + perda)`
-                : `esquema mínimo NBR 6118 (${p.descricao}) × (1 + perda)`,
+                : p.origem === 'CALCULO'
+                  ? `pré-dimensionamento NBR 6118 (${p.descricao}) × (1 + perda)`
+                  : `esquema mínimo NBR 6118 (${p.descricao}) × (1 + perda)`,
           variaveis: {
             tipo: nomeDoTipoEstrutural(p.kind),
             rotulo: p.rotulo || p.structuralId,

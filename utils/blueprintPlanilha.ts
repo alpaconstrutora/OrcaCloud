@@ -343,7 +343,7 @@ export function abasDoQuantitativo(
     abas.push({
       nome: 'Armadura',
       linhas: [
-        ['Rótulo', 'Tipo', 'Seção', 'Concreto (m³)', 'Aço (kg)', 'Taxa (kg/m³)', 'CA-50 (kg)', 'CA-60 (kg)', 'Barras (m)', 'Estribos (m)', 'Origem', 'Esquema (mínimos NBR 6118)'],
+        ['Rótulo', 'Tipo', 'Seção', 'Concreto (m³)', 'Aço (kg)', 'Taxa (kg/m³)', 'CA-50 (kg)', 'CA-60 (kg)', 'Barras (m)', 'Estribos (m)', 'Origem', 'Barras e estribos'],
         ...armadura.pecas.map((p) => [
           p.rotulo || p.structuralId,
           nomeDoTipoEstrutural(p.kind),

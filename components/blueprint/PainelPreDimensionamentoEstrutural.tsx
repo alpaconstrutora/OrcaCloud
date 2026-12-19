@@ -67,6 +67,7 @@ const AJUDA = [
   'A peça só cresce. O pilar cresce ao longo da parede até a porta, a janela ou o fim dela, e só depois engrossa. O pilar de baixo nunca sai menor que o de cima.',
   'No pavimento tipo, a viga e a laje são iguais em todos os andares. O pilar diminui subindo: a cada tantos andares, o de "Pilar, andares por seção", ele pode mudar de medida. Para uma seção só, use um número maior que o de andares.',
   'Desmarque a caixa de uma peça para manter a seção do desenho. Aplicar muda o prédio inteiro num passo, e Ctrl+Z desfaz.',
+  'Depois de aplicar, o aço de pilares, vigas e lajes que passaram vem desta conta, na Armadura e no orçamento. Peça editada depois volta ao esquema mínimo com a taxa. Para desligar: Armadura, Hipóteses.',
   'A capacidade da estaca vem da sondagem e não tem valor padrão: informe em Hipóteses, Fundação. Com ela, cada bloco recebe de 1 a 12 estacas, conforme a carga. Sem ela, a quantidade não muda, e o bloco só acompanha o pilar.',
   'A conta é só de carga vertical: não inclui vento, estabilidade do prédio, laje sem viga nem o aço e a resistência do bloco, que só recebe a altura mínima de bloco rígido.',
 ];

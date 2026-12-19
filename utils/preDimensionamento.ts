@@ -29,6 +29,7 @@ import {
 } from './concretoArmado';
 import { estacasDoBloco } from './blueprintGrupoDeFundacao';
 import { proximoNumeroDoRotulo } from './blueprintPilaresAutomaticos';
+import { acoDaViga, acoDoPilar, minimosDaLaje, type AcoCalculado, type AcoDaPeca, type MomentoNaPonta } from './acoDoCalculo';
 import { HIPOTESES_DE_CARGAS_PADRAO, descerCargas, type CargaNaViga, type DescidaDeCargas, type HipotesesDeCargas } from './descidaDeCargas';
 import { blocosSeSobrepoem, dimensionarBloco, tipoDaEstaca, type BlocoDimensionado, type TipoDeEstaca } from './preDimensionamentoDaFundacao';
 import { getCobrimentoNominalCm } from './structuralMath';
@@ -63,7 +64,10 @@ export interface SecaoDaPeca {
   centro?: Point;
 }
 
-/** O que o último Aplicar fez na peça do desenho (ou na do tipo). `porAndar`: pelo uid da cópia, onde saiu diferente. */
+/**
+ * O que o último Aplicar fez na peça do desenho (ou na do tipo); `antes` igual a `depois` quando ela já atendia.
+ * `porAndar`: pelo uid da cópia, onde saiu diferente.
+ */
 export interface SecaoAplicada {
   antes: SecaoDaPeca;
   depois: SecaoDaPeca;
@@ -83,6 +87,11 @@ export interface PreDimensionamentoGuardado {
   aplicadas: Record<ElementUid, SecaoAplicada>;
   /** Assinatura do desenho e das hipóteses quando foi aplicado; diferente da atual = desatualizado. */
   assinatura: string | null;
+  /**
+   * O aço das peças em `aplicadas` vem do cálculo (F5). Ausente = aplicado antes de existir: o orçamento desses estudos
+   * não muda sozinho.
+   */
+  usarAco?: boolean;
 }
 
 export const PRE_DIMENSIONAMENTO_PADRAO: PreDimensionamentoGuardado = {
@@ -174,6 +183,7 @@ export function preDimensionamentoDaColuna(raw: unknown): PreDimensionamentoGuar
     travadas: Array.isArray(raw.travadas) ? [...new Set(raw.travadas.filter((u): u is string => typeof u === 'string'))] : [],
     aplicadas,
     assinatura: typeof raw.assinatura === 'string' ? raw.assinatura : null,
+    ...(typeof raw.usarAco === 'boolean' ? { usarAco: raw.usarAco } : {}),
   };
 }
 
@@ -199,6 +209,8 @@ export interface PecaPreDimensionada {
   situacao: SituacaoDaPeca;
   /** Uma frase curta. Vazio quando passa sem nada a dizer. */
   motivo: string;
+  /** Só com `conferir`: o aço da peça que passou. */
+  aco?: AcoDaPeca;
 }
 
 export interface ResultadoDoPreDimensionamento {
@@ -214,6 +226,8 @@ export interface OpcoesDoPreDimensionamento {
   fckMpa: number;
   caa: ClasseDeAgressividade;
   guardado?: PreDimensionamentoGuardado;
+  /** Não escolhe seção: confere a do desenho e calcula o aço. */
+  conferir?: boolean;
 }
 
 const GAMA_F = 1.4;
@@ -243,6 +257,17 @@ function trechosDoPilar(andares: Structural[], cotaDe: (s: Structural) => number
   const ordem = [...andares].sort((a, b) => cotaDe(a) - cotaDe(b));
   const quantos = Math.max(1, Math.round(ordem.length / n));
   return Array.from({ length: quantos }, (_, i) => ordem.slice(i * n, i === quantos - 1 ? undefined : (i + 1) * n));
+}
+
+/** Os andares seguidos em que o pilar está desenhado com a mesma seção. */
+function andaresDeMesmaSecao(andares: Structural[], cotaDe: (s: Structural) => number): Structural[][] {
+  const trechos: Structural[][] = [];
+  for (const s of [...andares].sort((a, b) => cotaDe(a) - cotaDe(b))) {
+    const ultimo = trechos[trechos.length - 1];
+    if (ultimo && mesmaSecao(secaoDe(ultimo[0]), secaoDe(s))) ultimo.push(s);
+    else trechos.push([s]);
+  }
+  return trechos;
 }
 
 /** Medidas a tentar: a atual e, acima dela, os múltiplos de 5 cm. O primeiro degrau tem pelo menos 4 cm. */
@@ -276,6 +301,9 @@ function integrar(d: CargaNaViga['diagrama'], de: number, ate: number, peso: (x:
   return total;
 }
 
+/** Altura útil da viga, cm: estribo e meia barra abaixo do cobrimento. */
+const alturaUtilDaViga = (alturaMm: number, caa: ClasseDeAgressividade) => alturaMm / 10 - getCobrimentoNominalCm(caa, 'viga') - 1.3;
+
 /** Vãos entre pilares (ou blocos) e os balanços das pontas. Ponta segurada por outra viga conta como apoio. */
 function vaosDaViga(v: CargaNaViga): { de: number; ate: number; balanco: 'INICIO' | 'FIM' | null }[] {
   if (v.diagrama.length < 2) return [];
@@ -298,7 +326,7 @@ export function verificarViga(p: { larguraMm: number; alturaMm: number; carga: C
   const { carga, fckMpa } = p;
   const b = p.larguraMm / 10;
   const h = p.alturaMm / 10;
-  const d = h - getCobrimentoNominalCm(p.caa, 'viga') - 1.3;
+  const d = alturaUtilDaViga(p.alturaMm, p.caa);
   if (d <= 0) return falha('altura menor que o cobrimento');
   const mk = carga.diagrama.reduce((t, m) => Math.max(t, Math.abs(m.g + p.phi * m.q)), 0);
   const flexao = flexaoSimples({ bCm: b, dCm: d, mdKnCm: GAMA_F * mk * 100, fckMpa });
@@ -331,63 +359,94 @@ export interface EsforcoNoPilar {
   nKn: number;
   comprimentoMm: number;
   /** Vigas que TERMINAM neste pilar: momento de engastamento perfeito, rigidez I/ℓ e direção. */
-  extremas: { mEngKnM: number; rigidezCm3: number; u: { x: number; y: number } }[];
+  extremas: { mEngKnM: number; rigidezCm3: number; u: { x: number; y: number }; vigaId?: ObjectId; x?: number; vaoM?: number }[];
   continuaAcima: boolean;
 }
 
 /** Lados em mm; `xMm` é o da largura, no eixo girado de `giroRad`. */
-export function verificarPilar(p: { xMm: number; yMm: number; giroRad: number; esforcos: readonly EsforcoNoPilar[]; fckMpa: number; caa: ClasseDeAgressividade; taxaMaximaPct: number }): Veredito {
+interface PilarAVerificar { xMm: number; yMm: number; giroRad: number; esforcos: readonly EsforcoNoPilar[]; fckMpa: number; caa: ClasseDeAgressividade }
+
+const dLinhaDoPilar = (caa: ClasseDeAgressividade) => getCobrimentoNominalCm(caa, 'pilar') + 1.3;
+
+/** Normal e momento de cálculo em cada andar, nas duas direções. */
+function casosDoPilar(p: PilarAVerificar): { ladoCm: number; outroLadoCm: number; lambda: number; ndKn: number; mdKnCm: number; camadas: number }[] {
+  const x = p.xMm / 10;
+  const y = p.yMm / 10;
+  const gamaN = gamaNDoPilar(Math.min(x, y));
+  const dLinha = dLinhaDoPilar(p.caa);
+  const [cos, sen] = [Math.cos(p.giroRad), Math.sin(p.giroRad)];
+  return p.esforcos.flatMap((e) => {
+    const nd = gamaN * GAMA_F * Math.max(0, e.nKn);
+    const le = e.comprimentoMm / 10;
+    return [[x, y, cos, sen], [y, x, -sen, cos]].map(([lado, outro, ex, ey]) => {
+      const base = momentosDoPilar({ ladoCm: lado, outroLadoCm: outro, leCm: le, fckMpa: p.fckMpa, ndKn: nd });
+      // 14.6.6.1 c, com a rigidez do pilar pela metade da altura (Figura 14.8).
+      const rp = (outro * lado ** 3) / 12 / (le / 2);
+      const me = GAMA_F * gamaN * Math.abs(e.extremas.reduce((t, v) => t + (v.mEngKnM * 100 * (v.u.x * ex + v.u.y * ey) * rp) / (v.rigidezCm3 + rp * (e.continuaAcima ? 2 : 1)), 0));
+      return {
+        ladoCm: lado, outroLadoCm: outro, lambda: base.lambda, ndKn: nd,
+        // No meio da altura o momento de extremidade entra com αb = 0,4 (curvatura dupla, 15.8.2).
+        mdKnCm: Math.max(base.mdTotKnCm, me, 0.4 * me + nd * base.e2Cm),
+        camadas: lado <= outro ? 2 : Math.max(2, Math.ceil((lado - 2 * dLinha) / Math.min(40, 2 * outro)) + 1),
+      };
+    });
+  });
+}
+
+export function verificarPilar(p: PilarAVerificar & { taxaMaximaPct: number }): Veredito {
   const x = p.xMm / 10;
   const y = p.yMm / 10;
   const menor = Math.min(x, y);
   if (menor < LADO_MINIMO_ABSOLUTO_PILAR_CM) return falha(`lado menor que ${LADO_MINIMO_ABSOLUTO_PILAR_CM} cm`);
   if (x * y < AREA_MINIMA_PILAR_CM2) return falha(`área menor que ${AREA_MINIMA_PILAR_CM2} cm²`);
-  const dLinha = getCobrimentoNominalCm(p.caa, 'pilar') + 1.3;
   const asCm2 = (p.taxaMaximaPct / 100) * x * y;
-  const gamaN = gamaNDoPilar(menor);
-  const [cos, sen] = [Math.cos(p.giroRad), Math.sin(p.giroRad)];
-  for (const e of p.esforcos) {
-    const nd = gamaN * GAMA_F * Math.max(0, e.nKn);
-    const le = e.comprimentoMm / 10;
-    for (const [lado, outro, ex, ey] of [[x, y, cos, sen], [y, x, -sen, cos]]) {
-      const base = momentosDoPilar({ ladoCm: lado, outroLadoCm: outro, leCm: le, fckMpa: p.fckMpa, ndKn: nd });
-      if (base.lambda > 90) return falha(`esbelto demais (λ = ${base.lambda.toFixed(0)}, máximo 90)`);
-      // 14.6.6.1 c, com a rigidez do pilar pela metade da altura (Figura 14.8).
-      const rp = (outro * lado ** 3) / 12 / (le / 2);
-      const me = GAMA_F * gamaN * Math.abs(e.extremas.reduce((t, v) => t + (v.mEngKnM * 100 * (v.u.x * ex + v.u.y * ey) * rp) / (v.rigidezCm3 + rp * (e.continuaAcima ? 2 : 1)), 0));
-      // No meio da altura o momento de extremidade entra com αb = 0,4 (curvatura dupla, 15.8.2).
-      const mdKnCm = Math.max(base.mdTotKnCm, me, 0.4 * me + nd * base.e2Cm);
-      const camadas = lado <= outro ? 2 : Math.max(2, Math.ceil((lado - 2 * dLinha) / Math.min(40, 2 * outro)) + 1);
-      const mr = momentoResistenteComNormal({ ladoCm: lado, outroLadoCm: outro, dLinhaCm: dLinha, fckMpa: p.fckMpa, camadas, asCm2, ndKn: nd });
-      if (mr === null || mr < mdKnCm) return falha(`precisa de mais de ${p.taxaMaximaPct.toLocaleString('pt-BR')} % de aço`);
-    }
+  for (const { lambda, mdKnCm, ...caso } of casosDoPilar(p)) {
+    if (lambda > 90) return falha(`esbelto demais (λ = ${lambda.toFixed(0)}, máximo 90)`);
+    const mr = momentoResistenteComNormal({ ...caso, dLinhaCm: dLinhaDoPilar(p.caa), fckMpa: p.fckMpa, asCm2 });
+    if (mr === null || mr < mdKnCm) return falha(`precisa de mais de ${p.taxaMaximaPct.toLocaleString('pt-BR')} % de aço`);
   }
   return PASSA;
 }
 
 /** Um painel da laje, em m. `apoiadoX` = há apoio nas duas pontas de `lx`. */
-export interface PainelDeLaje { lx: number; ly: number; apoiadoX: boolean; apoiadoY: boolean; centro: { x: number; y: number } }
+export interface PainelDeLaje {
+  lx: number;
+  ly: number;
+  apoiadoX: boolean;
+  apoiadoY: boolean;
+  centro: { x: number; y: number };
+  /** Os lados com apoio: o comprimento dele e um ponto logo depois, para saber se há laje do outro lado. */
+  apoios: { comprimento: number; depois: { x: number; y: number } }[];
+}
 
-export function verificarLaje(p: { alturaMm: number; gKnM2: number; qKnM2: number; painel: PainelDeLaje; garagem: boolean; fckMpa: number; caa: ClasseDeAgressividade }): Veredito {
-  const { painel, fckMpa } = p;
+interface LajeAVerificar { alturaMm: number; gKnM2: number; qKnM2: number; painel: PainelDeLaje; garagem: boolean; fckMpa: number; caa: ClasseDeAgressividade }
+
+/** Vão, carga e os coeficientes de momento (na direção do vão e na outra) e de flecha do painel. */
+function esforcosDaLaje(p: LajeAVerificar) {
+  const { painel } = p;
   const h = p.alturaMm / 10;
   const balanco = !painel.apoiadoX && !painel.apoiadoY;
-  const minimo = balanco || p.garagem ? 10 : 8;
-  if (h < minimo) return falha(`mínimo de ${minimo} cm (13.2.4.1)`);
   const d = h - getCobrimentoNominalCm(p.caa, 'laje') - 0.4;
   const umaDirecao = painel.apoiadoX !== painel.apoiadoY;
   const vao = umaDirecao ? (painel.apoiadoX ? painel.lx : painel.ly) : Math.min(painel.lx, painel.ly);
   // 6120:1980, 2.2.1.6: garagem com vão menor que 3 m.
   const carga = p.gKnM2 + (p.garagem ? Math.min(1.43, Math.max(1, 3 / vao)) : 1) * p.qKnM2;
-  let m = 1 / 8;
-  let w = 5 / 384;
+  let [m, mNaOutra, w] = [1 / 8, 0, 5 / 384];
   if (balanco) [m, w] = [1 / 2, 1 / 8];
   else if (!umaDirecao) {
     const placa = coeficientesDePlacaApoiada(Math.min(5, Math.max(painel.lx, painel.ly) / vao));
-    [m, w] = [Math.max(placa.mx, placa.my), placa.flecha * (1 - 0.2 ** 2)];
+    [m, mNaOutra, w] = [Math.max(placa.mx, placa.my), Math.min(placa.mx, placa.my), placa.flecha * (1 - 0.2 ** 2)];
   }
   // Balanço: γn da Tabela 13.2.
   const gama = GAMA_F * (balanco ? Math.max(1, 1.95 - 0.05 * h) : 1);
+  return { h, d, balanco, umaDirecao, vao, carga, m, mNaOutra, w, gama };
+}
+
+export function verificarLaje(p: LajeAVerificar): Veredito {
+  const { fckMpa } = p;
+  const { h, d, balanco, vao, carga, m, w, gama } = esforcosDaLaje(p);
+  const minimo = balanco || p.garagem ? 10 : 8;
+  if (h < minimo) return falha(`mínimo de ${minimo} cm (13.2.4.1)`);
   const flexao = flexaoSimples({ bCm: 100, dCm: d, mdKnCm: gama * m * carga * vao ** 2 * 100, fckMpa });
   if (!flexao || flexao.xSobreD > X_SOBRE_D_MAX) return falha('não passa na flexão');
   const asCm2 = Math.max(flexao.asCm2, taxaMinimaDeFlexao(fckMpa) * 100 * h);
@@ -430,8 +489,11 @@ function cruzar(s: Segmento, p: P2, ux: number, uy: number): number {
   return t > 1e-6 && k >= -0.02 && k <= 1.02 ? t : Infinity;
 }
 
-/** Painéis entre apoios: dos pontos mais afastados das vigas, quanto a laje anda para cada lado até achar uma. */
-export function paineisDaLaje(anel: readonly Point[], vigas: readonly Segmento[]): PainelDeLaje[] {
+/**
+ * Painéis entre apoios: dos pontos mais afastados das vigas, quanto a laje anda para cada lado até achar uma. Só os que
+ * podem governar a espessura; com `todos`, também os pequenos, que contam no aço.
+ */
+export function paineisDaLaje(anel: readonly Point[], vigas: readonly Segmento[], todos = false): PainelDeLaje[] {
   if (anel.length < 3 || vigas.length === 0) return [];
   const pts = anel.map((p) => ({ x: p.x / 1000, y: p.y / 1000 }));
   const bordas: Segmento[] = pts.map((p, i) => ({ a: p, b: pts[(i + 1) % pts.length] }));
@@ -448,7 +510,7 @@ export function paineisDaLaje(anel: readonly Point[], vigas: readonly Segmento[]
   pontos.sort((a, b) => b.d - a.d);
   const achados: { painel: PainelDeLaje; u: P2; x: [number, number]; y: [number, number] }[] = [];
   for (const p of pontos) {
-    if (achados.length >= 60 || (achados.length && p.d < pontos[0].d * 0.5)) break;
+    if (achados.length >= (todos ? 300 : 60) || (achados.length && p.d < (todos ? 0.4 : pontos[0].d * 0.5))) break;
     const coberto = achados.some(({ painel, u, x, y }) => {
       const ax = (p.x - painel.centro.x) * u.x + (p.y - painel.centro.y) * u.y;
       const ay = (p.y - painel.centro.y) * u.x - (p.x - painel.centro.x) * u.y;
@@ -471,7 +533,9 @@ export function paineisDaLaje(anel: readonly Point[], vigas: readonly Segmento[]
     const temY = s.apoiado || n.apoiado;
     // Balanço: o vão é do apoio até a borda livre, na direção que tem apoio.
     const so = apoiadoX || apoiadoY || temX === temY ? null : temX ? lx : ly;
-    achados.push({ painel: { lx: so ?? lx, ly: so ?? ly, apoiadoX, apoiadoY, centro: { x: p.x, y: p.y } }, u: { x: perto.ux, y: perto.uy }, x: [w.ate, e.ate], y: [s.ate, n.ate] });
+    const apoio = (k: { ate: number; apoiado: boolean }, ux: number, uy: number, comprimento: number) => (k.apoiado ? [{ comprimento, depois: { x: p.x + (k.ate + 0.4) * ux, y: p.y + (k.ate + 0.4) * uy } }] : []);
+    const apoios = [...apoio(w, -perto.ux, -perto.uy, ly), ...apoio(e, perto.ux, perto.uy, ly), ...apoio(s, perto.uy, -perto.ux, lx), ...apoio(n, -perto.uy, perto.ux, lx)];
+    achados.push({ painel: { lx: so ?? lx, ly: so ?? ly, apoiadoX, apoiadoY, centro: { x: p.x, y: p.y }, apoios }, u: { x: perto.ux, y: perto.uy }, x: [w.ate, e.ate], y: [s.ate, n.ate] });
   }
   return achados.map((a) => a.painel);
 }
@@ -636,7 +700,8 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
         grupo.push(copia);
         origem.set(copia.id, { tipo: s, andar: l.uid, levelId: l.id });
       }
-      for (const trecho of s.kind === 'PILAR' ? trechosDoPilar(grupo, baseDe, limites.andaresPorTrecho) : [grupo]) {
+      const trechos = s.kind !== 'PILAR' ? [grupo] : o.conferir ? andaresDeMesmaSecao(grupo, baseDe) : trechosDoPilar(grupo, baseDe, limites.andaresPorTrecho);
+      for (const trecho of trechos) {
         membros.set(trecho[0].id, trecho);
         for (const m of trecho) chefeDe.set(m.id, trecho[0].id);
       }
@@ -646,7 +711,7 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
 
   // ─── De onde cada peça parte ──────────────────────────────────────────────
   const uidsTravados = new Set(guardado.travadas);
-  const travada = (s: Structural) => s.fase === 'EXISTENTE' || (membros.get(s.id) ?? [s]).some((m) => uidsTravados.has(m.uid));
+  const travada = (s: Structural) => o.conferir || s.fase === 'EXISTENTE' || (membros.get(s.id) ?? [s]).some((m) => uidsTravados.has(m.uid));
   const menorPossivel = (s: Structural, a: SecaoDaPeca): SecaoDaPeca => {
     if (s.kind === 'LAJE') return { ...a, alturaMm: Math.min(a.alturaMm, 80) };
     if (s.kind !== 'PILAR') {
@@ -794,6 +859,10 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
   // ─── Voltas: carga → seção → carga ────────────────────────────────────────
   const secoes = new Map(partida);
   const vereditos = new Map<ObjectId, Veredito>();
+  const acos = new Map<ObjectId, AcoDaPeca>();
+  const guardarAco = (s: Structural, aco: AcoDaPeca | null) => {
+    if (aco) acos.set(s.id, aco);
+  };
   const cargas = new Map<ObjectId, number>();
   let desenho = montar(secoes);
   let descida = descerCargas(desenho, guardado.cargas);
@@ -821,6 +890,7 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
 
   const dimensionarVigas = () => {
     const daViga = new Map(descida.vigas.map((v) => [v.id, v]));
+    const pontas = o.conferir ? momentosNasPontas() : null;
     for (const s of chefes.filter(ehViga)) {
       const base = secoes.get(s.id)!;
       const esforcos = membros.get(s.id)!.flatMap((m) => daViga.get(m.id) ?? []);
@@ -837,6 +907,12 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
         return PASSA;
       });
       guardar(s, { ...base, larguraMm, alturaMm, baseMm: base.baseMm + base.alturaMm - alturaMm }, v);
+      if (pontas && v.passa) {
+        guardarAco(s, acoDaViga({
+          larguraMm: s.secaoT?.almaLarguraMm ?? larguraMm, alturaMm, dCm: alturaUtilDaViga(alturaMm, o.caa), fckMpa: o.fckMpa, phi,
+          esforcos: esforcos.map((carga) => ({ carga, vaos: vaosDaViga(carga), pontas: pontas.get(carga.id) ?? [] })),
+        }));
+      }
     }
   };
 
@@ -847,7 +923,7 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
       const esforcos = membros.get(s.id)!.flatMap((m) => daLaje.get(m.id) ?? []);
       if (!esforcos.length) continue;
       let lista = paineis.get(s.id);
-      if (!lista) paineis.set(s.id, (lista = paineisDaLaje(s.pontos, esforcos[0].vigas)));
+      if (!lista) paineis.set(s.id, (lista = paineisDaLaje(s.pontos, esforcos[0].vigas, o.conferir)));
       const area = Math.abs(s.pontos.reduce((t, p, i) => {
         const k = s.pontos[(i + 1) % s.pontos.length];
         return t + p.x * k.y - k.x * p.y;
@@ -872,7 +948,32 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
         return PASSA;
       });
       guardar(s, { ...base, alturaMm }, v);
+      if (o.conferir && v.passa) guardarAco(s, acoDaLaje(s, alturaMm, lista.map((painel) => ({ alturaMm, gKnM2: g, qKnM2: q, painel, garagem, fckMpa: o.fckMpa, caa: o.caa }))));
     }
+  };
+
+  const lajes = todas.filter((s) => s.kind === 'LAJE');
+  const acoDaLaje = (s: Structural, alturaMm: number, doPainel: LajeAVerificar[]): AcoDaPeca => {
+    const minimo = minimosDaLaje(alturaMm, o.fckMpa);
+    const vizinhas = lajes.filter((l) => Math.abs(topoDe(l) - topoDe(s)) <= 100);
+    const haLaje = (p: P2) => vizinhas.some((l) => pointInPolygon(l.pontos, { x: Math.round(p.x * 1000), y: Math.round(p.y * 1000) }));
+    const negativos: Extract<AcoDaPeca, { kind: 'LAJE' }>['negativos'] = [];
+    const saida = doPainel.map((p) => {
+      const { painel } = p;
+      const { d, balanco, umaDirecao, vao, carga, m, mNaOutra, gama } = esforcosDaLaje(p);
+      const area = (coef: number) => flexaoSimples({ bCm: 100, dCm: d, mdKnCm: gama * coef * carga * vao ** 2 * 100, fckMpa: o.fckMpa })?.asCm2 ?? 0;
+      const principal = Math.max(area(m), umaDirecao || balanco ? minimo.principal : minimo.duasDirecoes);
+      const outra = umaDirecao || balanco ? minimo.secundaria(principal) : Math.max(area(mNaOutra), minimo.duasDirecoes);
+      for (const a of painel.apoios) {
+        // O positivo é o da placa apoiada. Sobre o apoio com laje dos dois lados, a mesma área por metro.
+        const asCm2PorM = balanco ? principal : haLaje(a.depois) ? Math.max(principal, minimo.principal) : minimo.bordaSemContinuidade;
+        negativos.push({ apoioM: a.comprimento, alcanceM: balanco ? vao * 2 : 0.25 * Math.min(painel.lx, painel.ly), asCm2PorM });
+      }
+      const noX = umaDirecao ? painel.apoiadoX : painel.lx <= painel.ly;
+      // No balanço a barra principal é a de cima; embaixo fica só a secundária.
+      return { lx: painel.lx, ly: painel.ly, asX: balanco ? outra : noX ? principal : outra, asY: balanco ? outra : noX ? outra : principal };
+    });
+    return { kind: 'LAJE', paineis: saida, negativos };
   };
 
   /** Por pilar, as vigas que terminam nele sem que outra siga do lado oposto. */
@@ -906,7 +1007,24 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
         const vao = vizinho ? Math.abs(vizinho.x - a.x) : u.L;
         if (vao < 0.3) continue;
         const b = (s.secaoT?.almaLarguraMm ?? s.larguraMm) / 10;
-        saida.set(a.pilarId, [...(saida.get(a.pilarId) ?? []), { mEngKnM: (((v.g + v.q) / u.L) * vao ** 2) / 12, rigidezCm3: (b * (s.alturaMm / 10) ** 3) / 12 / (vao * 100), u: para }]);
+        saida.set(a.pilarId, [...(saida.get(a.pilarId) ?? []), { mEngKnM: (((v.g + v.q) / u.L) * vao ** 2) / 12, rigidezCm3: (b * (s.alturaMm / 10) ** 3) / 12 / (vao * 100), u: para, vigaId: v.id, x: a.x, vaoM: vao }]);
+      }
+    }
+    return saida;
+  };
+  /** Por viga, o momento que o pilar de extremidade devolve a ela (14.6.6.1 c). */
+  const momentosNasPontas = (): Map<ObjectId, MomentoNaPonta[]> => {
+    const saida = new Map<ObjectId, MomentoNaPonta[]>();
+    const peca = new Map(desenho.structures.map((s) => [s.id, s]));
+    const pisos = new Map(descida.pilares.map((p) => [p.id, p.pisos]));
+    for (const [pilarId, extremas] of vigasDeExtremidade()) {
+      const s = peca.get(pilarId)!;
+      const [x, y] = s.circular ? [s.larguraMm / 10, s.larguraMm / 10].map((d) => (d * Math.sqrt(Math.PI)) / 2) : [s.larguraMm / 10, s.profundidadeMm / 10];
+      const giro = (s.rotacaoDeg * Math.PI) / 180;
+      for (const { mEngKnM, rigidezCm3, u, vigaId, x: ponto, vaoM } of extremas) {
+        const [nx, ny] = [u.x * Math.cos(giro) + u.y * Math.sin(giro), u.y * Math.cos(giro) - u.x * Math.sin(giro)];
+        const rp = (((y * x ** 3) * nx ** 2 + (x * y ** 3) * ny ** 2) / 12 / (s.alturaMm / 20)) * ((pisos.get(pilarId) ?? 1) > 1 ? 2 : 1);
+        saida.set(vigaId!, [...(saida.get(vigaId!) ?? []), { x: ponto!, vaoM: vaoM!, mKnM: (mEngKnM * rp) / (rigidezCm3 + rp) }]);
       }
     }
     return saida;
@@ -924,15 +1042,20 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
       cargas.set(s.id, Math.max(0, ...esforcos.map((e) => e.nKn)));
       const giroRad = (s.rotacaoDeg * Math.PI) / 180;
       const conferir = (xMm: number, yMm: number) => verificarPilar({ xMm, yMm, giroRad, esforcos, fckMpa: o.fckMpa, caa: o.caa, taxaMaximaPct: limites.taxaMaximaDoPilarPct });
+      const aco = (xMm: number, yMm: number) =>
+        acoDoPilar({ areaCm2: (xMm * yMm) / 100, dLinhaCm: dLinhaDoPilar(o.caa), fckMpa: o.fckMpa, casos: casosDoPilar({ xMm, yMm, giroRad, esforcos, fckMpa: o.fckMpa, caa: o.caa }) });
       if (s.circular) {
         // Pelo quadrado de mesma área.
         const lado = (d: number) => (d * Math.sqrt(Math.PI)) / 2;
         const [larguraMm, v] = menorQuePassa(travada(s) ? [base.larguraMm] : degraus(base.larguraMm, limites.pilarComprimentoMaxMm), (d) => conferir(lado(d), lado(d)));
         guardar(s, { ...base, larguraMm }, v);
+        if (o.conferir && v.passa) guardarAco(s, aco(lado(larguraMm), lado(larguraMm)));
         continue;
       }
       if (travada(s)) {
-        guardar(s, base, conferir(base.larguraMm, base.profundidadeMm));
+        const v = conferir(base.larguraMm, base.profundidadeMm);
+        guardar(s, base, v);
+        if (o.conferir && v.passa) guardarAco(s, aco(base.larguraMm, base.profundidadeMm));
         continue;
       }
       const c0 = partida.get(s.id)!.centro!;
@@ -1039,7 +1162,7 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     if (comPilares || !mudou || volta >= MAX_VOLTAS / 2) {
       comPilares = true;
       dimensionarPilares();
-      dimensionarFundacoes();
+      if (!o.conferir) dimensionarFundacoes();
     }
     if (!mudou) break;
     desenho = montar(secoes);
@@ -1085,10 +1208,9 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
     if (!membros.has(chefeDe.get(s.id) ?? '') || origem.has(s.id)) continue;
     const nova = final(s);
     const andares = s.kind === 'PILAR' ? (copias.get(s.id) ?? []).filter((m) => !mesmaSecao(final(m), nova)) : [];
-    const antes = propria(s);
-    const chefesDaPeca = new Set([s, ...(copias.get(s.id) ?? [])].map((m) => porId.get(chefeDe.get(m.id)!)!));
-    if ([...chefesDaPeca].some((c) => !travada(c)) && (andares.length || !mesmaSecao(antes, nova))) {
-      aplicadas[s.uid] = { antes, depois: nova, ...(andares.length ? { porAndar: Object.fromEntries(andares.map((m) => [origem.get(m.id)!.andar, final(m)])) } : {}) };
+    const livre = [s, ...(copias.get(s.id) ?? [])].some((m) => !travada(porId.get(chefeDe.get(m.id)!)!));
+    if (s.fase !== 'EXISTENTE') {
+      aplicadas[s.uid] = { antes: livre ? propria(s) : nova, depois: nova, ...(andares.length ? { porAndar: Object.fromEntries(andares.map((m) => [origem.get(m.id)!.andar, final(m)])) } : {}) };
     }
     const porAndar = andares.map((m): SecaoNoAndar => {
       const f = final(m);
@@ -1165,6 +1287,7 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
       atual, proposta, muda, travada: travada(s),
       situacao: !v.passa ? 'REPROVADA' : avisos.length ? 'ATENCAO' : 'PASSA',
       motivo: !v.passa ? `${v.motivo[0].toUpperCase()}${v.motivo.slice(1)}.` : avisos.join(' '),
+      ...(acos.has(s.id) ? { aco: acos.get(s.id) } : {}),
     };
   });
   // As pontas de viga que acompanharam a face do pilar.
@@ -1176,4 +1299,44 @@ export function preDimensionar(model: BlueprintModel, o: OpcoesDoPreDimensioname
   const secoesNovas: Command[] = mudancas.size ? [{ type: 'SetStructuralSections', pecas: [...mudancas.values()] }] : [];
   // Um comando só: aplicar estaca por estaca levaria meio minuto num prédio de 12 andares.
   return { pecas: [...pecas, ...dosBlocos], comandos: trocaDeEstacas.length ? [{ type: 'EditMany', edicoes: [...secoesNovas, ...trocaDeEstacas] }] : secoesNovas, descida, aplicadas };
+}
+
+// ─── O aço ──────────────────────────────────────────────────────────────────
+
+/**
+ * O aço de cada pilar, viga e laje que ainda está com a seção que o Aplicar deixou, pelo id. Peça editada depois não
+ * entra, e o mapa sai vazio no estudo que nunca aplicou: as duas seguem com o aço que já tinham.
+ */
+export function acoDoPreDimensionamento(model: BlueprintModel, o: OpcoesDoPreDimensionamento): Map<ObjectId, AcoCalculado> {
+  const saida = new Map<ObjectId, AcoCalculado>();
+  const { guardado } = o;
+  if (!guardado?.usarAco || !Object.keys(guardado.aplicadas).length) return saida;
+  const aplicada = new Map<ObjectId, SecaoDaPeca>();
+  const porUid = new Map((model.structures ?? []).map((s) => [s.uid, s]));
+  const copias = model.levels.filter((l) => l.tipoDeId !== undefined);
+  for (const [uid, { depois, porAndar, estacas }] of Object.entries(guardado.aplicadas)) {
+    const s = porUid.get(uid);
+    if (!s || estacas) continue;
+    aplicada.set(s.id, depois);
+    for (const l of copias) {
+      const copia = l.tipoDeId === s.levelId ? porUid.get(uidDaCopia(l.uid, uid)) : undefined;
+      if (copia) aplicada.set(copia.id, porAndar?.[l.uid] ?? depois);
+    }
+  }
+  const porId = new Map((model.structures ?? []).map((s) => [s.id, s]));
+  const { pecas, descida } = preDimensionar(model, { ...o, conferir: true });
+  // Pilar do pé do prédio: a barra vai até embaixo do bloco (60 cm quando não há bloco desenhado). Só nesse andar,
+  // mesmo quando o trecho inteiro tem a mesma armadura.
+  const naFundacao = new Map(descida.fundacoes.flatMap((f) => (f.pilarId ? [[f.pilarId, (f.blocoId ? porId.get(f.blocoId)!.alturaMm : 600) / 1000] as const] : [])));
+  for (const { ids, aco, situacao, motivo } of pecas) {
+    for (const id of ids) {
+      const s = porId.get(id)!;
+      const secao = aplicada.get(id);
+      if (!secao || !mesmaSecao(secao, secaoDe(s))) continue;
+      const naFundacaoM = naFundacao.get(id);
+      if (aco) saida.set(id, { aco: aco.kind === 'PILAR' && naFundacaoM ? { ...aco, naFundacaoM } : aco });
+      else if (situacao === 'REPROVADA') saida.set(id, { reprovada: motivo });
+    }
+  }
+  return saida;
 }

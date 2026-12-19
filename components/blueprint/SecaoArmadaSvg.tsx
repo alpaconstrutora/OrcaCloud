@@ -2,7 +2,7 @@ import React from 'react';
 import type { Structural } from '../../utils/blueprintKernel';
 import { secaoTValida } from '../../utils/blueprintKernel/secaoT';
 import type { ArmaduraDaPeca } from '../../utils/blueprintArmadura';
-import { posicoesNaLinha, posicoesNoCirculo, posicoesNoRetangulo } from '../../utils/blueprintArmaduraGeometria';
+import { posicoesNaLinha, posicoesNoCirculo, posicoesNoRetangulo, segundaCamadaMm } from '../../utils/blueprintArmaduraGeometria';
 
 /**
  * A SEÇÃO ARMADA da peça, em SVG (16/09/2026: *"implementar exibição gráfica
@@ -69,6 +69,13 @@ export default function SecaoArmadaSvg({ estrutura: s, armadura: a, larguraPx = 
     };
     linha(long, altura / 2 - c - bt - (long?.bitolaMm ?? 10) / 2);
     linha(sup, -(altura / 2 - c - bt - (sup?.bitolaMm ?? 10) / 2));
+    // A seção mais armada: o maior reforço de cada face, na segunda camada.
+    const maior = (papel: string) => a.camadas.filter((k) => k.papel === papel).sort((p, q) => q.n - p.n)[0];
+    const [ref, refSup] = [maior('reforco'), maior('reforco-superior')];
+    if (ref) linha(ref, altura / 2 - c - bt - segundaCamadaMm(long, ref));
+    if (refSup) linha(refSup, -(altura / 2 - c - bt - segundaCamadaMm(sup, refSup)));
+    const pele = maior('pele');
+    if (pele) for (let i = 1; i <= pele.n / 2; i++) linha({ ...pele, n: 2 }, -altura / 2 + (altura * i) / (pele.n / 2 + 1));
     if (trans) estribo = { x: -(largura / 2 - c), y: -(altura / 2 - c), w: largura - 2 * c, h: altura - 2 * c };
     legenda = `${(largura / 10).toLocaleString('pt-BR')} × ${(altura / 10).toLocaleString('pt-BR')} cm`;
   } else if (s.kind === 'LAJE') {

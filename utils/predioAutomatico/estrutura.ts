@@ -12,7 +12,7 @@
  *   a de um prédio exige cálculo (a hipótese da casa não serve para N pavimentos).
  * - Eixos por último: documentam a malha lançada (a lição da casa — antes dos pilares, eles a ditavam).
  */
-import type { BlueprintModel, ObjectId } from '../blueprintKernel';
+import { sobreposicoesDoModelo, type BlueprintModel, type Command, type ObjectId } from '../blueprintKernel';
 import { HIPOTESES_ARMADURA_PADRAO } from '../blueprintArmadura';
 import { HIPOTESES_EIXOS_PADRAO, propostaDeEixos } from '../blueprintEixosAutomaticos';
 import { HIPOTESES_FUNDACOES_PADRAO, planejarFundacoes } from '../blueprintFundacoesAutomaticas';
@@ -67,6 +67,22 @@ export function lancarEstrutura(ctx: ContextoDoPredio, tipoLevelId: ObjectId, te
   comandos += ctx.aplicar(eix.comandos);
   if (eix.paredesObliquas) avisos.push(`Eixos: ${eix.paredesObliquas} parede(s) oblíqua(s) ao desenho ficam fora da malha de eixos.`);
   return { comandos, pilares: pil.pilares.length, vigas: vig.vigas.length, lajes: laj.lajes.length, eixos: eix.novos, noTerreo, avisos, foraDoPlano };
+}
+
+/**
+ * A parede cede o volume à estrutura que a atravessa, como nos planejadores de pilares e vigas. Eles só marcam as paredes
+ * que já estavam no tipo: sem isto, a viga colada no térreo cedia o concreto dela à alvenaria, e o volume do pilar contava
+ * duas vezes. `paredes`: as que o prédio criou. As dos andares cópia seguem o tipo.
+ */
+export function paredesCedemAEstrutura(ctx: ContextoDoPredio, paredes: readonly ObjectId[]): number {
+  const desta = new Set(paredes);
+  const copias = new Set(ctx.m.levels.filter((l) => l.tipoDeId !== undefined).map((l) => l.id));
+  // Só os andares próprios: medir também as cópias custaria um andar inteiro por pavimento.
+  const proprio = <T extends { levelId: ObjectId }>(lista: readonly T[]) => lista.filter((x) => !copias.has(x.levelId));
+  const walls = proprio(ctx.m.walls).filter((w) => desta.has(w.id) && !w.cedeSobreposicao);
+  const aMarcar = new Set(walls.map((w) => w.id));
+  const tocadas = new Set(sobreposicoesDoModelo({ ...ctx.m, walls, structures: proprio(ctx.m.structures) }).map((d) => d.aId).filter((id) => aMarcar.has(id)));
+  return ctx.aplicar([...tocadas].sort().map((id): Command => ({ type: 'SetCedeSobreposicao', id, cede: true })));
 }
 
 export interface FundacaoLancada {
